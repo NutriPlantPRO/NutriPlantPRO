@@ -396,15 +396,30 @@
       if (le > 0 && le < 100) ticks += tickLbl(pl, le, -60, 'left');
     }
 
+    var colSand = '#2563eb';
+    var colSilt = '#16a34a';
+    var colClay = '#ca8a04';
     var axisNames =
-      '<text x="270" y="468" text-anchor="middle" font-size="12" font-weight="800" fill="#5c4030">Arena (%)</text>' +
-      '<text transform="translate(128,274) rotate(-60)" text-anchor="middle" font-size="12" font-weight="800" fill="#5c4030">Arcilla (%)</text>' +
-      '<text transform="translate(422,274) rotate(60)" text-anchor="middle" font-size="12" font-weight="800" fill="#5c4030">Limo (%)</text>';
+      '<text x="270" y="468" text-anchor="middle" font-size="12" font-weight="800" fill="' +
+      colSand +
+      '">' +
+      (o.en ? 'Sand (%)' : 'Arena (%)') +
+      '</text>' +
+      '<text transform="translate(128,274) rotate(-60)" text-anchor="middle" font-size="12" font-weight="800" fill="' +
+      colClay +
+      '">' +
+      (o.en ? 'Clay (%)' : 'Arcilla (%)') +
+      '</text>' +
+      '<text transform="translate(422,274) rotate(60)" text-anchor="middle" font-size="12" font-weight="800" fill="' +
+      colSilt +
+      '">' +
+      (o.en ? 'Silt (%)' : 'Limo (%)') +
+      '</text>';
 
     var propLines =
-      lineConstClayPct(cN, '#ca8a04', 2.4) +
-      lineConstSandPct(sN, '#2563eb', 2.4) +
-      lineConstSiltPct(siN, '#16a34a', 2.4);
+      lineConstClayPct(cN, colClay, 2.4) +
+      lineConstSandPct(sN, colSand, 2.4) +
+      lineConstSiltPct(siN, colSilt, 2.4);
 
     var marker =
       '<circle cx="' +
@@ -462,7 +477,7 @@
       '</g>' +
       marker +
       '</svg>' +
-      '<div style="font-size:11px;color:#78716c;margin-top:2px;">Azul = arena · verde = limo · ámbar = arcilla (líneas de la proporción estimada)</div>' +
+      '<div style="font-size:11px;color:#78716c;margin-top:2px;"><span style="color:#2563eb;font-weight:700;">Azul = arena</span> · <span style="color:#16a34a;font-weight:700;">verde = limo</span> · <span style="color:#ca8a04;font-weight:700;">ámbar = arcilla</span> (líneas de proporción)</div>' +
       '<div style="text-align:center;font-size:12px;color:#44403c;margin-top:4px;">' +
       '<strong>' +
       (className || '—') +
@@ -760,7 +775,7 @@
             '" y="' +
             objTitleY +
             '" text-anchor="middle" font-size="9" font-weight="700" fill="#6d28d9">' +
-            L('Objetivo 40–60% AU', 'Target 40–60% AW') +
+            L('Objetivo 40–60% agua útil (AU)', 'Target 40–60% available water (AW)') +
             ' · ' +
             objZone.lowPctVol +
             '–' +
@@ -774,7 +789,7 @@
             '" y="' +
             objTitleY +
             '" text-anchor="middle" font-size="9" font-weight="700" fill="#6d28d9">' +
-            L('Objetivo riego · 40–60% agua útil', 'Irrigation target · 40–60% available water') +
+            L('Objetivo riego · 40–60% agua útil (AU)', 'Irrigation target · 40–60% available water (AW)') +
             '</text>'
         );
         parts.push(
@@ -836,7 +851,7 @@
       );
     }
     midLabel(barX, pxP, pxP >= 48 ? Math.round(oP) + '% ' + pwp : '');
-    midLabel(xGreen0, pxA, pxA >= 56 ? '~' + Math.round(ad) + '% ' + L('útil', 'AW') : '');
+    midLabel(xGreen0, pxA, pxA >= 56 ? '~' + Math.round(ad) + '% ' + L('agua útil', 'AW') : '');
 
     var depthNote =
       depthCm > 0
@@ -916,7 +931,7 @@
         '" font-size="9" fill="#334155"><tspan font-weight="700">' +
         L('Verde:', 'Green:') +
         '</tspan> ' +
-        L('potencial útil CC−PMP.', 'available potential FC−PWP.') +
+        L('potencial útil CC−PMP = agua útil (AU).', 'available potential FC−PWP = available water (AW).') +
         '</text>'
     );
     parts.push(
@@ -931,7 +946,7 @@
         '" font-size="9" fill="#334155"><tspan font-weight="700">' +
         L('Violeta:', 'Violet:') +
         '</tspan> ' +
-        L('objetivo riego 40–60% AU.', 'irrigation target 40–60% AW.') +
+        L('objetivo riego 40–60% del agua útil (AU).', 'irrigation target 40–60% of available water (AW).') +
         '</text>'
     );
     parts.push(
@@ -947,7 +962,11 @@
     return (
       '<div class="edafico-water-bar" style="margin-top:10px;border:1px solid #e2e8f0;border-radius:10px;overflow:hidden;background:#fafafa;">' +
       parts.join('') +
-      '</div>'
+      '<div style="padding:6px 12px 10px;font-size:11px;color:#475569;line-height:1.4;border-top:1px solid #e2e8f0;background:#fff;">' +
+      (en
+        ? '<strong>AW</strong> = Available water (FC − PWP). <strong>FC</strong> = field capacity · <strong>PWP</strong> = permanent wilting point.'
+        : '<strong>AU</strong> = Agua útil (CC − PMP). <strong>CC</strong> = capacidad de campo · <strong>PMP</strong> = punto de marchitez permanente.') +
+      '</div></div>'
     );
   }
 

@@ -605,6 +605,9 @@
     <p class="hint">Barras horizontales: la escala muestra tus <strong>PMP</strong> y <strong>CC</strong> como proporción del volumen de poros (% vol.). Entre ambos aparece la <strong>banda típica de agua útil</strong>. La franja <strong>violeta</strong> marca la <strong>zona objetivo de riego (40–60% del agua útil)</strong> — referencia NutriPlant para no regar siempre hasta CC. Si indicas <strong>humedad actual (% vol.)</strong>, el tramo verde claro muestra cuánto faltaría hasta CC; la <strong>línea ámbar</strong> es tu valor en el eje. Abajo verás también la lámina hasta <strong>nivel objetivo</strong> cuando aplique.</p>
     <div class="chart-wrap">
       <svg id="chartSvg" viewBox="0 0 640 300" xmlns="http://www.w3.org/2000/svg"></svg>
+      <p id="chartAbbrNote" class="hint" style="margin:8px 0 0;font-size:12px;color:#475569;">
+        <strong>AU</strong> = Agua útil (CC − PMP). <strong>CC</strong> = capacidad de campo · <strong>PMP</strong> = punto de marchitez permanente.
+      </p>
     </div>
 
     <h3 class="section-h2" style="margin-top:18px;font-size:0.92rem;">Ayuda visual: saturación · CC · PMP</h3>
@@ -663,16 +666,16 @@
       <div>
         <div class="grid-form" style="grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));">
           <div class="field-stack">
-            <label class="f" for="pctSand">% Arena</label>
-            <input class="in" type="number" id="pctSand" min="0" max="100" step="0.1" value="30" />
+            <label class="f" for="pctSand" style="color:#2563eb;">% Arena</label>
+            <input class="in" type="number" id="pctSand" min="0" max="100" step="0.1" value="30" style="border-color:#93c5fd;color:#1e3a8a;" />
           </div>
           <div class="field-stack">
-            <label class="f" for="pctSilt">% Limo</label>
-            <input class="in" type="number" id="pctSilt" min="0" max="100" step="0.1" value="40" />
+            <label class="f" for="pctSilt" style="color:#16a34a;">% Limo</label>
+            <input class="in" type="number" id="pctSilt" min="0" max="100" step="0.1" value="40" style="border-color:#86efac;color:#14532d;" />
           </div>
           <div class="field-stack">
-            <label class="f" for="pctClay">% Arcilla</label>
-            <input class="in" type="number" id="pctClay" min="0" max="100" step="0.1" value="30" />
+            <label class="f" for="pctClay" style="color:#ca8a04;">% Arcilla</label>
+            <input class="in" type="number" id="pctClay" min="0" max="100" step="0.1" value="30" style="border-color:#fde047;color:#854d0e;" />
           </div>
         </div>
         <div id="sumWarn"></div>
@@ -681,9 +684,9 @@
           <button type="button" class="btn-sm" id="btnEjemplo">Ejemplo 30 · 40 · 30</button>
         </div>
         <div style="margin-top:14px;">
-          <div class="legend-line"><span class="sw" style="background:#2563eb;"></span> Línea de arena (constante arena)</div>
-          <div class="legend-line"><span class="sw" style="background:#16a34a;"></span> Línea de limo (constante limo)</div>
-          <div class="legend-line"><span class="sw" style="background:#ca8a04;"></span> Línea de arcilla (constante arcilla)</div>
+          <div class="legend-line" style="color:#1e40af;"><span class="sw" style="background:#2563eb;"></span> <strong style="color:#2563eb;">Arena</strong> — línea constante</div>
+          <div class="legend-line" style="color:#166534;"><span class="sw" style="background:#16a34a;"></span> <strong style="color:#16a34a;">Limo</strong> — línea constante</div>
+          <div class="legend-line" style="color:#854d0e;"><span class="sw" style="background:#ca8a04;"></span> <strong style="color:#ca8a04;">Arcilla</strong> — línea constante</div>
         </div>
         <div class="particle-ref" aria-label="Referencia de tamaño de partículas">
           <h4>Tamaño de partículas (referencia USDA / ISSS)</h4>
@@ -803,6 +806,12 @@
     if (rows[0]) rows[0].textContent = soilT('Base (1×)', 'Base (1×)');
     if (rows[1]) rows[1].innerHTML = '<em>1 ' + soilT('a', 'to') + ' 25×</em> ' + soilT('más grande', 'larger');
     if (rows[2]) rows[2].innerHTML = '<em>25 ' + soilT('a', 'to') + ' 1.000×</em> ' + soilT('más grande', 'larger');
+    var abbr = document.getElementById('chartAbbrNote');
+    if (abbr) {
+      abbr.innerHTML = soilIsEn()
+        ? '<strong>AW</strong> = Available water (FC − PWP). <strong>FC</strong> = field capacity · <strong>PWP</strong> = permanent wilting point.'
+        : '<strong>AU</strong> = Agua útil (CC − PMP). <strong>CC</strong> = capacidad de campo · <strong>PMP</strong> = punto de marchitez permanente.';
+    }
     if (typeof rebuildTexturePresetOptions === 'function') rebuildTexturePresetOptions();
   }
   /* —— Tabs —— */
@@ -1612,7 +1621,7 @@
             '" y="' +
             objTitleY +
             '" text-anchor="middle" font-size="9" font-weight="700" fill="#6d28d9">' +
-            soilT('Objetivo 40–60% AU', 'Target 40–60% AW') +
+            soilT('Objetivo 40–60% agua útil (AU)', 'Target 40–60% available water (AW)') +
             ' · ' +
             objZone.lowPctVol +
             '–' +
@@ -1626,7 +1635,7 @@
             '" y="' +
             objTitleY +
             '" text-anchor="middle" font-size="9" font-weight="700" fill="#6d28d9">' +
-            soilT('Objetivo riego · 40–60% agua útil', 'Irrigation target · 40–60% available water') +
+            soilT('Objetivo riego · 40–60% agua útil (AU)', 'Irrigation target · 40–60% available water (AW)') +
             '</text>'
         );
         parts.push(
@@ -1815,7 +1824,7 @@
           (barX + 26) +
           '" y="' +
           (legY + 36) +
-          '" fill="#334155"><tspan font-weight="700">' + soilT('Violeta', 'Violet') + ':</tspan> ' + soilT('zona objetivo riego (40–60% agua útil).', 'irrigation target zone (40–60% available water).') + '</text>'
+          '" fill="#334155"><tspan font-weight="700">' + soilT('Violeta', 'Violet') + ':</tspan> ' + soilT('zona objetivo riego (40–60% del agua útil · AU).', 'irrigation target zone (40–60% of available water · AW).') + '</text>'
       );
     }
     if (hasTheta) {
@@ -1829,7 +1838,7 @@
       parts.push('<circle cx="' + (barX + 15) + '" cy="' + (legThetaY + 36) + '" r="4" fill="#d97706" stroke="#fff" stroke-width="1"/><text x="' + (barX + 26) + '" y="' + (legThetaY + 39) + '" fill="#334155"><tspan font-weight="700">' + soilT('Ámbar', 'Amber') + ':</tspan> ' + soilT('marcador · tu % actual en el eje.', 'marker · your current % on the axis.') + '</text>');
     } else {
       var legGreenY = legY + (objZone ? 50 : 36);
-      parts.push('<circle cx="' + (barX + 15) + '" cy="' + legGreenY + '" r="5" fill="#15803d"/><text x="' + (barX + 26) + '" y="' + (legGreenY + 3) + '" fill="#334155"><tspan font-weight="700">' + soilT('Verde', 'Green') + ':</tspan> ' + soilT('potencial útil', 'available potential') + ' ' + FC + '−' + PWP + ' ' + soilT('(referencia, no lámina).', '(reference, not irrigation depth).') + '</text>');
+      parts.push('<circle cx="' + (barX + 15) + '" cy="' + legGreenY + '" r="5" fill="#15803d"/><text x="' + (barX + 26) + '" y="' + (legGreenY + 3) + '" fill="#334155"><tspan font-weight="700">' + soilT('Verde', 'Green') + ':</tspan> ' + soilT('agua útil (AU)', 'available water (AW)') + ' = ' + FC + '−' + PWP + ' ' + soilT('(referencia, no lámina).', '(reference, not irrigation depth).') + '</text>');
     }
     var patBoxW = Math.min(120, Math.max(72, barW - 300));
     var patLegY = hasTheta ? legY + (objZone ? 78 : 64) : legY + (objZone ? 58 : 31);
@@ -2164,23 +2173,23 @@
     }
     h += '</g>';
 
-    /* Nombres de ejes: arena abajo, arcilla izquierda, limo derecha (convención USDA en figuras). */
-    h += '<g font-family="inherit">';
-    h += '<text x="270" y="468" text-anchor="middle" font-size="13" font-weight="800" fill="#0f172a">' + soilT('Arena (%)', 'Sand (%)') + '</text>';
-    h += '<text transform="translate(128,274) rotate(-60)" text-anchor="middle" font-size="13" font-weight="800" fill="#0f172a">' + soilT('Arcilla (%)', 'Clay (%)') + '</text>';
-    h += '<text transform="translate(422,274) rotate(60)" text-anchor="middle" font-size="13" font-weight="800" fill="#0f172a">' + soilT('Limo (%)', 'Silt (%)') + '</text>';
-    h += '</g>';
-
-    /* Vértices 100 % (referencia rápida) */
-    h += '<g fill="#475569" font-size="11" font-weight="700">';
-    h += '<text x="' + (BL.x - 12) + '" y="' + (BL.y + 28) + '" text-anchor="end">' + soilT('Arena 100', 'Sand 100') + '</text>';
-    h += '<text x="' + (BR.x + 34) + '" y="' + (BR.y + 28) + '" text-anchor="start">' + soilT('Limo 100', 'Silt 100') + '</text>';
-    h += '<text x="' + TP.x + '" y="' + (TP.y - 18) + '" text-anchor="middle">' + soilT('Arcilla 100', 'Clay 100') + '</text>';
-    h += '</g>';
-
     var colSand = '#2563eb';
     var colSilt = '#16a34a';
     var colClay = '#ca8a04';
+
+    /* Nombres de ejes: color = línea de proporción (arena/limo/arcilla). */
+    h += '<g font-family="inherit">';
+    h += '<text x="270" y="468" text-anchor="middle" font-size="13" font-weight="800" fill="' + colSand + '">' + soilT('Arena (%)', 'Sand (%)') + '</text>';
+    h += '<text transform="translate(128,274) rotate(-60)" text-anchor="middle" font-size="13" font-weight="800" fill="' + colClay + '">' + soilT('Arcilla (%)', 'Clay (%)') + '</text>';
+    h += '<text transform="translate(422,274) rotate(60)" text-anchor="middle" font-size="13" font-weight="800" fill="' + colSilt + '">' + soilT('Limo (%)', 'Silt (%)') + '</text>';
+    h += '</g>';
+
+    /* Vértices 100 % (referencia rápida) */
+    h += '<g font-size="11" font-weight="700">';
+    h += '<text x="' + (BL.x - 12) + '" y="' + (BL.y + 28) + '" text-anchor="end" fill="' + colSand + '">' + soilT('Arena 100', 'Sand 100') + '</text>';
+    h += '<text x="' + (BR.x + 34) + '" y="' + (BR.y + 28) + '" text-anchor="start" fill="' + colSilt + '">' + soilT('Limo 100', 'Silt 100') + '</text>';
+    h += '<text x="' + TP.x + '" y="' + (TP.y - 18) + '" text-anchor="middle" fill="' + colClay + '">' + soilT('Arcilla 100', 'Clay 100') + '</text>';
+    h += '</g>';
 
     h += '<g clip-path="url(#triClipTer)" stroke-linecap="round" stroke-linejoin="round">';
     if (sum > 0) {

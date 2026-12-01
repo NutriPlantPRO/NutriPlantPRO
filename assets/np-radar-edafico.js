@@ -334,13 +334,19 @@
       depthLabel(depth || '—') +
       '</div></div>' +
       '<div style="display:flex;flex-wrap:wrap;gap:14px;font-size:13px;color:#44403c;">' +
-      '<div><strong>Arena</strong> ' +
+      '<div><strong style="color:#2563eb;">' +
+      (isEn() ? 'Sand' : 'Arena') +
+      '</strong> ' +
       fmt(sand) +
       '%</div>' +
-      '<div><strong>Limo</strong> ' +
+      '<div><strong style="color:#16a34a;">' +
+      (isEn() ? 'Silt' : 'Limo') +
+      '</strong> ' +
       fmt(silt) +
       '%</div>' +
-      '<div><strong>Arcilla</strong> ' +
+      '<div><strong style="color:#ca8a04;">' +
+      (isEn() ? 'Clay' : 'Arcilla') +
+      '</strong> ' +
       fmt(clay) +
       '%</div>' +
       '<div><strong>USDA</strong> ' +
@@ -348,12 +354,12 @@
       normNote +
       '</div></div>' +
       '<div style="margin-top:10px;height:12px;border-radius:999px;overflow:hidden;display:flex;background:#f5f5f4;">' +
-      bar(sand, '#eab308') +
-      bar(silt, '#a8a29e') +
-      bar(clay, '#a16207') +
+      bar(sand, '#2563eb') +
+      bar(silt, '#16a34a') +
+      bar(clay, '#ca8a04') +
       '</div>' +
-      '<div style="font-size:10px;color:#a8a29e;margin-top:6px;">Barra: amarillo arena · gris limo · café arcilla. En el triángulo: líneas de % (azul arena · verde limo · ámbar arcilla) + punto = suelo estimado @ ' +
-      (depth || '—') +
+      '<div style="font-size:10px;color:#78716c;margin-top:6px;"><span style="color:#2563eb;font-weight:700;">Azul arena</span> · <span style="color:#16a34a;font-weight:700;">verde limo</span> · <span style="color:#ca8a04;font-weight:700;">ámbar arcilla</span> · punto = suelo @ ' +
+      depthLabel(depth || '—') +
       '</div>' +
       triangle +
       '<div style="font-size:11px;color:#78716c;margin-top:8px;line-height:1.45;">' +
@@ -605,7 +611,7 @@
       ctrl.wetPct +
       '" style="width:110px;border:1px solid #d6c7b0;border-radius:8px;padding:6px;"></label>' +
       '<label>' +
-      t('radar.edafico_deplete', 'Agotamiento permisible (% AU)') +
+      t('radar.edafico_deplete', 'Agotamiento permisible (% agua útil · AU)') +
       '<br><input id="edaficoDepletePct" type="number" min="5" max="95" step="5" value="' +
       ctrl.depletePct +
       '" style="width:90px;border:1px solid #d6c7b0;border-radius:8px;padding:6px;"></label>' +
