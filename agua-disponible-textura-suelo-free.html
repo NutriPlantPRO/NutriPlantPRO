@@ -1601,33 +1601,53 @@
     });
 
     if (objHasBand && objZone) {
-      parts.push(
-        '<text x="' +
-          (xObjLo + (xObjHi - xObjLo) / 2) +
-          '" y="' +
-          objTitleY +
-          '" text-anchor="middle" font-size="9" font-weight="700" fill="#6d28d9">' +
-          soilT('Objetivo riego · 40–60% agua útil', 'Irrigation target · 40–60% available water') +
-          '</text>'
-      );
-      parts.push(
-        '<text x="' +
-          xObjLo +
-          '" y="' +
-          objPctY +
-          '" text-anchor="middle" font-size="8" fill="#7c3aed">' +
-          objZone.lowPctVol +
-          '%</text>'
-      );
-      parts.push(
-        '<text x="' +
-          xObjHi +
-          '" y="' +
-          objPctY +
-          '" text-anchor="middle" font-size="8" fill="#7c3aed">' +
-          objZone.highPctVol +
-          '%</text>'
-      );
+      var objBandW = xObjHi - xObjLo;
+      var objNarrow = objBandW < 56;
+      var objMidX = xObjLo + objBandW / 2;
+      if (objNarrow) {
+        /* Banda estrecha: un solo rótulo con rango (evita 8.4% encima de 9.6%). */
+        parts.push(
+          '<text x="' +
+            objMidX +
+            '" y="' +
+            objTitleY +
+            '" text-anchor="middle" font-size="9" font-weight="700" fill="#6d28d9">' +
+            soilT('Objetivo 40–60% AU', 'Target 40–60% AW') +
+            ' · ' +
+            objZone.lowPctVol +
+            '–' +
+            objZone.highPctVol +
+            '%</text>'
+        );
+      } else {
+        parts.push(
+          '<text x="' +
+            objMidX +
+            '" y="' +
+            objTitleY +
+            '" text-anchor="middle" font-size="9" font-weight="700" fill="#6d28d9">' +
+            soilT('Objetivo riego · 40–60% agua útil', 'Irrigation target · 40–60% available water') +
+            '</text>'
+        );
+        parts.push(
+          '<text x="' +
+            xObjLo +
+            '" y="' +
+            objPctY +
+            '" text-anchor="middle" font-size="8" fill="#7c3aed">' +
+            objZone.lowPctVol +
+            '%</text>'
+        );
+        parts.push(
+          '<text x="' +
+            xObjHi +
+            '" y="' +
+            objPctY +
+            '" text-anchor="middle" font-size="8" fill="#7c3aed">' +
+            objZone.highPctVol +
+            '%</text>'
+        );
+      }
     }
 
     parts.push('<g font-size="9" fill="#334155">');
@@ -1760,15 +1780,16 @@
     parts.push('</g>');
 
     function midLabel(xLeft, pw, txt) {
-      if (pw < 28 || !txt) return;
+      /* Umbral más alto: si el tramo es corto, omitir rótulo interno (leyenda abajo basta). */
+      if (pw < 44 || !txt) return;
       parts.push('<text x="' + (xLeft + pw / 2) + '" y="' + (barY + barH / 2 + 4) + '" text-anchor="middle" font-size="10" font-weight="800" fill="#ffffff" style="paint-order: stroke; stroke:rgba(15,23,42,0.35);stroke-width:3">' + txt + '</text>');
     }
-    midLabel(barX, pxP, pxP >= 34 ? Math.round(oP) + '% ' + PWP : '');
+    midLabel(barX, pxP, pxP >= 48 ? Math.round(oP) + '% ' + PWP : '');
     if (hasTheta) {
-      midLabel(xGreen0, pxFilledGreen, pxFilledGreen >= 30 ? soilT('act.', 'cur.') + ' ' + thetaVol.toFixed(0) + '%' : '');
-      midLabel(xGreen0 + pxFilledGreen, pxNeedGreen, pxNeedGreen >= 28 ? '~' + deficitCanonBand.toFixed(0) + '% ' + soilT('rep.', 'ref.') : '');
+      midLabel(xGreen0, pxFilledGreen, pxFilledGreen >= 44 ? soilT('act.', 'cur.') + ' ' + thetaVol.toFixed(0) + '%' : '');
+      midLabel(xGreen0 + pxFilledGreen, pxNeedGreen, pxNeedGreen >= 44 ? '~' + deficitCanonBand.toFixed(0) + '% ' + soilT('rep.', 'ref.') : '');
     } else {
-      midLabel(barX + pxP, pxA, pxA >= 34 ? '~' + Math.round(Math.max(0, oC - oP)) + '% ' + soilT('útil', 'avail.') + ' ' + FC + '−' + PWP : '');
+      midLabel(barX + pxP, pxA, pxA >= 56 ? '~' + Math.round(Math.max(0, oC - oP)) + '% ' + soilT('útil', 'avail.') + ' ' + FC + '−' + PWP : '');
     }
 
     parts.push('<g font-size="9">');

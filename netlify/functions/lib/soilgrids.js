@@ -52,6 +52,11 @@ const METHOD_FAST = 'wcs_polygon_pixels_fast';
 /** NoData oficial SoilGrids (Int16). */
 const NODATA_OFFICIAL = -32768;
 
+/** Tope de búsqueda de píxeles externos al polígono (m). */
+const FALLBACK_MAX_M = 500;
+/** Máx. vecinos externos a agregar (mediana). */
+const FALLBACK_MAX_PIXELS = 9;
+
 const DEPTHS = ['0-5cm', '5-15cm', '15-30cm', '30-60cm', '60-100cm', '100-200cm'];
 const FAST_DEPTHS = ['0-5cm', '5-15cm', '15-30cm'];
 const QUANTILES = ['Q0.05', 'Q0.5', 'Q0.95'];
@@ -181,6 +186,53 @@ function centroid(ring) {
   return { lat: y / ring.length, lng: x / ring.length };
 }
 
+function haversineM(lat1, lng1, lat2, lng2) {
+  const R = 6371000;
+  const toRad = (d) => (d * Math.PI) / 180;
+  const dLat = toRad(lat2 - lat1);
+  const dLng = toRad(lng2 - lng1);
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.min(1, Math.sqrt(a)));
+}
+
+/** Distancia en m al segmento (proyección local equirectangular). */
+function distPointToSegmentM(lat, lng, a, b) {
+  const lat0 = (((a.lat + b.lat + lat) / 3) * Math.PI) / 180;
+  const mPerDegLat = 111320;
+  const mPerDegLng = Math.max(1e-6, 111320 * Math.cos(lat0));
+  const ax = a.lng * mPerDegLng;
+  const ay = a.lat * mPerDegLat;
+  const bx = b.lng * mPerDegLng;
+  const by = b.lat * mPerDegLat;
+  const px = lng * mPerDegLng;
+  const py = lat * mPerDegLat;
+  const dx = bx - ax;
+  const dy = by - ay;
+  const len2 = dx * dx + dy * dy;
+  let t = len2 < 1e-12 ? 0 : ((px - ax) * dx + (py - ay) * dy) / len2;
+  t = Math.max(0, Math.min(1, t));
+  return Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
+}
+
+/** 0 si está dentro; si no, distancia mínima al borde del polígono (m). */
+function distanceToPolygonM(lat, lng, ring) {
+  if (!ring || ring.length < 3) return null;
+  if (pointInPolygon(lat, lng, ring)) return 0;
+  let minD = Infinity;
+  for (let i = 0; i < ring.length; i++) {
+    const d = distPointToSegmentM(lat, lng, ring[i], ring[(i + 1) % ring.length]);
+    if (d < minD) minD = d;
+  }
+  return Number.isFinite(minD) ? minD : null;
+}
+
+function round1(n) {
+  if (!Number.isFinite(n)) return null;
+  return Math.round(n * 10) / 10;
+}
+
 /**
  * Bbox WCS con padding.
  * Importante: ventanas muy chicas en EPSG:4326 pueden caer enteras en el
@@ -281,21 +333,58 @@ function httpsGetBuffer(url, timeoutMs) {
   });
 }
 
-function isValidSoilRaw(raw, gdalNoData) {
+/**
+ * Válido según metadatos (NoData oficial / GDAL).
+ * El 0 NO se descarta aquí: según ISRIC NoData es −32768.
+ * El relleno Homolosine WCS→4326 (0) se filtra después al elegir mediana.
+ */
+function isMetadataValidRaw(raw, gdalNoData) {
   if (raw == null || !Number.isFinite(Number(raw))) return false;
   const v = Number(raw);
   if (v === NODATA_OFFICIAL) return false;
   if (gdalNoData != null && Number.isFinite(Number(gdalNoData)) && v === Number(gdalNoData)) {
     return false;
   }
-  // WCS→4326 rellena huecos Homolosine con 0; 0 no es valor edáfico usable aquí.
-  if (v === 0) return false;
   return true;
+}
+
+function preferNonZero(samples) {
+  const nz = (samples || []).filter((s) => s && Number(s.raw) !== 0);
+  return nz.length ? nz : samples || [];
+}
+
+function buildSamplingMeta(ring, usedSamples, mode, extras) {
+  const ex = extras || {};
+  const pixels = (usedSamples || []).map((s) => ({
+    lat: round4(s.lat),
+    lng: round4(s.lng),
+    role: s.role || (mode === 'interior' ? 'interior' : 'exterior'),
+    distance_m: round1(s.distance_m != null ? s.distance_m : 0),
+    raw: s.raw
+  }));
+  const dists = pixels.map((p) => p.distance_m).filter((d) => d != null && Number.isFinite(d));
+  const ringOut = (ring || []).map((p) => ({ lat: round4(p.lat), lng: round4(p.lng) }));
+  return {
+    mode: mode,
+    max_search_m: FALLBACK_MAX_M,
+    resolution_m: 250,
+    pixels_interior: ex.pixels_interior != null ? ex.pixels_interior : pixels.filter((p) => p.role === 'interior').length,
+    pixels_exterior_used: ex.pixels_exterior_used != null ? ex.pixels_exterior_used : pixels.filter((p) => p.role === 'exterior').length,
+    pixels_exterior_candidates_500m: ex.pixels_exterior_candidates_500m != null ? ex.pixels_exterior_candidates_500m : 0,
+    pixels_bbox_metadata_valid: ex.pixels_bbox_metadata_valid != null ? ex.pixels_bbox_metadata_valid : 0,
+    zeros_seen_bbox: ex.zeros_seen_bbox != null ? ex.zeros_seen_bbox : 0,
+    zero_policy:
+      'Metadatos: NoData=−32768 (0 no es NoData). Para la mediana se prefieren ≠0; si solo hay 0 (posible relleno Homolosine WCS→4326), no se inventa valor.',
+    distance_min_m: dists.length ? round1(Math.min.apply(null, dists)) : null,
+    distance_max_m: dists.length ? round1(Math.max.apply(null, dists)) : null,
+    polygon_ring: ringOut,
+    pixels: pixels
+  };
 }
 
 /**
  * Lee GeoTIFF WCS y junta valores de píxeles cuyo centro intersecta el polígono.
- * Si ninguno cae dentro (predio << 250 m), usa válidos del bbox + flag.
+ * Si no hay usable dentro: vecinos externos ≤ 500 m al borde (máx. 9).
  */
 async function extractPolygonValuesFromTiff(buffer, ring) {
   const GeoTIFF = await loadGeoTIFF();
@@ -305,8 +394,8 @@ async function extractPolygonValuesFromTiff(buffer, ring) {
   const width = image.getWidth();
   const height = image.getHeight();
   const gdalNoData = image.getGDALNoData ? image.getGDALNoData() : null;
-  const origin = image.getOrigin(); // [x, y, z] esquina píxel (0,0)
-  const resolution = image.getResolution(); // [dx, dy, dz] dy suele ser negativo
+  const origin = image.getOrigin();
+  const resolution = image.getResolution();
   const rasters = await image.readRasters();
   const data = rasters[0];
 
@@ -315,58 +404,114 @@ async function extractPolygonValuesFromTiff(buffer, ring) {
   const dx = resolution[0];
   const dy = resolution[1];
 
-  const inside = [];
-  const allValid = [];
-  const c = centroid(ring);
+  const interior = [];
+  const exterior = [];
+  let zerosSeen = 0;
+  let bboxMetaValid = 0;
 
   for (let row = 0; row < height; row++) {
     for (let col = 0; col < width; col++) {
       const raw = data[row * width + col];
-      if (!isValidSoilRaw(raw, gdalNoData)) continue;
+      if (!isMetadataValidRaw(raw, gdalNoData)) continue;
+      bboxMetaValid += 1;
+      const v = Number(raw);
+      if (v === 0) zerosSeen += 1;
       const lng = originX + (col + 0.5) * dx;
       const lat = originY + (row + 0.5) * dy;
-      const sample = { lat, lng, raw: Number(raw) };
-      allValid.push(sample);
-      if (pointInPolygon(lat, lng, ring)) inside.push(sample);
+      const dist = distanceToPolygonM(lat, lng, ring);
+      const sample = {
+        lat,
+        lng,
+        raw: v,
+        distance_m: dist == null ? null : dist,
+        role: dist === 0 ? 'interior' : 'exterior'
+      };
+      if (sample.role === 'interior') interior.push(sample);
+      else if (dist != null && dist <= FALLBACK_MAX_M) exterior.push(sample);
     }
   }
 
-  if (inside.length) {
+  const interiorUsable = preferNonZero(interior);
+  if (interiorUsable.length) {
+    const sampling = buildSamplingMeta(ring, interiorUsable, 'interior', {
+      pixels_interior: interiorUsable.length,
+      pixels_exterior_used: 0,
+      pixels_exterior_candidates_500m: exterior.length,
+      pixels_bbox_metadata_valid: bboxMetaValid,
+      zeros_seen_bbox: zerosSeen
+    });
     return {
-      samples: inside,
-      pixels_used: inside.length,
-      pixels_bbox_valid: allValid.length,
+      samples: interiorUsable,
+      pixels_used: interiorUsable.length,
+      pixels_bbox_valid: bboxMetaValid,
       used_bbox_fallback: false,
+      sampling,
       nodata_official: NODATA_OFFICIAL,
       gdal_nodata: gdalNoData
     };
   }
 
-  // Sin píxeles válidos DENTRO del polígono (predio << 250 m o franja Homolosine=0):
-  // usar los válidos más cercanos al centroide dentro del bbox WCS.
-  if (!allValid.length) {
+  const exteriorUsable = preferNonZero(exterior);
+  exteriorUsable.sort((a, b) => (a.distance_m || 0) - (b.distance_m || 0));
+  const take = exteriorUsable.slice(0, Math.min(FALLBACK_MAX_PIXELS, exteriorUsable.length));
+
+  if (!take.length) {
+    const sampling = buildSamplingMeta(ring, [], 'unavailable', {
+      pixels_interior: 0,
+      pixels_exterior_used: 0,
+      pixels_exterior_candidates_500m: exterior.length,
+      pixels_bbox_metadata_valid: bboxMetaValid,
+      zeros_seen_bbox: zerosSeen
+    });
+    sampling.reason_code = 'no_usable_pixels_within_search_radius';
+    sampling.reason =
+      'Sin píxeles usables en el predio ni ≤' +
+      FALLBACK_MAX_M +
+      ' m del borde (bbox con ' +
+      bboxMetaValid +
+      ' válidos por metadato; ceros vistos: ' +
+      zerosSeen +
+      '; candidatos ≤' +
+      FALLBACK_MAX_M +
+      ' m: ' +
+      exterior.length +
+      '). Causas típicas: georreferenciación WCS→EPSG:4326 / hueco Homolosine, NoData (−32768) o solo relleno 0. No se busca más lejos.';
+    sampling.reason_en =
+      'No usable pixels inside the field or within ' +
+      FALLBACK_MAX_M +
+      ' m of the edge (bbox has ' +
+      bboxMetaValid +
+      ' metadata-valid cells; zeros seen: ' +
+      zerosSeen +
+      '; candidates ≤' +
+      FALLBACK_MAX_M +
+      ' m: ' +
+      exterior.length +
+      '). Typical causes: WCS→EPSG:4326 georeferencing / Homolosine gap, NoData (−32768), or non-usable 0 fill. Search is not extended farther.';
     return {
       samples: [],
       pixels_used: 0,
-      pixels_bbox_valid: 0,
+      pixels_bbox_valid: bboxMetaValid,
       used_bbox_fallback: true,
+      sampling,
       nodata_official: NODATA_OFFICIAL,
       gdal_nodata: gdalNoData
     };
   }
 
-  allValid.sort((a, b) => {
-    const da = (a.lat - c.lat) ** 2 + (a.lng - c.lng) ** 2;
-    const db = (b.lat - c.lat) ** 2 + (b.lng - c.lng) ** 2;
-    return da - db;
+  const sampling = buildSamplingMeta(ring, take, 'exterior_fallback', {
+    pixels_interior: 0,
+    pixels_exterior_used: take.length,
+    pixels_exterior_candidates_500m: exterior.length,
+    pixels_bbox_metadata_valid: bboxMetaValid,
+    zeros_seen_bbox: zerosSeen
   });
-  // Hasta ~9 vecinos (~3×3) alrededor del centroide
-  const take = allValid.slice(0, Math.min(9, allValid.length));
   return {
     samples: take,
     pixels_used: take.length,
-    pixels_bbox_valid: allValid.length,
+    pixels_bbox_valid: bboxMetaValid,
     used_bbox_fallback: true,
+    sampling,
     nodata_official: NODATA_OFFICIAL,
     gdal_nodata: gdalNoData
   };
@@ -648,6 +793,8 @@ async function queryPolygonSoilGrids(polygon, options) {
   });
 
   let okCount = 0;
+  let samplingAgg = null;
+  let unavailableCount = 0;
   for (const r of results) {
     if (!r || !r.ok) {
       if (r && r.error) providerErrors.push(r.error);
@@ -657,6 +804,20 @@ async function queryPolygonSoilGrids(polygon, options) {
     const { job, med, extracted } = r;
     if (extracted.used_bbox_fallback) anyFallback = true;
     if (extracted.pixels_used > maxPixelsUsed) maxPixelsUsed = extracted.pixels_used;
+    if (extracted.sampling) {
+      const s = extracted.sampling;
+      if (s.mode === 'unavailable') unavailableCount += 1;
+      if (!samplingAgg) samplingAgg = s;
+      else if (samplingAgg.mode === 'interior' && s.mode === 'interior') {
+        if ((s.pixels_interior || 0) > (samplingAgg.pixels_interior || 0)) samplingAgg = s;
+      } else if (samplingAgg.mode !== 'exterior_fallback' && s.mode === 'exterior_fallback') {
+        samplingAgg = s;
+      } else if (samplingAgg.mode === 'exterior_fallback' && s.mode === 'exterior_fallback') {
+        if ((s.pixels_exterior_used || 0) > (samplingAgg.pixels_exterior_used || 0)) samplingAgg = s;
+      } else if (samplingAgg.mode === 'unavailable' && s.mode !== 'unavailable') {
+        samplingAgg = s;
+      }
+    }
     if (Number.isFinite(med)) {
       rawStore[job.depth][job.prop][job.quantile] = med;
       const key = job.prop + '|' + job.depth;
@@ -682,10 +843,52 @@ async function queryPolygonSoilGrids(polygon, options) {
         '); se muestran las disponibles.'
     );
   }
-  if (anyFallback) {
+  if (samplingAgg && samplingAgg.mode === 'exterior_fallback') {
     warnings.push(
-      'Píxeles interiores del polígono sin valor (NoData/0 por resolución ~250 m o hueco Homolosine del WCS): se usó la mediana de los píxeles válidos más cercanos al centroide.'
+      'Sin píxeles útiles dentro del polígono: se usaron ' +
+        (samplingAgg.pixels_exterior_used || 0) +
+        ' píxeles externos (≤' +
+        FALLBACK_MAX_M +
+        ' m del borde; dist. ' +
+        (samplingAgg.distance_min_m != null ? samplingAgg.distance_min_m : '—') +
+        '–' +
+        (samplingAgg.distance_max_m != null ? samplingAgg.distance_max_m : '—') +
+        ' m). Datos de superficies externas al predio.'
     );
+  } else if (anyFallback) {
+    warnings.push(
+      'Algunas coberturas usaron píxeles externos (≤' +
+        FALLBACK_MAX_M +
+        ' m) porque el interior no tenía valor usable.'
+    );
+  }
+  if (unavailableCount > 0 && (!samplingAgg || samplingAgg.mode === 'unavailable')) {
+    warnings.push(
+      'Información no disponible: no hay píxeles SoilGrids usables dentro del polígono ni en un radio de ' +
+        FALLBACK_MAX_M +
+        ' m desde el borde. Suele deberse a georreferenciación/proyección (huecos del mosaico Homolosine al pedir WCS en EPSG:4326), NoData (−32768) o relleno 0 no usable. No se inventan valores más lejos de ' +
+        FALLBACK_MAX_M +
+        ' m.'
+    );
+  }
+  if (samplingAgg && samplingAgg.mode === 'unavailable') {
+    samplingAgg.reason_code = 'no_usable_pixels_within_search_radius';
+    if (!samplingAgg.reason) {
+      samplingAgg.reason =
+        'Sin píxeles usables en el predio ni ≤' +
+        FALLBACK_MAX_M +
+        ' m del borde. Causas típicas: hueco Homolosine en WCS→EPSG:4326, NoData oficial (−32768), o cobertura ausente en esa zona. No se extiende la búsqueda más allá de ' +
+        FALLBACK_MAX_M +
+        ' m para no mezclar suelos lejanos.';
+    }
+    if (!samplingAgg.reason_en) {
+      samplingAgg.reason_en =
+        'No usable pixels inside the field or within ' +
+        FALLBACK_MAX_M +
+        ' m of the edge. Typical causes: Homolosine gap in WCS→EPSG:4326, official NoData (−32768), or missing coverage there. Search is not extended beyond ' +
+        FALLBACK_MAX_M +
+        ' m to avoid mixing distant soils.';
+    }
   }
 
   const byDepth = {};
@@ -728,14 +931,20 @@ async function queryPolygonSoilGrids(polygon, options) {
     sample_points: [centroid(ring)],
     sample_points_requested: 1,
     sample_points_ok: 1,
-    pixels_approx: Math.max(1, maxPixelsUsed),
+    pixels_approx: Math.max(0, maxPixelsUsed),
     pixels_intersecting: maxPixelsUsed,
+    sampling: samplingAgg || null,
     nodata_policy: {
       official: NODATA_OFFICIAL,
-      also_skip_zero_on_wcs_4326: true,
-      note: 'Se ignoran -32768 (NoData ISRIC) y 0 (relleno típico WCS→EPSG:4326 en huecos Homolosine).'
+      metadata_accepts_zero: true,
+      median_prefers_nonzero: true,
+      fallback_max_m: FALLBACK_MAX_M,
+      note:
+        'NoData oficial −32768. El 0 no es NoData en metadatos; si solo hay 0 se trata como relleno Homolosine WCS→4326 y no se usa. Fallback externo ≤' +
+        FALLBACK_MAX_M +
+        ' m del borde.'
     },
-    aggregation: 'median_of_intersecting_pixels',
+    aggregation: 'median_of_intersecting_or_near_pixels',
     queried_at: new Date().toISOString(),
     properties_queried: wantProps,
     depths: wantDepths,
@@ -746,7 +955,9 @@ async function queryPolygonSoilGrids(polygon, options) {
     attribution:
       'Caracterización edáfica predictiva basada en SoilGrids – ISRIC, CC BY 4.0. Datos procesados por NutriPlant PRO. Los resultados son orientativos y no sustituyen un análisis de suelo en laboratorio.',
     note_uncertainty:
-      'Q05/Q50/Q95 son cuantiles por píxel. La agregación al predio usa la mediana de píxeles que intersectan el polígono. Un promedio de cuantiles no es un intervalo de predicción válido para toda la parcela. Se usa Q50 como valor central.'
+      'Q05/Q50/Q95 son cuantiles por píxel. Agregación = mediana de píxeles interiores; si no hay, externos ≤' +
+      FALLBACK_MAX_M +
+      ' m del borde. Un promedio de cuantiles no es un intervalo de predicción válido para toda la parcela. Se usa Q50 como valor central.'
   };
 }
 
@@ -824,6 +1035,8 @@ function formatRadarEdaficoForApi(cache, opts) {
     sample_points_requested: cache.sample_points_requested != null ? cache.sample_points_requested : null,
     pixels_approx: cache.pixels_approx != null ? cache.pixels_approx : null,
     pixels_intersecting: cache.pixels_intersecting != null ? cache.pixels_intersecting : null,
+    sampling: cache.sampling || null,
+    nodata_policy: cache.nodata_policy || null,
     queried_at: cache.queried_at || cache.updated_at || null,
     updated_at: cache.updated_at || null,
     properties_queried: cache.properties_queried || null,
@@ -838,9 +1051,9 @@ function formatRadarEdaficoForApi(cache, opts) {
       cache.note_uncertainty ||
       'Q05/Q50/Q95 son cuantiles por píxel. Se usa Q50 como valor central. Orientativo; no sustituye laboratorio.',
     presentation_hint:
-      'Didáctico: 1) fecha queried_at + área/píxeles/resolución, 2) tabla por profundidad con Q50 (y Q05–Q95), 3) textura USDA y derivados hídricos NutriPlant, 4) atribución + limitaciones. No formular fertilización solo con esto. ≠ análisis de laboratorio.',
+      'Didáctico: 1) fecha queried_at + área/píxeles/resolución + sampling (interior vs exterior ≤500 m, distancias, coords), 2) tabla por profundidad con Q50 (y Q05–Q95), 3) textura USDA y derivados hídricos NutriPlant, 4) atribución + limitaciones. Si sampling.mode=exterior_fallback, avisar que los datos son de superficies externas. Si unavailable: sin dato ≤500 m. No formular fertilización solo con esto. ≠ laboratorio.',
     note:
-      'Solo lectura de resultados ya almacenados (projects.data.radarEdafico). No dispara consulta nueva a SoilGrids desde la API.'
+      'Solo lectura de resultados ya almacenados (projects.data.radarEdafico), incluido sampling (píxeles, distancias, anillo). No dispara consulta nueva a SoilGrids desde la API.'
   };
 }
 
@@ -855,6 +1068,7 @@ module.exports = {
   SOURCE_LABEL,
   LICENSE,
   NODATA_OFFICIAL,
+  FALLBACK_MAX_M,
   METHOD,
   normalizePolygon,
   polygonHash,

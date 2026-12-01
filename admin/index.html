@@ -1711,7 +1711,7 @@
     </style>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="../assets/np-lectura-satelital.js?v=20260821chartWater"></script>
-    <script src="../assets/np-edafico-viz.js?v=20261201edaficoViz4"></script>
+    <script src="../assets/np-edafico-viz.js?v=20261201edaficoViz12"></script>
     <script src="../assets/np-vpd-range-charts.js?v=20261125vpdhour"></script>
     <script src="../config-no-traducir-terminos.js"></script>
 </head>
@@ -19278,7 +19278,15 @@
                         rootCm: 60,
                         wetPct: 100,
                         depletePct: 50,
-                        ccRef: '33'
+                        ccRef: '33',
+                        lang:
+                          (window.NpI18n && window.NpI18n.getLanguage && window.NpI18n.getLanguage()) ||
+                          (window.NpPrefs && window.NpPrefs.get && window.NpPrefs.get().language) ||
+                          'es',
+                        unit_system:
+                          window.NpPrefs && window.NpPrefs.get && window.NpPrefs.get().unit_system === 'us_customary'
+                            ? 'us_customary'
+                            : 'metric'
                       })
                     : '<p style="color:#b91c1c;">Falta assets/np-edafico-viz.js</p>';
             modal.style.display = 'flex';

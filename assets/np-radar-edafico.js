@@ -6,21 +6,37 @@
   'use strict';
 
   var DEPTHS = ['0-5cm', '5-15cm', '15-30cm', '30-60cm', '60-100cm', '100-200cm'];
-  var ATTR =
+  var ATTR_ES =
     'Caracterización edáfica predictiva basada en SoilGrids – ISRIC, CC BY 4.0. Datos procesados por NutriPlant PRO. Los resultados son orientativos y no sustituyen un análisis de suelo en laboratorio.';
+  var ATTR_EN =
+    'Predictive soil characterization based on SoilGrids – ISRIC, CC BY 4.0. Processed by NutriPlant PRO. Indicative results; does not replace a laboratory soil analysis.';
+
+  function prefs() {
+    var p = window.NpPrefs && typeof window.NpPrefs.get === 'function' ? window.NpPrefs.get() : null;
+    var lang =
+      (window.NpI18n && typeof window.NpI18n.getLanguage === 'function' && window.NpI18n.getLanguage()) ||
+      (p && p.language) ||
+      'es';
+    return {
+      language: lang === 'en' ? 'en' : 'es',
+      unit_system: p && p.unit_system === 'us_customary' ? 'us_customary' : 'metric',
+      locale: (p && p.locale) || (lang === 'en' ? 'en-US' : 'es-MX')
+    };
+  }
+
+  function isEn() {
+    return prefs().language === 'en';
+  }
+
+  function isUs() {
+    return prefs().unit_system === 'us_customary';
+  }
 
   function t(key, fallback, params) {
     try {
-      if (window.npI18n && typeof window.npI18n.t === 'function') {
-        var out = window.npI18n.t(key, fallback);
-        if (out) {
-          if (params && typeof out === 'string') {
-            Object.keys(params).forEach(function (k) {
-              out = out.split('{' + k + '}').join(String(params[k]));
-            });
-          }
-          return out;
-        }
+      if (window.NpI18n && typeof window.NpI18n.t === 'function') {
+        var out = window.NpI18n.t(key, params);
+        if (out && out !== key) return out;
       }
     } catch (e) {}
     var s = fallback != null ? String(fallback) : key;
@@ -30,6 +46,60 @@
       });
     }
     return s;
+  }
+
+  function convertQty(value, fromUnit, toUnit) {
+    if (!Number.isFinite(Number(value))) return null;
+    if (fromUnit === toUnit) return Number(value);
+    try {
+      if (window.NpUnits && typeof window.NpUnits.convert === 'function') {
+        return window.NpUnits.convert(Number(value), fromUnit, toUnit);
+      }
+    } catch (e) {}
+    return Number(value);
+  }
+
+  /** Formatea magnitud canónica agronómica según preferencia de unidades. */
+  function q(value, kind, digits) {
+    if (value == null || !Number.isFinite(Number(value))) return '—';
+    var d = digits != null ? digits : 1;
+    var us = isUs();
+    var map = {
+      water_depth: { from: 'mm', to: us ? 'in' : 'mm' },
+      depth: { from: 'cm', to: us ? 'in' : 'cm' },
+      area: { from: 'ha', to: us ? 'acre' : 'ha' },
+      volume: { from: 'm3', to: us ? 'US gal' : 'm3' },
+      volume_area: { from: 'm3/ha', to: us ? 'US gal/acre' : 'm3/ha' }
+    };
+    var m = map[kind];
+    if (!m) return fmt(value, d);
+    var v = convertQty(value, m.from, m.to);
+    if (v == null) return '—';
+    var sym =
+      window.NpUnits && window.NpUnits.units && window.NpUnits.units[m.to]
+        ? window.NpUnits.units[m.to].symbol
+        : m.to;
+    return fmt(v, d) + ' ' + sym;
+  }
+
+  function depthLabel(key) {
+    var m = String(key || '').match(/^(\d+(?:\.\d+)?)-(\d+(?:\.\d+)?)cm$/i);
+    if (!m) return key || '—';
+    if (!isUs()) return key;
+    var a = convertQty(Number(m[1]), 'cm', 'in');
+    var b = convertQty(Number(m[2]), 'cm', 'in');
+    return fmt(a, 1) + '–' + fmt(b, 1) + ' in';
+  }
+
+  function unitLabel(kind) {
+    if (kind === 'depth') return isUs() ? 'in' : 'cm';
+    if (kind === 'area') return isUs() ? 'acre' : 'ha';
+    if (kind === 'water_depth') return isUs() ? 'in' : 'mm';
+    return '';
+  }
+
+  function attribution() {
+    return isEn() ? ATTR_EN : ATTR_ES;
   }
 
   function apiUrl(path) {
@@ -92,18 +162,19 @@
       '</span>' +
       '<select id="edaficoDepthSelect" style="border:1px solid #d6c7b0;border-radius:8px;padding:6px 8px;font-size:13px;font-weight:600;color:#5c4030;background:#fff;">' +
       DEPTHS.map(function (d) {
-        return '<option value="' + d + '">' + d + '</option>';
+        return '<option value="' + d + '">' + depthLabel(d) + '</option>';
       }).join('') +
       '</select>' +
       '</label>' +
       '</div>' +
       '<div id="edaficoStatusHint" style="font-size:12px;color:#475569;line-height:1.5;margin-bottom:8px;"></div>' +
       '<div id="edaficoLiveBanner" hidden style="display:none;margin:0 0 10px;padding:8px 10px;border-radius:8px;border:1px solid #f0d9a8;background:#fffbeb;color:#92400e;font-size:12px;line-height:1.45;font-weight:600;"></div>' +
-      '<div style="font-size:11px;color:#5c4030;line-height:1.45;padding:8px 10px;border-radius:8px;background:rgba(255,255,255,0.75);border:1px dashed #c4a882;">' +
-      ATTR +
+      '<div id="edaficoAttrNote" style="font-size:11px;color:#5c4030;line-height:1.45;padding:8px 10px;border-radius:8px;background:rgba(255,255,255,0.75);border:1px dashed #c4a882;">' +
+      attribution() +
       '</div>' +
       '</div>' +
       '<div id="edaficoMeta" style="margin-top:12px;font-size:12px;color:#475569;"></div>' +
+      '<div id="edaficoSampling" style="margin-top:10px;"></div>' +
       '<div id="edaficoCards" style="margin-top:12px;display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px;"></div>' +
       '<div id="edaficoTexture" style="margin-top:14px;"></div>' +
       '<div id="edaficoWater" style="margin-top:14px;"></div>' +
@@ -249,13 +320,19 @@
       : '';
     var triangle =
       V && Number.isFinite(sand) && Number.isFinite(silt) && Number.isFinite(clay)
-        ? V.renderUsdaTriangleSvg(sand, silt, clay)
+        ? V.renderUsdaTriangleSvg(sand, silt, clay, { depth: depthLabel(depth), en: isEn() })
         : '';
     wrap.innerHTML =
       '<div style="background:#fff;border:1px solid #e7ddd0;border-radius:12px;padding:12px 14px;">' +
-      '<div style="font-weight:700;color:#5c4030;margin-bottom:8px;">' +
+      '<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">' +
+      '<div style="font-weight:700;color:#5c4030;">' +
       t('radar.edafico_texture_title', 'Caracterización textural') +
       '</div>' +
+      '<div style="padding:4px 10px;border-radius:999px;background:#fff7ed;border:1px solid #fdba74;color:#9a3412;font-size:12px;font-weight:800;">' +
+      t('radar.edafico_texture_depth', 'Profundidad') +
+      ': ' +
+      depthLabel(depth || '—') +
+      '</div></div>' +
       '<div style="display:flex;flex-wrap:wrap;gap:14px;font-size:13px;color:#44403c;">' +
       '<div><strong>Arena</strong> ' +
       fmt(sand) +
@@ -275,12 +352,14 @@
       bar(silt, '#a8a29e') +
       bar(clay, '#a16207') +
       '</div>' +
-      '<div style="font-size:10px;color:#a8a29e;margin-top:6px;">Amarillo arena · gris limo · café arcilla · punto azul = suelo estimado</div>' +
+      '<div style="font-size:10px;color:#a8a29e;margin-top:6px;">Barra: amarillo arena · gris limo · café arcilla. En el triángulo: líneas de % (azul arena · verde limo · ámbar arcilla) + punto = suelo estimado @ ' +
+      (depth || '—') +
+      '</div>' +
       triangle +
       '<div style="font-size:11px;color:#78716c;margin-top:8px;line-height:1.45;">' +
       t(
         'radar.edafico_texture_note',
-        'Triángulo USDA (12 clases) con la misma geometría de «Agua en suelo y textura». Valores SoilGrids originales en tarjetas; el triángulo usa fracciones normalizadas a 100%.'
+        'Triángulo USDA (12 clases) como en «Agua en suelo y textura»: rejilla 10%, líneas de la proporción estimada y etiquetas en 2 renglones. Valores SoilGrids en tarjetas; el triángulo usa fracciones normalizadas a 100%. Cambia con el selector de profundidad arriba.'
       ) +
       '</div></div>';
   }
@@ -324,30 +403,53 @@
     var derived = '';
     if (hyd) {
       var m3Wet = hyd.m3_ha_au != null ? roundLocal(hyd.m3_ha_au * areaHa * wetFrac) : null;
+      var fc = t('radar.edafico_fc', 'CC');
+      var pwp = t('radar.edafico_pwp', 'PMP');
+      var layerBar =
+        V && typeof V.renderWaterCapacityBarSvg === 'function'
+          ? V.renderWaterCapacityBarSvg(hyd.cc_vol_pct, hyd.pmp_vol_pct, {
+              depthCm: (V.DEPTH_MM[depth] || 0) / 10,
+              en: isEn(),
+              title: t('radar.edafico_bar_layer_title', 'Barra hídrica del estrato {depth}', {
+                depth: depthLabel(depth || '')
+              })
+            })
+          : '';
       derived =
         '<div style="margin-top:10px;display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px;font-size:12px;">' +
-        metric('CC estimada', fmt(hyd.cc_vol_pct) + ' % vol.') +
-        metric('PMP estimado', fmt(hyd.pmp_vol_pct) + ' % vol.') +
-        metric('Agua útil', fmt(hyd.au_vol_pct) + ' % vol.') +
-        metric('Lámina CC', fmt(hyd.lamina_cc_mm, 1) + ' mm') +
-        metric('Lámina PMP', fmt(hyd.lamina_pmp_mm, 1) + ' mm') +
-        metric('Lámina útil', fmt(hyd.lamina_au_mm, 1) + ' mm') +
-        metric('Vol. CC', fmt(hyd.m3_ha_cc, 1) + ' m³/ha') +
-        metric('Vol. útil', fmt(hyd.m3_ha_au, 1) + ' m³/ha') +
-        metric('Útil humedecido', (m3Wet != null ? fmt(m3Wet, 1) : '—') + ' m³') +
+        metric(fc, fmt(hyd.cc_vol_pct) + ' % vol.') +
+        metric(pwp, fmt(hyd.pmp_vol_pct) + ' % vol.') +
+        metric(t('radar.edafico_water_au', 'Agua útil'), fmt(hyd.au_vol_pct) + ' % vol.') +
+        metric(fc + ' · ' + unitLabel('water_depth'), q(hyd.lamina_cc_mm, 'water_depth', 1)) +
+        metric(pwp + ' · ' + unitLabel('water_depth'), q(hyd.lamina_pmp_mm, 'water_depth', 1)) +
+        metric('AU · ' + unitLabel('water_depth'), q(hyd.lamina_au_mm, 'water_depth', 1)) +
+        metric(fc + ' / ' + unitLabel('area'), q(hyd.m3_ha_cc, 'volume_area', 1)) +
+        metric('AU / ' + unitLabel('area'), q(hyd.m3_ha_au, 'volume_area', 1)) +
+        metric(
+          t('radar.edafico_water_au_reach', 'Útil × superficie considerada'),
+          m3Wet != null ? q(m3Wet, 'volume', 1) : '—'
+        ) +
         '</div>' +
+        layerBar +
         '<div style="margin-top:8px;font-size:11px;color:#78716c;line-height:1.45;">' +
-        'Derivados NutriPlant PRO (CC − PMP). PMP = 1500 kPa. Sin corrección extra por fragmentos gruesos (evita doble conteo; wv SoilGrids se trata como % volumétrico del suelo). ' +
-        'Capacidad potencial — no es humedad actual ni riego inmediato.' +
+        (isEn()
+          ? 'NutriPlant PRO derived (FC − PWP). PWP = 1500 kPa. No extra coarse-fragment correction (SoilGrids wv treated as volumetric % of soil). Potential capacity — not current moisture.'
+          : 'Derivados NutriPlant PRO (CC − PMP). PMP = 1500 kPa. Sin corrección extra por fragmentos gruesos. Capacidad potencial — no es humedad actual.') +
         '</div>';
     }
     wrap.innerHTML =
       '<div style="background:#fff;border:1px solid #e7ddd0;border-radius:12px;padding:12px 14px;">' +
-      '<div style="display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:10px;margin-bottom:8px;">' +
+      '<div style="display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:10px;margin-bottom:6px;">' +
       '<div style="font-weight:700;color:#5c4030;">' +
       t('radar.edafico_water_title', 'Caracterización y almacenamiento hídrico') +
       '</div>' +
-      '<label style="font-size:12px;color:#5c4030;font-weight:600;">CC de referencia ' +
+      '<div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;">' +
+      '<div style="padding:4px 10px;border-radius:999px;background:#fff7ed;border:1px solid #fdba74;color:#9a3412;font-size:12px;font-weight:800;">' +
+      t('radar.edafico_layer_badge', 'Estrato: {depth}', { depth: depthLabel(depth || '—') }) +
+      '</div>' +
+      '<label style="font-size:12px;color:#5c4030;font-weight:600;">' +
+      t('radar.edafico_cc_ref', 'CC de referencia') +
+      ' ' +
       '<select id="edaficoCcRef" style="margin-left:6px;border:1px solid #d6c7b0;border-radius:8px;padding:5px 8px;">' +
       '<option value="33"' +
       (waterCcRef() === '33' ? ' selected' : '') +
@@ -355,7 +457,13 @@
       '<option value="10"' +
       (waterCcRef() === '10' ? ' selected' : '') +
       '>10 kPa</option>' +
-      '</select></label></div>' +
+      '</select></label></div></div>' +
+      '<div style="font-size:11px;color:#78716c;line-height:1.45;margin-bottom:8px;">' +
+      t(
+        'radar.edafico_water_kpa_note',
+        'kPa = tensión del agua en el suelo. 33 kPa ≈ CC típica; 10 kPa ≈ CC más drenada. PMP fijo a 1500 kPa. Agua útil = CC − PMP. Solo este estrato.'
+      ) +
+      '</div>' +
       rows +
       derived +
       '</div>';
@@ -386,12 +494,36 @@
   }
 
   function rootControls() {
+    var rootEl = document.getElementById('edaficoRootCm');
+    var raw = rootEl ? Number(rootEl.value) : NaN;
+    var rootCm;
+    if (Number.isFinite(raw)) {
+      rootCm = isUs() ? convertQty(raw, 'in', 'cm') : raw;
+    } else if (Number.isFinite(window.__edaficoRootCmCanon)) {
+      rootCm = window.__edaficoRootCmCanon;
+    } else {
+      rootCm = 60;
+    }
+    rootCm = Math.max(5, Math.min(200, rootCm));
+    window.__edaficoRootCmCanon = rootCm;
     return {
-      rootCm: Number((document.getElementById('edaficoRootCm') || {}).value) || 60,
+      rootCm: rootCm,
       wetPct: Number((document.getElementById('edaficoWetPct') || {}).value) || 100,
       depletePct: Number((document.getElementById('edaficoDepletePct') || {}).value) || 50,
       ccRef: waterCcRef()
     };
+  }
+
+  function refreshDepthOptions() {
+    var sel = document.getElementById('edaficoDepthSelect');
+    if (!sel) return;
+    var cur = sel.value;
+    Array.prototype.forEach.call(sel.options, function (opt) {
+      opt.textContent = depthLabel(opt.value);
+    });
+    if (cur) sel.value = cur;
+    var attr = document.getElementById('edaficoAttrNote');
+    if (attr) attr.textContent = attribution();
   }
 
   function renderRootZone(cache) {
@@ -422,63 +554,121 @@
       .map(function (L) {
         return (
           '<tr><td style="padding:4px 6px;">' +
-          L.depth +
+          depthLabel(L.depth) +
           '</td><td style="padding:4px 6px;text-align:right;">' +
-          fmt(L.used_cm, 1) +
+          q(L.used_cm, 'depth', 1) +
           '</td><td style="padding:4px 6px;text-align:right;">' +
-          fmt(L.lamina_au_mm, 1) +
+          q(L.lamina_au_mm, 'water_depth', 1) +
           '</td></tr>'
         );
       })
       .join('');
     var easyLo = root.lamina_au_mm * 0.4;
     var easyHi = root.lamina_au_mm * 0.6;
+    var rootDisplay = isUs() ? convertQty(ctrl.rootCm, 'cm', 'in') : ctrl.rootCm;
+    var rootStep = isUs() ? 1 : 5;
+    var depthDisp = q(ctrl.rootCm, 'depth', 1);
     wrap.innerHTML =
       '<div style="background:#fff;border:1px solid #e7ddd0;border-radius:12px;padding:12px 14px;">' +
-      '<div style="font-weight:700;color:#5c4030;margin-bottom:8px;">' +
+      '<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;">' +
+      '<div style="font-weight:700;color:#5c4030;">' +
       t('radar.edafico_root_title', 'Almacenamiento hídrico en zona radicular') +
       '</div>' +
+      '<div style="padding:4px 10px;border-radius:999px;background:#ecfdf5;border:1px solid #86efac;color:#166534;font-size:12px;font-weight:800;">' +
+      t('radar.edafico_root_badge', 'Alcance raíz: 0–{depth}', { depth: depthDisp }) +
+      '</div></div>' +
+      '<div style="font-size:11px;color:#78716c;line-height:1.45;margin-bottom:8px;">' +
+      t('radar.edafico_root_note', 'Variable clave: Prof. radicular (editable). Suma estratos SoilGrids desde la superficie hasta esa profundidad. No es el selector de estrato de arriba. Misma CC de referencia ({kpa} kPa).', {
+        kpa: ctrl.ccRef === '10' ? '10' : '33'
+      }) +
+      '</div>' +
       '<div style="display:flex;flex-wrap:wrap;gap:10px;margin-bottom:10px;font-size:12px;color:#5c4030;">' +
-      '<label>Prof. radicular (cm)<br><input id="edaficoRootCm" type="number" min="5" max="200" step="5" value="' +
-      ctrl.rootCm +
+      '<label>' +
+      t('radar.edafico_root_depth', 'Prof. radicular ({unit})', { unit: unitLabel('depth') }) +
+      '<br><input id="edaficoRootCm" type="number" min="2" max="400" step="' +
+      rootStep +
+      '" value="' +
+      fmt(rootDisplay, isUs() ? 1 : 0) +
       '" style="width:90px;border:1px solid #d6c7b0;border-radius:8px;padding:6px;"></label>' +
-      '<label>Superficie (ha)<br><input id="edaficoAreaHa" type="number" step="0.01" value="' +
-      fmt(cache.area_ha, 2) +
+      '<label>' +
+      t('radar.edafico_area', 'Superficie ({unit})', { unit: unitLabel('area') }) +
+      '<br><input id="edaficoAreaHa" type="number" step="0.01" value="' +
+      fmt(isUs() ? convertQty(cache.area_ha, 'ha', 'acre') : cache.area_ha, 2) +
       '" disabled style="width:100px;border:1px solid #e7ddd0;border-radius:8px;padding:6px;background:#fafaf9;"></label>' +
-      '<label>Sup. humedecida (%)<br><input id="edaficoWetPct" type="number" min="1" max="100" step="1" value="' +
+      '<label title="' +
+      (isEn()
+        ? 'Fraction of crop area with active roots / irrigated strip.'
+        : 'Fracción del área del cultivo con raíces activas o franja.') +
+      '">' +
+      t('radar.edafico_reach', 'Superficie de suelo considerada (%)') +
+      '<br><input id="edaficoWetPct" type="number" min="1" max="100" step="1" value="' +
       ctrl.wetPct +
-      '" style="width:90px;border:1px solid #d6c7b0;border-radius:8px;padding:6px;"></label>' +
-      '<label>Agotamiento permisible (% AU)<br><input id="edaficoDepletePct" type="number" min="5" max="95" step="5" value="' +
+      '" style="width:110px;border:1px solid #d6c7b0;border-radius:8px;padding:6px;"></label>' +
+      '<label>' +
+      t('radar.edafico_deplete', 'Agotamiento permisible (% AU)') +
+      '<br><input id="edaficoDepletePct" type="number" min="5" max="95" step="5" value="' +
       ctrl.depletePct +
       '" style="width:90px;border:1px solid #d6c7b0;border-radius:8px;padding:6px;"></label>' +
       '</div>' +
       '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;font-size:12px;">' +
-      metric('Agua a CC', fmt(root.lamina_cc_mm, 1) + ' mm · ' + fmt(root.m3_ha_cc, 1) + ' m³/ha') +
-      metric('Agua a PMP', fmt(root.lamina_pmp_mm, 1) + ' mm · ' + fmt(root.m3_ha_pmp, 1) + ' m³/ha') +
-      metric('Agua útil total', fmt(root.lamina_au_mm, 1) + ' mm · ' + fmt(root.m3_ha_au, 1) + ' m³/ha') +
       metric(
-        'Fácilmente aprovechable',
-        fmt(root.lamina_easy_mm, 1) + ' mm · ' + fmt(root.m3_ha_easy, 1) + ' m³/ha'
+        t('radar.edafico_water_cc', 'Agua a CC'),
+        q(root.lamina_cc_mm, 'water_depth', 1) + ' · ' + q(root.m3_ha_cc, 'volume_area', 1)
       ) +
-      metric('Útil en proyecto (humedecido)', fmt(root.m3_project_au, 1) + ' m³') +
-      metric('Fácil en proyecto (humedecido)', fmt(root.m3_project_easy, 1) + ' m³') +
+      metric(
+        t('radar.edafico_water_pmp', 'Agua a PMP'),
+        q(root.lamina_pmp_mm, 'water_depth', 1) + ' · ' + q(root.m3_ha_pmp, 'volume_area', 1)
+      ) +
+      metric(
+        t('radar.edafico_water_au', 'Agua útil total'),
+        q(root.lamina_au_mm, 'water_depth', 1) + ' · ' + q(root.m3_ha_au, 'volume_area', 1)
+      ) +
+      metric(
+        t('radar.edafico_water_easy', 'Fácilmente aprovechable'),
+        q(root.lamina_easy_mm, 'water_depth', 1) + ' · ' + q(root.m3_ha_easy, 'volume_area', 1)
+      ) +
+      metric(t('radar.edafico_water_proj_au', 'Útil en proyecto (sup. considerada)'), q(root.m3_project_au, 'volume', 1)) +
+      metric(
+        t('radar.edafico_water_proj_easy', 'Fácil en proyecto (sup. considerada)'),
+        q(root.m3_project_easy, 'volume', 1)
+      ) +
       '</div>' +
+      (function () {
+        var thickMm = ctrl.rootCm * 10;
+        if (!(thickMm > 0) || !V || typeof V.renderWaterCapacityBarSvg !== 'function') return '';
+        var ccEff = (root.lamina_cc_mm / thickMm) * 100;
+        var pmpEff = (root.lamina_pmp_mm / thickMm) * 100;
+        return V.renderWaterCapacityBarSvg(ccEff, pmpEff, {
+          depthCm: ctrl.rootCm,
+          en: isEn(),
+          title: t('radar.edafico_bar_root_title', 'Barra hídrica · zona radicular 0–{depth} (promedio ponderado)', {
+            depth: depthDisp
+          })
+        });
+      })() +
       '<div style="margin-top:10px;padding:8px 10px;border-radius:8px;background:#f0fdf4;border:1px solid #bbf7d0;font-size:12px;color:#166534;">' +
-      'Zona objetivo ilustrativa 40–60% del AU (editable vía agotamiento): ~' +
-      fmt(easyLo, 1) +
-      '–' +
-      fmt(easyHi, 1) +
-      ' mm. No es recomendación universal.' +
+      t('radar.edafico_obj_zone', 'Zona objetivo ilustrativa 40–60% del AU: ~{lo}–{hi}. No es recomendación universal.', {
+        lo: q(easyLo, 'water_depth', 1),
+        hi: q(easyHi, 'water_depth', 1)
+      }) +
       '</div>' +
       '<div style="overflow:auto;margin-top:10px;">' +
       '<table style="width:100%;border-collapse:collapse;font-size:12px;"><thead><tr>' +
-      '<th style="text-align:left;padding:4px 6px;">Estrato</th><th style="text-align:right;padding:4px 6px;">Usado (cm)</th><th style="text-align:right;padding:4px 6px;">AU (mm)</th>' +
+      '<th style="text-align:left;padding:4px 6px;">' +
+      t('radar.edafico_stratum', 'Estrato') +
+      '</th><th style="text-align:right;padding:4px 6px;">' +
+      t('radar.edafico_used', 'Usado ({unit})', { unit: unitLabel('depth') }) +
+      '</th><th style="text-align:right;padding:4px 6px;">' +
+      t('radar.edafico_au', 'AU ({unit})', { unit: unitLabel('water_depth') }) +
+      '</th>' +
       '</tr></thead><tbody>' +
       layerRows +
       '</tbody></table></div>' +
       '<div style="margin-top:8px;font-size:11px;color:#78716c;line-height:1.45;">' +
-      root.note +
-      ' Suma ponderada por espesor real de cada estrato (no promedio simple).</div></div>';
+      (isEn()
+        ? 'Potential storage capacities (SoilGrids + NutriPlant). Not current moisture. Thickness-weighted sum of layers (not a simple average).'
+        : root.note + ' Suma ponderada por espesor real de cada estrato (no promedio simple).') +
+      '</div></div>';
 
     ['edaficoRootCm', 'edaficoWetPct', 'edaficoDepletePct'].forEach(function (id) {
       var el = document.getElementById(id);
@@ -636,6 +826,7 @@
     if (!wrap) return;
     if (!cache) {
       wrap.innerHTML = extra || '';
+      renderSampling(null);
       return;
     }
     var pix = cache.pixels_intersecting != null ? cache.pixels_intersecting : cache.pixels_approx;
@@ -645,32 +836,118 @@
       pix != null && areaHa > 0 && pixAreaHa > 0
         ? Math.min(100, (Number(pix) * pixAreaHa * 100) / areaHa)
         : null;
+    var samp = cache.sampling || null;
+    var sampBadge = '';
+    if (samp && samp.mode === 'exterior_fallback') {
+      sampBadge =
+        '<div style="margin-top:8px;padding:8px 10px;border-radius:8px;background:#fff7ed;border:1px solid #fdba74;color:#9a3412;font-size:12px;font-weight:700;line-height:1.45;">' +
+        (isEn()
+          ? 'External pixels used (≤' +
+            (samp.max_search_m || 500) +
+            ' m): ' +
+            (samp.pixels_exterior_used || 0) +
+            ' px · distance ' +
+            (samp.distance_min_m != null ? samp.distance_min_m : '—') +
+            '–' +
+            (samp.distance_max_m != null ? samp.distance_max_m : '—') +
+            ' m to polygon edge.'
+          : 'Píxeles externos (≤' +
+            (samp.max_search_m || 500) +
+            ' m): ' +
+            (samp.pixels_exterior_used || 0) +
+            ' px · dist. ' +
+            (samp.distance_min_m != null ? samp.distance_min_m : '—') +
+            '–' +
+            (samp.distance_max_m != null ? samp.distance_max_m : '—') +
+            ' m al borde del predio.') +
+        '</div>';
+    } else if (samp && samp.mode === 'unavailable') {
+      sampBadge =
+        '<div style="margin-top:8px;padding:8px 10px;border-radius:8px;background:#fef2f2;border:1px solid #fecaca;color:#991b1b;font-size:12px;font-weight:700;line-height:1.45;">' +
+        (isEn()
+          ? 'Not available: no usable SoilGrids pixels inside the field or within ' +
+            (samp.max_search_m || 500) +
+            ' m of the edge. Often due to WCS→EPSG:4326 georeferencing / Homolosine gaps, official NoData (−32768), or non-usable 0 fill. Search is not extended beyond ' +
+            (samp.max_search_m || 500) +
+            ' m.'
+          : 'No disponible: no hay píxeles SoilGrids usables dentro del predio ni a ≤' +
+            (samp.max_search_m || 500) +
+            ' m del borde. Suele ser por georreferenciación WCS→EPSG:4326 / huecos Homolosine, NoData oficial (−32768) o relleno 0 no usable. No buscamos más allá de ' +
+            (samp.max_search_m || 500) +
+            ' m.') +
+        (function () {
+          var why = isEn() ? samp.reason_en || samp.reason : samp.reason || samp.reason_en;
+          return why
+            ? '<div style="margin-top:4px;font-weight:600;opacity:0.92;">' + why + '</div>'
+            : '';
+        })() +
+        '</div>';
+    } else if (samp && samp.mode === 'interior') {
+      sampBadge =
+        '<div style="margin-top:8px;padding:6px 10px;border-radius:8px;background:#f0fdf4;border:1px solid #bbf7d0;color:#166534;font-size:11px;font-weight:600;">' +
+        (isEn()
+          ? 'Sampling: ' + (samp.pixels_interior || pix || 0) + ' interior pixel(s).'
+          : 'Muestreo: ' + (samp.pixels_interior || pix || 0) + ' píxel(es) interior(es).') +
+        '</div>';
+    }
     wrap.innerHTML =
       '<div style="display:flex;flex-wrap:wrap;gap:10px 16px;">' +
-      '<span><strong>Fuente:</strong> ' +
+      '<span><strong>' +
+      (isEn() ? 'Source' : 'Fuente') +
+      ':</strong> ' +
       (cache.source || 'SoilGrids') +
       '</span>' +
-      '<span><strong>Método:</strong> ' +
+      '<span><strong>' +
+      (isEn() ? 'Method' : 'Método') +
+      ':</strong> ' +
       (cache.method || 'WCS') +
       '</span>' +
-      '<span><strong>Consulta:</strong> ' +
+      '<span><strong>' +
+      (isEn() ? 'Queried' : 'Consulta') +
+      ':</strong> ' +
       (cache.queried_at ? String(cache.queried_at).replace('T', ' ').slice(0, 19) : '—') +
       '</span>' +
-      '<span><strong>Área:</strong> ' +
-      fmt(cache.area_ha, 2) +
-      ' ha</span>' +
-      '<span><strong>Píxeles usados:</strong> ' +
+      '<span><strong>' +
+      (isEn() ? 'Area' : 'Área') +
+      ':</strong> ' +
+      q(cache.area_ha, 'area', 2) +
+      '</span>' +
+      '<span><strong>' +
+      (isEn() ? 'Pixels used' : 'Píxeles usados') +
+      ':</strong> ' +
       (pix != null ? pix : '—') +
       '</span>' +
-      '<span><strong>Cobertura est.:</strong> ' +
+      '<span><strong>' +
+      (isEn() ? 'Est. cover' : 'Cobertura est.') +
+      ':</strong> ' +
       (coverPct != null ? fmt(coverPct, 0) + '%' : '—') +
       '</span>' +
-      '<span><strong>Resolución:</strong> ~' +
+      '<span><strong>' +
+      (isEn() ? 'Resolution' : 'Resolución') +
+      ':</strong> ~' +
       (cache.resolution_m || 250) +
       ' m</span>' +
       (extra ? '<span style="color:#a16207;">' + extra + '</span>' : '') +
       '</div>' +
-      '<div style="margin-top:6px;font-size:11px;color:#78716c;">Agregación = mediana de píxeles WCS que intersectan el polígono (o vecinos válidos si el predio cae en hueco Homolosine). NoData oficial −32768.</div>';
+      sampBadge +
+      '<div style="margin-top:6px;font-size:11px;color:#78716c;">' +
+      (isEn()
+        ? 'Aggregation = median of interior WCS pixels; if none, exterior ≤500 m from the edge. Official NoData −32768; zeros preferred against Homolosine fill.'
+        : 'Agregación = mediana de píxeles interiores; si no hay, externos ≤500 m del borde. NoData oficial −32768; se prefieren ≠0 frente a relleno Homolosine.') +
+      '</div>';
+    renderSampling(cache);
+  }
+
+  function renderSampling(cache) {
+    var wrap = document.getElementById('edaficoSampling');
+    if (!wrap) return;
+    var V = viz();
+    var samp = cache && cache.sampling;
+    if (!samp || !V || typeof V.renderSamplingMinimapSvg !== 'function') {
+      wrap.innerHTML = '';
+      return;
+    }
+    wrap.innerHTML = V.renderSamplingMinimapSvg(samp, { en: isEn() });
   }
 
   function renderAll(cache, opts) {
@@ -682,6 +959,7 @@
     } catch (eSync) {
       /* ignore */
     }
+    refreshDepthOptions();
     var depth = selectedDepth();
     renderMeta(cache, opts && opts.extra);
     renderCards(cache, depth);
@@ -948,6 +1226,17 @@
     }
     if (depth) {
       depth.addEventListener('change', function () {
+        renderAll(window.__nutriplantRadarEdaficoCache || null);
+      });
+    }
+    if (!window.__edaficoPrefsBound) {
+      window.__edaficoPrefsBound = true;
+      window.addEventListener('np:prefs-changed', function () {
+        var shellTitle = panel.querySelector('[data-i18n="radar.edafico_title"]');
+        if (shellTitle) shellTitle.textContent = t('radar.edafico_title', shellTitle.textContent);
+        var shellIntro = panel.querySelector('[data-i18n="radar.edafico_intro"]');
+        if (shellIntro) shellIntro.textContent = t('radar.edafico_intro', shellIntro.textContent);
+        if (gen) gen.textContent = t('radar.edafico_btn_generate', gen.textContent);
         renderAll(window.__nutriplantRadarEdaficoCache || null);
       });
     }

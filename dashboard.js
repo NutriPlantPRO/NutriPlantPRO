@@ -18492,12 +18492,19 @@ function createLocationEdaficoBlockHTML(edafico, rt, lang) {
   if (!edafico || !edafico.by_depth) return '';
   const rtSafe = typeof rt === 'function' ? rt : function (es) { return es; };
   if (window.NpEdaficoViz && typeof window.NpEdaficoViz.renderStaticReportHTML === 'function') {
+    var prefsRpt =
+      typeof window.NpPrefs === 'object' && window.NpPrefs && typeof window.NpPrefs.get === 'function'
+        ? window.NpPrefs.get()
+        : null;
     return window.NpEdaficoViz.renderStaticReportHTML(edafico, {
       depth: '0-5cm',
       rootCm: 60,
       wetPct: 100,
       depletePct: 50,
       ccRef: '33',
+      lang: lang === 'en' || (prefsRpt && prefsRpt.language === 'en') ? 'en' : 'es',
+      unit_system:
+        prefsRpt && prefsRpt.unit_system === 'us_customary' ? 'us_customary' : 'metric',
       escapeHtml: typeof reportEscapeHtml === 'function' ? reportEscapeHtml : undefined
     });
   }

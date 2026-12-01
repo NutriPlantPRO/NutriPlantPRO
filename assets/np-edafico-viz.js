@@ -174,6 +174,74 @@
     return best;
   }
 
+  function textureLabelTwoLines(label) {
+    var p = String(label || '')
+      .trim()
+      .split(/\s+/);
+    if (p.length <= 1) return { a: label || '', b: null };
+    return { a: p[0], b: p.slice(1).join(' ') };
+  }
+
+  function lineConstClayPct(clay, col, sw) {
+    var pL = xyBar(100 - clay, 0, clay);
+    var pR = xyBar(0, 100 - clay, clay);
+    return (
+      '<line x1="' +
+      pL.x +
+      '" y1="' +
+      pL.y +
+      '" x2="' +
+      pR.x +
+      '" y2="' +
+      pR.y +
+      '" stroke="' +
+      col +
+      '" stroke-width="' +
+      sw +
+      '"/>'
+    );
+  }
+
+  function lineConstSandPct(sand, col, sw) {
+    var pLeft = xyBar(sand, 0, 100 - sand);
+    var pBot = xyBar(sand, 100 - sand, 0);
+    return (
+      '<line x1="' +
+      pLeft.x +
+      '" y1="' +
+      pLeft.y +
+      '" x2="' +
+      pBot.x +
+      '" y2="' +
+      pBot.y +
+      '" stroke="' +
+      col +
+      '" stroke-width="' +
+      sw +
+      '"/>'
+    );
+  }
+
+  function lineConstSiltPct(silt, col, sw) {
+    var pBot = xyBar(100 - silt, silt, 0);
+    var pRight = xyBar(0, silt, 100 - silt);
+    return (
+      '<line x1="' +
+      pBot.x +
+      '" y1="' +
+      pBot.y +
+      '" x2="' +
+      pRight.x +
+      '" y2="' +
+      pRight.y +
+      '" stroke="' +
+      col +
+      '" stroke-width="' +
+      sw +
+      '"/>'
+    );
+  }
+
   function renderUsdaTriangleSvg(sand, silt, clay, opts) {
     var o = opts || {};
     var sum = sand + silt + clay;
@@ -183,11 +251,14 @@
     var cN = (clay / sum) * 100;
     var pt = xyBar(sN, siN, cN);
     var className = classifyUSDA(sN, siN, cN);
+    var clipId = 'edaficoTriClip' + String(Math.floor(Math.random() * 1e9));
+    var triPath =
+      'M ' + BL.x + ',' + BL.y + ' L ' + BR.x + ',' + BR.y + ' L ' + TP.x + ',' + TP.y + ' Z';
+
     var regions = '';
     for (var i = 0; i < USDA_REGIONS.length; i++) {
       var reg = USDA_REGIONS[i];
       var active = reg.label === className;
-      var cen = polyCentroid(reg.ix);
       regions +=
         '<path d="' +
         polyPath(reg.ix) +
@@ -196,55 +267,145 @@
         '" fill-opacity="' +
         (active ? '0.95' : '0.55') +
         '" stroke="' +
-        (active ? '#5c4030' : '#8a7a68') +
+        (active ? '#5c4030' : 'rgba(15,23,42,0.12)') +
         '" stroke-width="' +
-        (active ? '2.2' : '0.7') +
+        (active ? '2.2' : '0.6') +
         '"/>';
-      regions +=
-        '<text x="' +
-        cen.x +
-        '" y="' +
-        cen.y +
-        '" text-anchor="middle" dominant-baseline="middle" font-size="' +
-        (active ? reg.fz + 1 : reg.fz) +
-        '" fill="#3f3a34" font-weight="' +
-        (active ? '700' : '500') +
-        '" opacity="' +
-        (active ? '1' : '0.75') +
-        '">' +
-        (o.en ? reg.labelEn : reg.label) +
-        '</text>';
     }
-    var outline =
-      '<path d="M ' +
-      BL.x +
-      ',' +
-      BL.y +
-      ' L ' +
-      BR.x +
-      ',' +
-      BR.y +
-      ' L ' +
-      TP.x +
-      ',' +
-      TP.y +
-      ' Z" fill="none" stroke="#5c4030" stroke-width="1.4"/>';
-    var labels =
-      '<text x="' +
-      BL.x +
-      '" y="' +
-      (BL.y + 22) +
-      '" text-anchor="middle" font-size="11" fill="#5c4030" font-weight="700">Arena</text>' +
-      '<text x="' +
-      BR.x +
-      '" y="' +
-      (BR.y + 22) +
-      '" text-anchor="middle" font-size="11" fill="#5c4030" font-weight="700">Limo</text>' +
-      '<text x="' +
-      TP.x +
-      '" y="' +
-      (TP.y - 12) +
-      '" text-anchor="middle" font-size="11" fill="#5c4030" font-weight="700">Arcilla</text>';
+
+    var grid = '';
+    for (var k = 1; k < 10; k++) {
+      grid += lineConstClayPct(k * 10, '#94a3b8', 0.45);
+      grid += lineConstSandPct(k * 10, '#94a3b8', 0.45);
+      grid += lineConstSiltPct(k * 10, '#94a3b8', 0.45);
+    }
+
+    var classLabels = '';
+    for (var j = 0; j < USDA_REGIONS.length; j++) {
+      var R = USDA_REGIONS[j];
+      var activeLbl = R.label === className;
+      var cen = polyCentroid(R.ix);
+      var fs = activeLbl ? R.fz + 1 : R.fz;
+      var ln = textureLabelTwoLines(o.en ? R.labelEn : R.label);
+      var st =
+        'paint-order: stroke; stroke:rgba(248,250,252,0.92);stroke-width:2.2';
+      var fw = activeLbl ? '800' : '700';
+      var op = activeLbl ? '1' : '0.78';
+      if (ln.b) {
+        var y1 = cen.y - fs * 0.48;
+        var gap = fs * 1.12;
+        classLabels +=
+          '<text text-anchor="middle" fill="#1e293b" opacity="' +
+          op +
+          '" font-size="' +
+          fs +
+          '" font-weight="' +
+          fw +
+          '" style="' +
+          st +
+          '">' +
+          '<tspan x="' +
+          cen.x.toFixed(1) +
+          '" y="' +
+          y1.toFixed(1) +
+          '">' +
+          ln.a +
+          '</tspan>' +
+          '<tspan x="' +
+          cen.x.toFixed(1) +
+          '" dy="' +
+          gap.toFixed(1) +
+          '">' +
+          ln.b +
+          '</tspan></text>';
+      } else {
+        classLabels +=
+          '<text x="' +
+          cen.x.toFixed(1) +
+          '" y="' +
+          cen.y.toFixed(1) +
+          '" text-anchor="middle" dominant-baseline="middle" fill="#1e293b" opacity="' +
+          op +
+          '" font-size="' +
+          fs +
+          '" font-weight="' +
+          fw +
+          '" style="' +
+          st +
+          '">' +
+          ln.a +
+          '</text>';
+      }
+    }
+
+    var ticks = '';
+    function tickLbl(ptxy, pct, tangentDeg, ax) {
+      var off = ax === 'bot' ? { x: 0, y: 16 } : ax === 'left' ? { x: -10, y: -4 } : { x: 10, y: -4 };
+      return (
+        '<text transform="translate(' +
+        (ptxy.x + off.x) +
+        ',' +
+        (ptxy.y + off.y) +
+        ') rotate(' +
+        tangentDeg +
+        ')" text-anchor="middle" font-size="8" fill="#64748b">' +
+        pct +
+        '</text>'
+      );
+    }
+    for (var b = 0; b <= 100; b += 10) {
+      var pb = xyBar(b, 100 - b, 0);
+      ticks +=
+        '<line x1="' +
+        pb.x +
+        '" y1="' +
+        pb.y +
+        '" x2="' +
+        pb.x +
+        '" y2="' +
+        (pb.y + 10) +
+        '" stroke="#94a3b8" stroke-width="0.8"/>';
+      if (b > 0 && b < 100) ticks += tickLbl(pb, b, 0, 'bot');
+    }
+    for (var r = 0; r <= 100; r += 10) {
+      var pr = xyBar(0, r, 100 - r);
+      ticks +=
+        '<line x1="' +
+        pr.x +
+        '" y1="' +
+        pr.y +
+        '" x2="' +
+        (pr.x + 9) +
+        '" y2="' +
+        (pr.y - 5) +
+        '" stroke="#94a3b8" stroke-width="0.8"/>';
+      if (r > 0 && r < 100) ticks += tickLbl(pr, r, 60, 'right');
+    }
+    for (var le = 0; le <= 100; le += 10) {
+      var pl = xyBar(100 - le, 0, le);
+      ticks +=
+        '<line x1="' +
+        pl.x +
+        '" y1="' +
+        pl.y +
+        '" x2="' +
+        (pl.x - 9) +
+        '" y2="' +
+        (pl.y - 5) +
+        '" stroke="#94a3b8" stroke-width="0.8"/>';
+      if (le > 0 && le < 100) ticks += tickLbl(pl, le, -60, 'left');
+    }
+
+    var axisNames =
+      '<text x="270" y="468" text-anchor="middle" font-size="12" font-weight="800" fill="#5c4030">Arena (%)</text>' +
+      '<text transform="translate(128,274) rotate(-60)" text-anchor="middle" font-size="12" font-weight="800" fill="#5c4030">Arcilla (%)</text>' +
+      '<text transform="translate(422,274) rotate(60)" text-anchor="middle" font-size="12" font-weight="800" fill="#5c4030">Limo (%)</text>';
+
+    var propLines =
+      lineConstClayPct(cN, '#ca8a04', 2.4) +
+      lineConstSandPct(sN, '#2563eb', 2.4) +
+      lineConstSiltPct(siN, '#16a34a', 2.4);
+
     var marker =
       '<circle cx="' +
       pt.x +
@@ -257,15 +418,52 @@
       pt.y +
       '" r="2.5" fill="#fff"/>';
 
+    var depthBadge = o.depth
+      ? '<div style="display:inline-block;margin:0 0 8px;padding:4px 10px;border-radius:999px;background:#fff7ed;border:1px solid #fdba74;color:#9a3412;font-size:12px;font-weight:800;">Profundidad: ' +
+        String(o.depth) +
+        '</div>'
+      : '';
+
     return (
-      '<div class="edafico-usda-wrap" style="max-width:520px;margin:10px auto 0;">' +
-      '<svg viewBox="40 40 480 420" width="100%" height="auto" role="img" aria-label="Triángulo textural USDA">' +
+      '<div class="edafico-usda-wrap" style="max-width:560px;margin:10px auto 0;text-align:center;">' +
+      depthBadge +
+      '<svg viewBox="-40 -30 620 520" width="100%" height="auto" role="img" aria-label="Triángulo textural USDA">' +
+      '<defs><clipPath id="' +
+      clipId +
+      '"><path d="' +
+      triPath +
+      '"/></clipPath></defs>' +
+      '<g clip-path="url(#' +
+      clipId +
+      ')">' +
       regions +
-      outline +
-      labels +
+      '</g>' +
+      '<g clip-path="url(#' +
+      clipId +
+      ')" stroke="#94a3b8" stroke-width="0.45" opacity="0.55">' +
+      grid +
+      '</g>' +
+      '<g clip-path="url(#' +
+      clipId +
+      ')" pointer-events="none">' +
+      classLabels +
+      '</g>' +
+      '<path d="' +
+      triPath +
+      '" fill="none" stroke="#5c4030" stroke-width="1.8"/>' +
+      '<g font-size="9" fill="#475569" font-weight="600">' +
+      ticks +
+      '</g>' +
+      axisNames +
+      '<g clip-path="url(#' +
+      clipId +
+      ')" stroke-linecap="round" stroke-linejoin="round">' +
+      propLines +
+      '</g>' +
       marker +
       '</svg>' +
-      '<div style="text-align:center;font-size:12px;color:#44403c;margin-top:6px;">' +
+      '<div style="font-size:11px;color:#78716c;margin-top:2px;">Azul = arena · verde = limo · ámbar = arcilla (líneas de la proporción estimada)</div>' +
+      '<div style="text-align:center;font-size:12px;color:#44403c;margin-top:4px;">' +
       '<strong>' +
       (className || '—') +
       '</strong> · Arena ' +
@@ -275,6 +473,652 @@
       '% · Arcilla ' +
       cN.toFixed(1) +
       '%' +
+      (o.depth ? ' · <strong>@ ' + String(o.depth) + '</strong>' : '') +
+      '</div></div>'
+    );
+  }
+
+  function computeObjectiveZone(cc, pmp) {
+    var aw = Math.max(0, Number(cc) - Number(pmp));
+    if (!(aw >= 0.05)) return null;
+    return {
+      awPctVol: Math.round(aw * 10) / 10,
+      lowPctVol: Math.round((pmp + 0.4 * aw) * 10) / 10,
+      highPctVol: Math.round((pmp + 0.6 * aw) * 10) / 10
+    };
+  }
+
+  /**
+   * Barra volumétrica CC/PMP/AU + zona objetivo 40–60% (misma idea que
+   * agua-disponible-textura-suelo-free.html). Sin humedad actual: capacidad potencial.
+   * Anti-amontonamiento: si la banda es estrecha, fusiona etiquetas.
+   */
+  function renderWaterCapacityBarSvg(ccIn, pmpIn, opts) {
+    var o = opts || {};
+    if (!Number.isFinite(ccIn) || !Number.isFinite(pmpIn)) return '';
+    var en = !!o.en;
+    function L(es, eng) {
+      return en ? eng : es;
+    }
+    var oC = Math.max(0, Number(ccIn));
+    var oP = Math.max(0, Number(pmpIn));
+    var inverted = oP > oC + 0.001;
+    var cc = inverted ? oP : oC;
+    var pmp = inverted ? oC : oP;
+    var ad = Math.max(0, cc - pmp);
+    var objZone = computeObjectiveZone(oC, oP);
+    var depthCm = Number(o.depthCm) || 0;
+    var fc = L('CC', 'FC');
+    var pwp = L('PMP', 'PWP');
+    var title = o.title || L('Proporción de agua por estado (capacidad potencial)', 'Water proportion by state (potential capacity)');
+
+    var rawMax = Math.max(cc + 10, pmp + 8, 38);
+    var maxScale = Math.min(62, Math.max(32, Math.ceil(rawMax / 5) * 5));
+    if (maxScale < cc + 5) maxScale = Math.ceil((cc + 5) / 5) * 5;
+
+    function barSeg(v) {
+      return Math.max(0, Math.min(1, v / maxScale));
+    }
+
+    var W = 640;
+    var padL = 48;
+    var padR = 24;
+    var barX = padL;
+    var barY = inverted ? 78 : 62;
+    var barW = W - padL - padR;
+    var barH = 38;
+    var uid = 'edafBar' + String(Math.floor(Math.random() * 1e9));
+
+    var pxP = Math.max(pmp > 0 ? 3 : 0, Math.round(barSeg(pmp) * barW));
+    var pxA = Math.max(ad > 0 ? 3 : 0, Math.round(barSeg(ad) * barW));
+    var pxRm = Math.max(0, barW - pxP - pxA);
+    var xGreen0 = barX + pxP;
+    var xGreen1 = xGreen0 + pxA;
+
+    var objHasBand = false;
+    var xObjLo = 0;
+    var xObjHi = 0;
+    var objBandW = 0;
+    if (objZone && pxA > 0) {
+      xObjLo = Math.max(xGreen0, Math.min(barX + Math.round(barSeg(objZone.lowPctVol) * barW), xGreen1));
+      xObjHi = Math.max(xGreen0, Math.min(barX + Math.round(barSeg(objZone.highPctVol) * barW), xGreen1));
+      objBandW = xObjHi - xObjLo;
+      objHasBand = objBandW >= 3;
+    }
+
+    var tickMarkY2 = barY + barH + 10;
+    var tickNumY = barY + barH + 22;
+    var objBracketBot = objHasBand ? tickNumY + 10 : tickNumY;
+    var objTitleY = objHasBand ? objBracketBot + 14 : tickNumY;
+    // Si la banda es estrecha, un solo renglón con rango (evita 8.4% encima de 9.6%).
+    var objNarrow = objHasBand && objBandW < 56;
+    var objPctY = objHasBand ? objTitleY + (objNarrow ? 0 : 12) : tickNumY;
+    var statsY = objHasBand ? (objNarrow ? objTitleY + 16 : objPctY + 18) : tickNumY + 14;
+    var legY = statsY + 42;
+    var H = legY + 58;
+
+    var parts = [];
+    parts.push('<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" height="auto" role="img" aria-label="Barra hídrica CC PMP">');
+    parts.push('<defs>');
+    parts.push(
+      '<pattern id="' +
+        uid +
+        'Air" patternUnits="userSpaceOnUse" width="8" height="8" patternTransform="rotate(35)"><path d="M0,0 L0,8" stroke="#cbd5e1" stroke-width="1"/></pattern>'
+    );
+    parts.push(
+      '<clipPath id="' +
+        uid +
+        'Clip"><rect x="' +
+        barX +
+        '" y="' +
+        barY +
+        '" width="' +
+        barW +
+        '" height="' +
+        barH +
+        '" rx="10"/></clipPath>'
+    );
+    parts.push('</defs>');
+    parts.push('<rect width="' + W + '" height="' + H + '" fill="#fafafa" rx="8"/>');
+
+    parts.push(
+      '<text x="' +
+        W / 2 +
+        '" y="22" text-anchor="middle" font-size="12" font-weight="800" fill="#1e40af">' +
+        title +
+        '</text>'
+    );
+    parts.push(
+      '<text x="' +
+        W / 2 +
+        '" y="38" text-anchor="middle" font-size="10" fill="#64748b">' +
+        (inverted
+          ? L('PMP > CC en los datos · barra reordenada solo visualmente.', 'PWP > FC in the data · bar reordered for display only.')
+          : L(
+              'Referencia de capacidad (SoilGrids + NutriPlant). No es humedad actual.',
+              'Capacity reference (SoilGrids + NutriPlant). Not current moisture.'
+            )) +
+        '</text>'
+    );
+
+    parts.push(
+      '<text x="' +
+        barX +
+        '" y="' +
+        (barY - 10) +
+        '" font-size="10" fill="#334155"><tspan font-weight="700">' +
+        L('Proporción por estado', 'Proportion by state') +
+        '</tspan><tspan fill="#64748b"> · ' +
+        L('% vol. de referencia (0–', 'ref. vol. % (0–') +
+        maxScale +
+        ')</tspan></text>'
+    );
+
+    parts.push('<g clip-path="url(#' + uid + 'Clip)">');
+    parts.push('<rect x="' + barX + '" y="' + barY + '" width="' + barW + '" height="' + barH + '" fill="#f8fafc"/>');
+    if (pxP > 0) {
+      parts.push(
+        '<rect x="' + barX + '" y="' + barY + '" width="' + pxP + '" height="' + barH + '" fill="#172554"/>'
+      );
+    }
+    if (pxA > 0) {
+      parts.push(
+        '<rect x="' +
+          xGreen0 +
+          '" y="' +
+          barY +
+          '" width="' +
+          pxA +
+          '" height="' +
+          barH +
+          '" fill="#15803d"/>'
+      );
+    }
+    if (pxRm > 0) {
+      parts.push(
+        '<rect x="' +
+          (barX + pxP + pxA) +
+          '" y="' +
+          barY +
+          '" width="' +
+          pxRm +
+          '" height="' +
+          barH +
+          '" fill="url(#' +
+          uid +
+          'Air)" opacity="0.85"/>'
+      );
+    }
+    parts.push('</g>');
+    parts.push(
+      '<rect x="' +
+        barX +
+        '" y="' +
+        barY +
+        '" width="' +
+        barW +
+        '" height="' +
+        barH +
+        '" rx="10" fill="none" stroke="#64748b" stroke-width="2"/>'
+    );
+
+    if (objHasBand) {
+      parts.push(
+        '<rect x="' +
+          xObjLo +
+          '" y="' +
+          barY +
+          '" width="' +
+          Math.max(2, objBandW) +
+          '" height="' +
+          barH +
+          '" fill="rgba(124,58,237,0.38)"/>'
+      );
+      parts.push(
+        '<line x1="' +
+          xObjLo +
+          '" y1="' +
+          barY +
+          '" x2="' +
+          xObjLo +
+          '" y2="' +
+          (barY + barH) +
+          '" stroke="#7c3aed" stroke-width="2" stroke-dasharray="4 3"/>'
+      );
+      parts.push(
+        '<line x1="' +
+          xObjHi +
+          '" y1="' +
+          barY +
+          '" x2="' +
+          xObjHi +
+          '" y2="' +
+          (barY + barH) +
+          '" stroke="#7c3aed" stroke-width="2" stroke-dasharray="4 3"/>'
+      );
+      var brTop = barY + barH + 4;
+      parts.push(
+        '<path d="M' +
+          xObjLo +
+          ',' +
+          brTop +
+          ' L' +
+          xObjLo +
+          ',' +
+          objBracketBot +
+          ' M' +
+          (xObjLo - 5) +
+          ',' +
+          (objBracketBot - 3) +
+          ' L' +
+          xObjLo +
+          ',' +
+          objBracketBot +
+          ' L' +
+          (xObjLo + 5) +
+          ',' +
+          (objBracketBot - 3) +
+          ' M' +
+          xObjHi +
+          ',' +
+          brTop +
+          ' L' +
+          xObjHi +
+          ',' +
+          objBracketBot +
+          ' M' +
+          (xObjHi - 5) +
+          ',' +
+          (objBracketBot - 3) +
+          ' L' +
+          xObjHi +
+          ',' +
+          objBracketBot +
+          ' L' +
+          (xObjHi + 5) +
+          ',' +
+          (objBracketBot - 3) +
+          '" fill="none" stroke="#7c3aed" stroke-width="1.75" stroke-linecap="round"/>'
+      );
+      parts.push(
+        '<line x1="' +
+          xObjLo +
+          '" y1="' +
+          objBracketBot +
+          '" x2="' +
+          xObjHi +
+          '" y2="' +
+          objBracketBot +
+          '" stroke="#7c3aed" stroke-width="1.5"/>'
+      );
+
+      var objMidX = xObjLo + objBandW / 2;
+      if (objNarrow) {
+        parts.push(
+          '<text x="' +
+            objMidX +
+            '" y="' +
+            objTitleY +
+            '" text-anchor="middle" font-size="9" font-weight="700" fill="#6d28d9">' +
+            L('Objetivo 40–60% AU', 'Target 40–60% AW') +
+            ' · ' +
+            objZone.lowPctVol +
+            '–' +
+            objZone.highPctVol +
+            '%</text>'
+        );
+      } else {
+        parts.push(
+          '<text x="' +
+            objMidX +
+            '" y="' +
+            objTitleY +
+            '" text-anchor="middle" font-size="9" font-weight="700" fill="#6d28d9">' +
+            L('Objetivo riego · 40–60% agua útil', 'Irrigation target · 40–60% available water') +
+            '</text>'
+        );
+        parts.push(
+          '<text x="' +
+            xObjLo +
+            '" y="' +
+            objPctY +
+            '" text-anchor="middle" font-size="8" fill="#7c3aed">' +
+            objZone.lowPctVol +
+            '%</text>'
+        );
+        parts.push(
+          '<text x="' +
+            xObjHi +
+            '" y="' +
+            objPctY +
+            '" text-anchor="middle" font-size="8" fill="#7c3aed">' +
+            objZone.highPctVol +
+            '%</text>'
+        );
+      }
+    }
+
+    [0, 0.25, 0.5, 0.75, 1].forEach(function (f) {
+      var gx = barX + f * barW;
+      parts.push(
+        '<line x1="' +
+          gx +
+          '" y1="' +
+          (barY + barH + 4) +
+          '" x2="' +
+          gx +
+          '" y2="' +
+          tickMarkY2 +
+          '" stroke="#64748b" stroke-width="1.5"/>'
+      );
+      parts.push(
+        '<text x="' +
+          gx +
+          '" y="' +
+          tickNumY +
+          '" text-anchor="middle" font-size="10" fill="#475569">' +
+          Math.round(maxScale * f) +
+          '</text>'
+      );
+    });
+
+    // Etiquetas internas solo si caben; si no, se omiten (la leyenda/abajo basta).
+    function midLabel(xLeft, pw, txt) {
+      if (pw < 42 || !txt) return;
+      parts.push(
+        '<text x="' +
+          (xLeft + pw / 2) +
+          '" y="' +
+          (barY + barH / 2 + 4) +
+          '" text-anchor="middle" font-size="10" font-weight="800" fill="#fff" style="paint-order: stroke; stroke:rgba(15,23,42,0.35);stroke-width:3">' +
+          txt +
+          '</text>'
+      );
+    }
+    midLabel(barX, pxP, pxP >= 48 ? Math.round(oP) + '% ' + pwp : '');
+    midLabel(xGreen0, pxA, pxA >= 56 ? '~' + Math.round(ad) + '% ' + L('útil', 'AW') : '');
+
+    var depthNote =
+      depthCm > 0
+        ? L(' · perfil ', ' · profile ') + (Math.round(depthCm * 10) / 10) + ' cm'
+        : '';
+    parts.push('<g font-size="10">');
+    parts.push(
+      '<text x="' +
+        barX +
+        '" y="' +
+        statsY +
+        '" fill="#172554"><tspan font-weight="700">' +
+        pwp +
+        ':</tspan> ' +
+        oP.toFixed(1) +
+        '% vol.</text>'
+    );
+    parts.push(
+      '<text x="' +
+        barX +
+        '" y="' +
+        (statsY + 13) +
+        '" fill="#15803d"><tspan font-weight="700">' +
+        fc +
+        ':</tspan> ' +
+        oC.toFixed(1) +
+        '% vol.</text>'
+    );
+    parts.push(
+      '<text x="' +
+        barX +
+        '" y="' +
+        (statsY + 26) +
+        '" fill="#0f766e"><tspan font-weight="700">' +
+        L('Potencial útil (CC−PMP):', 'Available potential (FC−PWP):') +
+        '</tspan> ' +
+        ad.toFixed(1) +
+        '% vol.' +
+        depthNote +
+        '</text>'
+    );
+    parts.push('</g>');
+
+    parts.push(
+      '<rect x="' +
+        barX +
+        '" y="' +
+        legY +
+        '" width="' +
+        barW +
+        '" height="48" rx="8" fill="#fff" stroke="#94a3b8"/>'
+    );
+    parts.push(
+      '<circle cx="' +
+        (barX + 14) +
+        '" cy="' +
+        (legY + 14) +
+        '" r="5" fill="#172554"/><text x="' +
+        (barX + 24) +
+        '" y="' +
+        (legY + 17) +
+        '" font-size="9" fill="#334155"><tspan font-weight="700">' +
+        L('Oscuro:', 'Dark:') +
+        '</tspan> ' +
+        L('agua muy retenida (PMP).', 'tightly held water (PWP).') +
+        '</text>'
+    );
+    parts.push(
+      '<circle cx="' +
+        (barX + 14) +
+        '" cy="' +
+        (legY + 30) +
+        '" r="5" fill="#15803d"/><text x="' +
+        (barX + 24) +
+        '" y="' +
+        (legY + 33) +
+        '" font-size="9" fill="#334155"><tspan font-weight="700">' +
+        L('Verde:', 'Green:') +
+        '</tspan> ' +
+        L('potencial útil CC−PMP.', 'available potential FC−PWP.') +
+        '</text>'
+    );
+    parts.push(
+      '<rect x="' +
+        (barX + 250) +
+        '" y="' +
+        (legY + 9) +
+        '" width="12" height="10" rx="2" fill="rgba(124,58,237,0.55)" stroke="#7c3aed"/><text x="' +
+        (barX + 268) +
+        '" y="' +
+        (legY + 17) +
+        '" font-size="9" fill="#334155"><tspan font-weight="700">' +
+        L('Violeta:', 'Violet:') +
+        '</tspan> ' +
+        L('objetivo riego 40–60% AU.', 'irrigation target 40–60% AW.') +
+        '</text>'
+    );
+    parts.push(
+      '<text x="' +
+        (barX + 268) +
+        '" y="' +
+        (legY + 33) +
+        '" font-size="9" fill="#64748b">' +
+        L('Rayado: resto de la escala (aire / referencia).', 'Hatched: remainder of scale (air / reference).') +
+        '</text>'
+    );
+    parts.push('</svg>');
+    return (
+      '<div class="edafico-water-bar" style="margin-top:10px;border:1px solid #e2e8f0;border-radius:10px;overflow:hidden;background:#fafafa;">' +
+      parts.join('') +
+      '</div>'
+    );
+  }
+
+  /**
+   * Minimapa del predio + píxeles de muestreo SoilGrids (interior vs exterior ≤500 m).
+   */
+  function renderSamplingMinimapSvg(sampling, opts) {
+    var o = opts || {};
+    var en = !!o.en;
+    if (!sampling || !Array.isArray(sampling.polygon_ring) || sampling.polygon_ring.length < 3) {
+      return '';
+    }
+    var ring = sampling.polygon_ring;
+    var pixels = Array.isArray(sampling.pixels) ? sampling.pixels : [];
+    var mode = sampling.mode || 'interior';
+    var maxM = sampling.max_search_m != null ? sampling.max_search_m : 500;
+
+    var minLat = Infinity;
+    var maxLat = -Infinity;
+    var minLng = Infinity;
+    var maxLng = -Infinity;
+    function expand(lat, lng) {
+      if (lat < minLat) minLat = lat;
+      if (lat > maxLat) maxLat = lat;
+      if (lng < minLng) minLng = lng;
+      if (lng > maxLng) maxLng = lng;
+    }
+    ring.forEach(function (p) {
+      expand(p.lat, p.lng);
+    });
+    pixels.forEach(function (p) {
+      expand(p.lat, p.lng);
+    });
+    var midLat = (minLat + maxLat) / 2;
+    var padLat = maxM / 111320;
+    var padLng = maxM / Math.max(1e-6, 111320 * Math.cos((midLat * Math.PI) / 180));
+    minLat -= padLat;
+    maxLat += padLat;
+    minLng -= padLng;
+    maxLng += padLng;
+    var W = 420;
+    var H = 280;
+    var pad = 18;
+    function sx(lng) {
+      return pad + ((lng - minLng) / Math.max(1e-12, maxLng - minLng)) * (W - 2 * pad);
+    }
+    function sy(lat) {
+      return pad + ((maxLat - lat) / Math.max(1e-12, maxLat - minLat)) * (H - 2 * pad);
+    }
+
+    var poly = ring
+      .map(function (p, i) {
+        return (i ? 'L' : 'M') + sx(p.lng).toFixed(1) + ',' + sy(p.lat).toFixed(1);
+      })
+      .join(' ') + ' Z';
+
+    // Círculo ~500 m alrededor del centroide (referencia visual del tope).
+    var cx = 0;
+    var cy = 0;
+    ring.forEach(function (p) {
+      cx += p.lng;
+      cy += p.lat;
+    });
+    cx /= ring.length;
+    cy /= ring.length;
+    var rPx = Math.min(
+      Math.abs(sx(cx + padLng) - sx(cx)),
+      Math.abs(sy(cy) - sy(cy + padLat))
+    );
+
+    var dots = pixels
+      .map(function (p) {
+        var ext = p.role === 'exterior';
+        return (
+          '<circle cx="' +
+          sx(p.lng).toFixed(1) +
+          '" cy="' +
+          sy(p.lat).toFixed(1) +
+          '" r="' +
+          (ext ? '5' : '4.5') +
+          '" fill="' +
+          (ext ? '#ea580c' : '#15803d') +
+          '" stroke="#fff" stroke-width="1.5"><title>' +
+          (ext ? (en ? 'Exterior' : 'Exterior') : en ? 'Interior' : 'Interior') +
+          ' · ' +
+          (p.distance_m != null ? p.distance_m + ' m' : '') +
+          ' · ' +
+          Number(p.lat).toFixed(5) +
+          ', ' +
+          Number(p.lng).toFixed(5) +
+          '</title></circle>'
+        );
+      })
+      .join('');
+
+    var warn =
+      mode === 'exterior_fallback'
+        ? '<div style="margin-top:6px;padding:7px 10px;border-radius:8px;background:#fff7ed;border:1px solid #fdba74;color:#9a3412;font-size:12px;font-weight:700;line-height:1.4;">' +
+          (en
+            ? 'Warning: values from external pixels (≤' +
+              maxM +
+              ' m). Dist. ' +
+              (sampling.distance_min_m != null ? sampling.distance_min_m : '—') +
+              '–' +
+              (sampling.distance_max_m != null ? sampling.distance_max_m : '—') +
+              ' m · ' +
+              (sampling.pixels_exterior_used || 0) +
+              ' px outside.'
+            : 'Aviso: datos de píxeles externos (≤' +
+              maxM +
+              ' m). Dist. ' +
+              (sampling.distance_min_m != null ? sampling.distance_min_m : '—') +
+              '–' +
+              (sampling.distance_max_m != null ? sampling.distance_max_m : '—') +
+              ' m · ' +
+              (sampling.pixels_exterior_used || 0) +
+              ' px fuera.') +
+          '</div>'
+        : mode === 'unavailable'
+          ? '<div style="margin-top:6px;padding:7px 10px;border-radius:8px;background:#fef2f2;border:1px solid #fecaca;color:#991b1b;font-size:12px;font-weight:700;line-height:1.45;">' +
+            (en
+              ? 'Not available within ' +
+                maxM +
+                ' m. Typical causes: WCS→EPSG:4326 georeferencing / Homolosine gaps, NoData (−32768), or non-usable 0 fill — not extended farther.'
+              : 'No disponible dentro de ' +
+                maxM +
+                ' m. Causas típicas: georreferenciación WCS→EPSG:4326 / huecos Homolosine, NoData (−32768) o relleno 0 — no se busca más lejos.') +
+            (function () {
+              var why = en ? sampling.reason_en || sampling.reason : sampling.reason || sampling.reason_en;
+              return why
+                ? '<div style="margin-top:4px;font-weight:600;opacity:0.92;">' + why + '</div>'
+                : '';
+            })() +
+            '</div>'
+          : '';
+
+    return (
+      '<div class="edafico-sampling-map" style="margin-top:10px;background:#fff;border:1px solid #e7ddd0;border-radius:12px;padding:10px 12px;">' +
+      '<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;">' +
+      '<div style="font-weight:700;color:#5c4030;font-size:13px;">' +
+      (en ? 'Sampling map (SoilGrids pixels)' : 'Minimapa de muestreo (píxeles SoilGrids)') +
+      '</div>' +
+      '<div style="font-size:11px;color:#78716c;">' +
+      (en ? 'Interior' : 'Interior') +
+      ' <span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#15803d;vertical-align:middle;"></span> · ' +
+      (en ? 'Exterior' : 'Exterior') +
+      ' <span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#ea580c;vertical-align:middle;"></span> · ' +
+      (en ? 'dashed = ' + maxM + ' m search' : 'punteado = búsqueda ' + maxM + ' m') +
+      '</div></div>' +
+      '<svg viewBox="0 0 ' +
+      W +
+      ' ' +
+      H +
+      '" width="100%" height="auto" style="display:block;background:#f8fafc;border-radius:8px;border:1px solid #e2e8f0;">' +
+      '<circle cx="' +
+      sx(cx).toFixed(1) +
+      '" cy="' +
+      sy(cy).toFixed(1) +
+      '" r="' +
+      Math.max(8, rPx).toFixed(1) +
+      '" fill="none" stroke="#94a3b8" stroke-width="1.25" stroke-dasharray="4 3" opacity="0.85"/>' +
+      '<path d="' +
+      poly +
+      '" fill="rgba(92,64,48,0.12)" stroke="#5c4030" stroke-width="2"/>' +
+      dots +
+      '</svg>' +
+      warn +
+      '<div style="margin-top:6px;font-size:11px;color:#78716c;line-height:1.45;">' +
+      (en
+        ? 'Hover a dot for lat/lng and distance to the polygon edge. Stored in the project cache for ChatGPT.'
+        : 'Pasa el cursor sobre un punto para ver lat/lng y distancia al borde. Queda guardado en la caché del proyecto (también ChatGPT).') +
       '</div></div>'
     );
   }
@@ -595,9 +1439,10 @@
       cards += card(row[0], fmtN(p.q50, row[0] === 'C/N' ? 1 : 2), row[2] || '', row[3] || qSub(p));
     });
 
+    var reportEn = o.lang === 'en';
     var triangle =
       Number.isFinite(sand) && Number.isFinite(silt) && Number.isFinite(clay)
-        ? renderUsdaTriangleSvg(sand, silt, clay)
+        ? renderUsdaTriangleSvg(sand, silt, clay, { depth: depth, en: reportEn })
         : '';
 
     var depthKeys = ['0-5cm', '5-15cm', '15-30cm', '30-60cm', '60-100cm', '100-200cm'];
@@ -731,35 +1576,62 @@
     if (hyd) {
       waterBlock =
         '<div style="margin-top:12px;padding:10px;border:1px solid #e7ddd0;border-radius:10px;background:#fafaf9;">' +
-        '<div style="font-weight:700;color:#5c4030;margin-bottom:6px;">Hídrica @ ' +
+        '<div style="font-weight:700;color:#5c4030;margin-bottom:4px;">Hídrica @ ' +
         esc(depth) +
         ' (CC ' +
         (o.ccRef === '10' ? '10' : '33') +
         ' kPa · PMP 1500 kPa)</div>' +
+        '<div style="font-size:11px;color:#78716c;margin-bottom:6px;line-height:1.4;">33 kPa ≈ CC típica; 10 kPa ≈ CC más drenada (suelos gruesos). AU = CC − PMP.</div>' +
         '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px;font-size:12px;">' +
         card('CC', fmtN(hyd.cc_vol_pct), '% vol.') +
         card('PMP', fmtN(hyd.pmp_vol_pct), '% vol.') +
         card('Agua útil', fmtN(hyd.au_vol_pct), '% vol.') +
         card('Lámina útil', fmtN(hyd.lamina_au_mm, 1), 'mm') +
         card('Vol. útil', fmtN(hyd.m3_ha_au, 1), 'm³/ha') +
-        '</div></div>';
+        '</div>' +
+        renderWaterCapacityBarSvg(hyd.cc_vol_pct, hyd.pmp_vol_pct, {
+          depthCm: (DEPTH_MM[depth] || 0) / 10,
+          en: reportEn,
+          title: reportEn ? 'Water bar for layer ' + depth : 'Barra hídrica del estrato ' + depth
+        }) +
+        '</div>';
     }
+
+    var rootThickMm = (root.root_cm || 60) * 10;
+    var rootCcEff =
+      rootThickMm > 0 && root.lamina_cc_mm != null ? (root.lamina_cc_mm / rootThickMm) * 100 : null;
+    var rootPmpEff =
+      rootThickMm > 0 && root.lamina_pmp_mm != null ? (root.lamina_pmp_mm / rootThickMm) * 100 : null;
+    var rootBar =
+      Number.isFinite(rootCcEff) && Number.isFinite(rootPmpEff)
+        ? renderWaterCapacityBarSvg(rootCcEff, rootPmpEff, {
+            depthCm: root.root_cm,
+            en: reportEn,
+            title: reportEn
+              ? 'Water bar · root zone 0–' + fmtN(root.root_cm, 0) + ' cm'
+              : 'Barra hídrica · zona radicular 0–' + fmtN(root.root_cm, 0) + ' cm'
+          })
+        : '';
 
     var rootBlock =
       '<div style="margin-top:12px;padding:10px;border:1px solid #bbf7d0;border-radius:10px;background:#f0fdf4;">' +
-      '<div style="font-weight:700;color:#166534;margin-bottom:6px;">Zona radicular (' +
+      '<div style="font-weight:700;color:#166534;margin-bottom:4px;">Zona radicular 0–' +
       fmtN(root.root_cm, 0) +
-      ' cm · humedecido ' +
+      ' cm · superficie considerada ' +
       fmtN(root.wet_frac * 100, 0) +
       '% · agot. ' +
       fmtN(root.deplete_frac * 100, 0) +
-      '%)</div>' +
+      '%</div>' +
+      '<div style="font-size:11px;color:#166534;margin-bottom:6px;line-height:1.4;">Alcance raíz editable: suma estratos desde superficie hasta ' +
+      fmtN(root.root_cm, 0) +
+      ' cm (no un solo estrato). «Superficie de suelo considerada» = franja / % del área (criterio NutriPlant).</div>' +
       '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px;font-size:12px;">' +
       card('AU total', fmtN(root.lamina_au_mm, 1), 'mm') +
       card('AU / ha', fmtN(root.m3_ha_au, 1), 'm³/ha') +
       card('Fácilmente aprove.', fmtN(root.lamina_easy_mm, 1), 'mm') +
-      card('AU proyecto hum.', fmtN(root.m3_project_au, 1), 'm³') +
+      card('AU × sup. considerada', fmtN(root.m3_project_au, 1), 'm³') +
       '</div>' +
+      rootBar +
       '<div style="margin-top:6px;font-size:11px;color:#166534;">' +
       esc(root.note) +
       '</div></div>';
@@ -789,8 +1661,13 @@
 
     return (
       '<div class="report-edafico-block" style="margin-top:12px;border:1px solid #d6c7b0;background:#faf6f1;border-radius:10px;padding:12px;">' +
-      '<div style="font-size:14px;font-weight:800;color:#5c4030;margin-bottom:6px;">🟫 Radar Edáfico — suelo estimado del predio</div>' +
+      '<div style="font-size:14px;font-weight:800;color:#5c4030;margin-bottom:6px;">' +
+      (reportEn
+        ? '🟫 Soil Radar — estimated field soil'
+        : '🟫 Radar Edáfico — suelo estimado del predio') +
+      '</div>' +
       meta +
+      (cache.sampling ? renderSamplingMinimapSvg(cache.sampling, { en: reportEn }) : '') +
       '<div style="font-size:11px;color:#78716c;margin-bottom:8px;">Vista @ profundidad <strong>' +
       esc(depth) +
       '</strong>. *AU = CC−PMP (derivado NutriPlant). Orientativo; no sustituye laboratorio.</div>' +
@@ -798,9 +1675,13 @@
       cards +
       '</div>' +
       '<div style="margin-top:12px;background:#fff;border:1px solid #e7ddd0;border-radius:10px;padding:10px;">' +
-      '<div style="font-weight:700;color:#5c4030;margin-bottom:6px;">Textura USDA' +
+      '<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;">' +
+      '<div style="font-weight:700;color:#5c4030;">Textura USDA' +
       (tex.class_usda ? ' · ' + esc(tex.class_usda) : '') +
       '</div>' +
+      '<div style="padding:4px 10px;border-radius:999px;background:#fff7ed;border:1px solid #fdba74;color:#9a3412;font-size:12px;font-weight:800;">Profundidad: ' +
+      esc(depth) +
+      '</div></div>' +
       triangle +
       '</div>' +
       waterBlock +
@@ -833,6 +1714,9 @@
     cnRatio: cnRatio,
     classifyUSDA: classifyUSDA,
     renderUsdaTriangleSvg: renderUsdaTriangleSvg,
+    computeObjectiveZone: computeObjectiveZone,
+    renderWaterCapacityBarSvg: renderWaterCapacityBarSvg,
+    renderSamplingMinimapSvg: renderSamplingMinimapSvg,
     layerHydraulics: layerHydraulics,
     rootZoneStorage: rootZoneStorage,
     buildClientInterpretations: buildClientInterpretations,
