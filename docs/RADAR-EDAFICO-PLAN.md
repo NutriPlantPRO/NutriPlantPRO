@@ -351,3 +351,4 @@ Mosaico WebDAV México grueso (−118…−86, 14…33, paso 0.1°): **~45 % pí
 | 2026-12-01 | APIs: complemento `get_my_project` → `radar_edafico` / `section=edafico`; Socio Admin `radar_edafico_project` (+ bloque en `radar_project`); OpenAPI/describe_api **v2.17.0**. |
 | 2026-12-01 | Spike: WebDAV/WCS pH Aguas **7.4**; REST `null` en casi todo MX. Plan §11. |
 | 2026-12-01 | **v1.1 WCS:** REST eliminado; mediana de píxeles; NoData -32768/0; fast+enrich; pruebas MX/NL/GH. |
+| 2026-12-01 | Fix Netlify 502: `geotiff`/`quick-lru` ESM → `import()` dinámico en `soilgrids.js` (no `require`). |

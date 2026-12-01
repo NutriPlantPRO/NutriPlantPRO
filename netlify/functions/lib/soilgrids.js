@@ -12,7 +12,6 @@
 const crypto = require('crypto');
 const https = require('https');
 const dns = require('dns');
-const GeoTIFF = require('geotiff');
 
 try {
   if (typeof dns.setDefaultResultOrder === 'function') {
@@ -20,6 +19,27 @@ try {
   }
 } catch (eDns) {
   /* ignore */
+}
+
+/**
+ * geotiff@2 + quick-lru@6 son ESM-only.
+ * En Netlify, require('geotiff') rompe con:
+ *   require() of ES Module .../quick-lru/index.js ... not supported
+ * Usar import() dinámico (mismo patrón que radar-pilot-render.js).
+ */
+let geotiffLoadPromise = null;
+function loadGeoTIFF() {
+  if (!geotiffLoadPromise) {
+    geotiffLoadPromise = import('geotiff').then((mod) => {
+      // Namespace ESM: fromArrayBuffer vive en el módulo, no en default.
+      if (mod && typeof mod.fromArrayBuffer === 'function') return mod;
+      if (mod && mod.default && typeof mod.default.fromArrayBuffer === 'function') {
+        return mod.default;
+      }
+      return mod;
+    });
+  }
+  return geotiffLoadPromise;
 }
 
 const WCS_MAP_BASE = 'https://maps.isric.org/mapserv';
@@ -278,6 +298,7 @@ function isValidSoilRaw(raw, gdalNoData) {
  * Si ninguno cae dentro (predio << 250 m), usa válidos del bbox + flag.
  */
 async function extractPolygonValuesFromTiff(buffer, ring) {
+  const GeoTIFF = await loadGeoTIFF();
   const ab = buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength);
   const tiff = await GeoTIFF.fromArrayBuffer(ab);
   const image = await tiff.getImage();
