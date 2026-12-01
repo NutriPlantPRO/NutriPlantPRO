@@ -997,9 +997,37 @@
     pixels.forEach(function (p) {
       expand(p.lat, p.lng);
     });
+
+    var cx = 0;
+    var cy = 0;
+    ring.forEach(function (p) {
+      cx += p.lng;
+      cy += p.lat;
+    });
+    cx /= ring.length;
+    cy /= ring.length;
+    // Anillo ≈ buffer de maxM m hacia AFUERA del borde (no círculo en el centro).
+    var cosLat = Math.max(1e-6, Math.cos((cy * Math.PI) / 180));
+    var bufferRing = ring.map(function (p) {
+      var dLat = p.lat - cy;
+      var dLng = (p.lng - cx) * cosLat;
+      var distM = Math.sqrt(dLat * dLat + dLng * dLng) * 111320;
+      if (!(distM > 1)) {
+        return { lat: p.lat + maxM / 111320, lng: p.lng };
+      }
+      var factor = (distM + maxM) / distM;
+      return {
+        lat: cy + dLat * factor,
+        lng: cx + (p.lng - cx) * factor
+      };
+    });
+    bufferRing.forEach(function (p) {
+      expand(p.lat, p.lng);
+    });
+
     var midLat = (minLat + maxLat) / 2;
-    var padLat = maxM / 111320;
-    var padLng = maxM / Math.max(1e-6, 111320 * Math.cos((midLat * Math.PI) / 180));
+    var padLat = (maxM * 0.15) / 111320;
+    var padLng = (maxM * 0.15) / Math.max(1e-6, 111320 * Math.cos((midLat * Math.PI) / 180));
     minLat -= padLat;
     maxLat += padLat;
     minLng -= padLng;
@@ -1017,19 +1045,12 @@
           return (i ? 'L' : 'M') + sx(p.lng).toFixed(1) + ',' + sy(p.lat).toFixed(1);
         })
         .join(' ') + ' Z';
-
-    var cx = 0;
-    var cy = 0;
-    ring.forEach(function (p) {
-      cx += p.lng;
-      cy += p.lat;
-    });
-    cx /= ring.length;
-    cy /= ring.length;
-    var rPx = Math.min(
-      Math.abs(sx(cx + padLng) - sx(cx)),
-      Math.abs(sy(cy) - sy(cy + padLat))
-    );
+    var bufferPoly =
+      bufferRing
+        .map(function (p, i) {
+          return (i ? 'L' : 'M') + sx(p.lng).toFixed(1) + ',' + sy(p.lat).toFixed(1);
+        })
+        .join(' ') + ' Z';
 
     var dots = pixels
       .map(function (p) {
@@ -1056,25 +1077,46 @@
       })
       .join('');
 
+    var radiusLbl = en
+      ? 'Search band: ' + maxM + ' m outside edge'
+      : 'Franja de búsqueda: ' + maxM + ' m fuera del borde';
+    var badgeW = Math.max(150, radiusLbl.length * 6.1 + 12);
+    var badgeX = Math.max(6, W - pad - badgeW);
+    var badgeY = 8;
+
     return (
       '<svg viewBox="0 0 ' +
       W +
       ' ' +
       H +
-      '" width="100%" height="auto" style="display:block;background:#f8fafc;border-radius:8px;border:1px solid #e2e8f0;" role="img" aria-label="' +
-      (en ? 'Field sampling map' : 'Mapa de muestreo del predio') +
+      '" width="100%" height="' +
+      H +
+      '" style="display:block;width:100%;height:auto;background:#f8fafc;border-radius:8px;border:1px solid #e2e8f0;" role="img" aria-label="' +
+      (en
+        ? 'Field sampling map, ' + maxM + ' m band outside the edge'
+        : 'Mapa de muestreo del predio, franja ' + maxM + ' m fuera del borde') +
       '">' +
-      '<circle cx="' +
-      sx(cx).toFixed(1) +
-      '" cy="' +
-      sy(cy).toFixed(1) +
-      '" r="' +
-      Math.max(6, rPx).toFixed(1) +
-      '" fill="none" stroke="#94a3b8" stroke-width="1.2" stroke-dasharray="4 3" opacity="0.85"/>' +
+      '<path d="' +
+      bufferPoly +
+      '" fill="rgba(37,99,235,0.05)" stroke="#2563eb" stroke-width="1.6" stroke-dasharray="5 4" opacity="0.95"/>' +
       '<path d="' +
       poly +
       '" fill="rgba(92,64,48,0.12)" stroke="#5c4030" stroke-width="2"/>' +
       dots +
+      '<rect x="' +
+      badgeX.toFixed(1) +
+      '" y="' +
+      badgeY +
+      '" width="' +
+      badgeW.toFixed(1) +
+      '" height="18" rx="5" fill="#eff6ff" stroke="#93c5fd" stroke-width="1"/>' +
+      '<text x="' +
+      (badgeX + 6).toFixed(1) +
+      '" y="' +
+      (badgeY + 13) +
+      '" fill="#1d4ed8" font-size="10" font-weight="700" font-family="system-ui,sans-serif">' +
+      radiusLbl +
+      '</text>' +
       '</svg>'
     );
   }
@@ -1137,20 +1179,16 @@
     var nOut = sampling.pixels_exterior_used != null ? sampling.pixels_exterior_used : 0;
     var whatMapFull =
       en
-        ? 'Field outline, SoilGrids sample pixels (green = inside, orange = outside ≤' +
+        ? 'Brown outline = field. Green/orange dots = SoilGrids pixels (inside / outside). Blue dashed outline = ' +
           maxM +
-          ' m), and the dashed ' +
+          ' m search band outside the field edge (not a circle in the center). Aggregation = median of interior pixels; if none, exterior ones within that band.'
+        : 'Borde café = predio. Puntos verde/naranja = píxeles SoilGrids (dentro / fuera). Contorno azul punteado = franja de ' +
           maxM +
-          ' m search radius. Aggregation = median of interior pixels; if none, exterior ones within that radius.'
-        : 'Borde del predio, píxeles SoilGrids (verde = interior, naranja = exterior ≤' +
-          maxM +
-          ' m) y radio punteado de ' +
-          maxM +
-          ' m. Agregación = mediana de interiores; si no hay, externos dentro de ese radio.';
+          ' m fuera del borde (no es un círculo en el centro). Agregación = mediana de interiores; si no hay, externos dentro de esa franja.';
     var whatMapMini =
       en
-        ? 'Field edge · SoilGrids px · ' + maxM + ' m radius'
-        : 'Predio · px SoilGrids · radio ' + maxM + ' m';
+        ? 'Blue dashed = ' + maxM + ' m outside edge'
+        : 'Azul punteado = ' + maxM + ' m fuera del borde';
 
     if (o.full) {
       var fullSvg = buildSamplingSvgInner(sampling, { en: en, W: 520, H: 340, pad: 20, dotR: 5 });
