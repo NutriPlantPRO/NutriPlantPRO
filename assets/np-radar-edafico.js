@@ -954,6 +954,16 @@
       return;
     }
     wrap.innerHTML = V.renderSamplingMinimapSvg(samp, { en: isEn() });
+    window.__edaficoSamplingCache = samp;
+    function openMap() {
+      if (V.openEdaficoSamplingLightbox) {
+        V.openEdaficoSamplingLightbox(window.__edaficoSamplingCache || samp, { en: isEn() });
+      }
+    }
+    var thumb = document.getElementById('edaficoSamplingOpen');
+    var btn = document.getElementById('edaficoSamplingOpenBtn');
+    if (thumb) thumb.addEventListener('click', openMap);
+    if (btn) btn.addEventListener('click', openMap);
   }
 
   function renderAll(cache, opts) {

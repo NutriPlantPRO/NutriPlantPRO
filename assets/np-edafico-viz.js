@@ -970,19 +970,16 @@
     );
   }
 
-  /**
-   * Minimapa del predio + píxeles de muestreo SoilGrids (interior vs exterior ≤500 m).
-   */
-  function renderSamplingMinimapSvg(sampling, opts) {
-    var o = opts || {};
-    var en = !!o.en;
-    if (!sampling || !Array.isArray(sampling.polygon_ring) || sampling.polygon_ring.length < 3) {
-      return '';
-    }
+  function buildSamplingSvgInner(sampling, sizeOpts) {
+    var so = sizeOpts || {};
+    var en = !!so.en;
     var ring = sampling.polygon_ring;
     var pixels = Array.isArray(sampling.pixels) ? sampling.pixels : [];
-    var mode = sampling.mode || 'interior';
     var maxM = sampling.max_search_m != null ? sampling.max_search_m : 500;
+    var W = so.W || 420;
+    var H = so.H || 280;
+    var pad = so.pad != null ? so.pad : 18;
+    var dotR = so.dotR != null ? so.dotR : 4.5;
 
     var minLat = Infinity;
     var maxLat = -Infinity;
@@ -1007,9 +1004,6 @@
     maxLat += padLat;
     minLng -= padLng;
     maxLng += padLng;
-    var W = 420;
-    var H = 280;
-    var pad = 18;
     function sx(lng) {
       return pad + ((lng - minLng) / Math.max(1e-12, maxLng - minLng)) * (W - 2 * pad);
     }
@@ -1017,13 +1011,13 @@
       return pad + ((maxLat - lat) / Math.max(1e-12, maxLat - minLat)) * (H - 2 * pad);
     }
 
-    var poly = ring
-      .map(function (p, i) {
-        return (i ? 'L' : 'M') + sx(p.lng).toFixed(1) + ',' + sy(p.lat).toFixed(1);
-      })
-      .join(' ') + ' Z';
+    var poly =
+      ring
+        .map(function (p, i) {
+          return (i ? 'L' : 'M') + sx(p.lng).toFixed(1) + ',' + sy(p.lat).toFixed(1);
+        })
+        .join(' ') + ' Z';
 
-    // Círculo ~500 m alrededor del centroide (referencia visual del tope).
     var cx = 0;
     var cy = 0;
     ring.forEach(function (p) {
@@ -1046,11 +1040,11 @@
           '" cy="' +
           sy(p.lat).toFixed(1) +
           '" r="' +
-          (ext ? '5' : '4.5') +
+          (ext ? dotR + 0.5 : dotR) +
           '" fill="' +
           (ext ? '#ea580c' : '#15803d') +
-          '" stroke="#fff" stroke-width="1.5"><title>' +
-          (ext ? (en ? 'Exterior' : 'Exterior') : en ? 'Interior' : 'Interior') +
+          '" stroke="#fff" stroke-width="1.2"><title>' +
+          (ext ? 'Exterior' : 'Interior') +
           ' · ' +
           (p.distance_m != null ? p.distance_m + ' m' : '') +
           ' · ' +
@@ -1062,84 +1056,194 @@
       })
       .join('');
 
-    var warn =
-      mode === 'exterior_fallback'
-        ? '<div style="margin-top:6px;padding:7px 10px;border-radius:8px;background:#fff7ed;border:1px solid #fdba74;color:#9a3412;font-size:12px;font-weight:700;line-height:1.4;">' +
-          (en
-            ? 'Warning: values from external pixels (≤' +
-              maxM +
-              ' m). Dist. ' +
-              (sampling.distance_min_m != null ? sampling.distance_min_m : '—') +
-              '–' +
-              (sampling.distance_max_m != null ? sampling.distance_max_m : '—') +
-              ' m · ' +
-              (sampling.pixels_exterior_used || 0) +
-              ' px outside.'
-            : 'Aviso: datos de píxeles externos (≤' +
-              maxM +
-              ' m). Dist. ' +
-              (sampling.distance_min_m != null ? sampling.distance_min_m : '—') +
-              '–' +
-              (sampling.distance_max_m != null ? sampling.distance_max_m : '—') +
-              ' m · ' +
-              (sampling.pixels_exterior_used || 0) +
-              ' px fuera.') +
-          '</div>'
-        : mode === 'unavailable'
-          ? '<div style="margin-top:6px;padding:7px 10px;border-radius:8px;background:#fef2f2;border:1px solid #fecaca;color:#991b1b;font-size:12px;font-weight:700;line-height:1.45;">' +
-            (en
-              ? 'Not available within ' +
-                maxM +
-                ' m. Typical causes: WCS→EPSG:4326 georeferencing / Homolosine gaps, NoData (−32768), or non-usable 0 fill — not extended farther.'
-              : 'No disponible dentro de ' +
-                maxM +
-                ' m. Causas típicas: georreferenciación WCS→EPSG:4326 / huecos Homolosine, NoData (−32768) o relleno 0 — no se busca más lejos.') +
-            (function () {
-              var why = en ? sampling.reason_en || sampling.reason : sampling.reason || sampling.reason_en;
-              return why
-                ? '<div style="margin-top:4px;font-weight:600;opacity:0.92;">' + why + '</div>'
-                : '';
-            })() +
-            '</div>'
-          : '';
-
     return (
-      '<div class="edafico-sampling-map" style="margin-top:10px;background:#fff;border:1px solid #e7ddd0;border-radius:12px;padding:10px 12px;">' +
-      '<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;">' +
-      '<div style="font-weight:700;color:#5c4030;font-size:13px;">' +
-      (en ? 'Sampling map (SoilGrids pixels)' : 'Minimapa de muestreo (píxeles SoilGrids)') +
-      '</div>' +
-      '<div style="font-size:11px;color:#78716c;">' +
-      (en ? 'Interior' : 'Interior') +
-      ' <span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#15803d;vertical-align:middle;"></span> · ' +
-      (en ? 'Exterior' : 'Exterior') +
-      ' <span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#ea580c;vertical-align:middle;"></span> · ' +
-      (en ? 'dashed = ' + maxM + ' m search' : 'punteado = búsqueda ' + maxM + ' m') +
-      '</div></div>' +
       '<svg viewBox="0 0 ' +
       W +
       ' ' +
       H +
-      '" width="100%" height="auto" style="display:block;background:#f8fafc;border-radius:8px;border:1px solid #e2e8f0;">' +
+      '" width="100%" height="auto" style="display:block;background:#f8fafc;border-radius:8px;border:1px solid #e2e8f0;" role="img" aria-label="' +
+      (en ? 'Field sampling map' : 'Mapa de muestreo del predio') +
+      '">' +
       '<circle cx="' +
       sx(cx).toFixed(1) +
       '" cy="' +
       sy(cy).toFixed(1) +
       '" r="' +
-      Math.max(8, rPx).toFixed(1) +
-      '" fill="none" stroke="#94a3b8" stroke-width="1.25" stroke-dasharray="4 3" opacity="0.85"/>' +
+      Math.max(6, rPx).toFixed(1) +
+      '" fill="none" stroke="#94a3b8" stroke-width="1.2" stroke-dasharray="4 3" opacity="0.85"/>' +
       '<path d="' +
       poly +
       '" fill="rgba(92,64,48,0.12)" stroke="#5c4030" stroke-width="2"/>' +
       dots +
-      '</svg>' +
-      warn +
-      '<div style="margin-top:6px;font-size:11px;color:#78716c;line-height:1.45;">' +
-      (en
-        ? 'Hover a dot for lat/lng and distance to the polygon edge. Stored in the project cache for ChatGPT.'
-        : 'Pasa el cursor sobre un punto para ver lat/lng y distancia al borde. Queda guardado en la caché del proyecto (también ChatGPT).') +
-      '</div></div>'
+      '</svg>'
     );
+  }
+
+  function samplingWarnHtml(sampling, en) {
+    var mode = sampling.mode || 'interior';
+    var maxM = sampling.max_search_m != null ? sampling.max_search_m : 500;
+    if (mode === 'exterior_fallback') {
+      return (
+        '<div style="margin-top:8px;padding:8px 10px;border-radius:8px;background:#fff7ed;border:1px solid #fdba74;color:#9a3412;font-size:12px;font-weight:700;line-height:1.4;">' +
+        (en
+          ? 'Warning: values from external pixels (≤' +
+            maxM +
+            ' m). Dist. ' +
+            (sampling.distance_min_m != null ? sampling.distance_min_m : '—') +
+            '–' +
+            (sampling.distance_max_m != null ? sampling.distance_max_m : '—') +
+            ' m · ' +
+            (sampling.pixels_exterior_used || 0) +
+            ' px outside.'
+          : 'Aviso: datos de píxeles externos (≤' +
+            maxM +
+            ' m). Dist. ' +
+            (sampling.distance_min_m != null ? sampling.distance_min_m : '—') +
+            '–' +
+            (sampling.distance_max_m != null ? sampling.distance_max_m : '—') +
+            ' m · ' +
+            (sampling.pixels_exterior_used || 0) +
+            ' px fuera.') +
+        '</div>'
+      );
+    }
+    if (mode === 'unavailable') {
+      var why = en ? sampling.reason_en || sampling.reason : sampling.reason || sampling.reason_en;
+      return (
+        '<div style="margin-top:8px;padding:8px 10px;border-radius:8px;background:#fef2f2;border:1px solid #fecaca;color:#991b1b;font-size:12px;font-weight:700;line-height:1.45;">' +
+        (en
+          ? 'Not available within ' + maxM + ' m (georeferencing / Homolosine / NoData).'
+          : 'No disponible dentro de ' + maxM + ' m (georreferenciación / Homolosine / NoData).') +
+        (why ? '<div style="margin-top:4px;font-weight:600;opacity:0.92;">' + why + '</div>' : '') +
+        '</div>'
+      );
+    }
+    return '';
+  }
+
+  /**
+   * Minimapa del predio + píxeles SoilGrids.
+   * Por defecto: tarjeta mini (esquina) + botón para abrir lightbox tipo Lectura.
+   * opts.full = true → mapa grande embebido (reporte/PDF).
+   */
+  function renderSamplingMinimapSvg(sampling, opts) {
+    var o = opts || {};
+    var en = !!o.en;
+    if (!sampling || !Array.isArray(sampling.polygon_ring) || sampling.polygon_ring.length < 3) {
+      return '';
+    }
+    var maxM = sampling.max_search_m != null ? sampling.max_search_m : 500;
+    var nIn = sampling.pixels_interior != null ? sampling.pixels_interior : 0;
+    var nOut = sampling.pixels_exterior_used != null ? sampling.pixels_exterior_used : 0;
+    var whatMap =
+      en
+        ? 'What this map shows: the field polygon outline, SoilGrids sample pixels (green = inside, orange = outside ≤' +
+          maxM +
+          ' m), and the dashed ' +
+          maxM +
+          ' m search radius. Not a satellite image.'
+        : 'Qué muestra este mapa: el borde del predio, los píxeles SoilGrids de muestreo (verde = interior, naranja = exterior ≤' +
+          maxM +
+          ' m) y el radio punteado de búsqueda ' +
+          maxM +
+          ' m. No es imagen satelital.';
+
+    if (o.full) {
+      var fullSvg = buildSamplingSvgInner(sampling, { en: en, W: 520, H: 340, pad: 20, dotR: 5 });
+      return (
+        '<div class="edafico-sampling-map" style="margin-top:10px;background:#fff;border:1px solid #e7ddd0;border-radius:12px;padding:10px 12px;">' +
+        '<div style="font-weight:700;color:#5c4030;font-size:13px;margin-bottom:4px;">' +
+        (en ? 'Sampling map (SoilGrids pixels)' : 'Mapa de muestreo (píxeles SoilGrids)') +
+        '</div>' +
+        '<div style="font-size:11px;color:#78716c;margin-bottom:8px;line-height:1.4;">' +
+        whatMap +
+        '</div>' +
+        fullSvg +
+        samplingWarnHtml(sampling, en) +
+        '</div>'
+      );
+    }
+
+    var thumb = buildSamplingSvgInner(sampling, { en: en, W: 200, H: 132, pad: 10, dotR: 3.2 });
+    var statusLbl =
+      sampling.mode === 'exterior_fallback'
+        ? en
+          ? 'External pixels'
+          : 'Píxeles externos'
+        : sampling.mode === 'unavailable'
+          ? en
+            ? 'Unavailable'
+            : 'No disponible'
+          : en
+            ? nIn + ' interior px'
+            : nIn + ' px interiores';
+
+    return (
+      '<div class="edafico-sampling-mini" style="margin-top:10px;display:flex;justify-content:flex-end;">' +
+      '<div style="width:min(220px,100%);background:#fff;border:1px solid #e7ddd0;border-radius:12px;padding:8px;box-shadow:0 4px 14px rgba(92,64,48,0.08);">' +
+      '<div style="font-weight:800;color:#5c4030;font-size:12px;margin-bottom:2px;">' +
+      (en ? '📍 Sampling map' : '📍 Mapa de muestreo') +
+      '</div>' +
+      '<div style="font-size:10px;color:#78716c;line-height:1.35;margin-bottom:6px;">' +
+      whatMap +
+      '</div>' +
+      '<button type="button" id="edaficoSamplingOpen" style="display:block;width:100%;padding:0;border:none;background:transparent;cursor:pointer;text-align:left;" title="' +
+      (en ? 'Open large map' : 'Abrir mapa grande') +
+      '">' +
+      thumb +
+      '</button>' +
+      '<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:6px;">' +
+      '<span style="font-size:10px;color:#78716c;font-weight:600;">' +
+      statusLbl +
+      (nOut ? ' · ' + nOut + (en ? ' out' : ' ext') : '') +
+      '</span>' +
+      '<button type="button" id="edaficoSamplingOpenBtn" style="border:none;border-radius:999px;padding:5px 10px;background:#5c4030;color:#fff;font-size:11px;font-weight:800;cursor:pointer;">' +
+      (en ? 'Open' : 'Abrir') +
+      '</button></div>' +
+      '<div style="font-size:9px;color:#a8a29e;margin-top:4px;">' +
+      '<span style="color:#15803d;font-weight:700;">●</span> ' +
+      (en ? 'Interior' : 'Interior') +
+      ' · <span style="color:#ea580c;font-weight:700;">●</span> ' +
+      (en ? 'Exterior' : 'Exterior') +
+      '</div></div></div>'
+    );
+  }
+
+  function openEdaficoSamplingLightbox(sampling, opts) {
+    var o = opts || {};
+    var en = !!o.en;
+    if (!sampling || typeof document === 'undefined') return;
+    var overlay = document.getElementById('edaficoSamplingLightbox');
+    if (!overlay) {
+      overlay = document.createElement('div');
+      overlay.id = 'edaficoSamplingLightbox';
+      overlay.style.cssText =
+        'position:fixed;inset:0;z-index:99999;background:rgba(15,23,42,0.9);display:none;align-items:center;justify-content:center;padding:10px;';
+      overlay.innerHTML =
+        '<button type="button" id="edaficoSamplingLbClose" style="position:absolute;top:10px;right:10px;z-index:2;display:inline-flex;align-items:center;gap:6px;background:#2563eb;color:#fff;border:none;border-radius:999px;padding:9px 16px;font-size:14px;font-weight:800;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,0.35);">✕ ' +
+        (en ? 'Close' : 'Cerrar') +
+        '</button>' +
+        '<div id="edaficoSamplingLbBody" style="margin:0;max-width:min(96vw,900px);max-height:94vh;width:100%;overflow:auto;background:#fff;border-radius:14px;padding:14px 16px;box-shadow:0 20px 60px rgba(0,0,0,0.45);"></div>';
+      document.body.appendChild(overlay);
+      function closeLb() {
+        overlay.style.display = 'none';
+      }
+      overlay.addEventListener('click', function (ev) {
+        if (ev.target === overlay) closeLb();
+      });
+      var closeBtn = overlay.querySelector('#edaficoSamplingLbClose');
+      if (closeBtn) closeBtn.addEventListener('click', closeLb);
+      document.addEventListener('keydown', function (ev) {
+        if (ev.key === 'Escape' && overlay.style.display !== 'none') closeLb();
+      });
+    }
+    var closeBtn2 = overlay.querySelector('#edaficoSamplingLbClose');
+    if (closeBtn2) closeBtn2.textContent = '✕ ' + (en ? 'Close' : 'Cerrar');
+    var body = overlay.querySelector('#edaficoSamplingLbBody');
+    if (body) {
+      body.innerHTML = renderSamplingMinimapSvg(sampling, { en: en, full: true });
+    }
+    overlay.style.display = 'flex';
   }
 
   function omFromSoc(socPct) {
@@ -1686,7 +1790,7 @@
         : '🟫 Radar Edáfico — suelo estimado del predio') +
       '</div>' +
       meta +
-      (cache.sampling ? renderSamplingMinimapSvg(cache.sampling, { en: reportEn }) : '') +
+      (cache.sampling ? renderSamplingMinimapSvg(cache.sampling, { en: reportEn, full: true }) : '') +
       '<div style="font-size:11px;color:#78716c;margin-bottom:8px;">Vista @ profundidad <strong>' +
       esc(depth) +
       '</strong>. *AU = CC−PMP (derivado NutriPlant). Orientativo; no sustituye laboratorio.</div>' +
@@ -1736,6 +1840,7 @@
     computeObjectiveZone: computeObjectiveZone,
     renderWaterCapacityBarSvg: renderWaterCapacityBarSvg,
     renderSamplingMinimapSvg: renderSamplingMinimapSvg,
+    openEdaficoSamplingLightbox: openEdaficoSamplingLightbox,
     layerHydraulics: layerHydraulics,
     rootZoneStorage: rootZoneStorage,
     buildClientInterpretations: buildClientInterpretations,
