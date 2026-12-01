@@ -8903,6 +8903,54 @@ async function np_refreshCurrentProjectFromCloud(options) {
           } catch (fertiProgGuardErr) {
             console.warn('🛡️ Guard fertirriego.program:', fertiProgGuardErr);
           }
+
+          // Hidroponía / Solución nutritiva: misma lógica (force incluido).
+          try {
+            function npHydroHasContent(h) {
+              if (!h || typeof h !== 'object') return false;
+              if (Array.isArray(h.fertilizers) && h.fertilizers.length > 0) return true;
+              if (Array.isArray(h.stages) && h.stages.length > 0) return true;
+              if (h.cycleProgram && typeof h.cycleProgram === 'object' && Object.keys(h.cycleProgram).length > 0) return true;
+              if (h.waterAnalysisId || h.pasteAnalysisId) return true;
+              if (h.water && typeof h.water === 'object' && Object.keys(h.water).length > 0) return true;
+              return false;
+            }
+            function npHydroTs(h) {
+              if (!h || typeof h !== 'object') return 0;
+              var raw = h.updated_at || h.updatedAt || h.timestamp || h.savedAt || h.lastUpdated;
+              var t = raw ? new Date(raw).getTime() : 0;
+              return Number.isFinite(t) ? t : 0;
+            }
+            var localHydro = localObj && localObj.hidroponia && typeof localObj.hidroponia === 'object'
+              ? localObj.hidroponia
+              : (localObj && localObj.sections && localObj.sections.hidroponia && typeof localObj.sections.hidroponia === 'object'
+                ? localObj.sections.hidroponia
+                : null);
+            var cloudHydro = toStore && toStore.hidroponia && typeof toStore.hidroponia === 'object'
+              ? toStore.hidroponia
+              : null;
+            if (localHydro && npHydroHasContent(localHydro)) {
+              if (!cloudHydro || !npHydroHasContent(cloudHydro)) {
+                toStore.hidroponia = localHydro;
+                if (toStore.sections && typeof toStore.sections === 'object') {
+                  toStore.sections.hidroponia = localHydro;
+                }
+                console.warn('🛡️ Cloud refresh: preservando hidroponia local (nube vacía/incompleta)');
+              } else {
+                var localHydroTs = npHydroTs(localHydro);
+                var cloudHydroTs = npHydroTs(cloudHydro);
+                if (localHydroTs && (!cloudHydroTs || localHydroTs > cloudHydroTs + 1000)) {
+                  toStore.hidroponia = localHydro;
+                  if (toStore.sections && typeof toStore.sections === 'object') {
+                    toStore.sections.hidroponia = localHydro;
+                  }
+                  console.warn('🛡️ Cloud refresh: preservando hidroponia local más reciente');
+                }
+              }
+            }
+          } catch (hydroGuardErr) {
+            console.warn('🛡️ Guard hidroponia:', hydroGuardErr);
+          }
         }
       } catch (e) {
         console.warn('⚠️ Comparación local vs nube falló, aplicando nube por seguridad:', e);

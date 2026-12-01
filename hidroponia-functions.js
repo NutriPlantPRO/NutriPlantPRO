@@ -835,6 +835,8 @@ function hydroSaveData() {
         ? hydroState.cycleProgram
         : null
     };
+    payload.updated_at = new Date().toISOString();
+    payload.timestamp = payload.updated_at;
     if (window.projectStorage) {
       window.projectStorage.saveSection('hidroponia', payload, pid);
     } else {
@@ -843,6 +845,9 @@ function hydroSaveData() {
       const obj = raw ? JSON.parse(raw) : {};
       obj.sections = obj.sections || {};
       obj.sections.hidroponia = payload;
+      obj.hidroponia = payload;
+      obj.updated_at = payload.updated_at;
+      obj.updatedAt = payload.updated_at;
       localStorage.setItem(key, JSON.stringify(obj));
     }
     // Mantener currentProject al día (si no, al regresar puede reaparecer lo borrado).
@@ -854,8 +859,25 @@ function hydroSaveData() {
         }
       }
     } catch (eSync) {}
+    // Subir a nube para que un refresh no traiga hidroponía vacía.
+    try {
+      const sp = window.nutriplantSupabaseProjects;
+      const keySync = `nutriplant_project_${pid}`;
+      if (sp && typeof sp.syncProjectNow === 'function') {
+        const rawNow = localStorage.getItem(keySync);
+        if (rawNow) sp.syncProjectNow(pid, JSON.parse(rawNow));
+      }
+    } catch (syncErr) {
+      console.warn('⚠️ Sync nube tras guardar hidroponía:', syncErr);
+    }
   } catch (e) {
     console.warn('⚠️ Error guardando Hidroponia:', e);
+    if (e && e.name === 'QuotaExceededError' && window.showMessage) {
+      window.showMessage(
+        '⚠️ No cupo guardar Solución Nutritiva (almacenamiento del navegador lleno). Libera espacio antes de cambiar de sección.',
+        'warning'
+      );
+    }
   }
 }
 
