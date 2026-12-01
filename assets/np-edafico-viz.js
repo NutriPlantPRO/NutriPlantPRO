@@ -601,8 +601,58 @@
         : '';
 
     var depthKeys = ['0-5cm', '5-15cm', '15-30cm', '30-60cm', '60-100cm', '100-200cm'];
+    var thC = 'text-align:center;padding:6px 8px;font-weight:700;white-space:nowrap;';
+    var tdC = 'text-align:center;padding:6px 8px;';
+    var totalMm = 2000;
+    var soilCol =
+      '<div style="width:40px;flex-shrink:0;border-radius:8px;overflow:hidden;border:1px solid #d6c7b0;background:linear-gradient(180deg,#c4a574,#8b5e3c,#5c4030);">' +
+      depthKeys
+        .map(function (d, idx) {
+          var mm = DEPTH_MM[d] || 100;
+          return (
+            '<div title="' +
+            d +
+            '" style="height:' +
+            Math.max(12, (mm / totalMm) * 100 * 1.2) +
+            'px;border-bottom:1px solid rgba(255,255,255,0.25);opacity:' +
+            (0.55 + idx * 0.07) +
+            ';"></div>'
+          );
+        })
+        .join('') +
+      '</div>';
     var tableHead =
-      '<tr><th style="text-align:left;padding:4px 6px;">Prof.</th><th style="padding:4px 6px;">pH</th><th style="padding:4px 6px;">CIC</th><th style="padding:4px 6px;">SOC%</th><th style="padding:4px 6px;">MO%</th><th style="padding:4px 6px;">C/N</th><th style="padding:4px 6px;">Arcilla%</th><th style="padding:4px 6px;">AU%*</th></tr>';
+      '<tr>' +
+      '<th style="' +
+      thC +
+      '">Prof.</th>' +
+      '<th style="' +
+      thC +
+      '">pH en agua</th>' +
+      '<th style="' +
+      thC +
+      '">CIC a pH 7</th>' +
+      '<th style="' +
+      thC +
+      '">Carbono orgánico</th>' +
+      '<th style="' +
+      thC +
+      '">MO est.</th>' +
+      '<th style="' +
+      thC +
+      '">C/N</th>' +
+      '<th style="' +
+      thC +
+      '">Arcilla</th>' +
+      '<th style="' +
+      thC +
+      '">Arena</th>' +
+      '<th style="' +
+      thC +
+      '">Densidad aparente</th>' +
+      '<th style="' +
+      thC +
+      '">AU%*</th></tr>';
     var tableBody = depthKeys
       .map(function (d) {
         var pr = (cache.by_depth[d] && cache.by_depth[d].properties) || {};
@@ -611,33 +661,71 @@
         var cnD = cnRatio(pr.soc && pr.soc.q50, pr.nitrogen && pr.nitrogen.q50);
         return (
           '<tr style="border-top:1px solid #f0ebe4;">' +
-          '<td style="padding:4px 6px;font-weight:600;">' +
+          '<td style="' +
+          tdC +
+          'font-weight:700;color:#5c4030;">' +
           d +
           '</td>' +
-          '<td style="padding:4px 6px;text-align:right;">' +
+          '<td style="' +
+          tdC +
+          '">' +
           fmtN(pr.phh2o && pr.phh2o.q50) +
           '</td>' +
-          '<td style="padding:4px 6px;text-align:right;">' +
+          '<td style="' +
+          tdC +
+          '">' +
           fmtN(pr.cec && pr.cec.q50) +
           '</td>' +
-          '<td style="padding:4px 6px;text-align:right;">' +
+          '<td style="' +
+          tdC +
+          '">' +
           fmtN(pr.soc && pr.soc.q50) +
           '</td>' +
-          '<td style="padding:4px 6px;text-align:right;">' +
+          '<td style="' +
+          tdC +
+          '">' +
           fmtN(omD) +
           '</td>' +
-          '<td style="padding:4px 6px;text-align:right;">' +
+          '<td style="' +
+          tdC +
+          '">' +
           fmtN(cnD, 1) +
           '</td>' +
-          '<td style="padding:4px 6px;text-align:right;">' +
+          '<td style="' +
+          tdC +
+          '">' +
           fmtN(pr.clay && pr.clay.q50) +
           '</td>' +
-          '<td style="padding:4px 6px;text-align:right;">' +
+          '<td style="' +
+          tdC +
+          '">' +
+          fmtN(pr.sand && pr.sand.q50) +
+          '</td>' +
+          '<td style="' +
+          tdC +
+          '">' +
+          fmtN(pr.bdod && pr.bdod.q50) +
+          '</td>' +
+          '<td style="' +
+          tdC +
+          '">' +
           fmtN(h && h.au_vol_pct) +
           '</td></tr>'
         );
       })
       .join('');
+    var profileBlock =
+      '<div style="margin-top:12px;background:#fff;border:1px solid #e7ddd0;border-radius:10px;padding:10px 12px;">' +
+      '<div style="font-weight:700;color:#5c4030;margin-bottom:8px;font-size:13px;">Perfil vertical del suelo</div>' +
+      '<div style="display:flex;gap:12px;align-items:stretch;">' +
+      soilCol +
+      '<div style="flex:1;min-width:0;overflow:auto;">' +
+      '<table style="width:100%;border-collapse:collapse;font-size:11px;color:#44403c;"><thead style="background:#fafaf9;">' +
+      tableHead +
+      '</thead><tbody>' +
+      tableBody +
+      '</tbody></table></div></div>' +
+      '<div style="font-size:10px;color:#78716c;margin-top:6px;line-height:1.4;">Columna izquierda = espesor real (0–200 cm). Tabla = Q50; *AU = CC−PMP (NutriPlant). Sin gráfica de barras.</div></div>';
 
     var waterBlock = '';
     if (hyd) {
@@ -717,13 +805,7 @@
       '</div>' +
       waterBlock +
       rootBlock +
-      '<div style="overflow:auto;margin-top:12px;background:#fff;border:1px solid #e7ddd0;border-radius:10px;padding:8px;">' +
-      '<div style="font-weight:700;color:#5c4030;margin-bottom:6px;font-size:13px;">Perfil por profundidad</div>' +
-      '<table style="width:100%;border-collapse:collapse;font-size:11px;color:#44403c;"><thead style="background:#fafaf9;">' +
-      tableHead +
-      '</thead><tbody>' +
-      tableBody +
-      '</tbody></table></div>' +
+      profileBlock +
       (notes.length
         ? '<div style="margin-top:12px;padding:10px;border-radius:10px;background:#fffbeb;border:1px solid #fde68a;"><div style="font-weight:700;color:#92400e;margin-bottom:4px;">Interpretación orientativa</div><ul style="margin:0;padding-left:18px;font-size:11px;color:#78350f;line-height:1.45;">' +
           notes

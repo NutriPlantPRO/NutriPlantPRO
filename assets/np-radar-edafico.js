@@ -495,11 +495,6 @@
     });
   }
 
-  function profileVarKey() {
-    var el = document.getElementById('edaficoProfileVar');
-    return (el && el.value) || 'phh2o';
-  }
-
   function renderProfile(cache) {
     var wrap = document.getElementById('edaficoProfile');
     if (!wrap) return;
@@ -508,70 +503,24 @@
       return;
     }
     var V = viz();
-    var key = profileVarKey();
-    var labels = {
-      phh2o: 'pH',
-      cec: 'CIC',
-      soc: 'Carbono orgánico',
-      om: 'MO estimada',
-      nitrogen: 'Nitrógeno total',
-      cn: 'C/N',
-      sand: 'Arena',
-      silt: 'Limo',
-      clay: 'Arcilla',
-      bdod: 'Densidad aparente',
-      cfvo: 'Fragmentos gruesos',
-      cc33: 'CC 33 kPa',
-      cc10: 'CC 10 kPa',
-      pmp: 'PMP 1500 kPa',
-      au33: 'Agua útil (33–1500)',
-      au10: 'Agua útil (10–1500)'
-    };
-    var opts = Object.keys(labels)
-      .map(function (k) {
-        return '<option value="' + k + '"' + (k === key ? ' selected' : '') + '>' + labels[k] + '</option>';
-      })
-      .join('');
-
     var totalMm = 2000;
     var strata = DEPTHS.map(function (d) {
       var mm = (V && V.DEPTH_MM[d]) || 100;
-      var v = V ? V.propValueAtDepth(cache, d, key) : null;
-      var q = V ? V.propQuantilesAtDepth(cache, d, key) : null;
-      return { depth: d, mm: mm, v: v, q: q, hPct: (mm / totalMm) * 100 };
+      return { depth: d, mm: mm, hPct: (mm / totalMm) * 100 };
     });
-    var finite = strata.filter(function (x) {
-      return x.v != null;
-    });
-    var min = 0;
-    var max = 1;
-    if (finite.length) {
-      min = Math.min.apply(
-        null,
-        finite.map(function (x) {
-          return x.v;
-        })
-      );
-      max = Math.max.apply(
-        null,
-        finite.map(function (x) {
-          return x.v;
-        })
-      );
-      var pad = Math.max(0.15 * (max - min || 1), Math.abs(max) * 0.05 || 0.2);
-      min -= pad;
-      max += pad;
-    }
 
+    // Columna del perfil: solo escala de espesores (sin barras de valores).
     var soilCol =
-      '<div style="width:56px;border-radius:8px;overflow:hidden;border:1px solid #d6c7b0;background:linear-gradient(180deg,#c4a574,#8b5e3c,#5c4030);">' +
+      '<div style="width:48px;flex-shrink:0;border-radius:8px;overflow:hidden;border:1px solid #d6c7b0;background:linear-gradient(180deg,#c4a574,#8b5e3c,#5c4030);">' +
       strata
         .map(function (s, idx) {
           return (
             '<div title="' +
             s.depth +
-            '" style="height:' +
-            Math.max(18, s.hPct * 2.2) +
+            ' (' +
+            s.mm +
+            ' mm)" style="height:' +
+            Math.max(14, s.hPct * 1.35) +
             'px;border-bottom:1px solid rgba(255,255,255,0.25);opacity:' +
             (0.55 + idx * 0.07) +
             ';"></div>'
@@ -580,57 +529,65 @@
         .join('') +
       '</div>';
 
-    var bars = strata
-      .map(function (x) {
-        var pct = x.v == null || max === min ? 0 : ((x.v - min) / (max - min)) * 100;
-        var qtxt =
-          x.q && x.q.q05 != null && x.q.q95 != null
-            ? 'Q05–Q95: ' + fmt(x.q.q05) + ' – ' + fmt(x.q.q95)
-            : '';
-        return (
-          '<div style="display:flex;align-items:center;gap:8px;margin:3px 0;min-height:' +
-          Math.max(18, x.hPct * 2.2) +
-          'px;">' +
-          '<div style="width:72px;font-size:11px;color:#78716c;">' +
-          x.depth +
-          '</div>' +
-          '<div style="flex:1;background:#f5f5f4;border-radius:6px;height:14px;overflow:hidden;">' +
-          '<div style="width:' +
-          (x.v == null ? 0 : Math.max(3, pct)) +
-          '%;height:100%;background:linear-gradient(90deg,#78716c,#57534e);"></div></div>' +
-          '<div style="width:110px;text-align:right;font-size:11px;color:#44403c;"><strong>' +
-          (x.v == null ? '—' : fmt(x.v)) +
-          '</strong><div style="color:#a8a29e;font-size:10px;">' +
-          qtxt +
-          '</div></div></div>'
-        );
-      })
-      .join('');
+    var cols = [
+      { key: 'phh2o', label: 'pH en agua' },
+      { key: 'cec', label: 'CIC a pH 7' },
+      { key: 'soc', label: 'Carbono orgánico' },
+      { key: 'om', label: 'MO est.' },
+      { key: 'cn', label: 'C/N' },
+      { key: 'clay', label: 'Arcilla' },
+      { key: 'sand', label: 'Arena' },
+      { key: 'bdod', label: 'Densidad aparente' }
+    ];
+
+    var th =
+      '<th style="text-align:center;padding:6px 8px;font-weight:700;">Prof.</th>' +
+      cols
+        .map(function (c) {
+          return (
+            '<th style="text-align:center;padding:6px 8px;font-weight:700;white-space:nowrap;">' +
+            c.label +
+            '</th>'
+          );
+        })
+        .join('');
+
+    var body = DEPTHS.map(function (d) {
+      var cells = cols
+        .map(function (c) {
+          var v = V ? V.propValueAtDepth(cache, d, c.key) : null;
+          return (
+            '<td style="text-align:center;padding:6px 8px;">' + (v == null ? '—' : fmt(v)) + '</td>'
+          );
+        })
+        .join('');
+      return (
+        '<tr style="border-top:1px solid #f0ebe4;">' +
+        '<td style="text-align:center;padding:6px 8px;font-weight:700;color:#5c4030;">' +
+        d +
+        '</td>' +
+        cells +
+        '</tr>'
+      );
+    }).join('');
 
     wrap.innerHTML =
       '<div style="background:#fff;border:1px solid #e7ddd0;border-radius:12px;padding:12px 14px;">' +
-      '<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">' +
-      '<div style="font-weight:700;color:#5c4030;">' +
+      '<div style="font-weight:700;color:#5c4030;margin-bottom:8px;">' +
       t('radar.edafico_profile_title', 'Perfil vertical del suelo') +
       '</div>' +
-      '<label style="font-size:12px;font-weight:600;color:#5c4030;">Variable ' +
-      '<select id="edaficoProfileVar" style="margin-left:6px;border:1px solid #d6c7b0;border-radius:8px;padding:5px 8px;">' +
-      opts +
-      '</select></label></div>' +
       '<div style="display:flex;gap:12px;align-items:stretch;">' +
       soilCol +
-      '<div style="flex:1;">' +
-      bars +
-      '</div></div>' +
-      '<div style="font-size:11px;color:#78716c;margin-top:8px;">Estratos a escala de espesor real (0–200 cm). Escala gráfica relativa a la variable elegida (sin exagerar diferencias pequeñas).</div></div>';
-
-    var sel = document.getElementById('edaficoProfileVar');
-    if (sel && !sel._edaficoBound) {
-      sel._edaficoBound = true;
-      sel.addEventListener('change', function () {
-        renderProfile(window.__nutriplantRadarEdaficoCache || null);
-      });
-    }
+      '<div style="flex:1;min-width:0;overflow:auto;">' +
+      '<table style="width:100%;border-collapse:collapse;font-size:12px;color:#44403c;">' +
+      '<thead style="background:#fafaf9;"><tr>' +
+      th +
+      '</tr></thead><tbody>' +
+      body +
+      '</tbody></table></div></div>' +
+      '<div style="font-size:11px;color:#78716c;margin-top:8px;line-height:1.45;">' +
+      'Columna izquierda = espesor real (0–200 cm). Tabla = Q50 por profundidad (MO y C/N derivados NutriPlant).' +
+      '</div></div>';
   }
 
   function renderNotes(cache) {
