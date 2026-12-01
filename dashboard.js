@@ -2191,6 +2191,10 @@ function sectionTemplate(name) {
             <span class="tab-icon" aria-hidden="true">📈</span>
             <span class="tab-text" data-i18n="radar.tab_reading">${rt('radar.tab_reading', 'Lectura Satelital')}</span>
           </button>
+          <button type="button" class="radar-tab-button tab-button" data-radartab="edafico">
+            <span class="tab-icon" aria-hidden="true">🟫</span>
+            <span class="tab-text" data-i18n="radar.tab_edafico">${rt('radar.tab_edafico', 'Radar Edáfico')}</span>
+          </button>
         </div>
         <div class="radar-tab-content active" id="radarTabPoligono">
         <div class="location-header">
@@ -2237,30 +2241,22 @@ function sectionTemplate(name) {
           <div style="margin-top:6px;font-size:12px;color:#475569;" data-i18n="radar.coords_help">${rt('radar.coords_help', 'Si ya hay predio guardado, aquí aparecen sus coordenadas. Puedes copiarlas, editarlas o pegar nuevas. Acepta decimal y grados/min/seg. Mínimo 3 puntos.')}</div>
         </div>
 
-        <div id="radarNdviPanel" class="radar-ndvi-panel" style="margin: 12px 0 0; padding: 12px 14px; background: linear-gradient(135deg, #f0fdf4 0%, #ecfdf5 100%); border: 1px solid #bbf7d0; border-radius: 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px;">
-          <div style="font-weight: 600; color: #14532d;" data-i18n="radar.crop_title">${rt('radar.crop_title', '🛰️ Radar del cultivo')}</div>
-          <div id="radarCreditsBadge" class="radar-credits-badge" data-i18n-title="radar.credits_badge_title" title="${rt('radar.credits_badge_title', 'Créditos Radar del mes (imagen satelital y Lectura Satelital)')}">
-            <span class="radar-credits-badge__kicker" data-i18n="radar.credits_kicker">${rt('radar.credits_kicker', 'Créditos Radar:')}</span>
-            <span id="radarCreditsLabel" class="radar-credits-badge__value">—</span>
-            <span id="radarCreditsCost" class="radar-credits-badge__cost"></span>
+        <div id="radarNdviPanel" class="radar-ndvi-panel radar-ndvi-panel--toolbar">
+          <div class="radar-ndvi-panel__top">
+            <div style="font-weight: 600; color: #14532d;" data-i18n="radar.crop_title">${rt('radar.crop_title', '🛰️ Radar del cultivo')}</div>
+            <div id="radarCreditsBadge" class="radar-credits-badge" data-i18n-title="radar.credits_badge_title" title="${rt('radar.credits_badge_title', 'Créditos Radar del mes (imagen satelital y Lectura Satelital)')}">
+              <span class="radar-credits-badge__kicker" data-i18n="radar.credits_kicker">${rt('radar.credits_kicker', 'Créditos Radar:')}</span>
+              <span id="radarCreditsLabel" class="radar-credits-badge__value">—</span>
+              <span id="radarCreditsCost" class="radar-credits-badge__cost"></span>
+            </div>
+            <label class="radar-snapshot-picker is-loading">
+              <span class="radar-snapshot-picker__label" data-i18n="radar.saved_images">${rt('radar.saved_images', 'Imágenes guardadas')}</span>
+              <select id="radarSnapshotSelect" class="radar-snapshot-picker__select" disabled data-i18n-title="radar.snapshot_title" title="${rt('radar.snapshot_title', 'Imágenes Radar guardadas de este proyecto')}">
+                <option value="" data-i18n="radar.loading_saved_images">${rt('radar.loading_saved_images', 'Cargando de la nube…')}</option>
+              </select>
+              <button type="button" id="radarBtnDeleteSnapshot" class="radar-snapshot-picker__delete" hidden data-i18n="radar.btn_delete_image" data-i18n-title="radar.btn_delete_image_title" title="${rt('radar.btn_delete_image_title', 'Borrar de la nube la imagen seleccionada')}">${rt('radar.btn_delete_image', '🗑 Borrar')}</button>
+            </label>
           </div>
-          <label class="radar-snapshot-picker is-loading">
-            <span class="radar-snapshot-picker__label" data-i18n="radar.saved_images">${rt('radar.saved_images', 'Imágenes guardadas')}</span>
-            <select id="radarSnapshotSelect" class="radar-snapshot-picker__select" disabled data-i18n-title="radar.snapshot_title" title="${rt('radar.snapshot_title', 'Imágenes Radar guardadas de este proyecto')}">
-              <option value="" data-i18n="radar.loading_saved_images">${rt('radar.loading_saved_images', 'Cargando de la nube…')}</option>
-            </select>
-            <button type="button" id="radarBtnDeleteSnapshot" class="radar-snapshot-picker__delete" hidden data-i18n="radar.btn_delete_image" data-i18n-title="radar.btn_delete_image_title" title="${rt('radar.btn_delete_image_title', 'Borrar de la nube la imagen seleccionada')}">${rt('radar.btn_delete_image', '🗑 Borrar')}</button>
-          </label>
-          <span id="radarStatusHint" class="radar-hint-info">${rt('radar.status_hint_default', 'Sincroniza el predio a la nube, luego genera la imagen satelital.')}</span>
-          <div style="width:100%;flex-basis:100%;font-size:11px;color:#334155;line-height:1.45;padding:7px 10px;margin:2px 0 0;border-radius:8px;background:rgba(255,255,255,0.75);border:1px dashed #86efac;">
-            <strong style="color:#14532d;" data-i18n="radar.how_built_label">${rt('radar.how_built_label', 'Esta imagen:')}</strong>
-            <span data-i18n-html="radar.how_built_html" data-i18n-params="${howBuiltParamsAttr}">${howBuiltHtml}</span>
-          </div>
-          <div id="radarDemHint" style="width:100%;flex-basis:100%;font-size:11px;color:#334155;line-height:1.45;padding:7px 10px;margin:0;border-radius:8px;background:rgba(255,255,255,0.7);border:1px dashed #94a3b8;">
-            <strong style="color:#0f172a;" data-i18n="radar.dem_hint_label">${rt('radar.dem_hint_label', 'Relieve:')}</strong>
-            <span data-i18n-html="radar.dem_hint_html">${rt('radar.dem_hint_html', 'pendiente y altura de <strong>tu predio</strong>. No gasta créditos; solo se actualiza si mueves el polígono.')}</span>
-          </div>
-          <div id="radarSceneMeta" style="display:none;width:100%;flex-basis:100%;font-size:11px;color:#14532d;line-height:1.5;padding:7px 10px;margin:0;border-radius:8px;background:rgba(255,255,255,0.8);border:1px solid #86efac;"></div>
           <div class="radar-generate-row">
             <button type="button" id="radarBtnGenerate" class="btn btn-primary" style="font-size: 13px;" data-i18n="radar.btn_generate">${rt('radar.btn_generate', '🛰 Generar / actualizar imagen satelital')}</button>
             <button type="button" id="radarBtnGenerateDem" class="btn radar-dem-btn" style="font-size: 13px;" data-i18n="radar.btn_generate_dem">${rt('radar.btn_generate_dem', '⛰ Generar relieve')}</button>
@@ -2316,10 +2312,30 @@ function sectionTemplate(name) {
             </div>
           </div>
         </div>
+        <div class="radar-map-footer" aria-label="${rt('radar.map_footer_label', 'Detalle de la imagen')}">
+          <div id="radarStatusHint" class="radar-hint-info radar-map-footer__status">${rt('radar.status_hint_default', 'Sincroniza el predio a la nube, luego genera la imagen satelital.')}</div>
+          <div id="radarSceneMeta" class="radar-map-footer__meta" style="display:none;"></div>
+          <details class="radar-map-footer__help">
+            <summary>${rt('radar.help_summary', 'Cómo se arma la imagen y el relieve')}</summary>
+            <div class="radar-map-footer__help-body">
+              <div class="radar-map-footer__help-item">
+                <strong style="color:#14532d;" data-i18n="radar.how_built_label">${rt('radar.how_built_label', 'Esta imagen:')}</strong>
+                <span data-i18n-html="radar.how_built_html" data-i18n-params="${howBuiltParamsAttr}">${howBuiltHtml}</span>
+              </div>
+              <div id="radarDemHint" class="radar-map-footer__help-item">
+                <strong style="color:#0f172a;" data-i18n="radar.dem_hint_label">${rt('radar.dem_hint_label', 'Relieve:')}</strong>
+                <span data-i18n-html="radar.dem_hint_html">${rt('radar.dem_hint_html', 'pendiente y altura de <strong>tu predio</strong>. No gasta créditos; solo se actualiza si mueves el polígono.')}</span>
+              </div>
+            </div>
+          </details>
+        </div>
         </div>
         </div>
         <div class="radar-tab-content" id="radarTabLectura" style="display:none;">
           ${typeof window.createLecturaSatelitalHTML === 'function' ? window.createLecturaSatelitalHTML() : '<div class="card"><p data-i18n="radar.loading_reading">' + rt('radar.loading_reading', 'Cargando Lectura Satelital…') + '</p></div>'}
+        </div>
+        <div class="radar-tab-content" id="radarTabEdafico" style="display:none;">
+          ${typeof window.createRadarEdaficoHTML === 'function' ? window.createRadarEdaficoHTML() : '<div class="card"><p>' + rt('radar.loading_edafico', 'Cargando Radar Edáfico…') + '</p></div>'}
         </div>
       </div>
     `;
@@ -14328,6 +14344,7 @@ function loadOnTabChange(tabName) {
           if (typeof window.initRadarNdviUi === 'function') window.initRadarNdviUi();
           if (typeof window.initRadarSatelitalTabs === 'function') window.initRadarSatelitalTabs();
           if (typeof window.initLecturaSatelital === 'function') window.initLecturaSatelital();
+          if (typeof window.initRadarEdafico === 'function') window.initRadarEdafico();
           if (typeof window.np_applyRadarInternalTabFromSession === 'function') {
             window.np_applyRadarInternalTabFromSession();
           }

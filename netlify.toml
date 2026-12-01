@@ -37,6 +37,9 @@
   timeout = 60
   external_node_modules = ["geotiff", "sharp", "proj4"]
 
+[functions."radar-edafico"]
+  timeout = 60
+
 [functions."radar-cloud-context-cleanup"]
   schedule = "17 4 * * *"
   timeout = 60
@@ -160,6 +163,12 @@
 [[redirects]]
   from = "/api/radar-ndvi"
   to = "/.netlify/functions/radar-ndvi"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/api/radar-edafico"
+  to = "/.netlify/functions/radar-edafico"
   status = 200
   force = true
 

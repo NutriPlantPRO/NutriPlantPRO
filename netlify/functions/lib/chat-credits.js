@@ -157,6 +157,45 @@ async function assertChatCredits(userId, requiredCredits) {
   };
 }
 
+/**
+ * Acceso suscriptor PRO (misma regla que créditos de chat).
+ * @returns {{ ok: true, supabase, profile } | { ok: false, status, error, code }}
+ */
+async function assertProSubscription(userId) {
+  const supabase = getServiceSupabase();
+  if (!supabase) {
+    return {
+      ok: false,
+      status: 500,
+      code: 'supabase_unconfigured',
+      error: 'Servicio no configurado (Supabase).'
+    };
+  }
+  if (!userId || userId === 'anonymous') {
+    return { ok: false, status: 401, code: 'unauthorized', error: 'No autenticado.' };
+  }
+  const profile = await getQuotaFromSupabase(supabase, userId);
+  if (!profile) {
+    // Sin fila de perfil: no bloquear en entornos incompletos, pero marcar skipped.
+    return { ok: true, supabase, profile: null, skipped: true };
+  }
+  const hasAccess =
+    profile.subscription_status === 'active' ||
+    (profile.subscription_status === 'cancelled' &&
+      profile.cancelled_by_admin !== true &&
+      profile.next_payment_date &&
+      new Date() <= new Date(profile.next_payment_date + 'T23:59:59'));
+  if (!hasAccess) {
+    return {
+      ok: false,
+      status: 403,
+      code: 'pro_required',
+      error: 'Radar Edáfico está disponible solo para suscriptores PRO.'
+    };
+  }
+  return { ok: true, supabase, profile, skipped: false };
+}
+
 module.exports = {
   DEFAULT_MONTHLY_CREDITS,
   CREDITS_LAB_EXTRACT,
@@ -164,5 +203,6 @@ module.exports = {
   getServiceSupabase,
   getQuotaFromSupabase,
   addUsageInSupabase,
-  assertChatCredits
+  assertChatCredits,
+  assertProSubscription
 };

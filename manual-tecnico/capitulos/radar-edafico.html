@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Radar Edáfico (SoilGrids) — Manual NutriPlant PRO</title>
+  <meta name="description" content="Radar Edáfico: caracterización predictiva del suelo con SoilGrids (ISRIC) sobre el polígono del predio. pH, CIC, textura, carbono, retención de agua. Solo PRO. No sustituye laboratorio.">
+  <link rel="canonical" href="https://nutriplantpro.com/manual-tecnico/capitulos/radar-edafico.html">
+  <link rel="icon" type="image/png" href="../../assets/N_Hoja_Azul.png">
+  <link rel="stylesheet" href="../assets/manual.css?v=20260802a">
+  <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "Article",
+  "headline": "Radar Edáfico (SoilGrids)",
+  "description": "Caracterización edáfica predictiva del predio con SoilGrids – ISRIC, procesada por NutriPlant PRO. Misma parcela que Radar Satelital.",
+  "url": "https://nutriplantpro.com/manual-tecnico/capitulos/radar-edafico.html",
+  "inLanguage": "es",
+  "datePublished": "2026-12-01",
+  "dateModified": "2026-12-01",
+  "author": {
+    "@type": "Person",
+    "name": "Jesús Avila Mendoza",
+    "url": "https://nutriplantpro.com/manual-tecnico/autoria.html"
+  },
+  "publisher": {
+    "@type": "Organization",
+    "name": "NutriPlant PRO",
+    "url": "https://nutriplantpro.com",
+    "logo": "https://nutriplantpro.com/assets/NutriPlant_PRO_blue.png"
+  },
+  "isPartOf": {
+    "@type": "WebSite",
+    "name": "Manual Técnico NutriPlant PRO",
+    "url": "https://nutriplantpro.com/manual-tecnico/index.html"
+  }
+}
+  </script>
+</head>
+<body>
+  <header class="mt-header"><div class="mt-header-inner">
+    <a class="mt-brand" href="../index.html"><img src="../../assets/NutriPlant_PRO_blue.png" alt="NutriPlant PRO"><span>Manual técnico</span></a>
+    <div class="mt-header-right">
+      <a href="../autoria.html" class="mt-autoria-btn"><span class="mt-autoria-btn__icon" aria-hidden="true">✍️</span><span class="mt-autoria-btn__text">Autoría</span></a>
+      <nav class="mt-nav" aria-label="Enlaces"><a href="../../login.html">Plataforma</a></nav>
+    </div>
+  </div></header>
+  <main class="mt-wrap">
+    <p class="mt-breadcrumb"><a href="../index.html">Manual técnico</a> · Pilar E · Clima / Radar</p>
+    <p class="mt-toolbar"><button type="button" class="mt-back-btn" data-mt-back data-mt-back-fallback="../index.html" aria-label="Volver a la página anterior">← Volver</button></p>
+
+    <div data-mt-lang="es">
+<span class="mt-badge">Metodología NutriPlant PRO · 2026-12</span>
+    <h1>Radar Edáfico (SoilGrids)</h1>
+    <h2>Resumen</h2>
+    <p>
+      El <strong>Radar Edáfico</strong> es la tercera pestaña interna de <strong>Radar Satelital</strong>
+      (junto a <strong>Radar del cultivo</strong> y <strong>Lectura Satelital</strong>).
+      Caracteriza el suelo del <strong>mismo polígono</strong> del proyecto con estimaciones globales
+      <strong>SoilGrids</strong> (ISRIC – World Soil Information), licencia <strong>CC BY 4.0</strong>.
+      NutriPlant PRO consulta, convierte unidades, agrega, guarda e interpreta; SoilGrids solo provee los datos.
+    </p>
+    <div class="mt-warn">
+      <p>
+        Caracterización edáfica <strong>predictiva</strong>. Los resultados son <strong>orientativos</strong> y
+        <strong>no sustituyen un análisis de suelo en laboratorio</strong>. No formular fertilización ni enmiendas
+        solo con estas estimaciones.
+      </p>
+    </div>
+
+    <h2>Dónde está en la app</h2>
+    <ul>
+      <li><strong>Dashboard PRO</strong> → <strong>Radar Satelital</strong> → pestaña <strong>Radar Edáfico</strong>.</li>
+      <li>Exclusivo de suscriptores <strong>PRO</strong> (no es herramienta gratuita).</li>
+      <li>Requiere polígono guardado en <strong>Radar del cultivo</strong> (mismas coordenadas / área).</li>
+      <li>Persistencia: <code>projects.data.radarEdafico</code> (caché por hash del polígono).</li>
+      <li>API interna: <code>/api/radar-edafico</code> (status / generate / refresh).</li>
+    </ul>
+
+    <h2>Fuente y resolución</h2>
+    <ul>
+      <li><strong>Proveedor:</strong> SoilGrids 2.0 – ISRIC.</li>
+      <li><strong>Resolución espacial:</strong> ~250 × 250 m (~6.25 ha por píxel).</li>
+      <li><strong>Método v1:</strong> muestreo de puntos dentro del polígono vía REST ISRIC + agregación (Q50 como valor central; Q05/Q95 como rango por punto).</li>
+      <li>En predios menores a un píxel se usan los puntos intersectados y se aclara la limitación de resolución.</li>
+    </ul>
+
+    <h2>Variables y profundidades</h2>
+    <p>Profundidades estándar SoilGrids:</p>
+    <ul>
+      <li>0–5 · 5–15 · 15–30 · 30–60 · 60–100 · 100–200 cm</li>
+    </ul>
+    <p>Propiedades consultadas (unidades finales tras conversión NutriPlant):</p>
+    <ul>
+      <li><strong>pH</strong> (agua), <strong>CIC</strong> a pH 7 (cmol(+)/kg), <strong>SOC</strong> (%), <strong>N total</strong> (%).</li>
+      <li><strong>Arena / limo / arcilla</strong> (%), textura USDA estimada.</li>
+      <li><strong>Densidad aparente</strong> (g/cm³), <strong>fragmentos gruesos</strong> (% vol.).</li>
+      <li><strong>Retención volumétrica</strong> a 10, 33 y 1500 kPa (si el servicio las entrega).</li>
+    </ul>
+    <p>
+      Factores de conversión típicos SoilGrids → unidad agronómica (validar vs metadatos): pH÷10, CIC÷10,
+      SOC÷100, N÷1000, textura÷10, bdod÷100, cfvo÷10, retención÷10.
+    </p>
+
+    <h2>Qué muestra la UI</h2>
+    <ul>
+      <li>Tarjetas por profundidad (Q50 + rango Q05–Q95 cuando hay datos).</li>
+      <li>Textura (arena/limo/arcilla + clase USDA); normalización a 100 % solo si hace falta por redondeo.</li>
+      <li>Indicadores hídricos <strong>derivados por NutriPlant</strong> (agua potencialmente disponible 10–1500 y 33–1500 kPa; lámina estimada por espesor del estrato).</li>
+      <li>Perfil vertical / tabla comparativa por profundidad e interpretaciones orientativas.</li>
+      <li>Leyenda permanente de atribución CC BY 4.0 + aviso de no sustituir laboratorio.</li>
+    </ul>
+
+    <h2>Caché y actualización</h2>
+    <ul>
+      <li>Se reutiliza la consulta guardada si el polígono no cambió.</li>
+      <li>Nueva consulta si cambia el predio, el usuario pide actualizar, o faltan capas.</li>
+      <li>Si SoilGrids no responde y hay caché previa, se conservan los datos guardados.</li>
+      <li>No requiere actualización diaria.</li>
+    </ul>
+
+    <h2>Limitaciones agronómicas (crítico)</h2>
+    <ul>
+      <li>Resolución ~250 m: no ve variabilidad entre árboles, camas o surcos.</li>
+      <li>N total ≠ N disponible para el cultivo.</li>
+      <li>SOC ≠ materia orgánica 1:1.</li>
+      <li>CIC = estimación a pH 7; no entrega P, K, Ca o Mg disponibles.</li>
+      <li>Densidad aparente sola no diagnostica compactación.</li>
+      <li>No refleja necesariamente fertilización, fertirriego, encalado o enmiendas recientes.</li>
+      <li>Q05/Q50/Q95 son cuantiles por píxel/punto; promediar cuantiles <strong>no</strong> es un intervalo de predicción válido para toda la parcela.</li>
+    </ul>
+
+    <h2>Relación con otras herramientas</h2>
+    <ul>
+      <li><a href="vpd-deficit-presion-vapor.html">VPD, NDVI y NDMI</a> — vegetación / clima / relieve del mismo Radar.</li>
+      <li><a href="analisis-suelo-fertilidad-kgha.html">Análisis de suelo (lab)</a> — medición real; el Radar Edáfico es preliminar.</li>
+      <li><a href="enmiendas-balance-cic.html">Enmiendas CIC</a> — no usar SoilGrids solo para dosificar enmiendas.</li>
+      <li><a href="n-mineralizable-agua-disponible-suelo.html">Agua en suelo / textura</a> — criterios educativos; distinto de la estimación global.</li>
+    </ul>
+
+    <h2>Atribución obligatoria</h2>
+    <p>
+      «Caracterización edáfica predictiva basada en SoilGrids – ISRIC, CC BY 4.0. Datos procesados por NutriPlant PRO.
+      Los resultados son orientativos y no sustituyen un análisis de suelo en laboratorio.»
+    </p>
+    </div>
+
+    <div data-mt-lang="en" hidden>
+<span class="mt-badge">NutriPlant PRO methodology · 2026-12</span>
+    <h1>Soil Radar (SoilGrids)</h1>
+    <h2>Summary</h2>
+    <p>
+      <strong>Soil Radar (Radar Edáfico)</strong> is the third internal tab of <strong>Satellite Radar</strong>
+      (alongside <strong>Crop Radar</strong> and <strong>Satellite Reading</strong>).
+      It characterizes the soil of the <strong>same project polygon</strong> using global
+      <strong>SoilGrids</strong> estimates (ISRIC), license <strong>CC BY 4.0</strong>.
+      NutriPlant PRO queries, converts units, aggregates, stores and interprets; SoilGrids only supplies raw data.
+    </p>
+    <div class="mt-warn">
+      <p>
+        <strong>Predictive</strong> soil characterization. Results are <strong>indicative</strong> and
+        <strong>do not replace a laboratory soil test</strong>. Do not write fertilizer or amendment programs from these estimates alone.
+      </p>
+    </div>
+
+    <h2>Where it is in the app</h2>
+    <ul>
+      <li><strong>PRO dashboard</strong> → <strong>Satellite Radar</strong> → <strong>Soil Radar</strong> tab.</li>
+      <li><strong>PRO subscribers only</strong> (not a free tool).</li>
+      <li>Requires a saved polygon on <strong>Crop Radar</strong>.</li>
+      <li>Persistence: <code>projects.data.radarEdafico</code>.</li>
+    </ul>
+
+    <h2>Source and resolution</h2>
+    <ul>
+      <li>SoilGrids 2.0 – ISRIC · ~250 m pixels · point sampling + aggregation in v1 (Q50 central; Q05/Q95 ranges).</li>
+    </ul>
+
+    <h2>Key limitations</h2>
+    <ul>
+      <li>Cannot resolve within-row / tree-level variability.</li>
+      <li>Total N ≠ available N; SOC ≠ OM 1:1; CEC at pH 7; no available P/K/Ca/Mg.</li>
+      <li>Do not treat averaged quantiles as a field-wide prediction interval.</li>
+    </ul>
+
+    <h2>Related</h2>
+    <ul>
+      <li><a href="vpd-deficit-presion-vapor.html">VPD and Satellite Radar</a>.</li>
+      <li><a href="analisis-suelo-fertilidad-kgha.html">Lab soil fertility</a>.</li>
+      <li><a href="enmiendas-balance-cic.html">Amendment / CEC balance</a>.</li>
+    </ul>
+    </div>
+
+    <nav class="mt-chapter-nav"><a href="../index.html">Índice</a> · <a href="vpd-deficit-presion-vapor.html">VPD y Radar</a> · <a href="analisis-suelo-fertilidad-kgha.html">Análisis de suelo</a></nav>
+  </main>
+  <footer class="mt-footer"><p>© NutriPlant PRO · <a href="../index.html">Manual técnico</a></p></footer>
+  <script src="../assets/manual-i18n.js?v=20260730n"></script>
+  <script src="../assets/manual-header.js?v=20260822newtab"></script>
+  <script src="../assets/manual-nav.js?v=20260730k"></script>
+</body>
+</html>

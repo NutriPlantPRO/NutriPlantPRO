@@ -3163,9 +3163,13 @@
   function applyRadarInternalTab(tab, opts) {
     var container = document.querySelector('.radar-satelital-container');
     if (!container) return false;
-    var target = tab === 'lectura' ? 'lectura' : 'poligono';
+    var target = 'poligono';
+    if (tab === 'lectura') target = 'lectura';
+    else if (tab === 'edafico') target = 'edafico';
     var btn = container.querySelector('.radar-tab-button[data-radartab="' + target + '"]');
     if (!btn) return false;
+    var contentId =
+      target === 'lectura' ? 'radarTabLectura' : target === 'edafico' ? 'radarTabEdafico' : 'radarTabPoligono';
     container.querySelectorAll('.radar-tab-button').forEach(function (b) {
       var active = b === btn;
       b.classList.toggle('active', active);
@@ -3175,8 +3179,8 @@
       b.style.borderColor = '';
     });
     container.querySelectorAll('.radar-tab-content').forEach(function (c) {
-      c.style.display = (c.id === 'radarTab' + (target === 'lectura' ? 'Lectura' : 'Poligono')) ? 'block' : 'none';
-      c.classList.toggle('active', c.id === 'radarTab' + (target === 'lectura' ? 'Lectura' : 'Poligono'));
+      c.style.display = c.id === contentId ? 'block' : 'none';
+      c.classList.toggle('active', c.id === contentId);
     });
     window.__nutriplantRadarInternalTab = target;
     try {
@@ -3189,11 +3193,29 @@
     if (target === 'lectura') {
       updateCostHint();
       var st = loadState();
-      lecturaChartPrefsFp = '';
-      destroyLecturaChart();
-      window.__lecturaChartDeferPending = false;
-      if (st) renderAll(st);
-      if (!silent) autoShowLecturaImages();
+      // Si tabla/galería ya están montadas (cambio de pestaña interna), no reconstruir:
+      // evita el parpadeo de las miniaturas NDVI/NDMI al volver.
+      var gallery = document.getElementById('lecturaGallery');
+      var galleryReady = !!(gallery && gallery.querySelector('img'));
+      var alreadyShowing = !!(st && lecturaTableMounted(st) && (galleryReady || lecturaChartIsAlive()));
+      if (alreadyShowing) {
+        try {
+          if (lecturaChartIsAlive() && lecturaChart && typeof lecturaChart.resize === 'function') {
+            setTimeout(function () {
+              try { lecturaChart.resize(); } catch (eR) {}
+            }, 40);
+          }
+        } catch (eKeep) {}
+      } else {
+        lecturaChartPrefsFp = '';
+        destroyLecturaChart();
+        window.__lecturaChartDeferPending = false;
+        if (st) renderAll(st);
+        if (!silent) autoShowLecturaImages();
+      }
+    } else if (target === 'edafico') {
+      if (typeof window.initRadarEdafico === 'function') window.initRadarEdafico();
+      else if (typeof window.refreshRadarEdaficoStatus === 'function') window.refreshRadarEdaficoStatus();
     } else if (typeof nutriPlantMap !== 'undefined' && nutriPlantMap && nutriPlantMap.map && typeof google !== 'undefined') {
       setTimeout(function () { try { google.maps.event.trigger(nutriPlantMap.map, 'resize'); } catch (e) {} }, 60);
     }

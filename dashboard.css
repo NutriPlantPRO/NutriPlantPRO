@@ -11102,6 +11102,99 @@ html.embed-login body {
   margin-top: 8px;
 }
 
+/* Radar del cultivo: toolbar compacta arriba; fechas/ayuda debajo del mapa */
+.radar-ndvi-panel--toolbar {
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  background: linear-gradient(135deg, #f0fdf4 0%, #ecfdf5 100%);
+  border: 1px solid #bbf7d0;
+  border-radius: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.radar-ndvi-panel__top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.radar-map-footer {
+  margin-top: 0;
+  padding: 10px 12px 12px;
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
+  border-top: none;
+  border-radius: 0 0 12px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.radar-map-footer__status {
+  display: block;
+  width: 100%;
+  font-size: 12px;
+  line-height: 1.45;
+  color: #334155;
+}
+
+.radar-map-footer__meta {
+  width: 100%;
+  font-size: 11px;
+  color: #14532d;
+  line-height: 1.5;
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.9);
+  border: 1px solid #86efac;
+}
+
+.radar-map-footer__help {
+  font-size: 12px;
+  color: #475569;
+}
+
+.radar-map-footer__help > summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: #14532d;
+  list-style: none;
+  user-select: none;
+}
+
+.radar-map-footer__help > summary::-webkit-details-marker {
+  display: none;
+}
+
+.radar-map-footer__help > summary::before {
+  content: '▸ ';
+  color: #16a34a;
+}
+
+.radar-map-footer__help[open] > summary::before {
+  content: '▾ ';
+}
+
+.radar-map-footer__help-body {
+  margin-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.radar-map-footer__help-item {
+  font-size: 11px;
+  color: #334155;
+  line-height: 1.45;
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: #fff;
+  border: 1px dashed #86efac;
+}
+
 .radar-view-bar {
   display: flex;
   flex-wrap: nowrap;
@@ -11260,7 +11353,7 @@ html.embed-login body {
 }
 
 .radar-map-stack .map-container {
-  border-radius: 0 0 12px 12px;
+  border-radius: 0;
   /* Contiene el stacking de la brújula: sin esto, z-index alto pinta encima del sidebar al hacer scroll. */
   isolation: isolate;
 }

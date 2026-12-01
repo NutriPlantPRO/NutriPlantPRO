@@ -5,6 +5,14 @@ Plan maestro: `MANUAL-TECNICO-NUTRIPLANT-PLAN.md`
 
 ---
 
+## 2026-12-01 — Radar Edáfico (SoilGrids)
+
+### Nuevo
+
+- Capítulo **Radar Edáfico (SoilGrids)** (`radar-edafico.html`): 3ª pestaña de Radar Satelital (PRO); mismo polígono; SoilGrids–ISRIC CC BY 4.0; pH/CIC/SOC/N/textura/retención; ~250 m; orientativo, no sustituye laboratorio.
+- Knowledge `docs/MANUAL-TECNICO-CONOCIMIENTO-GPT.md` (**v2026.12.01**, 31 capítulos), catálogo `manual_tecnico_catalog` (`radar_edafico`), `llms.txt` (manual + sitio), índice/búsqueda del manual, enlace cruzado en `vpd-deficit-presion-vapor`, skill del complemento público.
+- El complemento de ChatGPT lo consulta en la web (`lookup_chapter` / `list_catalog`) cuando el sitio está publicado. No hace falta rearmar un GPT; conviene resubir Knowledge del Socio si usas el archivo local.
+
 ## 2026-10-02 — Applicate en el manual
 
 ### Nuevo

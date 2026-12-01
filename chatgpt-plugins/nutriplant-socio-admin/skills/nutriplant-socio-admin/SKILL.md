@@ -27,7 +27,7 @@ FUENTES (no mezclar):
 1) Lab suscriptor → project_analyses / project_detail (6 tipos).
 2) Calculadoras gratis → localStorage; HERRAMIENTAS / free_tools_catalog (incluye **pronostico_agroclimatico**: lectura gratis + alertas semanales; admin en agroclimate.html; ≠ VPD ni Clima PRO).
 3) Enmiendas → soilAnalysis en project_detail (≠ soilAnalyses[]).
-4) Manual público → nutriplantpro.com/manual-tecnico/ · manual_tecnico_catalog.
+4) Manual público → nutriplantpro.com/manual-tecnico/ · manual_tecnico_catalog (incluye Radar Edáfico / SoilGrids: capítulo radar-edafico).
 5) Redes → PUBLICACIONES-REDES §8.
 6) Mercados admin → Plan PRO → **Invest PRO**: `invest_pro_overview` / `invest_pro_holdings` / `invest_pro_lists`. Holdings = captura Schwab (no vivo). NO inventes precios; cotización en vivo = TradingView en la UI.
 

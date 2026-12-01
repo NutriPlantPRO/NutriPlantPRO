@@ -153,6 +153,13 @@
       keywords: 'VPD déficit presión vapor invernadero clima estrés hídrico NDVI NDMI NDRE RGB clorofila vista natural suelo desnudo planta viva satélite índice vegetación humedad Radar Satelital Pilot Lectura Satelital histórico quincenal mensual 14 21 30 45 días 1 pasada única SCL Copernicus DEM pendiente altura relieve Generar relieve slope elevation colorimetría relativa predio créditos máximo 250 ha divide polígono horas VPD porcentaje PDF admin'
     },
     {
+      href: 'capitulos/radar-edafico.html',
+      icon: '🟫',
+      pillar: 'E · Agua y clima',
+      title: 'Radar Edáfico (SoilGrids)',
+      keywords: 'Radar Edáfico SoilGrids ISRIC suelo edáfico pH CIC SOC nitrógeno textura USDA arena limo arcilla densidad aparente retención agua 10 33 1500 kPa Q50 Q05 Q95 250 m CC BY 4.0 predicción no laboratorio PRO polígono'
+    },
+    {
       href: 'capitulos/balance-hidrico-riego-clima.html',
       icon: '💧',
       pillar: 'E · Agua y clima',

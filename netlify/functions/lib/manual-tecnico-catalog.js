@@ -5,9 +5,9 @@
 const BASE = 'https://nutriplantpro.com/manual-tecnico';
 
 module.exports = {
-  version: '2026-10-02',
+  version: '2026-12-01',
   scope:
-    'Biblioteca HTML pública, sin cuenta. 30 capítulos (pilar 1 + pilares A–G). Indexable (SEO/GEO). Metodología alineada con la app NutriPlant PRO (incluye Radar Satelital / Lectura Satelital + ISH + ventanas de aplicación foliar + uniformidad de riego + seguimiento con ionómetro + Applicate).',
+    'Biblioteca HTML pública, sin cuenta. 31 capítulos (pilar 1 + pilares A–G). Indexable (SEO/GEO). Metodología alineada con la app NutriPlant PRO (incluye Radar Satelital / Lectura Satelital / Radar Edáfico SoilGrids + ISH + ventanas de aplicación foliar + uniformidad de riego + seguimiento con ionómetro + Applicate).',
   publicUrls: {
     index: `${BASE}/`,
     llms: `${BASE}/llms.txt`,
@@ -135,7 +135,17 @@ module.exports = {
       title: 'VPD, NDVI y NDMI',
       url: `${BASE}/capitulos/vpd-deficit-presion-vapor.html`,
       pillar: 'E — Agua y clima',
-      summary: 'VPD kPa (Tetens/simple/avanzada); Radar Satelital: Pilot NDVI/NDMI/NDRE/RGB (14→21→30→45 d, 1 pasada más clara + SCL sin mezclar fechas, guarda lo mejor ≥~5%; máx. 250 ha) + capas fijas Pendiente/Altura (Copernicus DEM ~30 m, Generar relieve, 0 créditos; pendiente %; altura m/ft) + Lectura Satelital (2–6 periodos: 1 pasada/periodo igual que Pilot; NDVI/NDMI/NDRE/RGB, VPD/horas+% del periodo, ET₀, lluvia, riego; costo fijo 3 créditos ≤30 ha / 4 si >30 ha; quincena incompleta → mes). RGB natural: verde≈planta, rojo/café≈suelo. Colorimetría relativa al predio en índices. PDF/admin con tabla+gráfica+miniaturas y mapas DEM si hay. No sustituye campo.',
+      summary: 'VPD kPa (Tetens/simple/avanzada); Radar Satelital: Pilot NDVI/NDMI/NDRE/RGB (14→21→30→45 d, 1 pasada más clara + SCL sin mezclar fechas, guarda lo mejor ≥~5%; máx. 250 ha) + capas fijas Pendiente/Altura (Copernicus DEM ~30 m, Generar relieve, 0 créditos; pendiente %; altura m/ft) + Lectura Satelital (2–6 periodos: 1 pasada/periodo igual que Pilot; NDVI/NDMI/NDRE/RGB, VPD/horas+% del periodo, ET₀, lluvia, riego; costo fijo 3 créditos ≤30 ha / 4 si >30 ha; quincena incompleta → mes) + 3ª pestaña Radar Edáfico (SoilGrids; ver capítulo radar-edafico). RGB natural: verde≈planta, rojo/café≈suelo. Colorimetría relativa al predio en índices. PDF/admin con tabla+gráfica+miniaturas y mapas DEM si hay. No sustituye campo.',
+      status: 'published'
+    },
+    {
+      id: 'radar_edafico',
+      slug: 'radar-edafico',
+      title: 'Radar Edáfico (SoilGrids)',
+      url: `${BASE}/capitulos/radar-edafico.html`,
+      pillar: 'E — Agua y clima',
+      summary:
+        '3ª pestaña de Radar Satelital (PRO). SoilGrids–ISRIC CC BY 4.0 sobre el mismo polígono: pH, CIC pH7, SOC, N total, textura USDA, bdod, cfvo, retención 10/33/1500 kPa; profundidades 0–200 cm. Q50 central; Q05/Q95 por punto. Caché projects.data.radarEdafico. ~250 m. Orientativo; no sustituye lab ni sirve solo para formular fertilización/enmiendas. N total ≠ disponible; SOC ≠ MO 1:1.',
       status: 'published'
     },
     {

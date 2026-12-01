@@ -32,6 +32,18 @@ https://github.com/NutriPlantPRO/NutriPlantPRO/pulls
 
 <!-- El agente inserta cada idea DEBAJO de este heading, más reciente primero. -->
 
+### 2026-12-01 13:39 — Radar Edáfico (SoilGrids) junto al Radar Satelital
+
+- **Estado:** en curso (v1 en código 2026-12-01) — falta deploy Netlify + prueba real en dashboard
+- **Fuente:** Mac (idea platicada con ChatGPT + docs ISRIC)
+- **Tema:** NutriPlant / Dashboard PRO
+
+Integrar SoilGrids (ISRIC) como proveedor de datos edáficos globales y crear la pestaña **Radar Edáfico** al lado de Lectura Satelital, reutilizando el mismo polígono del proyecto. Solo PRO; NutriPlant procesa, guarda e interpreta.
+
+**Documento:** `docs/RADAR-EDAFICO-PLAN.md`
+
+**Hecho en Mac (v1):** 3ª pestaña + `/api/radar-edafico` + `lib/soilgrids.js` (REST + caché `projects.data.radarEdafico`). Pendiente: deploy y mapas WCS/vs-lab.
+
 ### 2026-11-07 13:04 — ChatGPT: primer prompt / subtítulo con alcance de data del usuario
 
 - **Estado:** hecha (repo 2026-11-08) — falta deploy + Actualizar/rescan en OpenAI
