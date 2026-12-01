@@ -4905,6 +4905,64 @@ const NP_KEYS_FALLBACK = {
   CURRENT: "nutriplant_current_project_fallback"
 };
 
+/**
+ * Limpieza CONSERVADORA al actualizar con la nube.
+ * Solo quita: (1) copias de OTRA cuenta en este Chrome, (2) backups basura,
+ * (3) keys de proyecto corruptas. NUNCA borra un proyecto con user_id = tú,
+ * aunque no aparezca en la lista (por miedo a perder datos no sincronizados).
+ */
+function np_purgeStaleLocalProjectCopies() {
+  var removed = 0;
+  try {
+    var userId = localStorage.getItem('nutriplant_user_id');
+    if (!userId) return { removed: 0 };
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(userId)) {
+      return { removed: 0 };
+    }
+
+    var toRemove = [];
+    for (var i = 0; i < localStorage.length; i++) {
+      var key = localStorage.key(i);
+      if (!key) continue;
+      if (key === 'nutriplant_project_sort_mode') continue;
+      var isProj =
+        key.indexOf('nutriplant_project_') === 0 || key.indexOf('nutriplant-project-') === 0;
+      if (!isProj) continue;
+
+      // Backups antiguos: solo ocupan y no son la copia de trabajo.
+      if (key.indexOf('_backup_') !== -1) {
+        toRemove.push(key);
+        continue;
+      }
+
+      try {
+        var raw = localStorage.getItem(key);
+        if (!raw || (raw.charAt(0) !== '{' && raw.charAt(0) !== '[')) {
+          toRemove.push(key);
+          continue;
+        }
+        var p = JSON.parse(raw);
+        if (!p || typeof p !== 'object') {
+          toRemove.push(key);
+          continue;
+        }
+        var owner = p.user_id || p.userId || '';
+        // Solo alien: otra cuenta. Si no hay owner o eres tú → NO tocar.
+        if (owner && owner !== userId) toRemove.push(key);
+      } catch (parseErr) {
+        toRemove.push(key);
+      }
+    }
+    toRemove.forEach(function (k) {
+      try {
+        localStorage.removeItem(k);
+        removed++;
+      } catch (rmErr) {}
+    });
+  } catch (e) {}
+  return { removed: removed };
+}
+
 function np_tryRelieveLocalStoragePressure() {
   // Limpieza conservadora: compacta payloads pesados sin borrar proyectos.
   try {
@@ -5207,6 +5265,13 @@ async function np_refreshFromCloud(options) {
     if (cloudErr) {
       throw new Error(typeof cloudErr === 'string' ? cloudErr : 'No se pudo conectar con la nube');
     }
+    var purgeInfo = { removed: 0 };
+    try {
+      purgeInfo = np_purgeStaleLocalProjectCopies() || { removed: 0 };
+      np_tryRelieveLocalStoragePressure();
+    } catch (purgeErr) {
+      console.warn('np_purgeStaleLocalProjectCopies:', purgeErr);
+    }
     if (typeof np_renderProjects === 'function') np_renderProjects();
     if (typeof np_refreshCurrentProjectFromCloud === 'function') {
       try {
@@ -5228,6 +5293,14 @@ async function np_refreshFromCloud(options) {
       }
     }
     np_setProjectSyncStatus('ok', dashboardT('dashboard.sync_synced', 'Sincronizado'));
+    if (purgeInfo && purgeInfo.removed > 0 && typeof window.showMessage === 'function') {
+      window.showMessage(
+        '☁️ Lista al día. Se liberó espacio local: ' +
+          purgeInfo.removed +
+          ' copia(s) de otras cuentas o basura (tus proyectos no se tocan).',
+        'success'
+      );
+    }
   } catch (e) {
     console.warn('np_refreshFromCloud:', e);
     var msg = (e && e.message) ? String(e.message) : '';
