@@ -2325,16 +2325,16 @@
       overlay = document.createElement('div');
       overlay.id = 'lecturaLightbox';
       overlay.style.cssText =
-        'position:fixed;inset:0;z-index:99999;background:rgba(15,23,42,0.88);display:flex;align-items:center;justify-content:center;padding:14px;';
+        'position:fixed;inset:0;z-index:99999;background:rgba(15,23,42,0.9);display:flex;align-items:center;justify-content:center;padding:8px;';
       overlay.innerHTML =
         '<button type="button" id="lecturaLightboxClose" ' +
-          'style="position:absolute;top:14px;right:14px;z-index:2;display:inline-flex;align-items:center;gap:6px;' +
+          'style="position:absolute;top:10px;right:10px;z-index:2;display:inline-flex;align-items:center;gap:6px;' +
           'background:#2563eb;color:#fff;border:none;border-radius:999px;padding:9px 16px;font-size:14px;font-weight:800;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,0.35);">' +
           '✕ Cerrar' +
         '</button>' +
-        '<figure id="lecturaLightboxFigure" style="margin:0;max-width:min(98vw,1400px);max-height:94vh;width:100%;display:flex;flex-direction:column;gap:8px;align-items:center;">' +
+        '<figure id="lecturaLightboxFigure" style="margin:0;max-width:min(99vw,1900px);max-height:96vh;width:100%;display:flex;flex-direction:column;gap:6px;align-items:center;">' +
           '<figcaption id="lecturaLightboxTitle" style="color:#fff;font-size:15px;font-weight:800;text-align:center;"></figcaption>' +
-          '<img id="lecturaLightboxImg" alt="" style="max-width:100%;width:auto;max-height:84vh;object-fit:contain;border-radius:12px;background:#f1f5f9;box-shadow:0 10px 40px rgba(0,0,0,0.5);">' +
+          '<img id="lecturaLightboxImg" alt="" style="max-width:100%;width:auto;max-height:90vh;height:auto;object-fit:contain;border-radius:12px;background:#f1f5f9;box-shadow:0 10px 40px rgba(0,0,0,0.5);">' +
           '<div id="lecturaLightboxSub" style="color:#cbd5e1;font-size:12px;text-align:center;"></div>' +
         '</figure>';
       document.body.appendChild(overlay);
@@ -2346,18 +2346,19 @@
         if (ev.key === 'Escape' && overlay.style.display !== 'none') closeLb();
       });
     }
-    // Si el overlay ya existía con tamaños viejos, agranda en cada apertura.
+    // Si el overlay ya existía con tamaños viejos, agranda en cada apertura (laptop).
     var fig = overlay.querySelector('#lecturaLightboxFigure') || overlay.querySelector('figure');
     var img = overlay.querySelector('#lecturaLightboxImg');
     if (fig) {
-      fig.style.maxWidth = 'min(98vw, 1400px)';
-      fig.style.maxHeight = '94vh';
+      fig.style.maxWidth = 'min(99vw, 1900px)';
+      fig.style.maxHeight = '96vh';
       fig.style.width = '100%';
     }
     if (img) {
-      img.style.maxHeight = '84vh';
+      img.style.maxHeight = '90vh';
       img.style.maxWidth = '100%';
       img.style.width = 'auto';
+      img.style.height = 'auto';
       img.style.objectFit = 'contain';
       img.src = url;
       img.alt = title || '';

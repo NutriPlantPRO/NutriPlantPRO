@@ -145,7 +145,7 @@ module.exports = {
       url: `${BASE}/capitulos/radar-edafico.html`,
       pillar: 'E — Agua y clima',
       summary:
-        '3ª pestaña de Radar Satelital (PRO). SoilGrids–ISRIC CC BY 4.0 sobre el mismo polígono: pH, CIC pH7, SOC, N total, textura USDA, bdod, cfvo, retención 10/33/1500 kPa; profundidades 0–200 cm. Q50 central; Q05/Q95 por punto. Caché projects.data.radarEdafico. ~250 m. Orientativo; no sustituye lab ni sirve solo para formular fertilización/enmiendas. N total ≠ disponible; SOC ≠ MO 1:1.',
+        '3ª pestaña Radar Satelital (PRO). WCS SoilGrids–ISRIC CC BY 4.0, mismo polígono, mediana de píxeles (~250 m). pH/CIC/SOC/N/textura/bdod/cfvo/retención 10·33·1500 kPa; 0–200 cm; Q50 + Q05/Q95. Derivados NutriPlant: MO≈SOC×1.724 (Van Bemmelen, rango), C/N, triángulo USDA 12 clases, AU=CC−PMP, zona radicular por espesor real, perfil por variable. Caché projects.data.radarEdafico; enrich en background + auto-refresh UI. Orientativo; N≠disponible; MO≠lab; hídrica=potencial no humedad actual; no formular fert/enmiendas solo con esto; no sobrescribe lab.',
       status: 'published'
     },
     {

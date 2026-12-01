@@ -4,7 +4,7 @@
 **Versión manual web:** v2026.12.01 · **31 capítulos** publicados (pilar **1** + pilares A–G).
 **Fuente web:** https://nutriplantpro.com/manual-tecnico/index.html  
 **API:** `manual_tecnico_catalog` · OpenAPI v2.2.0  
-**Versión Knowledge:** 2026-12-01 · **v2026.12.01** (Radar Edáfico / SoilGrids; 31 capítulos)
+**Versión Knowledge:** 2026-12-01 · **v2026.12.01b** (Radar Edáfico WCS + derivados MO/C/N/hídricos/triángulo; 31 capítulos)
 
 ---
 
@@ -281,17 +281,23 @@ Los % por etapa son decisión del técnico; la app no impone curva universal fij
 
 **URL:** …/radar-edafico.html · **Dashboard PRO → Radar Satelital → pestaña Radar Edáfico** (3ª pestaña, junto a Radar del cultivo y Lectura Satelital).
 
-- **Qué es:** caracterización **predictiva** del suelo del **mismo polígono** del proyecto con **SoilGrids 2.0 – ISRIC** (CC BY 4.0). NutriPlant consulta, convierte, agrega, guarda e interpreta; SoilGrids solo provee datos.
-- **Solo PRO.** No es herramienta gratuita. Requiere polígono guardado.
-- **Resolución:** ~250 m/píxel. En lotes chinos se aclaran puntos intersectados y la limitación espacial.
+- **Qué es:** caracterización **predictiva** del suelo del **mismo polígono** con **SoilGrids 2.0 – ISRIC** (CC BY 4.0). NutriPlant consulta (WCS), convierte, agrega (mediana de píxeles), guarda e interpreta; SoilGrids solo provee datos. **Sin REST.**
+- **Solo PRO.** Requiere polígono guardado.
+- **Resolución / espacial:** ~250 m/píxel. Meta UI: píxeles usados + cobertura estimada. Predios chicos o huecos Homolosine: vecinos válidos + aviso.
 - **Profundidades:** 0–5, 5–15, 15–30, 30–60, 60–100, 100–200 cm.
-- **Variables (unidades finales):** pH agua, CIC a pH 7, SOC %, N total %, arena/limo/arcilla %, textura USDA, bdod, cfvo, retención vol. 10/33/1500 kPa (si el servicio las entrega). Conversiones típicas: pH÷10, CIC÷10, SOC÷100, N÷1000, textura÷10, bdod÷100, cfvo÷10, retención÷10.
-- **Estadística:** Q50 = valor central; Q05/Q95 = rango por punto/píxel. **No** interpretar el promedio de cuantiles como intervalo de predicción de toda la parcela.
-- **Derivados NutriPlant:** agua potencialmente disponible 10–1500 y 33–1500 kPa; lámina estimada por espesor del estrato (distinguir de valores originales SoilGrids).
-- **Caché:** `projects.data.radarEdafico` por `polygon_hash`. Reconsulta si cambia el polígono, el usuario pide refresh o faltan capas. Si el proveedor falla y hay caché, se conserva.
-- **Atribución UI permanente:** «Caracterización edáfica predictiva basada en SoilGrids – ISRIC, CC BY 4.0. Datos procesados por NutriPlant PRO. Los resultados son orientativos y no sustituyen un análisis de suelo en laboratorio».
-- **Limitaciones críticas:** N total ≠ disponible; SOC ≠ MO 1:1; CIC a pH 7; sin P/K/Ca/Mg disponibles; bdod sola ≠ compactación; no refleja fertilización/encalado reciente; **no formular** fertilización ni enmiendas solo con esto.
-- **Relación:** preliminar frente a `analisis-suelo-fertilidad-kgha`; distinto de enmiendas CIC y de agua en suelo educativa. API: `/api/radar-edafico`. Catálogo: `manual_tecnico_catalog` id `radar_edafico`.
+- **Variables SoilGrids (unidades finales):** pH agua, CIC pH 7, SOC %, N total %, arena/limo/arcilla %, bdod, cfvo, retención vol. 10/33/1500 kPa. Conversiones: pH÷10, CIC÷10, SOC÷100, N÷1000, textura÷10, bdod÷100, cfvo÷10, retención÷10.
+- **Estadística:** Q50 central; Q05/Q95 por cobertura. **No** promediar cuantiles como intervalo de toda la parcela.
+- **Derivados NutriPlant (distinguir de SoilGrids):**
+  - **MO estimada (%)** = SOC × **1.724** (Van Bemmelen). Rango orientativo; puede variar en frutales/con el tiempo; ≠ MO de laboratorio.
+  - **C/N** = SOC / N total.
+  - Triángulo USDA 12 clases (misma geometría que agua-en-suelo gratuita); fracciones normalizadas a 100 % solo para el triángulo.
+  - Hídrica: CC ref. 10 o 33 kPa; PMP 1500 kPa; AU = CC−PMP; láminas mm y m³/ha / m³ humedecido. Sin doble corrección cfvo.
+  - Zona radicular: suma por espesor real de estratos (no promedio); agotamiento % AU editable; 40–60 % AU solo ilustrativo.
+  - Perfil vertical con selector de variable; interpretación orientativa (pH, CIC, MO, C/N, textura, retención, cambios con profundidad).
+- **Flujo caché:** rápida 0–30 cm → enrich background 0–200 cm + cuantiles + hídricas → UI auto-refresca desde `projects.data.radarEdafico` (**sin** nueva consulta SoilGrids). Reconsulta SoilGrids si cambia polígono o el usuario actualiza. Si falla el proveedor y hay caché, se conserva.
+- **Atribución UI:** «Caracterización edáfica predictiva basada en SoilGrids – ISRIC, CC BY 4.0. Datos procesados por NutriPlant PRO… no sustituyen laboratorio».
+- **Limitaciones críticas:** N total ≠ disponible; MO estimada ≠ lab; CIC a pH 7; sin P/K/Ca/Mg; bdod ≠ compactación; hídrica = **potencial**, no humedad actual ni riego; no formular fertilización/enmiendas solo con esto; **no sobrescribe** labs del expediente.
+- **APIs lectura:** público `get_my_project` `section=edafico|radar_edafico`; Socio `radar_edafico_project` / bloque en `radar_project`. Catálogo: `radar_edafico`. Cap. `radar-edafico`.
 
 ### 4.11b Balance hídrico y cálculo rápido de riego (Clima)
 

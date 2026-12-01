@@ -157,7 +157,7 @@
       icon: '🟫',
       pillar: 'E · Agua y clima',
       title: 'Radar Edáfico (SoilGrids)',
-      keywords: 'Radar Edáfico SoilGrids ISRIC suelo edáfico pH CIC SOC nitrógeno textura USDA arena limo arcilla densidad aparente retención agua 10 33 1500 kPa Q50 Q05 Q95 250 m CC BY 4.0 predicción no laboratorio PRO polígono'
+      keywords: 'Radar Edáfico SoilGrids ISRIC WCS suelo edáfico pH CIC SOC materia orgánica Van Bemmelen 1.724 C/N nitrógeno textura USDA triángulo arena limo arcilla densidad aparente fragmentos retención agua 10 33 1500 kPa capacidad campo PMP agua útil zona radicular lámina m3 Q50 Q05 Q95 250 m CC BY 4.0 predicción no laboratorio PRO polígono caché enrich'
     },
     {
       href: 'capitulos/balance-hidrico-riego-clima.html',

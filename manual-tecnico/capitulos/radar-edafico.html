@@ -104,30 +104,40 @@
 
     <h2>Qué muestra la UI</h2>
     <ul>
-      <li>Tarjetas por profundidad (Q50 + rango Q05–Q95 cuando hay datos).</li>
-      <li>Textura (arena/limo/arcilla + clase USDA); normalización a 100 % solo si hace falta por redondeo.</li>
-      <li>Indicadores hídricos <strong>derivados por NutriPlant</strong> (agua potencialmente disponible 10–1500 y 33–1500 kPa; lámina estimada por espesor del estrato).</li>
-      <li>Perfil vertical / tabla comparativa por profundidad e interpretaciones orientativas.</li>
-      <li>Leyenda permanente de atribución CC BY 4.0 + aviso de no sustituir laboratorio.</li>
+      <li>Tarjetas por profundidad (Q50 + Q05–Q95): pH, CIC, SOC, N, textura, bdod, cfvo.</li>
+      <li><strong>Derivados NutriPlant (no son SoilGrids crudos):</strong>
+        <ul>
+          <li><strong>MO estimada (%)</strong> = SOC × <strong>1.724</strong> (Van Bemmelen). Rango orientativo; en frutales/con el tiempo el estado del suelo puede cambiar. No es MO de laboratorio.</li>
+          <li><strong>C/N</strong> = SOC / N total (estimados).</li>
+        </ul>
+      </li>
+      <li><strong>Triángulo textural USDA</strong> (12 clases; misma geometría que «Agua en suelo y textura»): punto del suelo estimado; fracciones normalizadas a 100 % para el triángulo; valores originales en tarjetas.</li>
+      <li><strong>Almacenamiento hídrico</strong> (derivado): CC de referencia 10 o 33 kPa; PMP = 1500 kPa; agua útil = CC − PMP; láminas (mm) y volúmenes (m³/ha y m³ en superficie humedecida). Sin doble corrección por cfvo (wv se trata como % vol. del suelo).</li>
+      <li><strong>Zona radicular:</strong> profundidad efectiva, % humedecido, agotamiento permisible del AU; suma ponderada por espesor real de cada estrato (no promedio simple). Zona objetivo 40–60 % AU solo ilustrativa/editable.</li>
+      <li><strong>Perfil vertical</strong> a escala de espesores 0–200 cm; selector de variable (pH, CIC, SOC, MO, C/N, textura, CC/PMP/AU, etc.).</li>
+      <li>Interpretación agronómica orientativa (reacción, CIC, MO, C/N, textura, retención, cambios con profundidad). Distingue SoilGrids vs derivados NutriPlant.</li>
+      <li>Meta espacial: píxeles usados, cobertura estimada, resolución ~250 m. Atribución CC BY 4.0 permanente.</li>
     </ul>
 
     <h2>Caché y actualización</h2>
     <ul>
       <li>Se reutiliza la consulta guardada si el polígono no cambió.</li>
-      <li>Nueva consulta si cambia el predio, el usuario pide actualizar, o faltan capas.</li>
-      <li>Si SoilGrids no responde y hay caché previa, se conservan los datos guardados.</li>
-      <li>No requiere actualización diaria.</li>
+      <li>Flujo: consulta rápida (0–30 cm) → enrich en segundo plano (0–200 cm + cuantiles + hídricas) → la UI <strong>actualiza sola</strong> leyendo la caché (sin nueva ida a SoilGrids).</li>
+      <li>Nueva consulta a SoilGrids solo si cambia el predio o el usuario pulsa actualizar.</li>
+      <li>Si el proveedor falla y hay caché previa, se conservan los datos guardados.</li>
     </ul>
 
     <h2>Limitaciones agronómicas (crítico)</h2>
     <ul>
       <li>Resolución ~250 m: no ve variabilidad entre árboles, camas o surcos.</li>
       <li>N total ≠ N disponible para el cultivo.</li>
-      <li>SOC ≠ materia orgánica 1:1.</li>
+      <li>SOC ≠ materia orgánica 1:1; la MO ×1.724 es <strong>estimación</strong>, no lab.</li>
       <li>CIC = estimación a pH 7; no entrega P, K, Ca o Mg disponibles.</li>
-      <li>Densidad aparente sola no diagnostica compactación.</li>
+      <li>Densidad aparente sola no diagnostica compactación; no diagnosticar drenaje ni fertilización solo con estos valores.</li>
+      <li>Hídrica = <strong>capacidad potencial de almacenamiento</strong>, no humedad actual ni dosis de riego inmediata.</li>
       <li>No refleja necesariamente fertilización, fertirriego, encalado o enmiendas recientes.</li>
-      <li>Q05/Q50/Q95 son cuantiles por píxel/punto; promediar cuantiles <strong>no</strong> es un intervalo de predicción válido para toda la parcela.</li>
+      <li>Q05/Q50/Q95 son cuantiles por píxel; promediar cuantiles <strong>no</strong> es un intervalo de predicción válido para toda la parcela.</li>
+      <li>No sobrescribe análisis de laboratorio del expediente.</li>
     </ul>
 
     <h2>Relación con otras herramientas</h2>
@@ -173,14 +183,22 @@
 
     <h2>Source and resolution</h2>
     <ul>
-      <li>SoilGrids 2.0 – ISRIC · ~250 m · WCS polygon pixels + median aggregate (Q50 central; Q05/Q95). No REST.</li>
+      <li>SoilGrids 2.0 – ISRIC · ~250 m · WCS polygon pixels + median (Q50; Q05/Q95). No REST.</li>
+    </ul>
+
+    <h2>UI highlights (PRO)</h2>
+    <ul>
+      <li>NutriPlant-derived <strong>OM ≈ SOC × 1.724</strong> (Van Bemmelen; indicative) and <strong>C/N</strong>.</li>
+      <li>USDA texture triangle (12 classes), root-zone water storage by real layer thickness, profile variable selector.</li>
+      <li>Fast query then background enrich; UI auto-refreshes from project cache (no extra SoilGrids calls).</li>
     </ul>
 
     <h2>Key limitations</h2>
     <ul>
       <li>Cannot resolve within-row / tree-level variability.</li>
-      <li>Total N ≠ available N; SOC ≠ OM 1:1; CEC at pH 7; no available P/K/Ca/Mg.</li>
-      <li>Do not treat averaged quantiles as a field-wide prediction interval.</li>
+      <li>Total N ≠ available N; SOC ≠ lab OM 1:1; CEC at pH 7; no available P/K/Ca/Mg.</li>
+      <li>Hydraulic figures are <strong>storage potential</strong>, not current moisture or irrigation dose.</li>
+      <li>Do not treat averaged quantiles as a field-wide prediction interval; never overwrite lab results.</li>
     </ul>
 
     <h2>Related</h2>

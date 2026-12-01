@@ -1711,6 +1711,7 @@
     </style>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="../assets/np-lectura-satelital.js?v=20260821chartWater"></script>
+    <script src="../assets/np-edafico-viz.js?v=20261201edaficoViz2"></script>
     <script src="../assets/np-vpd-range-charts.js?v=20261125vpdhour"></script>
     <script src="../config-no-traducir-terminos.js"></script>
 </head>
@@ -8549,7 +8550,7 @@
                     <div class="report-section-item admin-report-section-item selected" onclick="toggleAdminReportSection('location')" data-section="location">
                         <div class="report-section-info">
                             <div class="report-section-title">🛰️ Radar Satelital</div>
-                            <div class="report-section-description">Predio, polígono, Radar Pilot NDVI/NDMI/NDRE/RGB y Lectura Satelital</div>
+                            <div class="report-section-description">Predio, polígono, Radar Pilot NDVI/NDMI/NDRE/RGB, Lectura Satelital y Radar Edáfico (SoilGrids)</div>
                         </div>
                     </div>
                     <div class="report-section-item admin-report-section-item" onclick="toggleAdminReportSection('vpd')" data-section="vpd">
@@ -13939,6 +13940,13 @@
                                             onmouseout="this.style.background='#0f766e'; this.style.transform='translateY(0)';">
                                         📈 Lectura Satelital
                                     </button>
+                                    <button type="button" onclick="showEdaficoAdminModal('${String(project.id).replace(/\\/g, '\\\\').replace(/'/g, "\\'")}')"
+                                            title="Ver Radar Edáfico (SoilGrids) guardado en este proyecto"
+                                            style="background: #92400e; color: white; border: none; padding: 10px 20px; border-radius: 6px; cursor: pointer; font-size: 14px; font-weight: 600; transition: all 0.2s;"
+                                            onmouseover="this.style.background='#78350f'; this.style.transform='translateY(-1px)';"
+                                            onmouseout="this.style.background='#92400e'; this.style.transform='translateY(0)';">
+                                        🟫 Radar Edáfico
+                                    </button>
                                     <button type="button" onclick="loadAdminProjectDemPanel('${String(project.id).replace(/\\/g, '\\\\').replace(/'/g, "\\'")}', true)"
                                             title="Ver relieve DEM del predio: pendiente (%) y altura (Copernicus ~30 m)"
                                             style="background: #92400e; color: white; border: none; padding: 10px 20px; border-radius: 6px; cursor: pointer; font-size: 14px; font-weight: 600; transition: all 0.2s;"
@@ -19215,6 +19223,75 @@
                 });
         }
         window.showLecturaAdminModal = showLecturaAdminModal;
+
+        function getAdminProjectEdafico(projectId) {
+            try {
+                var ctx = typeof getAdminProjectContext === 'function' ? getAdminProjectContext(projectId) : null;
+                var p = (ctx && ctx.project) || null;
+                if (!p && window._adminCloudCache && Array.isArray(window._adminCloudCache.projects)) {
+                    p = window._adminCloudCache.projects.find(function (x) {
+                        return String(x && x.id) === String(projectId);
+                    });
+                }
+                if (!p) return null;
+                if (p.radarEdafico && p.radarEdafico.by_depth) return p.radarEdafico;
+                if (p.data && p.data.radarEdafico && p.data.radarEdafico.by_depth) return p.data.radarEdafico;
+                if (typeof p.data === 'string') {
+                    try {
+                        var d = JSON.parse(p.data);
+                        if (d && d.radarEdafico && d.radarEdafico.by_depth) return d.radarEdafico;
+                    } catch (eParse) {}
+                }
+            } catch (e) {
+                console.warn('getAdminProjectEdafico', e);
+            }
+            return null;
+        }
+
+        function showEdaficoAdminModal(projectId) {
+            var pid = String(projectId || '').trim();
+            if (!pid) {
+                alert('ID de proyecto no válido.');
+                return;
+            }
+            var modal = typeof ensureRadarAdminModal === 'function' ? ensureRadarAdminModal() : null;
+            if (!modal) {
+                modal = document.createElement('div');
+                modal.id = 'radarAdminModal';
+                modal.style.cssText =
+                    'display:none;position:fixed;inset:0;z-index:57000;background:rgba(15,23,42,0.72);align-items:center;justify-content:center;padding:16px;';
+                document.body.appendChild(modal);
+            }
+            var cache = getAdminProjectEdafico(pid);
+            if (!cache || !cache.by_depth) {
+                modal.style.display = 'flex';
+                modal.innerHTML =
+                    '<div style="background:#fff;border-radius:12px;padding:24px;max-width:520px;width:100%;">' +
+                    '<p style="color:#475569;margin:0;">No hay Radar Edáfico guardado en este proyecto. El usuario lo genera en Dashboard → Radar Satelital → Radar Edáfico.</p>' +
+                    '<button type="button" onclick="closeRadarAdminModal()" style="margin-top:16px;padding:8px 16px;border-radius:6px;border:none;background:#92400e;color:#fff;font-weight:600;cursor:pointer;">Cerrar</button></div>';
+                return;
+            }
+            var bodyHtml =
+                window.NpEdaficoViz && typeof window.NpEdaficoViz.renderStaticReportHTML === 'function'
+                    ? window.NpEdaficoViz.renderStaticReportHTML(cache, {
+                        depth: '0-5cm',
+                        rootCm: 60,
+                        wetPct: 100,
+                        depletePct: 50,
+                        ccRef: '33'
+                      })
+                    : '<p style="color:#b91c1c;">Falta assets/np-edafico-viz.js</p>';
+            modal.style.display = 'flex';
+            modal.innerHTML =
+                '<div style="background:#fff;border-radius:12px;width:min(1100px,96vw);max-height:92vh;overflow:auto;padding:16px 18px;box-shadow:0 20px 60px rgba(0,0,0,0.35);">' +
+                '<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:8px;">' +
+                '<div style="font-weight:800;color:#5c4030;font-size:16px;">🟫 Radar Edáfico (solo lectura)</div>' +
+                '<button type="button" onclick="closeRadarAdminModal()" style="padding:8px 14px;border-radius:8px;border:none;background:#92400e;color:#fff;font-weight:700;cursor:pointer;">Cerrar</button>' +
+                '</div>' +
+                bodyHtml +
+                '</div>';
+        }
+        window.showEdaficoAdminModal = showEdaficoAdminModal;
         
         // Función para mostrar el mapa con polígono (carga Leaflet dinámicamente)
         function showMapModal(projectId, locationData) {

@@ -10128,6 +10128,17 @@ function loadChartImagesForReport(selectedSections, callback, reportOptions) {
             }
             out.lecturaSatelital = lectura;
           }
+          try {
+            var edaficoCache =
+              (currentProject && currentProject.radarEdafico) ||
+              (currentProject && currentProject.data && currentProject.data.radarEdafico) ||
+              null;
+            if (edaficoCache && edaficoCache.by_depth) {
+              out.radarEdafico = edaficoCache;
+            }
+          } catch (eEdafico) {
+            /* ignore */
+          }
           finish(out);
         }
         if (
@@ -18419,6 +18430,13 @@ function createLocationSectionHTML(chartImages, rt, lang, reportUnitSystem) {
     rtSafe,
     langSafe
   );
+  const edaficoBlock = createLocationEdaficoBlockHTML(
+    (chartImages && chartImages.radarEdafico) ||
+      (typeof currentProject !== 'undefined' && currentProject && currentProject.radarEdafico) ||
+      null,
+    rtSafe,
+    langSafe
+  );
   const demSlope =
     (chartImages && chartImages.demSlope) ||
     (chartImages &&
@@ -18464,9 +18482,37 @@ function createLocationSectionHTML(chartImages, rt, lang, reportUnitSystem) {
         ${fieldMapBlock}
         ${radarBlock}
         ${lecturaBlock}
+        ${edaficoBlock}
       </div>
     </div>
 `;
+}
+
+function createLocationEdaficoBlockHTML(edafico, rt, lang) {
+  if (!edafico || !edafico.by_depth) return '';
+  const rtSafe = typeof rt === 'function' ? rt : function (es) { return es; };
+  if (window.NpEdaficoViz && typeof window.NpEdaficoViz.renderStaticReportHTML === 'function') {
+    return window.NpEdaficoViz.renderStaticReportHTML(edafico, {
+      depth: '0-5cm',
+      rootCm: 60,
+      wetPct: 100,
+      depletePct: 50,
+      ccRef: '33',
+      escapeHtml: typeof reportEscapeHtml === 'function' ? reportEscapeHtml : undefined
+    });
+  }
+  return (
+    '<div style="margin-top:12px;border:1px solid #d6c7b0;background:#faf6f1;border-radius:8px;padding:10px;">' +
+    '<div style="font-weight:700;color:#5c4030;">' +
+    rtSafe('Radar Edáfico (SoilGrids)', 'Soil Radar (SoilGrids)') +
+    '</div>' +
+    '<div style="font-size:12px;color:#78716c;margin-top:4px;">' +
+    rtSafe(
+      'Hay datos guardados, pero falta el módulo de visualización en esta vista.',
+      'Saved data is present, but the visualization module is missing in this view.'
+    ) +
+    '</div></div>'
+  );
 }
 
 // Función para crear sección de enmiendas
