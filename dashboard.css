@@ -7909,6 +7909,28 @@ html.embed-login body {
   color: #374151;
 }
 
+/* Granular: ver nombre completo del fertilizante (no cortar "Complejo 12-12-17") */
+#granularApplications {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+#granularApplications .materials-table {
+  width: max-content;
+  min-width: 100%;
+  overflow: visible;
+  table-layout: auto;
+}
+#granularApplications .materials-table th:first-child,
+#granularApplications .materials-table .material-name {
+  min-width: 270px;
+  white-space: nowrap;
+}
+#granularApplications .material-select {
+  min-width: 260px;
+  width: 100%;
+  max-width: none;
+}
+
 .materials-table .total-row {
   background: #f0f9ff;
   font-weight: 700;
@@ -7959,6 +7981,7 @@ html.embed-login body {
   border: 1px solid #d1d5db;
   border-radius: 6px;
   font-size: 0.9rem;
+  box-sizing: border-box;
 }
 
 .material-input {

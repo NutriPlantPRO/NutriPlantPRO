@@ -4874,13 +4874,25 @@ function saveFertirriegoProgram() {
       
       unified.fertirriego = unified.fertirriego || {};
       unified.fertirriego.program = payload;
+      unified.fertirriegoProgram = payload;
+      unified.updated_at = payload.timestamp;
+      unified.updatedAt = payload.timestamp;
       
       // 🚀 CRÍTICO: Restaurar location después de actualizar
       if (hasValidLocation) {
         unified.location = existingLocation;
       }
       
-      localStorage.setItem(unifiedKey, JSON.stringify(unified));
+      try {
+        localStorage.setItem(unifiedKey, JSON.stringify(unified));
+      } catch (quotaErr) {
+        if (quotaErr && quotaErr.name === 'QuotaExceededError') {
+          try { if (typeof window.np_tryRelieveLocalStoragePressure === 'function') window.np_tryRelieveLocalStoragePressure(); } catch (_) {}
+          localStorage.setItem(unifiedKey, JSON.stringify(unified));
+        } else {
+          throw quotaErr;
+        }
+      }
       console.log('💾 Programa Fertirriego guardado en esquema unificado (fallback):', { projectId: pid, weeksCount: fertiWeeks.length });
     }
     
@@ -4891,13 +4903,47 @@ function saveFertirriegoProgram() {
     
     // 🔒 USAR FORMATO NUEVO: nutriplant_project_ (no legacy)
     const k = `nutriplant_project_${pid}`;
-    const pd = JSON.parse(localStorage.getItem(k) || '{}');
-    const pdNew = { ...pd, fertirriegoProgram: payload };
-    localStorage.setItem(k, JSON.stringify(pdNew));
+    try {
+      const pd = JSON.parse(localStorage.getItem(k) || '{}');
+      if (!pd.fertirriego) pd.fertirriego = {};
+      pd.fertirriego.program = payload;
+      pd.fertirriegoProgram = payload;
+      pd.updated_at = payload.timestamp;
+      pd.updatedAt = payload.timestamp;
+      localStorage.setItem(k, JSON.stringify(pd));
+    } catch (quotaErr2) {
+      if (quotaErr2 && quotaErr2.name === 'QuotaExceededError') {
+        try { if (typeof window.np_tryRelieveLocalStoragePressure === 'function') window.np_tryRelieveLocalStoragePressure(); } catch (_) {}
+        const pd2 = JSON.parse(localStorage.getItem(k) || '{}');
+        if (!pd2.fertirriego) pd2.fertirriego = {};
+        pd2.fertirriego.program = payload;
+        pd2.fertirriegoProgram = payload;
+        localStorage.setItem(k, JSON.stringify(pd2));
+      } else {
+        throw quotaErr2;
+      }
+    }
+
+    // Empujar a nube para que un refresh no traiga programa vacío.
+    try {
+      const sp = window.nutriplantSupabaseProjects;
+      if (sp && typeof sp.syncProjectNow === 'function') {
+        const rawNow = localStorage.getItem(k);
+        if (rawNow) sp.syncProjectNow(pid, JSON.parse(rawNow));
+      }
+    } catch (syncErr) {
+      console.warn('⚠️ Sync nube tras guardar programa fertirriego:', syncErr);
+    }
     
     fertiProgDirty = false;
   } catch (e) { 
-    console.error('❌ Error guardando Programa Fertirriego:', e); 
+    console.error('❌ Error guardando Programa Fertirriego:', e);
+    if (e && e.name === 'QuotaExceededError' && window.showMessage) {
+      window.showMessage(
+        '⚠️ No cupo guardar el Programa de Fertirriego en este navegador (almacenamiento lleno). No cambies de pestaña hasta liberar espacio o pulsar Guardar de nuevo.',
+        'warning'
+      );
+    }
   }
 }
 
@@ -5076,6 +5122,7 @@ function initFertirriegoProgramUI() {
   window.loadFertirriegoProgram = loadFertirriegoProgram;
   window.renderFertiWeeks = renderFertiWeeks;
   window.flushFertiProgramIfDirty = flushFertiProgramIfDirty;
+  window.renderFertiAutomaticProgramStatus = renderFertiAutomaticProgramStatus;
   window.fertiRefreshWaterAnalysisSelect = fertiRefreshWaterAnalysisSelect;
   window.fertiApplyWaterAnalysisById = fertiApplyWaterAnalysisById;
   window.openFertiAutoProgramModal = openFertiAutoProgramModal;

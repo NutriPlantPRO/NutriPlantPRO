@@ -4905,64 +4905,6 @@ const NP_KEYS_FALLBACK = {
   CURRENT: "nutriplant_current_project_fallback"
 };
 
-/**
- * Limpieza CONSERVADORA al actualizar con la nube.
- * Solo quita: (1) copias de OTRA cuenta en este Chrome, (2) backups basura,
- * (3) keys de proyecto corruptas. NUNCA borra un proyecto con user_id = tú,
- * aunque no aparezca en la lista (por miedo a perder datos no sincronizados).
- */
-function np_purgeStaleLocalProjectCopies() {
-  var removed = 0;
-  try {
-    var userId = localStorage.getItem('nutriplant_user_id');
-    if (!userId) return { removed: 0 };
-    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(userId)) {
-      return { removed: 0 };
-    }
-
-    var toRemove = [];
-    for (var i = 0; i < localStorage.length; i++) {
-      var key = localStorage.key(i);
-      if (!key) continue;
-      if (key === 'nutriplant_project_sort_mode') continue;
-      var isProj =
-        key.indexOf('nutriplant_project_') === 0 || key.indexOf('nutriplant-project-') === 0;
-      if (!isProj) continue;
-
-      // Backups antiguos: solo ocupan y no son la copia de trabajo.
-      if (key.indexOf('_backup_') !== -1) {
-        toRemove.push(key);
-        continue;
-      }
-
-      try {
-        var raw = localStorage.getItem(key);
-        if (!raw || (raw.charAt(0) !== '{' && raw.charAt(0) !== '[')) {
-          toRemove.push(key);
-          continue;
-        }
-        var p = JSON.parse(raw);
-        if (!p || typeof p !== 'object') {
-          toRemove.push(key);
-          continue;
-        }
-        var owner = p.user_id || p.userId || '';
-        // Solo alien: otra cuenta. Si no hay owner o eres tú → NO tocar.
-        if (owner && owner !== userId) toRemove.push(key);
-      } catch (parseErr) {
-        toRemove.push(key);
-      }
-    }
-    toRemove.forEach(function (k) {
-      try {
-        localStorage.removeItem(k);
-        removed++;
-      } catch (rmErr) {}
-    });
-  } catch (e) {}
-  return { removed: removed };
-}
-
 function np_tryRelieveLocalStoragePressure() {
   // Limpieza conservadora: compacta payloads pesados sin borrar proyectos.
   try {
@@ -5007,6 +4949,10 @@ function np_tryRelieveLocalStoragePressure() {
     });
   } catch (e) {}
 }
+
+try {
+  window.np_tryRelieveLocalStoragePressure = np_tryRelieveLocalStoragePressure;
+} catch (eExportStorageHelpers) {}
 
 function np_setCurrentProjectIdSafe(id) {
   const value = id || "";
@@ -5265,13 +5211,6 @@ async function np_refreshFromCloud(options) {
     if (cloudErr) {
       throw new Error(typeof cloudErr === 'string' ? cloudErr : 'No se pudo conectar con la nube');
     }
-    var purgeInfo = { removed: 0 };
-    try {
-      purgeInfo = np_purgeStaleLocalProjectCopies() || { removed: 0 };
-      np_tryRelieveLocalStoragePressure();
-    } catch (purgeErr) {
-      console.warn('np_purgeStaleLocalProjectCopies:', purgeErr);
-    }
     if (typeof np_renderProjects === 'function') np_renderProjects();
     if (typeof np_refreshCurrentProjectFromCloud === 'function') {
       try {
@@ -5293,14 +5232,6 @@ async function np_refreshFromCloud(options) {
       }
     }
     np_setProjectSyncStatus('ok', dashboardT('dashboard.sync_synced', 'Sincronizado'));
-    if (purgeInfo && purgeInfo.removed > 0 && typeof window.showMessage === 'function') {
-      window.showMessage(
-        '☁️ Lista al día. Se liberó espacio local: ' +
-          purgeInfo.removed +
-          ' copia(s) de otras cuentas o basura (tus proyectos no se tocan).',
-        'success'
-      );
-    }
   } catch (e) {
     console.warn('np_refreshFromCloud:', e);
     var msg = (e && e.message) ? String(e.message) : '';
@@ -7604,11 +7535,28 @@ function initializeFertirriegoTabs() {
         targetContent.classList.add('active');
       }
 
-    // Programa: cargar después de ocultar Requerimiento para que «Traer de análisis» no parpadee
+    // Programa: si ya está en memoria (p. ej. propuesta automática recién hecha),
+    // no reinicializar desde cero (evita perder dosis si el guardado/nube falló).
     if (tabId === 'programa') {
-      loadProjectData();
-      if (typeof window.initFertirriegoProgramUI === 'function') {
-        setTimeout(() => window.initFertirriegoProgramUI(), 0);
+      if (window.fertiProgramInitialized === true && typeof window.renderFertiWeeks === 'function') {
+        try {
+          if (typeof window.flushFertiProgramIfDirty === 'function') window.flushFertiProgramIfDirty();
+          else if (typeof window.saveFertirriegoProgram === 'function') window.saveFertirriegoProgram();
+        } catch (eSaveProg) {}
+        try {
+          window.renderFertiWeeks();
+          if (typeof window.updateFertiSummary === 'function') window.updateFertiSummary();
+          if (typeof window.renderFertiAutomaticProgramStatus === 'function') {
+            window.renderFertiAutomaticProgramStatus();
+          }
+        } catch (eRenderProg) {
+          console.warn('⚠️ Re-render Programa Fertirriego:', eRenderProg);
+        }
+      } else {
+        loadProjectData();
+        if (typeof window.initFertirriegoProgramUI === 'function') {
+          setTimeout(() => window.initFertirriegoProgramUI(), 0);
+        }
       }
     }
     
@@ -8914,6 +8862,46 @@ async function np_refreshCurrentProjectFromCloud(options) {
                 }
               }
             }
+          }
+
+          // Siempre (también con force): no borrar un Programa de Fertirriego local
+          // si la nube aún no lo trae (propuesta automática recién generada).
+          try {
+            const localFertiAll = localObj && localObj.fertirriego && typeof localObj.fertirriego === 'object'
+              ? localObj.fertirriego
+              : null;
+            if (localFertiAll) {
+              if (!toStore.fertirriego || typeof toStore.fertirriego !== 'object') {
+                toStore.fertirriego = { ...localFertiAll };
+              }
+              const localProg = localFertiAll.program || localObj.fertirriegoProgram;
+              const cloudProg = toStore.fertirriego && toStore.fertirriego.program;
+              const localHasWeeks = !!(localProg && Array.isArray(localProg.weeks) && localProg.weeks.length > 0);
+              const localHasCols = !!(localProg && Array.isArray(localProg.columns) && localProg.columns.length > 0);
+              const localHasProgram = localHasWeeks || localHasCols || !!(localProg && localProg.generationMeta);
+              const cloudHasWeeks = !!(cloudProg && Array.isArray(cloudProg.weeks) && cloudProg.weeks.length > 0);
+              const cloudHasCols = !!(cloudProg && Array.isArray(cloudProg.columns) && cloudProg.columns.length > 0);
+              const cloudHasProgram = cloudHasWeeks || cloudHasCols || !!(cloudProg && cloudProg.generationMeta);
+              if (localHasProgram && !cloudHasProgram) {
+                toStore.fertirriego.program = localProg;
+                if (localObj.fertirriegoProgram) toStore.fertirriegoProgram = localObj.fertirriegoProgram;
+                console.warn('🛡️ Cloud refresh: preservando fertirriego.program local (nube sin programa)');
+              } else if (localHasProgram && cloudHasProgram) {
+                const localProgTs = localProg && (localProg.timestamp || (localProg.generationMeta && localProg.generationMeta.generatedAt))
+                  ? new Date(localProg.timestamp || localProg.generationMeta.generatedAt).getTime()
+                  : 0;
+                const cloudProgTs = cloudProg && (cloudProg.timestamp || (cloudProg.generationMeta && cloudProg.generationMeta.generatedAt))
+                  ? new Date(cloudProg.timestamp || cloudProg.generationMeta.generatedAt).getTime()
+                  : 0;
+                if (localProgTs && (!cloudProgTs || localProgTs > cloudProgTs + 1000)) {
+                  toStore.fertirriego.program = localProg;
+                  if (localObj.fertirriegoProgram) toStore.fertirriegoProgram = localObj.fertirriegoProgram;
+                  console.warn('🛡️ Cloud refresh: preservando fertirriego.program local más reciente');
+                }
+              }
+            }
+          } catch (fertiProgGuardErr) {
+            console.warn('🛡️ Guard fertirriego.program:', fertiProgGuardErr);
           }
         }
       } catch (e) {

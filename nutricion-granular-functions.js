@@ -684,14 +684,18 @@ function renderMaterials(app) {
     return `<tr><td colspan="18" style="text-align: center; color: #6b7280;">${granularProgramT('no_materials', 'No hay materias primas')}</td></tr>`;
   }
   
-  const rows = app.materials.map((material, index) => `
+  const rows = app.materials.map((material, index) => {
+    const selectedLabel = granularMaterialDisplayName(material.name || '') || '';
+    const safeTitle = String(selectedLabel).replace(/"/g, '&quot;');
+    return `
     <tr>
       <td class="material-name">
-        <select class="material-select" onchange="updateMaterial('${app.id}', ${index}, this.value)">
+        <select class="material-select" title="${safeTitle}" onchange="updateMaterial('${app.id}', ${index}, this.value); this.title = this.options[this.selectedIndex] ? this.options[this.selectedIndex].text : '';">
           <option value="">${granularProgramT('select', 'Seleccionar...')}</option>
-          ${Object.keys(MATERIALS_DB).map(name => `
-            <option value="${name}" ${material.name === name ? 'selected' : ''}>${granularMaterialDisplayName(name)}</option>
-          `).join('')}
+          ${Object.keys(MATERIALS_DB).map(name => {
+            const label = granularMaterialDisplayName(name);
+            return `<option value="${name}" title="${String(label).replace(/"/g, '&quot;')}" ${material.name === name ? 'selected' : ''}>${label}</option>`;
+          }).join('')}
         </select>
       </td>
       <td><input type="number" class="material-input" value="${material.percentage || 0}" data-app-id="${app.id}" data-material-index="${index}"
@@ -714,7 +718,8 @@ function renderMaterials(app) {
       <td><button class="remove-application-btn" onclick="removeMaterial('${app.id}', ${index})" 
                   style="padding: 4px 8px; font-size: 0.7rem;">🗑️</button></td>
     </tr>
-  `).join('');
+  `;
+  }).join('');
   
   // Fila de totales
   const totals = calculateTotals(app);
