@@ -1135,18 +1135,22 @@
     var maxM = sampling.max_search_m != null ? sampling.max_search_m : 500;
     var nIn = sampling.pixels_interior != null ? sampling.pixels_interior : 0;
     var nOut = sampling.pixels_exterior_used != null ? sampling.pixels_exterior_used : 0;
-    var whatMap =
+    var whatMapFull =
       en
-        ? 'What this map shows: the field polygon outline, SoilGrids sample pixels (green = inside, orange = outside ≤' +
+        ? 'Field outline, SoilGrids sample pixels (green = inside, orange = outside ≤' +
           maxM +
           ' m), and the dashed ' +
           maxM +
-          ' m search radius. Not a satellite image.'
-        : 'Qué muestra este mapa: el borde del predio, los píxeles SoilGrids de muestreo (verde = interior, naranja = exterior ≤' +
+          ' m search radius. Aggregation = median of interior pixels; if none, exterior ones within that radius.'
+        : 'Borde del predio, píxeles SoilGrids (verde = interior, naranja = exterior ≤' +
           maxM +
-          ' m) y el radio punteado de búsqueda ' +
+          ' m) y radio punteado de ' +
           maxM +
-          ' m. No es imagen satelital.';
+          ' m. Agregación = mediana de interiores; si no hay, externos dentro de ese radio.';
+    var whatMapMini =
+      en
+        ? 'Field edge · SoilGrids px · ' + maxM + ' m radius'
+        : 'Predio · px SoilGrids · radio ' + maxM + ' m';
 
     if (o.full) {
       var fullSvg = buildSamplingSvgInner(sampling, { en: en, W: 520, H: 340, pad: 20, dotR: 5 });
@@ -1156,7 +1160,7 @@
         (en ? 'Sampling map (SoilGrids pixels)' : 'Mapa de muestreo (píxeles SoilGrids)') +
         '</div>' +
         '<div style="font-size:11px;color:#78716c;margin-bottom:8px;line-height:1.4;">' +
-        whatMap +
+        whatMapFull +
         '</div>' +
         fullSvg +
         samplingWarnHtml(sampling, en) +
@@ -1164,7 +1168,7 @@
       );
     }
 
-    var thumb = buildSamplingSvgInner(sampling, { en: en, W: 200, H: 132, pad: 10, dotR: 3.2 });
+    var thumb = buildSamplingSvgInner(sampling, { en: en, W: 228, H: 150, pad: 10, dotR: 3.4 });
     var statusLbl =
       sampling.mode === 'exterior_fallback'
         ? en
@@ -1179,13 +1183,17 @@
             : nIn + ' px interiores';
 
     return (
-      '<div class="edafico-sampling-mini" style="margin-top:10px;display:flex;justify-content:flex-end;">' +
-      '<div style="width:min(220px,100%);background:#fff;border:1px solid #e7ddd0;border-radius:12px;padding:8px;box-shadow:0 4px 14px rgba(92,64,48,0.08);">' +
-      '<div style="font-weight:800;color:#5c4030;font-size:12px;margin-bottom:2px;">' +
+      '<div class="edafico-sampling-mini" style="height:100%;">' +
+      '<div style="height:100%;background:#fff;border:1px solid #e7ddd0;border-radius:12px;padding:8px;box-shadow:0 4px 14px rgba(92,64,48,0.08);box-sizing:border-box;">' +
+      '<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:4px;">' +
+      '<div style="font-weight:800;color:#5c4030;font-size:12px;">' +
       (en ? '📍 Sampling map' : '📍 Mapa de muestreo') +
       '</div>' +
-      '<div style="font-size:10px;color:#78716c;line-height:1.35;margin-bottom:6px;">' +
-      whatMap +
+      '<button type="button" id="edaficoSamplingOpenBtn" style="border:none;border-radius:999px;padding:4px 10px;background:#5c4030;color:#fff;font-size:11px;font-weight:800;cursor:pointer;flex-shrink:0;">' +
+      (en ? 'Open' : 'Abrir') +
+      '</button></div>' +
+      '<div style="font-size:10px;color:#78716c;line-height:1.3;margin-bottom:6px;">' +
+      whatMapMini +
       '</div>' +
       '<button type="button" id="edaficoSamplingOpen" style="display:block;width:100%;padding:0;border:none;background:transparent;cursor:pointer;text-align:left;" title="' +
       (en ? 'Open large map' : 'Abrir mapa grande') +
@@ -1197,15 +1205,12 @@
       statusLbl +
       (nOut ? ' · ' + nOut + (en ? ' out' : ' ext') : '') +
       '</span>' +
-      '<button type="button" id="edaficoSamplingOpenBtn" style="border:none;border-radius:999px;padding:5px 10px;background:#5c4030;color:#fff;font-size:11px;font-weight:800;cursor:pointer;">' +
-      (en ? 'Open' : 'Abrir') +
-      '</button></div>' +
-      '<div style="font-size:9px;color:#a8a29e;margin-top:4px;">' +
+      '<span style="font-size:9px;color:#a8a29e;">' +
       '<span style="color:#15803d;font-weight:700;">●</span> ' +
-      (en ? 'Interior' : 'Interior') +
+      (en ? 'In' : 'Int') +
       ' · <span style="color:#ea580c;font-weight:700;">●</span> ' +
-      (en ? 'Exterior' : 'Exterior') +
-      '</div></div></div>'
+      (en ? 'Out' : 'Ext') +
+      '</span></div></div></div>'
     );
   }
 

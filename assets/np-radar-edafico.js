@@ -174,8 +174,10 @@
       '</div>' +
       '</div>' +
       '<div id="edaficoMeta" style="margin-top:12px;font-size:12px;color:#475569;"></div>' +
-      '<div id="edaficoSampling" style="margin-top:10px;"></div>' +
-      '<div id="edaficoCards" style="margin-top:12px;display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px;"></div>' +
+      '<div id="edaficoResultsRow" style="margin-top:12px;display:flex;flex-wrap:wrap;gap:12px;align-items:stretch;">' +
+      '<div id="edaficoCards" style="flex:1 1 280px;min-width:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px;align-content:start;"></div>' +
+      '<div id="edaficoSampling" style="flex:0 1 260px;width:min(260px,100%);margin:0;"></div>' +
+      '</div>' +
       '<div id="edaficoTexture" style="margin-top:14px;"></div>' +
       '<div id="edaficoWater" style="margin-top:14px;"></div>' +
       '<div id="edaficoRootZone" style="margin-top:14px;" data-edafico-future="clima,balance,lamina,nmin,lab"></div>' +
