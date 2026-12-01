@@ -4905,6 +4905,73 @@ const NP_KEYS_FALLBACK = {
   CURRENT: "nutriplant_current_project_fallback"
 };
 
+/**
+ * Solo en emergencia (QuotaExceeded al Abrir): libera espacio local.
+ * No se llama al «Actualizar con la nube».
+ * Borra: backups, otras cuentas, y copias locales de OTROS proyectos tuyos
+ * que ya están en la nube (se pueden volver a bajar). Nunca toca keepProjectId.
+ */
+function np_freeLocalStorageForProjectOpen(keepProjectId) {
+  var freed = 0;
+  try {
+    try { np_tryRelieveLocalStoragePressure(); } catch (e0) {}
+    var userId = localStorage.getItem('nutriplant_user_id') || '';
+    var keep = keepProjectId ? String(keepProjectId) : '';
+    var cloudIds = {};
+    var cloudLoaded = window._np_cloud_projects_cache_loaded === true;
+    if (cloudLoaded && Array.isArray(window._np_cloud_projects_cache)) {
+      window._np_cloud_projects_cache.forEach(function (p) {
+        if (p && p.id) cloudIds[String(p.id)] = true;
+      });
+    }
+    if (keep) cloudIds[keep] = true;
+
+    var candidates = [];
+    for (var i = 0; i < localStorage.length; i++) {
+      var key = localStorage.key(i);
+      if (!key) continue;
+      if (key === 'nutriplant_project_sort_mode') continue;
+      var isProj =
+        key.indexOf('nutriplant_project_') === 0 || key.indexOf('nutriplant-project-') === 0;
+      if (!isProj) continue;
+      var raw = '';
+      try { raw = localStorage.getItem(key) || ''; } catch (eRaw) { raw = ''; }
+      if (key.indexOf('_backup_') !== -1) {
+        candidates.push({ key: key, size: raw.length });
+        continue;
+      }
+      try {
+        if (!raw || (raw.charAt(0) !== '{' && raw.charAt(0) !== '[')) {
+          candidates.push({ key: key, size: raw.length });
+          continue;
+        }
+        var p = JSON.parse(raw);
+        var pid = String((p && (p.id || p.projectId)) || key.replace(/^nutriplant[-_]project[-_]/, '') || '');
+        if (keep && pid === keep) continue;
+        var owner = (p && (p.user_id || p.userId)) || '';
+        if (owner && userId && owner !== userId) {
+          candidates.push({ key: key, size: raw.length });
+          continue;
+        }
+        // Mismo usuario: solo si la nube ya tiene ese proyecto (se re-descarga al Abrir).
+        if (cloudLoaded && pid && cloudIds[pid]) {
+          candidates.push({ key: key, size: raw.length });
+        }
+      } catch (eParse) {
+        candidates.push({ key: key, size: raw.length });
+      }
+    }
+    candidates.sort(function (a, b) { return b.size - a.size; });
+    for (var c = 0; c < candidates.length; c++) {
+      try {
+        localStorage.removeItem(candidates[c].key);
+        freed++;
+      } catch (eRm) {}
+    }
+  } catch (e) {}
+  return { freed: freed };
+}
+
 function np_tryRelieveLocalStoragePressure() {
   // Limpieza conservadora: compacta payloads pesados sin borrar proyectos.
   try {
@@ -6847,18 +6914,38 @@ async function np_openProjectById(id, options) {
               try {
                 localStorage.setItem(projectKey, payload);
               } catch (persistErr2) {
-                console.warn('QuotaExceededError al persistir proyecto tras hidratar desde nube:', persistErr2);
+                // Emergencia solo al Abrir: liberar otras copias locales (siguen en la nube).
+                var freeInfo = { freed: 0 };
                 try {
-                  if (window._np_project_open_cloud_refresh_in_progress) {
-                    delete window._np_project_open_cloud_refresh_in_progress[id];
+                  if (!window._np_cloud_projects_cache_loaded && typeof np_loadProjectsFromCloud === 'function') {
+                    await np_loadProjectsFromCloud();
                   }
-                } catch (e) {}
-                showMessage(
-                  '⚠️ El almacenamiento del navegador está lleno: no cabe guardar este proyecto en la laptop (límite de localStorage). La descarga desde la nube sí llegó, pero no se pudo guardar en el equipo.\n\n' +
-                  'Prueba: borrar proyectos viejos que no uses, vaciar datos del sitio nutriplantpro.com (Chrome → Configuración → Privacidad → Borrar datos de navegación → solo este sitio), o exportar respaldos y eliminar proyectos pesados. Luego vuelve a Abrir.',
-                  'warning'
-                );
-                return false;
+                } catch (eCloudList) {}
+                try { freeInfo = np_freeLocalStorageForProjectOpen(id) || { freed: 0 }; } catch (eFree) {}
+                try {
+                  localStorage.setItem(projectKey, payload);
+                  if (freeInfo.freed > 0 && typeof showMessage === 'function') {
+                    showMessage(
+                      '☁️ Proyecto abierto. Se liberó espacio quitando ' +
+                        freeInfo.freed +
+                        ' copia(s) local(es) de otros proyectos (siguen en la nube).',
+                      'success'
+                    );
+                  }
+                } catch (persistErr3) {
+                  console.warn('QuotaExceededError al persistir proyecto tras hidratar desde nube:', persistErr3);
+                  try {
+                    if (window._np_project_open_cloud_refresh_in_progress) {
+                      delete window._np_project_open_cloud_refresh_in_progress[id];
+                    }
+                  } catch (e) {}
+                  showMessage(
+                    '⚠️ El almacenamiento del navegador está lleno: no cabe guardar este proyecto en la laptop (límite de localStorage). La descarga desde la nube sí llegó, pero no se pudo guardar en el equipo.\n\n' +
+                    'Prueba: vaciar datos solo de nutriplantpro.com (Chrome → Configuración → Privacidad → Borrar datos de navegación → solo este sitio) y vuelve a Abrir.',
+                    'warning'
+                  );
+                  return false;
+                }
               }
             } else {
               throw persistErr;
