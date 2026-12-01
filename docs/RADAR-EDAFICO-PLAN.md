@@ -3,7 +3,7 @@
 ## Estado del documento
 
 - Tipo: definición de producto + spec técnico + implementación v1.
-- Estado: **v1 en código** (pestaña + API + caché). Mapas WCS por píxel y vs-lab quedan pendientes.
+- Estado: **v1.1 en código** — **WCS principal** (sin REST); caché `projects.data.radarEdafico`; enrich background 12×6×Q05/Q50/Q95.
 - Fecha: 1 de diciembre de 2026.
 - Origen: conversación ChatGPT + documentación ISRIC SoilGrids; capturado en chat Mac.
 - Implementación: `assets/np-radar-edafico.js`, `netlify/functions/radar-edafico.js`, `netlify/functions/lib/soilgrids.js`.
@@ -35,17 +35,20 @@ SoilGrids únicamente será el proveedor de datos. NutriPlant PRO realizará el 
 | Costo de los datos | Gratuito |
 | Resolución espacial | 250 × 250 m (~6.25 ha por píxel) |
 | Licencia | CC BY 4.0 (uso comercial con atribución) |
-| Acceso preferente | WCS (Web Coverage Service) |
-| Alternativas | WMS y WebDAV, según consulta y visualización |
+| Acceso en código | **WCS** `maps.isric.org` (ventana EPSG:4326, mediana de píxeles del polígono) |
+| Alternativa futura | WebDAV VRT + GDAL (no requerido mientras WCS funcione) |
+| REST | **Eliminado** del Radar Edáfico (huecos graves en MX) |
 
-**Importante:** no depender de la API REST sin verificar previamente su disponibilidad.
+**NoData:** se ignoran `-32768` (oficial Int16) y `0` (relleno típico WCS→4326 en huecos Homolosine). Bbox WCS mínimo ~0.1° para no caer en ventanas todo-cero.
 
 ### Documentación oficial
 
 - https://docs.isric.org/globaldata/soilgrids/
 - https://docs.isric.org/globaldata/soilgrids/wcs.html
+- https://docs.isric.org/globaldata/soilgrids/WebDav.html
 - https://docs.isric.org/globaldata/soilgrids/SoilGrids_faqs_01.html
 - https://maps.isric.org/
+- WebDAV root: https://files.isric.org/soilgrids/latest/data/
 
 ---
 
@@ -282,6 +285,8 @@ Reglas duras:
 Espacio para ir dejando clara la idea antes de ejecutar:
 
 - [x] **UI:** 3ª pestaña junto a Lectura Satelital, título **Radar Edáfico** (2026-12-01)
+- [x] **Spike pH WebDAV/WCS vs REST** (2026-12-01) — ver §11
+- [x] **Backend WCS** (2026-12-01): `lib/soilgrids.js` sin REST; fast + enrich; 12 props × 6 depths × cuantiles
 - [ ] Confirmar identificadores exactos de capas (`wv003` vs `wv0033`, etc.)
 - [ ] Validar factores de conversión con metadatos ISRIC
 - [ ] Definir schema Supabase (tablas / JSON por proyecto / por profundidad)
@@ -289,6 +294,50 @@ Espacio para ir dejando clara la idea antes de ejecutar:
 - [ ] Alcance del MVP: ¿solo indicadores + perfil, o también mapas en v1?
 - [ ] Relación futura con análisis de laboratorio reales en NutriPlant PRO
 - [ ] Copy de atribución CC BY 4.0 en UI y exportaciones
+
+---
+
+## 11. Spike proveedor (2026-12-01) — pH real
+
+Contexto: 504 en producción + ChatGPT reportó `maps.isric.org` lento desde su egress; WebDAV `files.isric.org` respondía.
+
+### Conectividad desde esta Mac
+
+| Endpoint | Resultado |
+|---|---|
+| `files.isric.org/.../phh2o_0-5cm_mean.vrt` | **200 OK** (~3.5 MB VRT) |
+| `rest.isric.org` query punto | Responde en <1 s (pero muchos `null` en MX) |
+| `maps.isric.org` WCS GetCoverage | **200** GeoTIFF pequeño |
+
+### Prueba pH 0–5 cm (÷10)
+
+| Punto | REST Q0.5 | WebDAV (warp EPSG:4326, vecino) | WCS (mediana píxeles > 0) |
+|---|---|---|---|
+| Wageningen 5.666, 51.985 | 5.7 | ~5.4–5.7 | 5.2 |
+| Guadalajara -103.35, 20.66 | 6.4 | 6.5 | 6.4 |
+| **Aguascalientes -102.291, 21.885** | **`null`** | **7.4** | **7.4** |
+| CDMX -99.13, 19.43 | `null` | sparse / ~6.4 | sparse / ~6.2–6.4 |
+
+Rejilla REST México (18 ciudades): **solo GDL** devolvió valor; el resto `null` en <0.3 s (no es timeout: es hueco del servicio REST).
+
+Mosaico WebDAV México grueso (−118…−86, 14…33, paso 0.1°): **~45 % píxeles válidos**, pH ~4.6–9.2 — hay suelo en el ráster.
+
+### Lectura operativa
+
+1. **REST no sirve como fuente única para predios MX** (caso NutriPlant).
+2. **WebDAV VRT es la fuente de verdad** (docs ISRIC; `/vsicurl` + GDAL/`gdalwarp`).
+3. **WCS puede aproximar el mismo pH** si se toma la mediana/vecino de valores > 0 en una ventana (el centroide a veces cae en 0 por el Homolosine interrumpido).
+4. En Netlify: preferir **WCS + parse GeoTIFF** (sin binario GDAL). WebDAV completo implica worker con GDAL o capa nativa.
+5. Los 504 actuales mezclan lentitud ISRIC + gateway Netlify; cambiar de REST a ventana WCS/WebDAV ataca el problema de **datos nulos en MX**, no solo el timeout.
+
+### Implementado (WCS)
+
+- `queryPolygonSoilGridsFast`: 9 props núcleo × 0–30 cm × Q50 (~4 s local).
+- `queryPolygonSoilGrids` (background): 12 props × 6 depths × Q05/Q50/Q95 (~30 s local).
+- Validación local 2026-12-01: Aguas pH **7.4** (Q05 5.3 / Q95 8.8); GDL 6.4; CDMX 6.2; Wageningen 5.65; Ghana 6.2. **0 missing** en full Aguas.
+- Caché por proyecto intacta. Sin GDAL extra.
+
+**Deploy:** el usuario debe publicar Netlify (`radar-edafico` + `radar-edafico-background` + `geotiff`) y re-probar «Consultar / actualizar suelo» en producción.
 
 ---
 
@@ -300,3 +349,5 @@ Espacio para ir dejando clara la idea antes de ejecutar:
 | 2026-12-01 | Decisión UI: 3ª pestaña al lado de Lectura Satelital, título Radar Edáfico. |
 | 2026-12-01 | v1 implementada: pestaña + `/api/radar-edafico` (REST SoilGrids, caché `projects.data.radarEdafico`, gate PRO). |
 | 2026-12-01 | APIs: complemento `get_my_project` → `radar_edafico` / `section=edafico`; Socio Admin `radar_edafico_project` (+ bloque en `radar_project`); OpenAPI/describe_api **v2.17.0**. |
+| 2026-12-01 | Spike: WebDAV/WCS pH Aguas **7.4**; REST `null` en casi todo MX. Plan §11. |
+| 2026-12-01 | **v1.1 WCS:** REST eliminado; mediana de píxeles; NoData -32768/0; fast+enrich; pruebas MX/NL/GH. |

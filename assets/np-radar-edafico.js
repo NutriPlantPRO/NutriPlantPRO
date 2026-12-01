@@ -529,15 +529,25 @@
           ? t('radar.edafico_kept_cache', 'SoilGrids no respondió; se conservaron datos previos.')
           : data.from_cache
             ? t('radar.edafico_from_cache', 'Sin cambios de polígono: se reutilizó la consulta guardada.')
-            : t('radar.edafico_ok', 'Caracterización edáfica lista.')
+            : data.enrich_pending
+              ? t(
+                  'radar.edafico_ok_partial',
+                  'Listo (0–30 cm). Completando perfil 0–200 cm en segundo plano; pulsa Estado en unos segundos.'
+                )
+              : t('radar.edafico_ok', 'Caracterización edáfica lista.')
       );
+      if (data.enrich_pending) {
+        setTimeout(function () {
+          refreshStatus();
+        }, 8000);
+      }
     } catch (e) {
       var raw = String(e.message || e);
       if (/504|timeout|tardó|timed out/i.test(raw)) {
         setHint(
           t(
             'radar.edafico_timeout',
-            'SoilGrids tardó demasiado (504). Es el proveedor externo: espera 1–2 min e intenta de nuevo.'
+            'SoilGrids WCS tardó demasiado. Es el proveedor externo: espera 1–2 min e intenta de nuevo.'
           ),
           true
         );

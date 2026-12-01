@@ -12,11 +12,35 @@
 
 const { assertProSubscription, getServiceSupabase } = require('./lib/chat-credits');
 const {
-  queryPolygonSoilGrids,
+  queryPolygonSoilGridsFast,
   polygonHash,
   normalizePolygon,
   DEPTHS
 } = require('./lib/soilgrids');
+
+function triggerEdaficoBackground(projectId, userId, polygonHashValue) {
+  try {
+    const base = (process.env.URL || process.env.DEPLOY_PRIME_URL || 'https://nutriplantpro.com').replace(
+      /\/$/,
+      ''
+    );
+    const url = base + '/.netlify/functions/radar-edafico-background';
+    // Fire-and-forget: la variante -background responde 202 y sigue en servidor.
+    fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        project_id: projectId,
+        user_id: userId,
+        polygon_hash: polygonHashValue || null
+      })
+    }).catch((err) => {
+      console.warn('radar-edafico background trigger', err && err.message ? err.message : err);
+    });
+  } catch (e) {
+    console.warn('radar-edafico background trigger sync', e && e.message ? e.message : e);
+  }
+}
 
 function corsHeaders() {
   return {
@@ -148,12 +172,8 @@ exports.handler = async function handler(event) {
 
   let result;
   try {
-    // Path rápido: 1 punto (centroide) + props núcleo; agua opcional. Evita 504 en Netlify.
-    result = await queryPolygonSoilGrids(ring, {
-      maxPoints: 1,
-      timeoutMs: 12000,
-      includeWater: true
-    });
+    // WCS rápido: núcleo × 0–30 cm × Q50 sobre píxeles del polígono.
+    result = await queryPolygonSoilGridsFast(ring, { timeoutMs: 14000, concurrency: 6 });
   } catch (e) {
     const code = e && e.code ? e.code : 'soilgrids_error';
     const msg = String(e && e.message ? e.message : e);
@@ -165,15 +185,17 @@ exports.handler = async function handler(event) {
         provider_error: msg,
         cache,
         message:
-          'SoilGrids no respondió; se conservan los resultados previos almacenados.'
+          'SoilGrids WCS no respondió; se conservan los resultados previos almacenados.'
       });
     }
-    const isTimeout = /abort|timeout|timed out|504|502/i.test(msg);
+    const isTimeout = /abort|timeout|tardó|timed out|504|502|SoilGrids WCS red|SoilGrids WCS timeout/i.test(
+      msg
+    );
     return jsonResponse(isTimeout ? 504 : 502, {
       ok: false,
       error: isTimeout ? 'soilgrids_timeout' : code,
       message: isTimeout
-        ? 'SoilGrids tardó demasiado (504). Intenta de nuevo en 1–2 minutos.'
+        ? 'SoilGrids WCS tardó demasiado. Es el proveedor externo: espera 1–2 min e intenta de nuevo.'
         : msg
     });
   }
@@ -181,7 +203,8 @@ exports.handler = async function handler(event) {
   const payload = {
     ...result,
     project_id: projectId,
-    updated_at: new Date().toISOString()
+    updated_at: new Date().toISOString(),
+    enrich_pending: true
   };
 
   const nextData = Object.assign({}, proj.data || {}, { radarEdafico: payload });
@@ -197,15 +220,22 @@ exports.handler = async function handler(event) {
       ok: true,
       from_cache: false,
       saved: false,
+      enrich_pending: true,
       cache: payload,
       warning: 'Consulta OK pero no se pudo guardar en Supabase: ' + upErr.message
     });
   }
 
+  // Completa 0–200 cm + cuantiles + agua en background (no bloquea la UI).
+  triggerEdaficoBackground(projectId, userId, payload.polygon_hash);
+
   return jsonResponse(200, {
     ok: true,
     from_cache: false,
     saved: true,
-    cache: payload
+    enrich_pending: true,
+    cache: payload,
+    message:
+      'Caracterización WCS lista (0–30 cm, Q50). Se completa el perfil 0–200 cm + cuantiles + hídricas en segundo plano.'
   });
 };

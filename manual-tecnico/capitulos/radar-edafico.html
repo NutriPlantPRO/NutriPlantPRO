@@ -81,7 +81,7 @@
     <ul>
       <li><strong>Proveedor:</strong> SoilGrids 2.0 – ISRIC.</li>
       <li><strong>Resolución espacial:</strong> ~250 × 250 m (~6.25 ha por píxel).</li>
-      <li><strong>Método v1:</strong> muestreo de puntos dentro del polígono vía REST ISRIC + agregación (Q50 como valor central; Q05/Q95 como rango por punto).</li>
+      <li><strong>Método:</strong> WCS ISRIC sobre el bbox del polígono; mediana de píxeles que intersectan (Q50 central; Q05/Q95 por cobertura). Sin API REST.</li>
       <li>En predios menores a un píxel se usan los puntos intersectados y se aclara la limitación de resolución.</li>
     </ul>
 
@@ -173,7 +173,7 @@
 
     <h2>Source and resolution</h2>
     <ul>
-      <li>SoilGrids 2.0 – ISRIC · ~250 m pixels · point sampling + aggregation in v1 (Q50 central; Q05/Q95 ranges).</li>
+      <li>SoilGrids 2.0 – ISRIC · ~250 m · WCS polygon pixels + median aggregate (Q50 central; Q05/Q95). No REST.</li>
     </ul>
 
     <h2>Key limitations</h2>

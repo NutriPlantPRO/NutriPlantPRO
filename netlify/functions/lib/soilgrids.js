@@ -1,7 +1,10 @@
 /**
- * SoilGrids (ISRIC) — consulta REST + conversión/agregación para Radar Edáfico.
- * Docs: https://docs.isric.org/globaldata/soilgrids/
- * REST: https://rest.isric.org/soilgrids/v2.0/properties/query
+ * SoilGrids (ISRIC) — Radar Edáfico vía WCS (sin REST).
+ * Docs: https://docs.isric.org/globaldata/soilgrids/wcs.html
+ * WebDAV (referencia): https://files.isric.org/soilgrids/latest/data/
+ *
+ * Coberturas: {prop}_{depth}_{Q0.05|Q0.5|Q0.95}
+ * NoData oficial Int16: -32768. En salida EPSG:4326 del WCS, 0 suele ser relleno de hueco Homolosine.
  */
 
 'use strict';
@@ -9,8 +12,8 @@
 const crypto = require('crypto');
 const https = require('https');
 const dns = require('dns');
+const GeoTIFF = require('geotiff');
 
-// En Netlify, fetch/undici a menudo cae con "fetch failed" (IPv6). Preferir IPv4 + https nativo.
 try {
   if (typeof dns.setDefaultResultOrder === 'function') {
     dns.setDefaultResultOrder('ipv4first');
@@ -19,12 +22,19 @@ try {
   /* ignore */
 }
 
-const REST_BASE = 'https://rest.isric.org/soilgrids/v2.0/properties/query';
+const WCS_MAP_BASE = 'https://maps.isric.org/mapserv';
 const SOURCE_LABEL = 'SoilGrids – ISRIC';
 const LICENSE = 'CC BY 4.0';
 const VERSION_HINT = '2.0';
+const METHOD = 'wcs_polygon_pixels';
+const METHOD_FAST = 'wcs_polygon_pixels_fast';
+
+/** NoData oficial SoilGrids (Int16). */
+const NODATA_OFFICIAL = -32768;
 
 const DEPTHS = ['0-5cm', '5-15cm', '15-30cm', '30-60cm', '60-100cm', '100-200cm'];
+const FAST_DEPTHS = ['0-5cm', '5-15cm', '15-30cm'];
+const QUANTILES = ['Q0.05', 'Q0.5', 'Q0.95'];
 
 const DEPTH_THICKNESS_M = {
   '0-5cm': 0.05,
@@ -35,20 +45,23 @@ const DEPTH_THICKNESS_M = {
   '100-200cm': 1.0
 };
 
-/** Divisor SoilGrids → unidad agronómica final (validar vs metadatos). */
+/**
+ * Factores SoilGrids → unidad agronómica (raw / div).
+ * Fuente: metadatos ISRIC / soilDB fetchSoilGrids (mapped units).
+ */
 const CONVERT = {
-  phh2o: { div: 10, unit: 'pH', label: 'pH en agua' },
-  cec: { div: 10, unit: 'cmol(+)/kg', label: 'CIC a pH 7' },
-  soc: { div: 100, unit: '%', label: 'Carbono orgánico' },
-  nitrogen: { div: 1000, unit: '%', label: 'Nitrógeno total' },
-  sand: { div: 10, unit: '%', label: 'Arena' },
-  silt: { div: 10, unit: '%', label: 'Limo' },
-  clay: { div: 10, unit: '%', label: 'Arcilla' },
-  bdod: { div: 100, unit: 'g/cm³', label: 'Densidad aparente' },
-  cfvo: { div: 10, unit: '% vol.', label: 'Fragmentos gruesos' },
-  wv0010: { div: 10, unit: '% vol.', label: 'Retención agua 10 kPa' },
-  wv0033: { div: 10, unit: '% vol.', label: 'Retención agua 33 kPa' },
-  wv1500: { div: 10, unit: '% vol.', label: 'Retención agua 1500 kPa' }
+  phh2o: { div: 10, unit: 'pH', label: 'pH en agua', mapped: 'pH×10' },
+  cec: { div: 10, unit: 'cmol(+)/kg', label: 'CIC a pH 7', mapped: 'mmol(c)/kg' },
+  soc: { div: 100, unit: '%', label: 'Carbono orgánico', mapped: 'dg/kg → %' },
+  nitrogen: { div: 1000, unit: '%', label: 'Nitrógeno total', mapped: 'cg/kg → %' },
+  sand: { div: 10, unit: '%', label: 'Arena', mapped: 'g/kg×0.1' },
+  silt: { div: 10, unit: '%', label: 'Limo', mapped: 'g/kg×0.1' },
+  clay: { div: 10, unit: '%', label: 'Arcilla', mapped: 'g/kg×0.1' },
+  bdod: { div: 100, unit: 'g/cm³', label: 'Densidad aparente', mapped: 'cg/cm³' },
+  cfvo: { div: 10, unit: '% vol.', label: 'Fragmentos gruesos', mapped: 'cm³/dm³×0.1' },
+  wv0010: { div: 10, unit: '% vol.', label: 'Retención agua 10 kPa', mapped: '0.1 vol%' },
+  wv0033: { div: 10, unit: '% vol.', label: 'Retención agua 33 kPa', mapped: '0.1 vol%' },
+  wv1500: { div: 10, unit: '% vol.', label: 'Retención agua 1500 kPa', mapped: '0.1 vol%' }
 };
 
 const CORE_PROPERTIES = [
@@ -64,7 +77,6 @@ const CORE_PROPERTIES = [
 ];
 
 const WATER_PROPERTIES = ['wv0010', 'wv0033', 'wv1500'];
-
 const ALL_PROPERTIES = CORE_PROPERTIES.concat(WATER_PROPERTIES);
 
 function normalizePolygon(polygon) {
@@ -74,7 +86,6 @@ function normalizePolygon(polygon) {
       if (Array.isArray(pt) && pt.length >= 2) {
         const a = Number(pt[0]);
         const b = Number(pt[1]);
-        // [[lat,lng]] NutriPlant vs [lng,lat]
         if (Math.abs(a) <= 90 && Math.abs(b) <= 180) return { lat: a, lng: b };
         if (Math.abs(b) <= 90 && Math.abs(a) <= 180) return { lat: b, lng: a };
         return { lat: a, lng: b };
@@ -151,49 +162,242 @@ function centroid(ring) {
 }
 
 /**
- * Muestra puntos ~250 m dentro del polígono (máx. maxPoints).
- * En predios chicos (<1 píxel) cae al centroide + vecinos del bbox.
+ * Bbox WCS con padding.
+ * Importante: ventanas muy chicas en EPSG:4326 pueden caer enteras en el
+ * relleno 0 del Homolosine interrumpido (WCS). Mínimo ~0.1° (~11 km) de lado.
  */
-function samplePointsInPolygon(polygon, maxPoints) {
-  const ring = normalizePolygon(polygon);
-  if (ring.length < 3) return [];
-  const cap = Math.max(1, Math.min(Number(maxPoints) || 9, 16));
+function wcsBboxFromRing(ring, padDeg) {
   const bb = bboxOf(ring);
-  const stepDeg = 250 / 111320; // ~250 m en lat
-  const midLat = (bb.minLat + bb.maxLat) / 2;
-  const stepLng = 250 / (111320 * Math.max(0.2, Math.cos((midLat * Math.PI) / 180)));
+  const pad = Number.isFinite(padDeg) ? padDeg : 0.01;
+  let west = bb.minLng - pad;
+  let east = bb.maxLng + pad;
+  let south = bb.minLat - pad;
+  let north = bb.maxLat + pad;
+  const minSpan = 0.1; // ~11 km — evita ventanas todo-cero por huecos Homolosine
+  if (east - west < minSpan) {
+    const c = (west + east) / 2;
+    west = c - minSpan / 2;
+    east = c + minSpan / 2;
+  }
+  if (north - south < minSpan) {
+    const c = (south + north) / 2;
+    south = c - minSpan / 2;
+    north = c + minSpan / 2;
+  }
+  const fmt = (n) => Number(n).toFixed(6);
+  return {
+    west: Number(fmt(west)),
+    east: Number(fmt(east)),
+    south: Number(fmt(south)),
+    north: Number(fmt(north))
+  };
+}
 
-  const pts = [];
-  for (let lat = bb.minLat; lat <= bb.maxLat + 1e-12; lat += stepDeg) {
-    for (let lng = bb.minLng; lng <= bb.maxLng + 1e-12; lng += stepLng) {
-      if (pointInPolygon(lat, lng, ring)) pts.push({ lat, lng });
+function coverageId(prop, depth, quantile) {
+  return String(prop) + '_' + String(depth) + '_' + String(quantile);
+}
+
+function wcsUrl(prop, depth, quantile, bbox) {
+  const cov = coverageId(prop, depth, quantile);
+  const params = new URLSearchParams({
+    map: '/map/' + prop + '.map',
+    SERVICE: 'WCS',
+    VERSION: '2.0.1',
+    REQUEST: 'GetCoverage',
+    COVERAGEID: cov,
+    FORMAT: 'image/tiff',
+    SUBSETTINGCRS: 'http://www.opengis.net/def/crs/EPSG/0/4326',
+    OUTPUTCRS: 'http://www.opengis.net/def/crs/EPSG/0/4326'
+  });
+  // SUBSET repetido: URLSearchParams no duplica bien → armar a mano
+  return (
+    WCS_MAP_BASE +
+    '?' +
+    params.toString() +
+    '&SUBSET=long(' +
+    bbox.west +
+    ',' +
+    bbox.east +
+    ')&SUBSET=lat(' +
+    bbox.south +
+    ',' +
+    bbox.north +
+    ')'
+  );
+}
+
+function httpsGetBuffer(url, timeoutMs) {
+  return new Promise((resolve, reject) => {
+    const req = https.get(
+      url,
+      {
+        headers: {
+          Accept: 'image/tiff,*/*',
+          'User-Agent': 'NutriPlantPRO-RadarEdafico/1.0',
+          Connection: 'close'
+        },
+        timeout: timeoutMs,
+        family: 4
+      },
+      (res) => {
+        const chunks = [];
+        res.on('data', (c) => chunks.push(c));
+        res.on('end', () => {
+          resolve({
+            status: res.statusCode || 0,
+            buffer: Buffer.concat(chunks),
+            contentType: String((res.headers && res.headers['content-type']) || '')
+          });
+        });
+      }
+    );
+    req.on('timeout', () => {
+      req.destroy();
+      reject(new Error('SoilGrids WCS timeout'));
+    });
+    req.on('error', (err) => {
+      reject(new Error('SoilGrids WCS red: ' + (err && err.message ? err.message : String(err))));
+    });
+  });
+}
+
+function isValidSoilRaw(raw, gdalNoData) {
+  if (raw == null || !Number.isFinite(Number(raw))) return false;
+  const v = Number(raw);
+  if (v === NODATA_OFFICIAL) return false;
+  if (gdalNoData != null && Number.isFinite(Number(gdalNoData)) && v === Number(gdalNoData)) {
+    return false;
+  }
+  // WCS→4326 rellena huecos Homolosine con 0; 0 no es valor edáfico usable aquí.
+  if (v === 0) return false;
+  return true;
+}
+
+/**
+ * Lee GeoTIFF WCS y junta valores de píxeles cuyo centro intersecta el polígono.
+ * Si ninguno cae dentro (predio << 250 m), usa válidos del bbox + flag.
+ */
+async function extractPolygonValuesFromTiff(buffer, ring) {
+  const ab = buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength);
+  const tiff = await GeoTIFF.fromArrayBuffer(ab);
+  const image = await tiff.getImage();
+  const width = image.getWidth();
+  const height = image.getHeight();
+  const gdalNoData = image.getGDALNoData ? image.getGDALNoData() : null;
+  const origin = image.getOrigin(); // [x, y, z] esquina píxel (0,0)
+  const resolution = image.getResolution(); // [dx, dy, dz] dy suele ser negativo
+  const rasters = await image.readRasters();
+  const data = rasters[0];
+
+  const originX = origin[0];
+  const originY = origin[1];
+  const dx = resolution[0];
+  const dy = resolution[1];
+
+  const inside = [];
+  const allValid = [];
+  const c = centroid(ring);
+
+  for (let row = 0; row < height; row++) {
+    for (let col = 0; col < width; col++) {
+      const raw = data[row * width + col];
+      if (!isValidSoilRaw(raw, gdalNoData)) continue;
+      const lng = originX + (col + 0.5) * dx;
+      const lat = originY + (row + 0.5) * dy;
+      const sample = { lat, lng, raw: Number(raw) };
+      allValid.push(sample);
+      if (pointInPolygon(lat, lng, ring)) inside.push(sample);
     }
   }
 
-  if (!pts.length) {
-    const c = centroid(ring);
-    pts.push(c);
-    const deltas = [
-      [stepDeg * 0.35, 0],
-      [-stepDeg * 0.35, 0],
-      [0, stepLng * 0.35],
-      [0, -stepLng * 0.35]
-    ];
-    for (const d of deltas) {
-      const lat = c.lat + d[0];
-      const lng = c.lng + d[1];
-      if (pointInPolygon(lat, lng, ring)) pts.push({ lat, lng });
-    }
+  if (inside.length) {
+    return {
+      samples: inside,
+      pixels_used: inside.length,
+      pixels_bbox_valid: allValid.length,
+      used_bbox_fallback: false,
+      nodata_official: NODATA_OFFICIAL,
+      gdal_nodata: gdalNoData
+    };
   }
 
-  if (pts.length <= cap) return pts;
-  // Submuestreo uniforme
-  const out = [];
-  const stride = pts.length / cap;
-  for (let i = 0; i < cap; i++) {
-    out.push(pts[Math.min(pts.length - 1, Math.floor(i * stride))]);
+  // Sin píxeles válidos DENTRO del polígono (predio << 250 m o franja Homolosine=0):
+  // usar los válidos más cercanos al centroide dentro del bbox WCS.
+  if (!allValid.length) {
+    return {
+      samples: [],
+      pixels_used: 0,
+      pixels_bbox_valid: 0,
+      used_bbox_fallback: true,
+      nodata_official: NODATA_OFFICIAL,
+      gdal_nodata: gdalNoData
+    };
   }
-  return out;
+
+  allValid.sort((a, b) => {
+    const da = (a.lat - c.lat) ** 2 + (a.lng - c.lng) ** 2;
+    const db = (b.lat - c.lat) ** 2 + (b.lng - c.lng) ** 2;
+    return da - db;
+  });
+  // Hasta ~9 vecinos (~3×3) alrededor del centroide
+  const take = allValid.slice(0, Math.min(9, allValid.length));
+  return {
+    samples: take,
+    pixels_used: take.length,
+    pixels_bbox_valid: allValid.length,
+    used_bbox_fallback: true,
+    nodata_official: NODATA_OFFICIAL,
+    gdal_nodata: gdalNoData
+  };
+}
+
+function median(nums) {
+  if (!nums || !nums.length) return null;
+  const a = nums.slice().sort((x, y) => x - y);
+  const mid = Math.floor(a.length / 2);
+  if (a.length % 2) return a[mid];
+  return (a[mid - 1] + a[mid]) / 2;
+}
+
+async function mapPool(items, concurrency, worker) {
+  const results = new Array(items.length);
+  let idx = 0;
+  const runners = [];
+  const n = Math.max(1, Math.min(concurrency || 4, items.length || 1));
+  for (let r = 0; r < n; r++) {
+    runners.push(
+      (async () => {
+        while (idx < items.length) {
+          const i = idx++;
+          results[i] = await worker(items[i], i);
+        }
+      })()
+    );
+  }
+  await Promise.all(runners);
+  return results;
+}
+
+async function fetchWcsCoverage(prop, depth, quantile, bbox, timeoutMs) {
+  const url = wcsUrl(prop, depth, quantile, bbox);
+  const { status, buffer, contentType } = await httpsGetBuffer(url, timeoutMs || 20000);
+  if (status < 200 || status >= 300) {
+    const err = new Error('SoilGrids WCS HTTP ' + status + ' (' + coverageId(prop, depth, quantile) + ')');
+    err.status = status;
+    throw err;
+  }
+  const head = buffer.slice(0, 200).toString('utf8');
+  if (/Exception|ServiceException|error/i.test(head) || (contentType && /xml|html/i.test(contentType) && buffer[0] !== 0x49)) {
+    const err = new Error(
+      'SoilGrids WCS excepción (' + coverageId(prop, depth, quantile) + '): ' + head.replace(/\s+/g, ' ').slice(0, 160)
+    );
+    throw err;
+  }
+  // TIFF magic II* or MM*
+  if (!(buffer[0] === 0x49 && buffer[1] === 0x49) && !(buffer[0] === 0x4d && buffer[1] === 0x4d)) {
+    throw new Error('SoilGrids WCS no devolvió GeoTIFF (' + coverageId(prop, depth, quantile) + ')');
+  }
+  return buffer;
 }
 
 function convertRaw(prop, raw) {
@@ -208,145 +412,30 @@ function convertRaw(prop, raw) {
   };
 }
 
-function parseRestLayers(json) {
-  const layers =
-    (json && json.properties && json.properties.layers) ||
-    (json && json.layers) ||
-    [];
-  const byProp = {};
-  for (const layer of layers) {
-    const name = String(layer.name || layer.property || '').trim();
-    if (!name) continue;
-    const depths = {};
-    const depthArr = layer.depths || layer.depth || [];
-    for (const d of depthArr) {
-      const label = String(d.label || d.depth || d.name || '')
-        .replace(/\s+/g, '')
-        .toLowerCase();
-      const values = d.values || d.value || {};
-      depths[label] = {
-        q05: values['Q0.05'] != null ? Number(values['Q0.05']) : values.Q05 != null ? Number(values.Q05) : null,
-        q50:
-          values['Q0.5'] != null
-            ? Number(values['Q0.5'])
-            : values.mean != null
-              ? Number(values.mean)
-              : values.Q50 != null
-                ? Number(values.Q50)
-                : null,
-        q95: values['Q0.95'] != null ? Number(values['Q0.95']) : values.Q95 != null ? Number(values.Q95) : null
-      };
-    }
-    byProp[name] = depths;
-  }
-  return byProp;
+function round4(n) {
+  if (!Number.isFinite(n)) return null;
+  return Math.round(n * 10000) / 10000;
 }
 
-function httpsGetText(url, timeoutMs) {
-  return new Promise((resolve, reject) => {
-    const req = https.get(
-      url,
-      {
-        headers: {
-          Accept: 'application/json',
-          'User-Agent': 'NutriPlantPRO-RadarEdafico/1.0',
-          Connection: 'close'
-        },
-        timeout: timeoutMs,
-        family: 4
-      },
-      (res) => {
-        const chunks = [];
-        res.on('data', (c) => chunks.push(c));
-        res.on('end', () => {
-          const text = Buffer.concat(chunks).toString('utf8');
-          resolve({ status: res.statusCode || 0, text });
-        });
-      }
-    );
-    req.on('timeout', () => {
-      req.destroy();
-      reject(new Error('SoilGrids timeout'));
-    });
-    req.on('error', (err) => {
-      reject(new Error('SoilGrids red: ' + (err && err.message ? err.message : String(err))));
-    });
-  });
-}
-
-async function fetchPointProperties(lat, lng, properties, depths, opts) {
-  const props = properties && properties.length ? properties : CORE_PROPERTIES;
-  const deps = depths && depths.length ? depths : DEPTHS;
-  const params = new URLSearchParams();
-  params.set('lon', String(Number(lng).toFixed(6)));
-  params.set('lat', String(Number(lat).toFixed(6)));
-  for (const p of props) params.append('property', p);
-  for (const d of deps) params.append('depth', d);
-  params.append('value', 'Q0.5');
-  params.append('value', 'Q0.05');
-  params.append('value', 'Q0.95');
-
-  const url = REST_BASE + '?' + params.toString();
-  const timeoutMs = (opts && opts.timeoutMs) || 15000;
-  const { status, text } = await httpsGetText(url, timeoutMs);
-  if (status < 200 || status >= 300) {
-    const err = new Error('SoilGrids REST HTTP ' + status + ': ' + String(text || '').slice(0, 180));
-    err.status = status;
-    throw err;
-  }
-  let json;
-  try {
-    json = JSON.parse(text);
-  } catch (e) {
-    throw new Error('SoilGrids REST JSON inválido');
-  }
-  return parseRestLayers(json);
-}
-
-function emptyAgg() {
-  return { sum05: 0, sum50: 0, sum95: 0, n05: 0, n50: 0, n95: 0 };
-}
-
-function pushAgg(bucket, q) {
-  if (!bucket || !q) return;
-  if (Number.isFinite(q.q05)) {
-    bucket.sum05 += q.q05;
-    bucket.n05 += 1;
-  }
-  if (Number.isFinite(q.q50)) {
-    bucket.sum50 += q.q50;
-    bucket.n50 += 1;
-  }
-  if (Number.isFinite(q.q95)) {
-    bucket.sum95 += q.q95;
-    bucket.n95 += 1;
-  }
-}
-
-function finishAgg(bucket, prop) {
-  if (!bucket || !bucket.n50) return null;
-  const raw05 = bucket.n05 ? bucket.sum05 / bucket.n05 : null;
-  const raw50 = bucket.sum50 / bucket.n50;
-  const raw95 = bucket.n95 ? bucket.sum95 / bucket.n95 : null;
+function finishQuantileBlock(prop, rawByQ, pixelsUsed) {
+  const raw05 = rawByQ['Q0.05'];
+  const raw50 = rawByQ['Q0.5'];
+  const raw95 = rawByQ['Q0.95'];
+  if (!Number.isFinite(raw50)) return null;
   const c50 = convertRaw(prop, raw50);
   const c05 = convertRaw(prop, raw05);
   const c95 = convertRaw(prop, raw95);
   return {
-    raw_q05: raw05,
+    raw_q05: Number.isFinite(raw05) ? raw05 : null,
     raw_q50: raw50,
-    raw_q95: raw95,
+    raw_q95: Number.isFinite(raw95) ? raw95 : null,
     q05: c05 ? round4(c05.value) : null,
     q50: c50 ? round4(c50.value) : null,
     q95: c95 ? round4(c95.value) : null,
     unit: (CONVERT[prop] && CONVERT[prop].unit) || '',
     label: (CONVERT[prop] && CONVERT[prop].label) || prop,
-    samples: bucket.n50
+    samples: pixelsUsed || 0
   };
-}
-
-function round4(n) {
-  if (!Number.isFinite(n)) return null;
-  return Math.round(n * 10000) / 10000;
 }
 
 /** Clasificación textural USDA simplificada (sand/silt/clay en %). */
@@ -361,11 +450,8 @@ function usdaTextureClass(sand, silt, clay) {
   if (c >= 27 && c < 40 && s > 20 && s <= 45) return 'Franco arcilloso';
   if (c >= 27 && c < 40 && s <= 20) return 'Franco arcillo limoso';
   if (c >= 20 && c < 35 && si < 28 && s > 45) return 'Franco arcillo arenoso';
-  if (c < 20 && si < 50 && s >= 70 && (c + (s - 70) < 0 ? false : s - c >= 70)) {
-    /* sandy loam / loamy sand / sand handled below */
-  }
-  if (c < 20 && s >= 85 && (si + 1.5 * c) < 15) return 'Arenoso';
-  if (c < 15 && s >= 70 && s < 85 && (si + 1.5 * c) >= 15 && (si + 2 * c) < 30) return 'Areno francoso';
+  if (c < 20 && s >= 85 && si + 1.5 * c < 15) return 'Arenoso';
+  if (c < 15 && s >= 70 && s < 85 && si + 1.5 * c >= 15 && si + 2 * c < 30) return 'Areno francoso';
   if (c < 7 && si < 50 && s >= 85) return 'Arenoso';
   if (c < 27 && si >= 50 && c >= 12) return 'Franco limoso';
   if (si >= 80 && c < 12) return 'Limoso';
@@ -430,7 +516,7 @@ function attachWaterLamina(depthKey, derived) {
   if (!derived || !derived.water || !Number.isFinite(thick)) return derived;
   const w = derived.water;
   const lam = (volPct) =>
-    Number.isFinite(volPct) ? round4((volPct / 100) * thick * 1000) : null; // mm
+    Number.isFinite(volPct) ? round4((volPct / 100) * thick * 1000) : null;
   w.lamina_awc_10_1500_mm = lam(w.awc_10_1500_vol_pct);
   w.lamina_awc_33_1500_mm = lam(w.awc_33_1500_vol_pct);
   w.thickness_m = thick;
@@ -444,9 +530,15 @@ function buildInterpretations(byDepth) {
   const notes = [];
   const ph = p.phh2o && p.phh2o.q50;
   if (Number.isFinite(ph)) {
-    if (ph < 5.5) notes.push('pH ácido en superficie: posible limitante para algunos cultivos; confirmar con laboratorio.');
-    else if (ph > 7.8) notes.push('pH alcalino en superficie: vigilar disponibilidad de micronutrientes; confirmar con laboratorio.');
-    else notes.push('pH superficial en rango moderado según estimación SoilGrids.');
+    if (ph < 5.5) {
+      notes.push(
+        'pH ácido en superficie: posible limitante para algunos cultivos; confirmar con laboratorio.'
+      );
+    } else if (ph > 7.8) {
+      notes.push(
+        'pH alcalino en superficie: vigilar disponibilidad de micronutrientes; confirmar con laboratorio.'
+      );
+    } else notes.push('pH superficial en rango moderado según estimación SoilGrids.');
   }
   const cec = p.cec && p.cec.q50;
   if (Number.isFinite(cec)) {
@@ -467,8 +559,7 @@ function buildInterpretations(byDepth) {
 }
 
 /**
- * Consulta SoilGrids para un polígono y agrega por profundidad.
- * Optimizado para Netlify: pocos puntos, props núcleo primero, timeouts cortos.
+ * Consulta WCS SoilGrids para el polígono: píxeles que intersectan + agregación mediana.
  */
 async function queryPolygonSoilGrids(polygon, options) {
   const opts = options || {};
@@ -479,128 +570,112 @@ async function queryPolygonSoilGrids(polygon, options) {
     throw err;
   }
 
-  // 1–3 puntos: evita 504 por demasiadas idas a ISRIC en serie.
-  const maxPts = Math.min(Math.max(parseInt(opts.maxPoints, 10) || 1, 1), 3);
-  const points = samplePointsInPolygon(ring, maxPts);
-  // Preferir centroide primero (más estable / 1 request).
-  if (points.length > 1) {
-    const c = centroid(ring);
-    points.sort((a, b) => {
-      const da = (a.lat - c.lat) ** 2 + (a.lng - c.lng) ** 2;
-      const db = (b.lat - c.lat) ** 2 + (b.lng - c.lng) ** 2;
-      return da - db;
-    });
-  }
+  const wantDepths = opts.depths || DEPTHS;
+  const includeWater = opts.includeWater !== false;
+  const wantProps =
+    Array.isArray(opts.properties) && opts.properties.length
+      ? opts.properties.slice()
+      : includeWater
+        ? ALL_PROPERTIES.slice()
+        : CORE_PROPERTIES.slice();
+  const wantQuantiles =
+    opts.quantiles === false
+      ? ['Q0.5']
+      : Array.isArray(opts.values) && opts.values.length
+        ? opts.values.slice()
+        : QUANTILES.slice();
+
   const areaHa = ringAreaHa(ring);
   const hash = polygonHash(ring);
+  const bbox = wcsBboxFromRing(ring, opts.padDeg);
+  const timeoutMs = Math.min(Math.max(parseInt(opts.timeoutMs, 10) || 18000, 5000), 55000);
+  const concurrency = Math.min(Math.max(parseInt(opts.concurrency, 10) || 6, 2), 10);
 
-  const wantDepths = opts.depths || DEPTHS;
-  // Núcleo primero (rápido). Agua solo si cabe y el núcleo respondió.
-  const includeWater = opts.includeWater !== false;
-  let usedProps = Array.isArray(opts.properties) && opts.properties.length
-    ? opts.properties.slice()
-    : CORE_PROPERTIES.slice();
-  let pointResults = [];
-  let warnings = [];
-  let providerErrors = [];
-  const timeoutMs = Math.min(Math.max(parseInt(opts.timeoutMs, 10) || 12000, 5000), 20000);
+  const jobs = [];
+  for (const prop of wantProps) {
+    for (const depth of wantDepths) {
+      for (const q of wantQuantiles) {
+        jobs.push({ prop, depth, quantile: q });
+      }
+    }
+  }
 
-  async function fetchOne(pt, props) {
+  const warnings = [];
+  const providerErrors = [];
+  let anyFallback = false;
+  let maxPixelsUsed = 0;
+
+  // rawStore[depth][prop][quantile] = number
+  const rawStore = {};
+  for (const d of wantDepths) {
+    rawStore[d] = {};
+    for (const p of wantProps) rawStore[d][p] = {};
+  }
+  const pixelsByKey = {};
+
+  const results = await mapPool(jobs, concurrency, async (job) => {
     try {
-      const layers = await fetchPointProperties(pt.lat, pt.lng, props, wantDepths, { timeoutMs });
-      return { point: pt, layers, ok: true };
+      const buf = await fetchWcsCoverage(job.prop, job.depth, job.quantile, bbox, timeoutMs);
+      const extracted = await extractPolygonValuesFromTiff(buf, ring);
+      const raws = extracted.samples.map((s) => s.raw);
+      const med = median(raws);
+      return { ok: true, job, med, extracted };
     } catch (e) {
       const msg = String(e && e.message ? e.message : e);
-      providerErrors.push(msg);
-      return { point: pt, layers: null, ok: false, error: msg };
+      return { ok: false, job, error: msg };
+    }
+  });
+
+  let okCount = 0;
+  for (const r of results) {
+    if (!r || !r.ok) {
+      if (r && r.error) providerErrors.push(r.error);
+      continue;
+    }
+    okCount += 1;
+    const { job, med, extracted } = r;
+    if (extracted.used_bbox_fallback) anyFallback = true;
+    if (extracted.pixels_used > maxPixelsUsed) maxPixelsUsed = extracted.pixels_used;
+    if (Number.isFinite(med)) {
+      rawStore[job.depth][job.prop][job.quantile] = med;
+      const key = job.prop + '|' + job.depth;
+      pixelsByKey[key] = Math.max(pixelsByKey[key] || 0, extracted.pixels_used);
     }
   }
 
-  async function runBatch(props, pts) {
-    // Paralelo acotado (máx. 3) para no alargar el wall-clock.
-    return Promise.all((pts || points).map((pt) => fetchOne(pt, props)));
-  }
-
-  // 1) Un solo punto (centroide) + props núcleo — path rápido.
-  const primaryPts = points.slice(0, 1);
-  pointResults = await runBatch(usedProps, primaryPts);
-  let okPoints = pointResults.filter((r) => r.ok);
-
-  // 2) Si falló, un reintento corto solo núcleo en el mismo punto.
-  if (!okPoints.length) {
-    warnings.push('Primer intento SoilGrids falló; reintento rápido con propiedades núcleo.');
-    usedProps = CORE_PROPERTIES.slice();
-    pointResults = await runBatch(usedProps, primaryPts);
-    okPoints = pointResults.filter((r) => r.ok);
-  }
-
-  // 3) Opcional: 1–2 puntos extra del predio (solo si el primero OK y maxPts > 1).
-  if (okPoints.length && points.length > 1) {
-    const extra = await runBatch(usedProps, points.slice(1));
-    const extraOk = extra.filter((r) => r.ok);
-    if (extraOk.length) {
-      pointResults = pointResults.concat(extraOk);
-      okPoints = pointResults.filter((r) => r.ok);
-    } else {
-      warnings.push('Puntos extra no respondieron; se usa solo el centroide.');
-    }
-  }
-
-  // 4) Agua: una sola llamada al centroide si el núcleo ya OK (no bloquear si falla).
-  if (okPoints.length && includeWater) {
-    try {
-      const waterLayers = await fetchPointProperties(
-        primaryPts[0].lat,
-        primaryPts[0].lng,
-        WATER_PROPERTIES,
-        wantDepths,
-        { timeoutMs: Math.min(timeoutMs, 10000) }
-      );
-      const first = okPoints[0];
-      if (first && first.layers) {
-        WATER_PROPERTIES.forEach((p) => {
-          if (waterLayers[p]) first.layers[p] = waterLayers[p];
-        });
-        usedProps = CORE_PROPERTIES.concat(WATER_PROPERTIES);
-      }
-    } catch (e) {
-      warnings.push('Propiedades hídricas no disponibles en esta consulta; se muestran solo propiedades núcleo.');
-    }
-  }
-
-  if (!okPoints.length) {
+  if (!okCount) {
     const err = new Error(
-      providerErrors[0] ||
-        'SoilGrids no respondió a tiempo. Intenta de nuevo en unos minutos.'
+      providerErrors[0] || 'SoilGrids WCS no respondió. Intenta de nuevo en unos minutos.'
     );
     err.code = 'soilgrids_unavailable';
     err.warnings = warnings;
     throw err;
   }
 
-  // agg[depth][prop] = emptyAgg
-  const agg = {};
-  for (const d of wantDepths) {
-    agg[d] = {};
-    for (const prop of usedProps) agg[d][prop] = emptyAgg();
+  if (okCount < jobs.length) {
+    warnings.push(
+      'Algunas coberturas WCS no respondieron (' +
+        (jobs.length - okCount) +
+        '/' +
+        jobs.length +
+        '); se muestran las disponibles.'
+    );
   }
-
-  for (const pr of okPoints) {
-    for (const prop of usedProps) {
-      const depthMap = pr.layers[prop] || {};
-      for (const d of wantDepths) {
-        const key = String(d).replace(/\s+/g, '').toLowerCase();
-        const q = depthMap[key];
-        if (q) pushAgg(agg[d][prop], q);
-      }
-    }
+  if (anyFallback) {
+    warnings.push(
+      'Píxeles interiores del polígono sin valor (NoData/0 por resolución ~250 m o hueco Homolosine del WCS): se usó la mediana de los píxeles válidos más cercanos al centroide.'
+    );
   }
 
   const byDepth = {};
   for (const d of wantDepths) {
     const properties = {};
-    for (const prop of usedProps) {
-      const finished = finishAgg(agg[d][prop], prop);
+    for (const prop of wantProps) {
+      const finished = finishQuantileBlock(
+        prop,
+        rawStore[d][prop],
+        pixelsByKey[prop + '|' + d] || 0
+      );
       if (finished) properties[prop] = finished;
     }
     let derived = buildDerivedForDepth(properties);
@@ -608,30 +683,64 @@ async function queryPolygonSoilGrids(polygon, options) {
     byDepth[d] = { properties, derived };
   }
 
+  const hasAnyProp = Object.keys(byDepth).some(
+    (d) => byDepth[d].properties && Object.keys(byDepth[d].properties).length
+  );
+  if (!hasAnyProp) {
+    const err = new Error(
+      'WCS respondió pero sin valores válidos (NoData) sobre el polígono. Revisa ubicación o intenta más tarde.'
+    );
+    err.code = 'soilgrids_nodata';
+    throw err;
+  }
+
   return {
     ok: true,
     source: SOURCE_LABEL,
     license: LICENSE,
     version: VERSION_HINT,
-    method: 'rest_point_sample',
+    method: opts.methodHint || METHOD,
     resolution_m: 250,
     polygon_hash: hash,
     area_ha: round4(areaHa),
-    sample_points: okPoints.map((r) => r.point),
-    sample_points_requested: points.length,
-    sample_points_ok: okPoints.length,
-    pixels_approx: Math.max(1, okPoints.length),
+    bbox_wcs: bbox,
+    sample_points: [centroid(ring)],
+    sample_points_requested: 1,
+    sample_points_ok: 1,
+    pixels_approx: Math.max(1, maxPixelsUsed),
+    pixels_intersecting: maxPixelsUsed,
+    nodata_policy: {
+      official: NODATA_OFFICIAL,
+      also_skip_zero_on_wcs_4326: true,
+      note: 'Se ignoran -32768 (NoData ISRIC) y 0 (relleno típico WCS→EPSG:4326 en huecos Homolosine).'
+    },
+    aggregation: 'median_of_intersecting_pixels',
     queried_at: new Date().toISOString(),
-    properties_queried: usedProps,
+    properties_queried: wantProps,
     depths: wantDepths,
+    quantiles_queried: wantQuantiles,
     by_depth: byDepth,
     interpretations: buildInterpretations(byDepth),
     warnings,
     attribution:
       'Caracterización edáfica predictiva basada en SoilGrids – ISRIC, CC BY 4.0. Datos procesados por NutriPlant PRO. Los resultados son orientativos y no sustituyen un análisis de suelo en laboratorio.',
     note_uncertainty:
-      'Q05/Q50/Q95 son cuantiles por píxel/punto. Un promedio de cuantiles no es un intervalo de predicción válido para toda la parcela. Se usa Q50 como valor central.'
+      'Q05/Q50/Q95 son cuantiles por píxel. La agregación al predio usa la mediana de píxeles que intersectan el polígono. Un promedio de cuantiles no es un intervalo de predicción válido para toda la parcela. Se usa Q50 como valor central.'
   };
+}
+
+/** Path rápido Netlify: núcleo × 0–30 cm × Q50. */
+async function queryPolygonSoilGridsFast(polygon, options) {
+  return queryPolygonSoilGrids(polygon, {
+    properties: CORE_PROPERTIES,
+    depths: FAST_DEPTHS,
+    includeWater: false,
+    quantiles: false,
+    values: ['Q0.5'],
+    timeoutMs: (options && options.timeoutMs) || 12000,
+    concurrency: (options && options.concurrency) || 6,
+    methodHint: METHOD_FAST
+  });
 }
 
 /**
@@ -693,6 +802,7 @@ function formatRadarEdaficoForApi(cache, opts) {
     sample_points_ok: cache.sample_points_ok != null ? cache.sample_points_ok : null,
     sample_points_requested: cache.sample_points_requested != null ? cache.sample_points_requested : null,
     pixels_approx: cache.pixels_approx != null ? cache.pixels_approx : null,
+    pixels_intersecting: cache.pixels_intersecting != null ? cache.pixels_intersecting : null,
     queried_at: cache.queried_at || cache.updated_at || null,
     updated_at: cache.updated_at || null,
     properties_queried: cache.properties_queried || null,
@@ -705,9 +815,9 @@ function formatRadarEdaficoForApi(cache, opts) {
       'Caracterización edáfica predictiva basada en SoilGrids – ISRIC, CC BY 4.0. Datos procesados por NutriPlant PRO. Los resultados son orientativos y no sustituyen un análisis de suelo en laboratorio.',
     note_uncertainty:
       cache.note_uncertainty ||
-      'Q05/Q50/Q95 son cuantiles por píxel/punto. Un promedio de cuantiles no es un intervalo de predicción válido para toda la parcela. Se usa Q50 como valor central.',
+      'Q05/Q50/Q95 son cuantiles por píxel. Se usa Q50 como valor central. Orientativo; no sustituye laboratorio.',
     presentation_hint:
-      'Didáctico: 1) fecha queried_at + área/puntos/resolución, 2) tabla por profundidad con Q50 (y Q05–Q95), 3) textura USDA y derivados hídricos NutriPlant, 4) atribución + limitaciones. No formular fertilización solo con esto. ≠ análisis de laboratorio.',
+      'Didáctico: 1) fecha queried_at + área/píxeles/resolución, 2) tabla por profundidad con Q50 (y Q05–Q95), 3) textura USDA y derivados hídricos NutriPlant, 4) atribución + limitaciones. No formular fertilización solo con esto. ≠ análisis de laboratorio.',
     note:
       'Solo lectura de resultados ya almacenados (projects.data.radarEdafico). No dispara consulta nueva a SoilGrids desde la API.'
   };
@@ -715,19 +825,26 @@ function formatRadarEdaficoForApi(cache, opts) {
 
 module.exports = {
   DEPTHS,
+  FAST_DEPTHS,
+  QUANTILES,
   CONVERT,
   CORE_PROPERTIES,
   WATER_PROPERTIES,
   ALL_PROPERTIES,
   SOURCE_LABEL,
   LICENSE,
+  NODATA_OFFICIAL,
+  METHOD,
   normalizePolygon,
   polygonHash,
   ringAreaHa,
-  samplePointsInPolygon,
+  bboxOf,
+  centroid,
+  pointInPolygon,
+  wcsBboxFromRing,
   convertRaw,
   usdaTextureClass,
   queryPolygonSoilGrids,
-  fetchPointProperties,
+  queryPolygonSoilGridsFast,
   formatRadarEdaficoForApi
 };

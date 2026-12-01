@@ -38,7 +38,12 @@
   external_node_modules = ["geotiff", "sharp", "proj4"]
 
 [functions."radar-edafico"]
-  timeout = 60
+  timeout = 26
+  external_node_modules = ["geotiff"]
+
+[functions."radar-edafico-background"]
+  timeout = 900
+  external_node_modules = ["geotiff"]
 
 [functions."radar-cloud-context-cleanup"]
   schedule = "17 4 * * *"

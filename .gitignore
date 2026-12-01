@@ -25,6 +25,7 @@ supabase-server-config.json
 *.tmp
 *.temp
 tmp/
+.tmp-soilgrids/
 
 # Dependencias Node (nunca subir; cada quien hace npm install)
 node_modules/
