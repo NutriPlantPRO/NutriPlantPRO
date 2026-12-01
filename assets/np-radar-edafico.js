@@ -541,6 +541,14 @@
           ),
           true
         );
+      } else if (/502|fetch failed|SoilGrids red/i.test(raw)) {
+        setHint(
+          t(
+            'radar.edafico_gateway',
+            'No se pudo conectar con SoilGrids (502). Redeploy de la función o reintenta en 1–2 min.'
+          ),
+          true
+        );
       } else {
         setHint(raw, true);
       }

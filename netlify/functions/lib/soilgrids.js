@@ -7,6 +7,17 @@
 'use strict';
 
 const crypto = require('crypto');
+const https = require('https');
+const dns = require('dns');
+
+// En Netlify, fetch/undici a menudo cae con "fetch failed" (IPv6). Preferir IPv4 + https nativo.
+try {
+  if (typeof dns.setDefaultResultOrder === 'function') {
+    dns.setDefaultResultOrder('ipv4first');
+  }
+} catch (eDns) {
+  /* ignore */
+}
 
 const REST_BASE = 'https://rest.isric.org/soilgrids/v2.0/properties/query';
 const SOURCE_LABEL = 'SoilGrids – ISRIC';
@@ -231,6 +242,38 @@ function parseRestLayers(json) {
   return byProp;
 }
 
+function httpsGetText(url, timeoutMs) {
+  return new Promise((resolve, reject) => {
+    const req = https.get(
+      url,
+      {
+        headers: {
+          Accept: 'application/json',
+          'User-Agent': 'NutriPlantPRO-RadarEdafico/1.0',
+          Connection: 'close'
+        },
+        timeout: timeoutMs,
+        family: 4
+      },
+      (res) => {
+        const chunks = [];
+        res.on('data', (c) => chunks.push(c));
+        res.on('end', () => {
+          const text = Buffer.concat(chunks).toString('utf8');
+          resolve({ status: res.statusCode || 0, text });
+        });
+      }
+    );
+    req.on('timeout', () => {
+      req.destroy();
+      reject(new Error('SoilGrids timeout'));
+    });
+    req.on('error', (err) => {
+      reject(new Error('SoilGrids red: ' + (err && err.message ? err.message : String(err))));
+    });
+  });
+}
+
 async function fetchPointProperties(lat, lng, properties, depths, opts) {
   const props = properties && properties.length ? properties : CORE_PROPERTIES;
   const deps = depths && depths.length ? depths : DEPTHS;
@@ -244,34 +287,20 @@ async function fetchPointProperties(lat, lng, properties, depths, opts) {
   params.append('value', 'Q0.95');
 
   const url = REST_BASE + '?' + params.toString();
-  const timeoutMs = (opts && opts.timeoutMs) || 25000;
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
-  try {
-    const res = await fetch(url, {
-      method: 'GET',
-      headers: {
-        Accept: 'application/json',
-        'User-Agent': 'NutriPlantPRO-RadarEdafico/1.0'
-      },
-      signal: ctrl.signal
-    });
-    const text = await res.text();
-    if (!res.ok) {
-      const err = new Error('SoilGrids REST HTTP ' + res.status + ': ' + text.slice(0, 180));
-      err.status = res.status;
-      throw err;
-    }
-    let json;
-    try {
-      json = JSON.parse(text);
-    } catch (e) {
-      throw new Error('SoilGrids REST JSON inválido');
-    }
-    return parseRestLayers(json);
-  } finally {
-    clearTimeout(timer);
+  const timeoutMs = (opts && opts.timeoutMs) || 15000;
+  const { status, text } = await httpsGetText(url, timeoutMs);
+  if (status < 200 || status >= 300) {
+    const err = new Error('SoilGrids REST HTTP ' + status + ': ' + String(text || '').slice(0, 180));
+    err.status = status;
+    throw err;
   }
+  let json;
+  try {
+    json = JSON.parse(text);
+  } catch (e) {
+    throw new Error('SoilGrids REST JSON inválido');
+  }
+  return parseRestLayers(json);
 }
 
 function emptyAgg() {
