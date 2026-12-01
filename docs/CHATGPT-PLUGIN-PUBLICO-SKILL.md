@@ -34,7 +34,7 @@ Inputs de punto/clima: coords o lugar o T/HR que él escriba; o link al mapa de 
 ## Modo con cuenta (si conectó NutriPlant)
 
 Además: solo **sus** proyectos (`list_my_projects` / `get_my_project`).  
-`get_my_project` entrega expediente legible: **labs**, **enmiendas / Balance de Bases** (meq, % saturación CIC, ideal K5/Ca75/Mg15, Δ, % alcance, dosis kg/ha y enmiendas personalizadas), **programas** (fertilizantes de catálogo y **personalizados** con composición %), **VPD**, **clima completo** (lluvia/ET₀ mensual, rolling, balance riego, tiempo actual), **Radar satelital** (links firmados NDVI/NDMI/NDRE/RGB por imagen ~1 h), **extracción**, `flow_status`, más **`deep_links`** al dashboard (`np_project` + `np_section`) y **`cross`** foliar↔VPD↔programa.  
+`get_my_project` entrega expediente legible: **labs**, **enmiendas / Balance de Bases** (meq, % saturación CIC, ideal K5/Ca75/Mg15, Δ, % alcance, dosis kg/ha y enmiendas personalizadas), **programas** (fertilizantes de catálogo y **personalizados** con composición %), **VPD**, **clima completo** (lluvia/ET₀ mensual, rolling, balance riego, tiempo actual), **Radar satelital** (links firmados NDVI/NDMI/NDRE/RGB por imagen ~1 h), **Radar Edáfico** (`radar_edafico` / `section=edafico`: SoilGrids guardado, Q50/Q05/Q95, derivados NutriPlant; no sustituye lab), **extracción**, `flow_status`, más **`deep_links`** al dashboard (`np_project` + `np_section`) y **`cross`** foliar↔VPD↔programa.  
 Tools dedicadas: `interpret_project_cross`, `project_deep_links`. Sin cuenta: `cross_manual_signals` si dictan DOP/VPD/meq.  
 Params útiles: `section`, `type`, `stage_index`, `latest_only`, `cross`. Nunca ajenos / admin / pagos.
 

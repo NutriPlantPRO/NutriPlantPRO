@@ -79,7 +79,7 @@
       '<div style="font-size:12px;color:#334155;line-height:1.5;margin-bottom:10px;">' +
       t(
         'radar.edafico_intro',
-        'Caracterización digital del suelo con SoilGrids (ISRIC) sobre el mismo polígono del Radar del cultivo. Resolución ~250 m. Solo PRO.'
+        'Caracterización digital del suelo con SoilGrids (ISRIC) sobre el mismo polígono del Radar del cultivo. Resolución ~250 m.'
       ) +
       '</div>' +
       '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px;">' +
@@ -532,7 +532,18 @@
             : t('radar.edafico_ok', 'Caracterización edáfica lista.')
       );
     } catch (e) {
-      setHint(String(e.message || e), true);
+      var raw = String(e.message || e);
+      if (/504|timeout|tardó|timed out/i.test(raw)) {
+        setHint(
+          t(
+            'radar.edafico_timeout',
+            'SoilGrids tardó demasiado (504). Es el proveedor externo: espera 1–2 min e intenta de nuevo.'
+          ),
+          true
+        );
+      } else {
+        setHint(raw, true);
+      }
     } finally {
       if (btn) {
         btn.disabled = false;

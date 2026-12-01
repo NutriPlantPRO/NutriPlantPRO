@@ -6828,12 +6828,55 @@ async function handleRadarProject(supabase, params) {
     radar_history_count: history.length,
     user_radar_credits_this_month: credits,
     radar_pricing: radarPricing,
+    radar_edafico: (() => {
+      try {
+        const { formatRadarEdaficoForApi } = require('./lib/soilgrids');
+        return formatRadarEdaficoForApi(data.radarEdafico || null, {
+          depth: params.depth || params.profundidad || null
+        });
+      } catch (e) {
+        return { has_data: false, error: String(e && e.message ? e.message : e) };
+      }
+    })(),
     gpt_radar_note:
-      'radar_history lista imágenes (id, created_at, sentinel_period, location_center, bounds, area_ha). latest_radar incluye location_snapshot (polígono, centro, bounds) de la imagen mostrada o de request_id. Radar principal actual: Pilot Copernicus/Sentinel-2, sin Google Earth Engine pero con créditos Radar internos: base 20/mes + bonus admin (el bonus suma disponibles extra; no hace falta que el tope cubra lo ya usado). Costo por generación según area_hectares del polígono (≤30 ha = 1 · >30 ha = 2 · >100 ha = 3; NDVI+NDMI+NDRE+RGB juntos). **Relieve DEM:** Pendiente + Altura (Copernicus DEM ~30 m; Generar relieve; **0 créditos**; no es Sentinel). **Tope duro: máximo 250 ha** (error radar_area_too_large: «Radar máximo 250 ha; divide el polígono»). Capas: NDVI vigor, NDMI dosel, NDRE clorofila, RGB natural + Pendiente/Altura. **Cómo se arma:** Pilot y Lectura = **1 pasada** más clara + SCL (sin mediana ni relleno entre fechas); Pilot 14→45 d; Lectura 1 pasada/periodo; guarda ≥~5%. RGB: verde≈planta, rojo/café≈suelo (no escala Menor/Mayor). Colorimetría relativa al predio/fecha en índices. Lectura: tooltip VPD con horas y % del periodo. ChatGPT no ve píxeles: fechas, coords y enlaces firmados.',
+      'radar_history lista imágenes (id, created_at, sentinel_period, location_center, bounds, area_ha). latest_radar incluye location_snapshot (polígono, centro, bounds) de la imagen mostrada o de request_id. Radar principal actual: Pilot Copernicus/Sentinel-2, sin Google Earth Engine pero con créditos Radar internos: base 20/mes + bonus admin (el bonus suma disponibles extra; no hace falta que el tope cubra lo ya usado). Costo por generación según area_hectares del polígono (≤30 ha = 1 · >30 ha = 2 · >100 ha = 3; NDVI+NDMI+NDRE+RGB juntos). **Relieve DEM:** Pendiente + Altura (Copernicus DEM ~30 m; Generar relieve; **0 créditos**; no es Sentinel). **Tope duro: máximo 250 ha** (error radar_area_too_large: «Radar máximo 250 ha; divide el polígono»). Capas: NDVI vigor, NDMI dosel, NDRE clorofila, RGB natural + Pendiente/Altura. **Cómo se arma:** Pilot y Lectura = **1 pasada** más clara + SCL (sin mediana ni relleno entre fechas); Pilot 14→45 d; Lectura 1 pasada/periodo; guarda ≥~5%. RGB: verde≈planta, rojo/café≈suelo (no escala Menor/Mayor). Colorimetría relativa al predio/fecha en índices. Lectura: tooltip VPD con horas y % del periodo. **Radar Edáfico** (bloque radar_edafico o action radar_edafico_project): SoilGrids guardado; Q50/Q05/Q95 por profundidad; no sustituye lab. ChatGPT no ve píxeles: fechas, coords y enlaces firmados.',
     related: {
       fertirriego_suelo_vpd: 'project_detail',
-      vpd_ahora: 'project_vpd_live'
+      vpd_ahora: 'project_vpd_live',
+      radar_edafico: 'radar_edafico_project'
     }
+  };
+}
+
+async function handleRadarEdaficoProject(supabase, params) {
+  const resolved = await resolveProject(supabase, params);
+  if (!resolved.found) {
+    return { ok: true, domain: 'radar_edafico', ...resolved };
+  }
+  const row = resolved.project;
+  const data = row.data || {};
+  const profiles = await fetchProfiles(supabase);
+  const prof = profiles.find((p) => p.id === row.user_id);
+  const { formatRadarEdaficoForApi } = require('./lib/soilgrids');
+  const edafico = formatRadarEdaficoForApi(data.radarEdafico || null, {
+    depth: params.depth || params.profundidad || null
+  });
+  return {
+    ok: true,
+    domain: 'radar_edafico',
+    project: {
+      id: row.id,
+      name: row.name || row.title || 'Sin nombre',
+      crop: getProjectCrop(data),
+      user_email: prof ? prof.email : null,
+      user_name: prof ? prof.name : null
+    },
+    multiple_matches: resolved.multiple_matches || false,
+    location: summarizeLocation(data.location),
+    has_polygon: projectHasPolygon(data),
+    radar_edafico: edafico,
+    gpt_note:
+      'Solo lectura de SoilGrids ya guardado en el proyecto (Dashboard → Radar Satelital → Radar Edáfico). Q50 = valor central; Q05/Q95 = incertidumbre por punto. Derivados hídricos = NutriPlant. Orientativo; no sustituye laboratorio ni sirve solo para formular fertilización/enmiendas. Cap. manual radar-edafico.'
   };
 }
 
@@ -7606,8 +7649,8 @@ async function handleInvestProLists(supabase, params) {
 async function handleDescribeApi() {
   return {
     ok: true,
-    version: '2.16.0',
-    openapi_version: '2.16.0',
+    version: '2.17.0',
+    openapi_version: '2.17.0',
     chatgpt_tool: {
       operationId: 'nutriplantAdminQuery',
       note:
@@ -7635,7 +7678,11 @@ async function handleDescribeApi() {
         action: 'nutri_pro_set_text',
         params: { nutri_file_id: 'UUID', content: 'texto corregido…' }
       },
-      verify: 'Si describe_api devuelve version 2.16.0, el GPT tiene schema y token correctos.'
+      example_radar_edafico: {
+        action: 'radar_edafico_project',
+        params: { project_name: 'Nombre del predio', depth: '0-5cm' }
+      },
+      verify: 'Si describe_api devuelve version 2.17.0, el GPT tiene schema y token correctos.'
     },
     mcp: {
       url: nutriProPublicBaseUrl() + '/mcp-admin',
@@ -7679,7 +7726,7 @@ async function handleDescribeApi() {
         'nutri_pro_upload_link',
         'nutri_pro_upload_status'
       ],
-      radar: ['radar_project', 'radar_search', 'radar_overview'],
+      radar: ['radar_project', 'radar_edafico_project', 'radar_search', 'radar_overview'],
       airci: [
         'airci_list_sites',
         'airci_site_detail',
@@ -7693,7 +7740,7 @@ async function handleDescribeApi() {
       nutrition: ['nutrition_catalogs']
     },
     usage:
-      'Suscriptores / cuándo pagaron / cuándo les toca: subscription_roster (lista compacta last_payment_date + next_payment_date; no inventar fechas). Totales: admin_stats. Un usuario: user_summary. Reportes laboratorio (nube): project_analyses. Clima: project_climate mode=saved|live|rainfall_refresh|rolling|all; project_vpd_live. Radar: radar_project. AirCI: airci_list_sites / airci_site_detail / airci_save_layer (capa nombrada; no pisa copas). Plan PRO: plan_pro_*. Invest PRO: invest_pro_overview|holdings|lists (solo lectura; no inventar precios).',
+      'Suscriptores / cuándo pagaron / cuándo les toca: subscription_roster (lista compacta last_payment_date + next_payment_date; no inventar fechas). Totales: admin_stats. Un usuario: user_summary. Reportes laboratorio (nube): project_analyses. Clima: project_climate mode=saved|live|rainfall_refresh|rolling|all; project_vpd_live. Radar satelital: radar_project. Radar Edáfico (SoilGrids): radar_edafico_project (o radar_project.radar_edafico). AirCI: airci_list_sites / airci_site_detail / airci_save_layer (capa nombrada; no pisa copas). Plan PRO: plan_pro_*. Invest PRO: invest_pro_overview|holdings|lists (solo lectura; no inventar precios).',
     my_programs_gpt:
       'Escritura limitada y segura para laboratorio personal de Jesús: my_program_project_create/list/get/update. Solo opera proyectos del email admin configurado (default admin@nutriplantpro.com) marcados gptPersonalProgram=true y created_by_gpt=true. Nunca edita proyectos de suscriptores.',
     climate_gpt:
@@ -7742,6 +7789,7 @@ const HANDLERS = {
   nutri_pro_upload_link: (sb, p) => handleNutriProUploadLink(sb, p),
   nutri_pro_upload_status: (sb, p) => handleNutriProUploadStatus(sb, p),
   radar_project: (sb, p) => handleRadarProject(sb, p),
+  radar_edafico_project: (sb, p) => handleRadarEdaficoProject(sb, p),
   radar_search: (sb, p) => handleRadarSearch(sb, p),
   radar_overview: (sb, p) => handleRadarOverview(sb, p),
   airci_list_sites: (sb, p) => handleAirciListSites(sb, p || {}),
@@ -7765,9 +7813,9 @@ function getOpenApiSpec() {
     openapi: '3.1.0',
     info: {
       title: 'NutriPlant Admin Assistant',
-      version: '2.16.0',
+      version: '2.17.0',
       description:
-        'v2.16.0 — AirCI: airci_list_sites, airci_site_detail, airci_list_layers, airci_get_layer, airci_save_layer (capas nombradas). subscription_roster + Invest PRO + nutri_pro_file_inspect.'
+        'v2.17.0 — Radar Edáfico: radar_edafico_project + bloque radar_edafico en radar_project (SoilGrids guardado). v2.16.0 — AirCI capas nombradas. subscription_roster + Invest PRO + nutri_pro_file_inspect.'
     },
     servers: [{ url: 'https://nutriplantpro.com' }],
     paths: {
@@ -7776,7 +7824,7 @@ function getOpenApiSpec() {
           operationId: 'nutriplantAdminQuery',
           summary: 'Única Action ChatGPT — consulta NutriPlant, Plan PRO y Nutri PRO',
           description:
-            'Única Action ChatGPT. Body: action + params. Suscriptores/pagos: subscription_roster. AirCI: airci_*. Invest PRO: invest_pro_*. nutri_pro_ask → si falta contexto: nutri_pro_file_inspect. describe_api → version 2.16.0.',
+            'Única Action ChatGPT. Body: action + params. Suscriptores/pagos: subscription_roster. Radar satelital: radar_project. Radar Edáfico: radar_edafico_project. AirCI: airci_*. Invest PRO: invest_pro_*. nutri_pro_ask → si falta contexto: nutri_pro_file_inspect. describe_api → version 2.17.0.',
           requestBody: {
             required: true,
             content: {

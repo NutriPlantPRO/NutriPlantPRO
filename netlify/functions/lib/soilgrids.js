@@ -439,6 +439,7 @@ function buildInterpretations(byDepth) {
 
 /**
  * Consulta SoilGrids para un polígono y agrega por profundidad.
+ * Optimizado para Netlify: pocos puntos, props núcleo primero, timeouts cortos.
  */
 async function queryPolygonSoilGrids(polygon, options) {
   const opts = options || {};
@@ -449,47 +450,99 @@ async function queryPolygonSoilGrids(polygon, options) {
     throw err;
   }
 
-  const points = samplePointsInPolygon(ring, opts.maxPoints || 9);
+  // 1–3 puntos: evita 504 por demasiadas idas a ISRIC en serie.
+  const maxPts = Math.min(Math.max(parseInt(opts.maxPoints, 10) || 1, 1), 3);
+  const points = samplePointsInPolygon(ring, maxPts);
+  // Preferir centroide primero (más estable / 1 request).
+  if (points.length > 1) {
+    const c = centroid(ring);
+    points.sort((a, b) => {
+      const da = (a.lat - c.lat) ** 2 + (a.lng - c.lng) ** 2;
+      const db = (b.lat - c.lat) ** 2 + (b.lng - c.lng) ** 2;
+      return da - db;
+    });
+  }
   const areaHa = ringAreaHa(ring);
   const hash = polygonHash(ring);
 
-  const wantProps = opts.properties || ALL_PROPERTIES;
   const wantDepths = opts.depths || DEPTHS;
-
-  // Primero intentar con agua; si falla, reintentar solo core.
-  let usedProps = wantProps.slice();
+  // Núcleo primero (rápido). Agua solo si cabe y el núcleo respondió.
+  const includeWater = opts.includeWater !== false;
+  let usedProps = Array.isArray(opts.properties) && opts.properties.length
+    ? opts.properties.slice()
+    : CORE_PROPERTIES.slice();
   let pointResults = [];
   let warnings = [];
   let providerErrors = [];
+  const timeoutMs = Math.min(Math.max(parseInt(opts.timeoutMs, 10) || 12000, 5000), 20000);
 
-  async function runBatch(props) {
-    const results = [];
-    for (const pt of points) {
-      try {
-        const layers = await fetchPointProperties(pt.lat, pt.lng, props, wantDepths, {
-          timeoutMs: opts.timeoutMs || 25000
-        });
-        results.push({ point: pt, layers, ok: true });
-      } catch (e) {
-        providerErrors.push(String(e && e.message ? e.message : e));
-        results.push({ point: pt, layers: null, ok: false, error: String(e && e.message ? e.message : e) });
-      }
+  async function fetchOne(pt, props) {
+    try {
+      const layers = await fetchPointProperties(pt.lat, pt.lng, props, wantDepths, { timeoutMs });
+      return { point: pt, layers, ok: true };
+    } catch (e) {
+      const msg = String(e && e.message ? e.message : e);
+      providerErrors.push(msg);
+      return { point: pt, layers: null, ok: false, error: msg };
     }
-    return results;
   }
 
-  pointResults = await runBatch(usedProps);
-  const okCount = pointResults.filter((r) => r.ok).length;
-  if (!okCount && usedProps.some((p) => WATER_PROPERTIES.includes(p))) {
-    warnings.push('Propiedades hídricas o lote completo fallaron; reintentando solo propiedades núcleo.');
+  async function runBatch(props, pts) {
+    // Paralelo acotado (máx. 3) para no alargar el wall-clock.
+    return Promise.all((pts || points).map((pt) => fetchOne(pt, props)));
+  }
+
+  // 1) Un solo punto (centroide) + props núcleo — path rápido.
+  const primaryPts = points.slice(0, 1);
+  pointResults = await runBatch(usedProps, primaryPts);
+  let okPoints = pointResults.filter((r) => r.ok);
+
+  // 2) Si falló, un reintento corto solo núcleo en el mismo punto.
+  if (!okPoints.length) {
+    warnings.push('Primer intento SoilGrids falló; reintento rápido con propiedades núcleo.');
     usedProps = CORE_PROPERTIES.slice();
-    pointResults = await runBatch(usedProps);
+    pointResults = await runBatch(usedProps, primaryPts);
+    okPoints = pointResults.filter((r) => r.ok);
   }
 
-  const okPoints = pointResults.filter((r) => r.ok);
+  // 3) Opcional: 1–2 puntos extra del predio (solo si el primero OK y maxPts > 1).
+  if (okPoints.length && points.length > 1) {
+    const extra = await runBatch(usedProps, points.slice(1));
+    const extraOk = extra.filter((r) => r.ok);
+    if (extraOk.length) {
+      pointResults = pointResults.concat(extraOk);
+      okPoints = pointResults.filter((r) => r.ok);
+    } else {
+      warnings.push('Puntos extra no respondieron; se usa solo el centroide.');
+    }
+  }
+
+  // 4) Agua: una sola llamada al centroide si el núcleo ya OK (no bloquear si falla).
+  if (okPoints.length && includeWater) {
+    try {
+      const waterLayers = await fetchPointProperties(
+        primaryPts[0].lat,
+        primaryPts[0].lng,
+        WATER_PROPERTIES,
+        wantDepths,
+        { timeoutMs: Math.min(timeoutMs, 10000) }
+      );
+      const first = okPoints[0];
+      if (first && first.layers) {
+        WATER_PROPERTIES.forEach((p) => {
+          if (waterLayers[p]) first.layers[p] = waterLayers[p];
+        });
+        usedProps = CORE_PROPERTIES.concat(WATER_PROPERTIES);
+      }
+    } catch (e) {
+      warnings.push('Propiedades hídricas no disponibles en esta consulta; se muestran solo propiedades núcleo.');
+    }
+  }
+
   if (!okPoints.length) {
     const err = new Error(
-      providerErrors[0] || 'SoilGrids no respondió. Intenta más tarde.'
+      providerErrors[0] ||
+        'SoilGrids no respondió a tiempo. Intenta de nuevo en unos minutos.'
     );
     err.code = 'soilgrids_unavailable';
     err.warnings = warnings;
@@ -552,6 +605,85 @@ async function queryPolygonSoilGrids(polygon, options) {
   };
 }
 
+/**
+ * Payload legible para APIs (complemento ChatGPT + Socio Admin).
+ * Solo lectura de lo ya guardado en projects.data.radarEdafico.
+ */
+function formatRadarEdaficoForApi(cache, opts) {
+  const o = opts || {};
+  if (!cache || typeof cache !== 'object' || !cache.by_depth) {
+    return {
+      has_data: false,
+      message:
+        o.emptyMessage ||
+        'Sin Radar Edáfico guardado en este proyecto. El usuario lo genera en Dashboard → Radar Satelital → Radar Edáfico (PRO).',
+      note:
+        'Caracterización predictiva SoilGrids–ISRIC (CC BY 4.0), ~250 m. Orientativo; no sustituye laboratorio ni sirve solo para formular fertilización.'
+    };
+  }
+
+  const depths = Array.isArray(cache.depths) && cache.depths.length ? cache.depths : DEPTHS;
+  const depthFilter = o.depth ? String(o.depth).replace(/\s+/g, '').toLowerCase() : null;
+  const byDepth = {};
+  const depthKeys = Object.keys(cache.by_depth || {});
+  for (let i = 0; i < depthKeys.length; i++) {
+    const d = depthKeys[i];
+    if (depthFilter && String(d).replace(/\s+/g, '').toLowerCase() !== depthFilter) continue;
+    const block = cache.by_depth[d] || {};
+    const propsIn = block.properties || {};
+    const properties = {};
+    Object.keys(propsIn).forEach((key) => {
+      const p = propsIn[key] || {};
+      properties[key] = {
+        label: p.label || (CONVERT[key] && CONVERT[key].label) || key,
+        unit: p.unit || (CONVERT[key] && CONVERT[key].unit) || '',
+        q50: p.q50 != null ? p.q50 : null,
+        q05: p.q05 != null ? p.q05 : null,
+        q95: p.q95 != null ? p.q95 : null,
+        raw_q50: p.raw_q50 != null ? p.raw_q50 : null,
+        raw_q05: p.raw_q05 != null ? p.raw_q05 : null,
+        raw_q95: p.raw_q95 != null ? p.raw_q95 : null,
+        samples: p.samples != null ? p.samples : null
+      };
+    });
+    byDepth[d] = {
+      properties,
+      derived: block.derived || null
+    };
+  }
+
+  return {
+    has_data: true,
+    source: cache.source || SOURCE_LABEL,
+    license: cache.license || LICENSE,
+    version: cache.version || VERSION_HINT,
+    method: cache.method || null,
+    resolution_m: cache.resolution_m != null ? cache.resolution_m : 250,
+    polygon_hash: cache.polygon_hash || null,
+    area_ha: cache.area_ha != null ? cache.area_ha : null,
+    sample_points_ok: cache.sample_points_ok != null ? cache.sample_points_ok : null,
+    sample_points_requested: cache.sample_points_requested != null ? cache.sample_points_requested : null,
+    pixels_approx: cache.pixels_approx != null ? cache.pixels_approx : null,
+    queried_at: cache.queried_at || cache.updated_at || null,
+    updated_at: cache.updated_at || null,
+    properties_queried: cache.properties_queried || null,
+    depths,
+    by_depth: byDepth,
+    interpretations: Array.isArray(cache.interpretations) ? cache.interpretations : [],
+    warnings: Array.isArray(cache.warnings) ? cache.warnings : [],
+    attribution:
+      cache.attribution ||
+      'Caracterización edáfica predictiva basada en SoilGrids – ISRIC, CC BY 4.0. Datos procesados por NutriPlant PRO. Los resultados son orientativos y no sustituyen un análisis de suelo en laboratorio.',
+    note_uncertainty:
+      cache.note_uncertainty ||
+      'Q05/Q50/Q95 son cuantiles por píxel/punto. Un promedio de cuantiles no es un intervalo de predicción válido para toda la parcela. Se usa Q50 como valor central.',
+    presentation_hint:
+      'Didáctico: 1) fecha queried_at + área/puntos/resolución, 2) tabla por profundidad con Q50 (y Q05–Q95), 3) textura USDA y derivados hídricos NutriPlant, 4) atribución + limitaciones. No formular fertilización solo con esto. ≠ análisis de laboratorio.',
+    note:
+      'Solo lectura de resultados ya almacenados (projects.data.radarEdafico). No dispara consulta nueva a SoilGrids desde la API.'
+  };
+}
+
 module.exports = {
   DEPTHS,
   CONVERT,
@@ -567,5 +699,6 @@ module.exports = {
   convertRaw,
   usdaTextureClass,
   queryPolygonSoilGrids,
-  fetchPointProperties
+  fetchPointProperties,
+  formatRadarEdaficoForApi
 };

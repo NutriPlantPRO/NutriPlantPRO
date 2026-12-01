@@ -92,6 +92,7 @@ function summarizeProject(row) {
       vpd: !!data.vpdAnalysis,
       clima: !!data.climateAnalysis,
       radar: false,
+      radar_edafico: !!(data.radarEdafico && data.radarEdafico.by_depth),
       enmiendas: hasAmendments(data),
       extraccion: !!(data.extraccionEtapa || data.extraccion)
     },
@@ -251,10 +252,20 @@ async function getMyProject(user, params) {
     section === 'satelital' ||
     section === 'ndvi' ||
     section === 'lectura';
+  const wantRadarEdafico =
+    wantRadar ||
+    section === 'edafico' ||
+    section === 'radar_edafico' ||
+    section === 'soilgrids' ||
+    section === 'suelo_edafico';
   if (wantRadar) {
     const supabase = serviceClient();
     deepRead.radar = await climateRadar.buildSubscriberRadar(supabase, user.userId, row.id, params || {});
     project.modules.radar = !!(deepRead.radar && deepRead.radar.has_data);
+  }
+  if (wantRadarEdafico) {
+    deepRead.radar_edafico = climateRadar.buildSubscriberRadarEdafico(data, params || {});
+    project.modules.radar_edafico = !!(deepRead.radar_edafico && deepRead.radar_edafico.has_data);
   }
 
   const wantExtractionLib =
@@ -310,6 +321,21 @@ async function getMyProject(user, params) {
     deepRead.extraction_library = null;
   }
   if (
+    section === 'edafico' ||
+    section === 'radar_edafico' ||
+    section === 'soilgrids' ||
+    section === 'suelo_edafico'
+  ) {
+    deepRead.labs = null;
+    deepRead.amendments = null;
+    deepRead.programs = null;
+    deepRead.vpd = null;
+    deepRead.climate = null;
+    deepRead.radar = null;
+    deepRead.extraction = null;
+    deepRead.extraction_library = null;
+  }
+  if (
     section === 'curvas' ||
     section === 'presets' ||
     section === 'biblioteca_curvas' ||
@@ -349,6 +375,7 @@ async function getMyProject(user, params) {
         : null,
     programs: deepRead.programs || null,
     radar: deepRead.radar || null,
+    radar_edafico: deepRead.radar_edafico || null,
     extraction: deepRead.extraction || null,
     extraction_library: deepRead.extraction_library || null
   };

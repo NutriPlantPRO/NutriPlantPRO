@@ -148,27 +148,33 @@ exports.handler = async function handler(event) {
 
   let result;
   try {
+    // Path rápido: 1 punto (centroide) + props núcleo; agua opcional. Evita 504 en Netlify.
     result = await queryPolygonSoilGrids(ring, {
-      maxPoints: 9,
-      timeoutMs: 28000
+      maxPoints: 1,
+      timeoutMs: 12000,
+      includeWater: true
     });
   } catch (e) {
     const code = e && e.code ? e.code : 'soilgrids_error';
+    const msg = String(e && e.message ? e.message : e);
     // Si hay caché previa y el proveedor falla, conservarla.
     if (cache && cache.by_depth) {
       return jsonResponse(200, {
         ok: true,
         from_cache: true,
-        provider_error: String(e && e.message ? e.message : e),
+        provider_error: msg,
         cache,
         message:
           'SoilGrids no respondió; se conservan los resultados previos almacenados.'
       });
     }
-    return jsonResponse(502, {
+    const isTimeout = /abort|timeout|timed out|504|502/i.test(msg);
+    return jsonResponse(isTimeout ? 504 : 502, {
       ok: false,
-      error: code,
-      message: String(e && e.message ? e.message : e)
+      error: isTimeout ? 'soilgrids_timeout' : code,
+      message: isTimeout
+        ? 'SoilGrids tardó demasiado (504). Intenta de nuevo en 1–2 minutos.'
+        : msg
     });
   }
 

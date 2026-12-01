@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "NutriPlant Admin Assistant",
-    "version": "2.15.0",
+    "version": "2.17.0",
     "description": "v2.15.0 — subscription_roster: suscriptores con last_payment_date y next_payment_date. Invest PRO lectura. nutri_pro_file_inspect. Una sola Action nutriplantAdminQuery."
   },
   "servers": [
@@ -77,6 +77,7 @@
               "nutri_pro_upload_link",
               "nutri_pro_upload_status",
               "radar_project",
+              "radar_edafico_project",
               "radar_search",
               "radar_overview",
               "free_tools_catalog",
@@ -95,6 +96,10 @@
             "properties": {
               "project_id": { "type": "string" },
               "project_name": { "type": "string" },
+              "depth": {
+                "type": "string",
+                "description": "radar_edafico_project / radar_project: filtrar profundidad SoilGrids (ej. 0-5cm, 15-30cm)"
+              },
               "type": {
                 "type": "string",
                 "description": "project_analyses: suelo|solucion_nutritiva|extracto_pasta|agua|foliar|fruta|all"

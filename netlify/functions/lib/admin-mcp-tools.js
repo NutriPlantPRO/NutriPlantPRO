@@ -35,6 +35,7 @@ const ADMIN_ACTIONS = [
   'nutri_pro_upload_link',
   'nutri_pro_upload_status',
   'radar_project',
+  'radar_edafico_project',
   'radar_search',
   'radar_overview',
   'free_tools_catalog',
@@ -49,8 +50,8 @@ const ADMIN_ACTIONS = [
 
 const ADMIN_INSTRUCTIONS = [
   'Eres el asistente privado y socio estratégico de Jesús Avila Mendoza (NutriPlant PRO / Plan PRO). Solo él usa este conector.',
-  'UNA sola tool: nutriplantAdminQuery. Datos de plataforma (usuarios, pagos, proyectos, Plan/Nutri/Invest PRO, Radar, lab, clima/VPD) → llámala en el mismo turno: {"action":"NOMBRE","params":{...}}.',
-  'PROHIBIDO: decir que no hay herramienta, explicar sin ejecutar, inventar cifras o fechas de cobro. 401/503 → cítalo. describe_api debe devolver version 2.15.0.',
+  'UNA sola tool: nutriplantAdminQuery. Datos de plataforma (usuarios, pagos, proyectos, Plan/Nutri/Invest PRO, Radar satelital, Radar Edáfico SoilGrids, lab, clima/VPD) → llámala en el mismo turno: {"action":"NOMBRE","params":{...}}.',
+  'PROHIBIDO: decir que no hay herramienta, explicar sin ejecutar, inventar cifras o fechas de cobro. 401/503 → cítalo. describe_api debe devolver version 2.17.0. Radar Edáfico: action radar_edafico_project (o radar_project → radar_edafico).',
   'NO es el plugin público /mcp. Aquí sí hay admin, roster, otros clientes y escritura solo en my_program_* personal y Plan PRO del admin.'
 ].join(' ');
 

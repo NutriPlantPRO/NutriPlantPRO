@@ -299,3 +299,4 @@ Espacio para ir dejando clara la idea antes de ejecutar:
 | 2026-12-01 | Captura inicial de la idea (ChatGPT + ISRIC) en documento de plan. |
 | 2026-12-01 | Decisión UI: 3ª pestaña al lado de Lectura Satelital, título Radar Edáfico. |
 | 2026-12-01 | v1 implementada: pestaña + `/api/radar-edafico` (REST SoilGrids, caché `projects.data.radarEdafico`, gate PRO). |
+| 2026-12-01 | APIs: complemento `get_my_project` → `radar_edafico` / `section=edafico`; Socio Admin `radar_edafico_project` (+ bloque en `radar_project`); OpenAPI/describe_api **v2.17.0**. |

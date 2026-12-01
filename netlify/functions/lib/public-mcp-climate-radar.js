@@ -541,6 +541,23 @@ async function buildSubscriberRadar(supabase, userId, projectId, params) {
   };
 }
 
+/**
+ * Radar Edáfico (SoilGrids) ya guardado en projects.data.radarEdafico.
+ * Solo lectura; no consulta SoilGrids.
+ */
+function buildSubscriberRadarEdafico(projectData, params) {
+  const { formatRadarEdaficoForApi } = require('./soilgrids');
+  const cache =
+    projectData && projectData.radarEdafico && typeof projectData.radarEdafico === 'object'
+      ? projectData.radarEdafico
+      : null;
+  const depth =
+    params && (params.depth || params.profundidad || params.edafico_depth)
+      ? String(params.depth || params.profundidad || params.edafico_depth)
+      : null;
+  return formatRadarEdaficoForApi(cache, { depth: depth || undefined });
+}
+
 module.exports = {
   summarizeClimateAnalysis,
   summarizeRainfallOrEt0,
@@ -548,6 +565,7 @@ module.exports = {
   summarizeIrrigationQuickCalc,
   summarizeClimateLiveReading,
   buildSubscriberRadar,
+  buildSubscriberRadarEdafico,
   buildRadarImageSnapshot,
   RADAR_DEFAULT_LIMIT,
   RADAR_SIGN_TTL_SEC
