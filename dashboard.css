@@ -9753,8 +9753,32 @@ html.embed-login body {
 /* ===== NUTRICIÓN GRANULAR TABS STYLING ===== */
 .nutricion-granular-container {
   width: 100%;
-  max-width: 1400px;
-  margin: 0 auto;
+  max-width: none;
+  margin: 0;
+  box-sizing: border-box;
+}
+/* Programa/requerimiento: sin “carril” estrecho ni blanco a los lados */
+.nutricion-granular-container .nutrition-summary {
+  max-width: none;
+  width: 100%;
+  margin-left: 0;
+  margin-right: 0;
+}
+.nutricion-granular-container .fertirriego-requirement-container {
+  max-width: none;
+  width: 100%;
+  margin: 0;
+  padding: 12px 4px 20px;
+  box-sizing: border-box;
+}
+.nutricion-granular-container #granularPrograma > .card,
+.nutricion-granular-container #granularRequerimiento > .fertirriego-requirement-container {
+  width: 100%;
+  max-width: none;
+  box-sizing: border-box;
+}
+.nutricion-granular-container #granularApplications {
+  width: 100%;
 }
 
 .tab-content {

@@ -23604,14 +23604,15 @@ function foliarDOPIconStatus(dop) {
   return { icon: icon, status: status, color: color };
 }
 
-/** Barrita DOP/ICC: 0 al centro; + a la derecha, − a la izquierda; color de semáforo. */
+/** Barrita DOP/ICC: 0 al centro; + a la derecha, − a la izquierda; color de semáforo.
+ * Anchos fijos para que la línea del óptimo quede alineada en todas las filas. */
 function renderDopIccMeterHtml(pct, meta) {
   if (pct === null || typeof pct !== 'number' || isNaN(pct)) return '—';
   var info = meta || foliarDOPIconStatus(pct);
   var abs = Math.abs(pct);
   var label = (pct >= 0 ? '+' : '') + pct.toFixed(1) + '%';
   var track =
-    '<span class="dop-icc-meter-track" style="position:relative;flex:1 1 auto;height:12px;min-width:72px;background:#f1f5f9;border-radius:999px;overflow:hidden;border:1px solid #e2e8f0;">' +
+    '<span class="dop-icc-meter-track" style="position:relative;flex:0 0 92px;width:92px;height:12px;background:#f1f5f9;border-radius:999px;overflow:hidden;border:1px solid #e2e8f0;box-sizing:border-box;">' +
     '<span style="position:absolute;left:50%;top:0;bottom:0;width:2px;margin-left:-1px;background:#94a3b8;"></span>';
   if (abs < 0.05) {
     track +=
@@ -23634,11 +23635,11 @@ function renderDopIccMeterHtml(pct, meta) {
     label +
     ' · ' +
     String(info.status || '') +
-    '" style="display:inline-flex;align-items:center;gap:6px;min-width:118px;max-width:150px;vertical-align:middle;">' +
+    '" style="display:inline-flex;align-items:center;gap:6px;width:154px;max-width:100%;vertical-align:middle;box-sizing:border-box;">' +
     track +
-    '<span style="font-size:11px;font-weight:800;color:' +
+    '<span style="flex:0 0 52px;width:52px;font-size:11px;font-weight:800;color:' +
     info.color +
-    ';white-space:nowrap;min-width:3.6em;">' +
+    ';white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums;font-feature-settings:\'tnum\' 1;">' +
     label +
     '</span></span>'
   );

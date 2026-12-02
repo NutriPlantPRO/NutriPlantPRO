@@ -266,7 +266,7 @@
             var info = meta || foliarDOPIconStatus(pct);
             var abs = Math.abs(pct);
             var label = (pct >= 0 ? '+' : '') + formatNum(pct, 1) + '%';
-            var track = '<span style="position:relative;flex:1 1 auto;height:12px;min-width:72px;background:#f1f5f9;border-radius:999px;overflow:hidden;border:1px solid #e2e8f0;">' +
+            var track = '<span style="position:relative;flex:0 0 92px;width:92px;height:12px;background:#f1f5f9;border-radius:999px;overflow:hidden;border:1px solid #e2e8f0;box-sizing:border-box;">' +
                 '<span style="position:absolute;left:50%;top:0;bottom:0;width:2px;margin-left:-1px;background:#94a3b8;"></span>';
             if (abs < 0.05) {
                 track += '<span style="position:absolute;left:50%;top:2px;bottom:2px;width:8px;margin-left:-4px;border-radius:999px;background:' + info.color + ';"></span>';
@@ -278,9 +278,9 @@
                 track += '<span style="position:absolute;top:2px;bottom:2px;border-radius:999px;' + barStyle + '"></span>';
             }
             track += '</span>';
-            return '<span style="display:inline-flex;align-items:center;gap:6px;min-width:118px;max-width:150px;vertical-align:middle;">' +
+            return '<span style="display:inline-flex;align-items:center;gap:6px;width:154px;max-width:100%;vertical-align:middle;box-sizing:border-box;">' +
                 track +
-                '<span style="font-size:11px;font-weight:800;color:' + info.color + ';white-space:nowrap;">' + escapeHtml(label) + '</span></span>';
+                '<span style="flex:0 0 52px;width:52px;font-size:11px;font-weight:800;color:' + info.color + ';white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums;">' + escapeHtml(label) + '</span></span>';
         }
 
         function buildFoliarRatioTable(isEn) {
