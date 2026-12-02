@@ -7912,15 +7912,21 @@ html.embed-login body {
   color: #374151;
 }
 
-/* Granular: nombre completo + scroll horizontal DENTRO de la tarjeta */
+/* Granular: nombre completo + scroll DENTRO (sin estirar el azul de arriba) */
 #granularApplications {
   max-width: 100%;
   min-width: 0;
-  overflow: visible;
+  overflow-x: hidden;
+}
+#granularApplications .granular-application {
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
 }
 #granularApplications .granular-materials-scroll {
   width: 100%;
   max-width: 100%;
+  min-width: 0;
   overflow-x: auto;
   overflow-y: hidden;
   -webkit-overflow-scrolling: touch;
@@ -7930,7 +7936,6 @@ html.embed-login body {
 #granularApplications .materials-table {
   width: max-content;
   min-width: 100%;
-  overflow: visible;
   table-layout: auto;
   margin-bottom: 0;
 }
@@ -9753,56 +9758,24 @@ html.embed-login body {
 /* ===== NUTRICIÓN GRANULAR TABS STYLING ===== */
 .nutricion-granular-container {
   width: 100%;
-  max-width: none;
-  margin: 0;
+  max-width: 1400px;
+  margin: 0 auto;
   box-sizing: border-box;
+  min-width: 0;
 }
-/*
- * Resumen azul: mismo tamaño de letras/cajitas que antes (congruente con la tabla),
- * pero el recuadro ABRAZA el contenido (width:fit-content) — sin mar vacío a la derecha.
- * El programa de abajo sí usa todo el ancho (nombres + scroll).
- */
+/* Azul: tamaño de siempre (1200). No se estira cuando la tabla de abajo es ancha. */
 .nutricion-granular-container .nutrition-summary {
-  width: fit-content;
-  max-width: 100%;
-  margin: 0 0 16px;
-  margin-left: 0;
+  max-width: 1200px;
+  width: 100%;
+  margin-left: auto;
   margin-right: auto;
-  padding: 10px 16px 14px;
+}
+/* Contiene el ancho: el scroll del fertilizante no empuja el card ni desalinea el header */
+.nutricion-granular-container #granularPrograma > .card {
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: hidden;
   box-sizing: border-box;
-}
-.nutricion-granular-container .nutrition-summary .summary-title {
-  font-size: 1.25rem;
-  margin-bottom: 12px;
-  text-align: center;
-}
-.nutricion-granular-container .nutrition-summary .summary-nutrients h4 {
-  font-size: 1.05rem;
-  margin-bottom: 10px;
-  text-align: center;
-}
-.nutricion-granular-container .fertirriego-requirement-container {
-  max-width: none;
-  width: 100%;
-  margin: 0;
-  padding: 12px 4px 20px;
-  box-sizing: border-box;
-}
-.nutricion-granular-container #granularPrograma > .card,
-.nutricion-granular-container #granularRequerimiento > .fertirriego-requirement-container {
-  width: 100%;
-  max-width: none;
-  box-sizing: border-box;
-}
-.nutricion-granular-container #granularApplications {
-  width: 100%;
-}
-.nutricion-granular-container #granularApplications .granular-application {
-  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.06);
-  border: 1px solid #e2e8f0;
-  border-radius: 10px;
-  padding: 10px 12px;
-  background: #fff;
 }
 
 .tab-content {
@@ -11366,21 +11339,6 @@ html.embed-login body {
   font-size: 12px;
   font-weight: 700;
   color: #0f172a;
-}
-
-.radar-view-bar__layer-text {
-  display: inline-flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 1px;
-  line-height: 1.15;
-}
-
-.radar-layer-legend {
-  font-size: 10px;
-  font-weight: 700;
-  color: #64748b;
-  letter-spacing: 0.01em;
 }
 
 .radar-view-bar__layer select {

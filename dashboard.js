@@ -2270,11 +2270,8 @@ function sectionTemplate(name) {
           <div class="radar-view-bar__controls">
             <span class="radar-view-bar__kicker" data-i18n="radar.view_bar_label">${rt('radar.view_bar_label', 'Ver en el mapa')}</span>
             <label class="radar-view-bar__layer">
-              <span class="radar-view-bar__layer-text">
-                <span data-i18n="radar.layer">${rt('radar.layer', 'Capa')}</span>
-                <span id="radarLayerLegend" class="radar-layer-legend" data-i18n="radar.layer_legend" title="${rt('radar.layer_legend', '🔵 satélite · 🟤 relieve')}">${rt('radar.layer_legend', '🔵 satélite · 🟤 relieve')}</span>
-              </span>
-              <select id="radarIndexSelect" class="radar-layer--sat" aria-describedby="radarLayerLegend">
+              <span data-i18n="radar.layer">${rt('radar.layer', 'Capa')}</span>
+              <select id="radarIndexSelect" class="radar-layer--sat">
                 <optgroup label="${rt('radar.option_group_sat', '🔵 Satelital')}" data-i18n-label="radar.option_group_sat">
                   <option value="ndvi" selected data-i18n="radar.option_ndvi">${rt('radar.option_ndvi', '🔵 NDVI vigor')}</option>
                   <option value="ndmi" data-i18n="radar.option_ndmi">${rt('radar.option_ndmi', '🔵 NDMI humedad del dosel')}</option>
