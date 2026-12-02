@@ -3163,6 +3163,18 @@ function np_getRadarIndexConfig(index) {
   };
 }
 
+/** Acento azul/café del selector Capa según satélite vs relieve. */
+function np_syncRadarLayerSelectAccent() {
+  const select = document.getElementById('radarIndexSelect');
+  if (!select) return;
+  const idx = np_normalizeRadarIndex
+    ? np_normalizeRadarIndex(select.value)
+    : String(select.value || '').toLowerCase();
+  const isDem = idx === 'slope' || idx === 'elev';
+  select.classList.toggle('radar-layer--dem', isDem);
+  select.classList.toggle('radar-layer--sat', !isDem);
+}
+
 function np_getSelectedRadarIndex() {
   const select = document.getElementById('radarIndexSelect');
   const value = select ? String(select.value || '').toLowerCase() : radarActiveIndex;
@@ -3173,6 +3185,7 @@ function np_setSelectedRadarIndex(index) {
   radarActiveIndex = np_normalizeRadarIndex(index);
   const select = document.getElementById('radarIndexSelect');
   if (select) select.value = radarActiveIndex;
+  np_syncRadarLayerSelectAccent();
   np_updateRadarScaleUi();
 }
 
@@ -4902,6 +4915,7 @@ window.initRadarNdviUi = function initRadarNdviUi() {
   }
   panel.dataset.radarBound = '1';
   np_setSelectedRadarIndex(radarActiveIndex);
+  np_syncRadarLayerSelectAccent();
   document.getElementById('radarSnapshotSelect')?.addEventListener('change', () => {
     np_persistRadarSnapshotSelection(np_getSelectedRadarRequestId());
     np_updateRadarStatusHintFromSelection();
@@ -4915,6 +4929,7 @@ window.initRadarNdviUi = function initRadarNdviUi() {
   });
   document.getElementById('radarIndexSelect')?.addEventListener('change', () => {
     np_setSelectedRadarIndex(np_getSelectedRadarIndex());
+    np_syncRadarLayerSelectAccent();
     const busyGen = document.getElementById('radarBtnGenerate')?.classList.contains('radar-loading');
     if (busyGen) return;
 

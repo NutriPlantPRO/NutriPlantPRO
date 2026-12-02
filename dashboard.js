@@ -2270,15 +2270,22 @@ function sectionTemplate(name) {
           <div class="radar-view-bar__controls">
             <span class="radar-view-bar__kicker" data-i18n="radar.view_bar_label">${rt('radar.view_bar_label', 'Ver en el mapa')}</span>
             <label class="radar-view-bar__layer">
-              <span data-i18n="radar.layer">${rt('radar.layer', 'Capa')}</span>
-              <select id="radarIndexSelect">
-                <option value="ndvi" selected data-i18n="radar.option_ndvi">${rt('radar.option_ndvi', 'NDVI vigor')}</option>
-                <option value="ndmi" data-i18n="radar.option_ndmi">${rt('radar.option_ndmi', 'NDMI humedad del dosel')}</option>
-                <option value="ndre" data-i18n="radar.option_ndre">${rt('radar.option_ndre', 'NDRE clorofila / dosel')}</option>
-                <option value="rgb" data-i18n="radar.option_rgb">${rt('radar.option_rgb', 'RGB vista natural')}</option>
-                <option value="clouds" data-i18n="radar.option_clouds">${rt('radar.option_clouds', '☁️ Nubes y sombras')}</option>
-                <option value="slope" data-i18n="radar.option_slope">${rt('radar.option_slope', 'Pendiente del predio')}</option>
-                <option value="elev" data-i18n="radar.option_elev">${rt('radar.option_elev', 'Altura del predio')}</option>
+              <span class="radar-view-bar__layer-text">
+                <span data-i18n="radar.layer">${rt('radar.layer', 'Capa')}</span>
+                <span id="radarLayerLegend" class="radar-layer-legend" data-i18n="radar.layer_legend" title="${rt('radar.layer_legend', '🔵 satélite · 🟤 relieve')}">${rt('radar.layer_legend', '🔵 satélite · 🟤 relieve')}</span>
+              </span>
+              <select id="radarIndexSelect" class="radar-layer--sat" aria-describedby="radarLayerLegend">
+                <optgroup label="${rt('radar.option_group_sat', '🔵 Satelital')}" data-i18n-label="radar.option_group_sat">
+                  <option value="ndvi" selected data-i18n="radar.option_ndvi">${rt('radar.option_ndvi', '🔵 NDVI vigor')}</option>
+                  <option value="ndmi" data-i18n="radar.option_ndmi">${rt('radar.option_ndmi', '🔵 NDMI humedad del dosel')}</option>
+                  <option value="ndre" data-i18n="radar.option_ndre">${rt('radar.option_ndre', '🔵 NDRE clorofila / dosel')}</option>
+                  <option value="rgb" data-i18n="radar.option_rgb">${rt('radar.option_rgb', '🔵 RGB vista natural')}</option>
+                  <option value="clouds" data-i18n="radar.option_clouds">${rt('radar.option_clouds', '🔵 Nubes y sombras')}</option>
+                </optgroup>
+                <optgroup label="${rt('radar.option_group_dem', '🟤 Relieve')}" data-i18n-label="radar.option_group_dem">
+                  <option value="slope" data-i18n="radar.option_slope">${rt('radar.option_slope', '🟤 Pendiente del predio')}</option>
+                  <option value="elev" data-i18n="radar.option_elev">${rt('radar.option_elev', '🟤 Altura del predio')}</option>
+                </optgroup>
               </select>
             </label>
             <button type="button" id="radarBtnView" class="radar-view-btn">${rt('radar.btn_view', '👁 Ver imagen {label}', { label: 'NDVI' })}</button>
