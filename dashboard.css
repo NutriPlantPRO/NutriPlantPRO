@@ -7945,9 +7945,28 @@ html.embed-login body {
   white-space: nowrap;
 }
 #granularApplications .material-select {
-  min-width: 220px;
+  min-width: 200px;
   width: 100%;
   max-width: none;
+  font-size: 0.78rem; /* ~15% más chico que 0.9rem: cabe mejor el nombre */
+}
+/* % por TM: columna e input estrechos (antes se veía muy ancho) */
+#granularApplications .materials-table th:nth-child(2),
+#granularApplications .materials-table td:nth-child(2) {
+  width: 64px;
+  max-width: 72px;
+  padding-left: 4px;
+  padding-right: 4px;
+  text-align: center;
+  box-sizing: border-box;
+}
+#granularApplications .material-input {
+  width: 52px;
+  max-width: 52px;
+  margin: 0 auto;
+  display: block;
+  padding: 4px 2px;
+  box-sizing: border-box;
 }
 
 .materials-table .total-row {
