@@ -897,12 +897,21 @@ class ProjectStorage {
         }
       }
       // 🟢 Sincronizar con la nube.
-      // - vpdAnalysis/fertirriego/granular/hidroponia: sync inmediato + cancelar debounce del mismo id
-      //   para evitar que un payload viejo llegue después y pise datos recientes (p. ej. filas borradas).
+      // - vpd/clima/fertirriego/granular/hidro/enmiendas(meq): sync inmediato + cancelar debounce
+      //   para evitar que un payload viejo llegue después y pise datos recientes.
       // - resto de secciones: debounce estándar.
       if (!skippedNoopSave) {
         const sp = typeof window !== 'undefined' ? window.nutriplantSupabaseProjects : null;
-        if ((section === 'vpdAnalysis' || section === 'climateAnalysis' || section === 'fertirriego' || section === 'granular' || section === 'hidroponia') && sp && typeof sp.syncProjectNow === 'function') {
+        const immediateSyncSections = {
+          vpdAnalysis: true,
+          climateAnalysis: true,
+          fertirriego: true,
+          granular: true,
+          hidroponia: true,
+          soilAnalysis: true,
+          amendments: true
+        };
+        if (immediateSyncSections[section] && sp && typeof sp.syncProjectNow === 'function') {
           try {
             if (typeof sp.cancelScheduledProjectCloudSync === 'function') {
               sp.cancelScheduledProjectCloudSync(projectId);

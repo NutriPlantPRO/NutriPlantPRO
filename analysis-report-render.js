@@ -250,14 +250,37 @@
         }
 
         function foliarDOPIconStatus(dop) {
-            if (dop === null || typeof dop !== 'number' || isNaN(dop)) return { icon: '—', status: '—' };
+            if (dop === null || typeof dop !== 'number' || isNaN(dop)) return { icon: '—', status: '—', color: '#94a3b8' };
             var abs = Math.abs(dop);
             var icon = abs <= 10 ? '🟢' : abs <= 25 ? '🔶' : abs <= 50 ? '🟠' : '🔴';
+            var color = abs <= 10 ? '#16a34a' : abs <= 25 ? '#d97706' : abs <= 50 ? '#ea580c' : '#dc2626';
             var status;
             if (abs <= 10) status = isEnLang() ? 'Optimal' : 'Óptimo';
             else if (dop < 0) status = abs > 50 ? (isEnLang() ? 'Very low' : 'Muy bajo') : (isEnLang() ? 'Low' : 'Bajo');
             else status = abs > 50 ? (isEnLang() ? 'Very high' : 'Muy alto') : (isEnLang() ? 'High' : 'Alto');
-            return { icon: icon, status: status };
+            return { icon: icon, status: status, color: color };
+        }
+
+        function renderDopIccMeterHtml(pct, meta) {
+            if (pct === null || typeof pct !== 'number' || isNaN(pct)) return '—';
+            var info = meta || foliarDOPIconStatus(pct);
+            var abs = Math.abs(pct);
+            var label = (pct >= 0 ? '+' : '') + formatNum(pct, 1) + '%';
+            var track = '<span style="position:relative;flex:1 1 auto;height:12px;min-width:72px;background:#f1f5f9;border-radius:999px;overflow:hidden;border:1px solid #e2e8f0;">' +
+                '<span style="position:absolute;left:50%;top:0;bottom:0;width:2px;margin-left:-1px;background:#94a3b8;"></span>';
+            if (abs < 0.05) {
+                track += '<span style="position:absolute;left:50%;top:2px;bottom:2px;width:8px;margin-left:-4px;border-radius:999px;background:' + info.color + ';"></span>';
+            } else {
+                var halfFill = Math.max(4, Math.min(50, abs / 2));
+                var barStyle = pct >= 0
+                    ? 'left:50%;width:' + halfFill.toFixed(1) + '%;background:' + info.color + ';'
+                    : 'right:50%;width:' + halfFill.toFixed(1) + '%;background:' + info.color + ';';
+                track += '<span style="position:absolute;top:2px;bottom:2px;border-radius:999px;' + barStyle + '"></span>';
+            }
+            track += '</span>';
+            return '<span style="display:inline-flex;align-items:center;gap:6px;min-width:118px;max-width:150px;vertical-align:middle;">' +
+                track +
+                '<span style="font-size:11px;font-weight:800;color:' + info.color + ';white-space:nowrap;">' + escapeHtml(label) + '</span></span>';
         }
 
         function buildFoliarRatioTable(isEn) {
@@ -267,8 +290,8 @@
                 var st = foliarDOPIconStatus(isFinite(r.dop) ? r.dop : null);
                 var actual = isFinite(r.actual) ? api.formatRatio(r.actual) : '—';
                 var ideal = isFinite(r.ideal) ? api.formatRatio(r.ideal) : '—';
-                var dDisp = isFinite(r.dop) ? (st.icon + ' ' + (r.dop >= 0 ? '+' : '') + formatNum(r.dop, 1) + '%') : '—';
-                return '<tr><td class="col-concept">' + escapeHtml(r.label) + '</td><td>' + escapeHtml(actual) + '</td><td>' + escapeHtml(ideal) + '</td><td>' + escapeHtml(dDisp) + '</td><td>' + escapeHtml(st.status) + '</td></tr>';
+                var dDisp = isFinite(r.dop) ? renderDopIccMeterHtml(r.dop, st) : '—';
+                return '<tr><td class="col-concept">' + escapeHtml(r.label) + '</td><td>' + escapeHtml(actual) + '</td><td>' + escapeHtml(ideal) + '</td><td>' + dDisp + '</td><td>' + escapeHtml(st.status) + '</td></tr>';
             }).join('');
             var title = isEn ? 'Nutrient ratios' : 'Relaciones nutrimentales';
             var hRel = isEn ? 'Ratio' : 'Relación';
@@ -288,8 +311,8 @@
                 var st = foliarDOPIconStatus(dop);
                 var vDisp = isNaN(v) ? '—' : formatNum(v, isMacro ? 3 : 2);
                 var oDisp = isNaN(o) ? '—' : formatNum(o, isMacro ? 3 : 2);
-                var dDisp = isNaN(dop) ? '—' : (st.icon + ' ' + (dop >= 0 ? '+' : '') + formatNum(dop, 1) + '%');
-                return '<tr><td class="col-concept">' + escapeHtml(n) + '</td><td>' + escapeHtml(vDisp) + '</td><td>' + escapeHtml(oDisp) + '</td><td>' + escapeHtml(dDisp) + '</td><td>' + escapeHtml(st.status) + '</td></tr>';
+                var dDisp = isNaN(dop) ? '—' : renderDopIccMeterHtml(dop, st);
+                return '<tr><td class="col-concept">' + escapeHtml(n) + '</td><td>' + escapeHtml(vDisp) + '</td><td>' + escapeHtml(oDisp) + '</td><td>' + dDisp + '</td><td>' + escapeHtml(st.status) + '</td></tr>';
             }
 
             var macros = obj.macros || {};
@@ -329,14 +352,15 @@
         }
 
         function frutaICCIconStatus(icc) {
-            if (icc === null || typeof icc !== 'number' || isNaN(icc)) return { icon: '—', status: '—' };
+            if (icc === null || typeof icc !== 'number' || isNaN(icc)) return { icon: '—', status: '—', color: '#94a3b8' };
             var abs = Math.abs(icc);
             var icon = abs <= 10 ? '🟢' : abs <= 25 ? '🔶' : abs <= 50 ? '🟠' : '🔴';
+            var color = abs <= 10 ? '#16a34a' : abs <= 25 ? '#d97706' : abs <= 50 ? '#ea580c' : '#dc2626';
             var status;
             if (abs <= 10) status = isEnLang() ? 'Optimal' : 'Óptimo';
             else if (icc < 0) status = abs > 50 ? (isEnLang() ? 'Very low' : 'Muy bajo') : (isEnLang() ? 'Low' : 'Bajo');
             else status = abs > 50 ? (isEnLang() ? 'Very high' : 'Muy alto') : (isEnLang() ? 'High' : 'Alto');
-            return { icon: icon, status: status };
+            return { icon: icon, status: status, color: color };
         }
 
         function frutaIconFromICC(icc) {
@@ -355,8 +379,8 @@
                 var v = n(value), o = n(optimal);
                 var icc = (!isNaN(v) && !isNaN(o) && o !== 0) ? ((v - o) / o) * 100 : NaN;
                 var st = frutaICCIconStatus(isNaN(icc) ? null : icc);
-                var iccText = isNaN(icc) ? '—' : (st.icon + ' ' + (icc >= 0 ? '+' : '') + formatNum(icc, 1) + '%');
-                return '<tr><td class="col-concept">' + escapeHtml(label) + '</td><td>' + escapeHtml(d(v, resultDec)) + '</td><td>' + escapeHtml(d(o, optDec)) + '</td><td>' + escapeHtml(iccText) + '</td><td>' + escapeHtml(st.status) + '</td></tr>';
+                var iccText = isNaN(icc) ? '—' : renderDopIccMeterHtml(icc, st);
+                return '<tr><td class="col-concept">' + escapeHtml(label) + '</td><td>' + escapeHtml(d(v, resultDec)) + '</td><td>' + escapeHtml(d(o, optDec)) + '</td><td>' + iccText + '</td><td>' + escapeHtml(st.status) + '</td></tr>';
             }
             function calcioRow(label, value, optimal) {
                 var v = n(value), o = n(optimal);

@@ -1710,8 +1710,8 @@
         }
     </style>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <script src="../assets/np-lectura-satelital.js?v=20260821chartWater"></script>
-    <script src="../assets/np-edafico-viz.js?v=20261201edaficoViz18"></script>
+    <script src="../assets/np-lectura-satelital.js?v=20261201chartBlank1"></script>
+    <script src="../assets/np-edafico-viz.js?v=20261201edaficoViz21"></script>
     <script src="../assets/np-vpd-range-charts.js?v=20261125vpdhour"></script>
     <script src="../config-no-traducir-terminos.js"></script>
 </head>
@@ -19271,6 +19271,11 @@
                     '<button type="button" onclick="closeRadarAdminModal()" style="margin-top:16px;padding:8px 16px;border-radius:6px;border:none;background:#92400e;color:#fff;font-weight:600;cursor:pointer;">Cerrar</button></div>';
                 return;
             }
+            var adminLang =
+                (window.NpI18n && window.NpI18n.getLanguage && window.NpI18n.getLanguage()) ||
+                (window.NpPrefs && window.NpPrefs.get && window.NpPrefs.get().language) ||
+                'es';
+            var adminEn = String(adminLang).toLowerCase().indexOf('en') === 0;
             var bodyHtml =
                 window.NpEdaficoViz && typeof window.NpEdaficoViz.renderStaticReportHTML === 'function'
                     ? window.NpEdaficoViz.renderStaticReportHTML(cache, {
@@ -19279,10 +19284,8 @@
                         wetPct: 100,
                         depletePct: 50,
                         ccRef: '33',
-                        lang:
-                          (window.NpI18n && window.NpI18n.getLanguage && window.NpI18n.getLanguage()) ||
-                          (window.NpPrefs && window.NpPrefs.get && window.NpPrefs.get().language) ||
-                          'es',
+                        lang: adminLang,
+                        interactive: true,
                         unit_system:
                           window.NpPrefs && window.NpPrefs.get && window.NpPrefs.get().unit_system === 'us_customary'
                             ? 'us_customary'
@@ -19298,6 +19301,15 @@
                 '</div>' +
                 bodyHtml +
                 '</div>';
+            if (cache.sampling && window.NpEdaficoViz && typeof window.NpEdaficoViz.bindSamplingMinimapOpen === 'function') {
+                window.NpEdaficoViz.bindSamplingMinimapOpen(modal, cache.sampling, { en: adminEn });
+            }
+            // Precargar Leaflet para que «Abrir» muestre satélite (Admin no carga Google Maps).
+            if (cache.sampling && typeof ensureAdminLeafletLoaded === 'function') {
+                try {
+                    ensureAdminLeafletLoaded().catch(function () {});
+                } catch (eLeaf) {}
+            }
         }
         window.showEdaficoAdminModal = showEdaficoAdminModal;
         

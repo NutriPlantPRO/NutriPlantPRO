@@ -7512,10 +7512,13 @@ html.embed-login body {
   padding: 20px;
   margin-bottom: 20px;
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
-  max-width: 1200px;
+  max-width: min(1200px, 100%);
+  width: 100%;
   margin-left: auto;
   margin-right: auto;
   box-sizing: border-box;
+  overflow: hidden;
+  min-width: 0;
 }
 
 .application-header {
@@ -7909,24 +7912,35 @@ html.embed-login body {
   color: #374151;
 }
 
-/* Granular: ver nombre completo del fertilizante (no cortar "Complejo 12-12-17") */
+/* Granular: nombre completo + scroll horizontal DENTRO de la tarjeta */
 #granularApplications {
+  max-width: 100%;
+  min-width: 0;
+  overflow: visible;
+}
+#granularApplications .granular-materials-scroll {
+  width: 100%;
+  max-width: 100%;
   overflow-x: auto;
+  overflow-y: hidden;
   -webkit-overflow-scrolling: touch;
+  margin-bottom: 12px;
+  border-radius: 8px;
 }
 #granularApplications .materials-table {
   width: max-content;
   min-width: 100%;
   overflow: visible;
   table-layout: auto;
+  margin-bottom: 0;
 }
 #granularApplications .materials-table th:first-child,
 #granularApplications .materials-table .material-name {
-  min-width: 270px;
+  min-width: 240px;
   white-space: nowrap;
 }
 #granularApplications .material-select {
-  min-width: 260px;
+  min-width: 220px;
   width: 100%;
   max-width: none;
 }

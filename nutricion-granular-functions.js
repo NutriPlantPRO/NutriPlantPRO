@@ -618,6 +618,7 @@ function renderApplications() {
           </button>
         </div>
         
+        <div class="granular-materials-scroll">
         <table class="materials-table">
           <thead>
             <tr>
@@ -645,6 +646,7 @@ function renderApplications() {
             ${renderMaterials(app)}
           </tbody>
         </table>
+        </div>
         
         <div class="add-material-buttons">
           <button class="add-material-btn" onclick="addMaterial('${app.id}')">

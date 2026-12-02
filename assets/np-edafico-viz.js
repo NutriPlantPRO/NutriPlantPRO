@@ -970,6 +970,33 @@
     );
   }
 
+  /** Anillo ≈ buffer de maxM m hacia AFUERA del borde (misma forma del predio, no círculo en el centro). */
+  function computeSamplingBufferRing(ring, maxM) {
+    if (!Array.isArray(ring) || ring.length < 3) return [];
+    var cx = 0;
+    var cy = 0;
+    ring.forEach(function (p) {
+      cx += p.lng;
+      cy += p.lat;
+    });
+    cx /= ring.length;
+    cy /= ring.length;
+    var cosLat = Math.max(1e-6, Math.cos((cy * Math.PI) / 180));
+    return ring.map(function (p) {
+      var dLat = p.lat - cy;
+      var dLng = (p.lng - cx) * cosLat;
+      var distM = Math.sqrt(dLat * dLat + dLng * dLng) * 111320;
+      if (!(distM > 1)) {
+        return { lat: p.lat + maxM / 111320, lng: p.lng };
+      }
+      var factor = (distM + maxM) / distM;
+      return {
+        lat: cy + dLat * factor,
+        lng: cx + (p.lng - cx) * factor
+      };
+    });
+  }
+
   function buildSamplingSvgInner(sampling, sizeOpts) {
     var so = sizeOpts || {};
     var en = !!so.en;
@@ -980,6 +1007,7 @@
     var H = so.H || 280;
     var pad = so.pad != null ? so.pad : 18;
     var dotR = so.dotR != null ? so.dotR : 4.5;
+    var vertR = so.vertR != null ? so.vertR : Math.max(2.2, dotR * 0.55);
 
     var minLat = Infinity;
     var maxLat = -Infinity;
@@ -998,29 +1026,7 @@
       expand(p.lat, p.lng);
     });
 
-    var cx = 0;
-    var cy = 0;
-    ring.forEach(function (p) {
-      cx += p.lng;
-      cy += p.lat;
-    });
-    cx /= ring.length;
-    cy /= ring.length;
-    // Anillo ≈ buffer de maxM m hacia AFUERA del borde (no círculo en el centro).
-    var cosLat = Math.max(1e-6, Math.cos((cy * Math.PI) / 180));
-    var bufferRing = ring.map(function (p) {
-      var dLat = p.lat - cy;
-      var dLng = (p.lng - cx) * cosLat;
-      var distM = Math.sqrt(dLat * dLat + dLng * dLng) * 111320;
-      if (!(distM > 1)) {
-        return { lat: p.lat + maxM / 111320, lng: p.lng };
-      }
-      var factor = (distM + maxM) / distM;
-      return {
-        lat: cy + dLat * factor,
-        lng: cx + (p.lng - cx) * factor
-      };
-    });
+    var bufferRing = computeSamplingBufferRing(ring, maxM);
     bufferRing.forEach(function (p) {
       expand(p.lat, p.lng);
     });
@@ -1051,6 +1057,21 @@
           return (i ? 'L' : 'M') + sx(p.lng).toFixed(1) + ',' + sy(p.lat).toFixed(1);
         })
         .join(' ') + ' Z';
+
+    // Vértices como en Radar (handles blancos / trazo azul).
+    var verts = ring
+      .map(function (p) {
+        return (
+          '<circle cx="' +
+          sx(p.lng).toFixed(1) +
+          '" cy="' +
+          sy(p.lat).toFixed(1) +
+          '" r="' +
+          vertR +
+          '" fill="#ffffff" stroke="#2563eb" stroke-width="1.6"/>'
+        );
+      })
+      .join('');
 
     var dots = pixels
       .map(function (p) {
@@ -1091,17 +1112,28 @@
       H +
       '" width="100%" height="' +
       H +
-      '" style="display:block;width:100%;height:auto;background:#f8fafc;border-radius:8px;border:1px solid #e2e8f0;" role="img" aria-label="' +
+      '" style="display:block;width:100%;height:auto;background:' +
+      (so.lightBg ? '#f8fafc' : '#0f172a') +
+      ';border-radius:8px;border:1px solid ' +
+      (so.lightBg ? '#e2e8f0' : '#1e293b') +
+      ';" role="img" aria-label="' +
       (en
         ? 'Field sampling map, ' + maxM + ' m band outside the edge'
         : 'Mapa de muestreo del predio, franja ' + maxM + ' m fuera del borde') +
       '">' +
       '<path d="' +
       bufferPoly +
-      '" fill="rgba(37,99,235,0.05)" stroke="#2563eb" stroke-width="1.6" stroke-dasharray="5 4" opacity="0.95"/>' +
+      '" fill="rgba(37,99,235,' +
+      (so.lightBg ? '0.06' : '0.12') +
+      ')" stroke="' +
+      (so.lightBg ? '#2563eb' : '#93c5fd') +
+      '" stroke-width="1.8" stroke-dasharray="6 5" opacity="0.95"/>' +
       '<path d="' +
       poly +
-      '" fill="rgba(92,64,48,0.12)" stroke="#5c4030" stroke-width="2"/>' +
+      '" fill="rgba(37,99,235,' +
+      (so.lightBg ? '0.14' : '0.28') +
+      ')" stroke="#2563eb" stroke-width="2.4"/>' +
+      verts +
       dots +
       '<rect x="' +
       badgeX.toFixed(1) +
@@ -1109,12 +1141,18 @@
       badgeY +
       '" width="' +
       badgeW.toFixed(1) +
-      '" height="18" rx="5" fill="#eff6ff" stroke="#93c5fd" stroke-width="1"/>' +
+      '" height="18" rx="5" fill="' +
+      (so.lightBg ? '#eff6ff' : 'rgba(15,23,42,0.72)') +
+      '" stroke="' +
+      (so.lightBg ? '#93c5fd' : '#60a5fa') +
+      '" stroke-width="1"/>' +
       '<text x="' +
       (badgeX + 6).toFixed(1) +
       '" y="' +
       (badgeY + 13) +
-      '" fill="#1d4ed8" font-size="10" font-weight="700" font-family="system-ui,sans-serif">' +
+      '" fill="' +
+      (so.lightBg ? '#1d4ed8' : '#bfdbfe') +
+      '" font-size="10" font-weight="700" font-family="system-ui,sans-serif">' +
       radiusLbl +
       '</text>' +
       '</svg>'
@@ -1165,8 +1203,9 @@
 
   /**
    * Minimapa del predio + píxeles SoilGrids.
-   * Por defecto: tarjeta mini (esquina) + botón para abrir lightbox tipo Lectura.
-   * opts.full = true → mapa grande embebido (reporte/PDF).
+   * Por defecto: tarjeta mini (dashboard) + Abrir lightbox.
+   * opts.static = true → misma tarjeta compacta sin Abrir (PDF / Admin reporte).
+   * opts.full = true → mapa grande (fallback lightbox sin Google Maps).
    */
   function renderSamplingMinimapSvg(sampling, opts) {
     var o = opts || {};
@@ -1179,25 +1218,25 @@
     var nOut = sampling.pixels_exterior_used != null ? sampling.pixels_exterior_used : 0;
     var whatMapFull =
       en
-        ? 'Brown outline = field. Green/orange dots = SoilGrids pixels (inside / outside). Blue dashed outline = ' +
+        ? 'Blue outline = same field polygon as Radar. White dots = vertices. Green/orange = SoilGrids pixels (inside / outside). Light-blue dashed = ' +
           maxM +
-          ' m search band outside the field edge (not a circle in the center). Aggregation = median of interior pixels; if none, exterior ones within that band.'
-        : 'Borde café = predio. Puntos verde/naranja = píxeles SoilGrids (dentro / fuera). Contorno azul punteado = franja de ' +
+          ' m search band outside the edge (same shape, not a center circle). Aggregation = median of interior pixels; if none, exterior ones within that band.'
+        : 'Trazo azul = mismo polígono del predio que en Radar. Blancos = vértices. Verde/naranja = píxeles SoilGrids (dentro / fuera). Azul claro punteado = franja de ' +
           maxM +
-          ' m fuera del borde (no es un círculo en el centro). Agregación = mediana de interiores; si no hay, externos dentro de esa franja.';
+          ' m fuera del borde (misma forma, no círculo en el centro). Agregación = mediana de interiores; si no hay, externos dentro de esa franja.';
     var whatMapMini =
       en
-        ? 'Blue dashed = ' + maxM + ' m outside edge'
+        ? 'Dashed blue = ' + maxM + ' m outside edge'
         : 'Azul punteado = ' + maxM + ' m fuera del borde';
 
     if (o.full) {
       var fullSvg = buildSamplingSvgInner(sampling, { en: en, W: 520, H: 340, pad: 20, dotR: 5 });
       return (
-        '<div class="edafico-sampling-map" style="margin-top:10px;background:#fff;border:1px solid #e7ddd0;border-radius:12px;padding:10px 12px;">' +
-        '<div style="font-weight:700;color:#5c4030;font-size:13px;margin-bottom:4px;">' +
+        '<div class="edafico-sampling-map" style="margin-top:10px;background:#fff;border:1px solid #bfdbfe;border-radius:12px;padding:10px 12px;">' +
+        '<div style="font-weight:700;color:#1e3a8a;font-size:13px;margin-bottom:4px;">' +
         (en ? 'Sampling map (SoilGrids pixels)' : 'Mapa de muestreo (píxeles SoilGrids)') +
         '</div>' +
-        '<div style="font-size:11px;color:#78716c;margin-bottom:8px;line-height:1.4;">' +
+        '<div style="font-size:11px;color:#64748b;margin-bottom:8px;line-height:1.4;">' +
         whatMapFull +
         '</div>' +
         fullSvg +
@@ -1206,7 +1245,15 @@
       );
     }
 
-    var thumb = buildSamplingSvgInner(sampling, { en: en, W: 228, H: 150, pad: 10, dotR: 3.4 });
+    var isStatic = !!o.static;
+    var thumb = buildSamplingSvgInner(sampling, {
+      en: en,
+      W: isStatic ? 220 : 228,
+      H: isStatic ? 140 : 150,
+      pad: 10,
+      dotR: 3.4,
+      lightBg: isStatic
+    });
     var statusLbl =
       sampling.mode === 'exterior_fallback'
         ? en
@@ -1220,36 +1267,284 @@
             ? nIn + ' interior px'
             : nIn + ' px interiores';
 
+    var openBtn = isStatic
+      ? ''
+      : '<button type="button" id="edaficoSamplingOpenBtn" style="border:none;border-radius:999px;padding:4px 10px;background:#2563eb;color:#fff;font-size:11px;font-weight:800;cursor:pointer;flex-shrink:0;">' +
+        (en ? 'Open' : 'Abrir') +
+        '</button>';
+    var mapBlock = isStatic
+      ? '<div style="display:block;width:100%;">' + thumb + '</div>'
+      : '<button type="button" id="edaficoSamplingOpen" style="display:block;width:100%;padding:0;border:none;background:transparent;cursor:pointer;text-align:left;" title="' +
+        (en ? 'Open large map' : 'Abrir mapa grande') +
+        '">' +
+        thumb +
+        '</button>';
+
     return (
       '<div class="edafico-sampling-mini" style="height:100%;">' +
-      '<div style="height:100%;background:#fff;border:1px solid #e7ddd0;border-radius:12px;padding:8px;box-shadow:0 4px 14px rgba(92,64,48,0.08);box-sizing:border-box;">' +
+      '<div style="height:100%;background:#fff;border:1px solid #bfdbfe;border-radius:12px;padding:8px;box-shadow:0 4px 14px rgba(37,99,235,0.10);box-sizing:border-box;">' +
       '<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:4px;">' +
-      '<div style="font-weight:800;color:#5c4030;font-size:12px;">' +
+      '<div style="font-weight:800;color:#1e3a8a;font-size:12px;">' +
       (en ? '📍 Sampling map' : '📍 Mapa de muestreo') +
       '</div>' +
-      '<button type="button" id="edaficoSamplingOpenBtn" style="border:none;border-radius:999px;padding:4px 10px;background:#5c4030;color:#fff;font-size:11px;font-weight:800;cursor:pointer;flex-shrink:0;">' +
-      (en ? 'Open' : 'Abrir') +
-      '</button></div>' +
-      '<div style="font-size:10px;color:#78716c;line-height:1.3;margin-bottom:6px;">' +
+      openBtn +
+      '</div>' +
+      '<div style="font-size:10px;color:#64748b;line-height:1.3;margin-bottom:6px;">' +
       whatMapMini +
       '</div>' +
-      '<button type="button" id="edaficoSamplingOpen" style="display:block;width:100%;padding:0;border:none;background:transparent;cursor:pointer;text-align:left;" title="' +
-      (en ? 'Open large map' : 'Abrir mapa grande') +
-      '">' +
-      thumb +
-      '</button>' +
+      mapBlock +
       '<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:6px;">' +
-      '<span style="font-size:10px;color:#78716c;font-weight:600;">' +
+      '<span style="font-size:10px;color:#64748b;font-weight:600;">' +
       statusLbl +
       (nOut ? ' · ' + nOut + (en ? ' out' : ' ext') : '') +
       '</span>' +
-      '<span style="font-size:9px;color:#a8a29e;">' +
+      '<span style="font-size:9px;color:#94a3b8;">' +
       '<span style="color:#15803d;font-weight:700;">●</span> ' +
       (en ? 'In' : 'Int') +
       ' · <span style="color:#ea580c;font-weight:700;">●</span> ' +
       (en ? 'Out' : 'Ext') +
       '</span></div></div></div>'
     );
+  }
+
+  function destroySamplingLightboxMap(overlay) {
+    if (!overlay) return;
+    try {
+      if (overlay._npSamplingMapOverlays) {
+        overlay._npSamplingMapOverlays.forEach(function (ov) {
+          try {
+            if (ov && ov.setMap) ov.setMap(null);
+          } catch (eClr) {}
+        });
+      }
+    } catch (e1) {}
+    try {
+      if (overlay._npSamplingLeaflet && overlay._npSamplingLeaflet.remove) {
+        overlay._npSamplingLeaflet.remove();
+      }
+    } catch (eL) {}
+    overlay._npSamplingMapOverlays = null;
+    overlay._npSamplingMap = null;
+    overlay._npSamplingLeaflet = null;
+  }
+
+  function samplingLightboxLegendHtml(en, maxM) {
+    return (
+      '<div style="font-weight:800;color:#1e3a8a;font-size:15px;margin-bottom:4px;">' +
+      (en ? 'Sampling map (satellite)' : 'Mapa de muestreo (satélite)') +
+      '</div>' +
+      '<div style="font-size:12px;color:#64748b;margin-bottom:10px;line-height:1.4;">' +
+      (en
+        ? 'Same blue field outline as Radar. Dashed band = ' +
+          maxM +
+          ' m outside the edge. Green/orange = SoilGrids pixels (in/out).'
+        : 'Mismo trazo azul del predio que en Radar. Franja punteada = ' +
+          maxM +
+          ' m fuera del borde. Verde/naranja = píxeles SoilGrids (int/ext).') +
+      '</div>'
+    );
+  }
+
+  /** Mapa satélite (mismo estilo de trazo que Radar) + franja 500 m + píxeles. */
+  function mountSamplingGoogleMap(el, sampling, en) {
+    if (!el || typeof google === 'undefined' || !google.maps || !google.maps.Map) return null;
+    var ring = sampling.polygon_ring;
+    if (!Array.isArray(ring) || ring.length < 3) return null;
+    var maxM = sampling.max_search_m != null ? sampling.max_search_m : 500;
+    var bufferRing = computeSamplingBufferRing(ring, maxM);
+    var pixels = Array.isArray(sampling.pixels) ? sampling.pixels : [];
+    var path = ring.map(function (p) {
+      return { lat: Number(p.lat), lng: Number(p.lng) };
+    });
+    var bufPath = bufferRing.map(function (p) {
+      return { lat: Number(p.lat), lng: Number(p.lng) };
+    });
+    var map = new google.maps.Map(el, {
+      mapTypeId: google.maps.MapTypeId.SATELLITE,
+      streetViewControl: false,
+      fullscreenControl: true,
+      mapTypeControl: true,
+      zoomControl: true,
+      gestureHandling: 'greedy'
+    });
+    var overlays = [];
+    var fieldPoly = new google.maps.Polygon({
+      paths: path,
+      strokeColor: '#2563eb',
+      strokeOpacity: 0.95,
+      strokeWeight: 3,
+      fillColor: '#2563eb',
+      fillOpacity: 0.22,
+      map: map,
+      clickable: false,
+      zIndex: 2
+    });
+    overlays.push(fieldPoly);
+    var bufFill = new google.maps.Polygon({
+      paths: bufPath,
+      strokeOpacity: 0,
+      fillColor: '#38bdf8',
+      fillOpacity: 0.12,
+      map: map,
+      clickable: false,
+      zIndex: 1
+    });
+    overlays.push(bufFill);
+    var dashLine = new google.maps.Polyline({
+      path: bufPath.concat([bufPath[0]]),
+      strokeOpacity: 0,
+      icons: [
+        {
+          icon: {
+            path: 'M 0,-1 0,1',
+            strokeOpacity: 1,
+            strokeColor: '#93c5fd',
+            strokeWeight: 2,
+            scale: 3
+          },
+          offset: '0',
+          repeat: '14px'
+        }
+      ],
+      map: map,
+      clickable: false,
+      zIndex: 3
+    });
+    overlays.push(dashLine);
+    path.forEach(function (pt) {
+      var h = new google.maps.Marker({
+        position: pt,
+        map: map,
+        clickable: false,
+        zIndex: 4,
+        icon: {
+          path: google.maps.SymbolPath.CIRCLE,
+          scale: 4.5,
+          fillColor: '#ffffff',
+          fillOpacity: 1,
+          strokeColor: '#2563eb',
+          strokeWeight: 2
+        }
+      });
+      overlays.push(h);
+    });
+    pixels.forEach(function (p) {
+      var ext = p.role === 'exterior';
+      var m = new google.maps.Marker({
+        position: { lat: Number(p.lat), lng: Number(p.lng) },
+        map: map,
+        title:
+          (ext ? (en ? 'Exterior' : 'Exterior') : en ? 'Interior' : 'Interior') +
+          (p.distance_m != null ? ' · ' + p.distance_m + ' m' : ''),
+        zIndex: 5,
+        icon: {
+          path: google.maps.SymbolPath.CIRCLE,
+          scale: ext ? 6 : 5.5,
+          fillColor: ext ? '#ea580c' : '#15803d',
+          fillOpacity: 1,
+          strokeColor: '#ffffff',
+          strokeWeight: 1.5
+        }
+      });
+      overlays.push(m);
+    });
+    var bounds = new google.maps.LatLngBounds();
+    bufPath.forEach(function (pt) {
+      bounds.extend(pt);
+    });
+    path.forEach(function (pt) {
+      bounds.extend(pt);
+    });
+    map.fitBounds(bounds, 48);
+    map._npOverlays = overlays;
+    return map;
+  }
+
+  /** Fallback Admin (Leaflet + Esri World Imagery) cuando no hay Google Maps. */
+  function mountSamplingLeafletMap(el, sampling, en) {
+    if (!el || typeof L === 'undefined' || !L.map) return null;
+    var ring = sampling.polygon_ring;
+    if (!Array.isArray(ring) || ring.length < 3) return null;
+    var maxM = sampling.max_search_m != null ? sampling.max_search_m : 500;
+    var bufferRing = computeSamplingBufferRing(ring, maxM);
+    var pixels = Array.isArray(sampling.pixels) ? sampling.pixels : [];
+    var latlngs = ring.map(function (p) {
+      return [Number(p.lat), Number(p.lng)];
+    });
+    var bufLatlngs = bufferRing.map(function (p) {
+      return [Number(p.lat), Number(p.lng)];
+    });
+    var map = L.map(el, { zoomControl: true, attributionControl: true });
+    L.tileLayer(
+      'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+      {
+        attribution: 'Tiles © Esri',
+        maxZoom: 19
+      }
+    ).addTo(map);
+    L.polygon(bufLatlngs, {
+      color: '#93c5fd',
+      weight: 2,
+      dashArray: '6 5',
+      fillColor: '#38bdf8',
+      fillOpacity: 0.12
+    }).addTo(map);
+    L.polygon(latlngs, {
+      color: '#2563eb',
+      weight: 3,
+      fillColor: '#2563eb',
+      fillOpacity: 0.22
+    }).addTo(map);
+    latlngs.forEach(function (ll) {
+      L.circleMarker(ll, {
+        radius: 4,
+        color: '#2563eb',
+        weight: 2,
+        fillColor: '#ffffff',
+        fillOpacity: 1
+      }).addTo(map);
+    });
+    pixels.forEach(function (p) {
+      var ext = p.role === 'exterior';
+      L.circleMarker([Number(p.lat), Number(p.lng)], {
+        radius: ext ? 6 : 5.5,
+        color: '#ffffff',
+        weight: 1.5,
+        fillColor: ext ? '#ea580c' : '#15803d',
+        fillOpacity: 1
+      })
+        .bindTooltip(
+          (ext ? (en ? 'Exterior' : 'Exterior') : en ? 'Interior' : 'Interior') +
+            (p.distance_m != null ? ' · ' + p.distance_m + ' m' : ''),
+          { direction: 'top' }
+        )
+        .addTo(map);
+    });
+    try {
+      map.fitBounds(L.latLngBounds(bufLatlngs.concat(latlngs)), { padding: [36, 36] });
+    } catch (eFit) {
+      map.setView(latlngs[0], 15);
+    }
+    setTimeout(function () {
+      try {
+        map.invalidateSize();
+      } catch (eInv) {}
+    }, 80);
+    return map;
+  }
+
+  function bindSamplingMinimapOpen(rootEl, sampling, opts) {
+    var o = opts || {};
+    var en = !!o.en;
+    if (!sampling || !rootEl || typeof document === 'undefined') return;
+    function openMap() {
+      openEdaficoSamplingLightbox(sampling, { en: en });
+    }
+    var scope = rootEl.querySelector ? rootEl : document;
+    var thumb = scope.querySelector('#edaficoSamplingOpen');
+    var btn = scope.querySelector('#edaficoSamplingOpenBtn');
+    if (thumb) thumb.addEventListener('click', openMap);
+    if (btn) btn.addEventListener('click', openMap);
   }
 
   function openEdaficoSamplingLightbox(sampling, opts) {
@@ -1266,9 +1561,10 @@
         '<button type="button" id="edaficoSamplingLbClose" style="position:absolute;top:10px;right:10px;z-index:2;display:inline-flex;align-items:center;gap:6px;background:#2563eb;color:#fff;border:none;border-radius:999px;padding:9px 16px;font-size:14px;font-weight:800;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,0.35);">✕ ' +
         (en ? 'Close' : 'Cerrar') +
         '</button>' +
-        '<div id="edaficoSamplingLbBody" style="margin:0;max-width:min(96vw,900px);max-height:94vh;width:100%;overflow:auto;background:#fff;border-radius:14px;padding:14px 16px;box-shadow:0 20px 60px rgba(0,0,0,0.45);"></div>';
+        '<div id="edaficoSamplingLbBody" style="margin:0;max-width:min(96vw,980px);max-height:94vh;width:100%;overflow:auto;background:#fff;border-radius:14px;padding:14px 16px;box-shadow:0 20px 60px rgba(0,0,0,0.45);"></div>';
       document.body.appendChild(overlay);
       function closeLb() {
+        destroySamplingLightboxMap(overlay);
         overlay.style.display = 'none';
       }
       overlay.addEventListener('click', function (ev) {
@@ -1279,12 +1575,77 @@
       document.addEventListener('keydown', function (ev) {
         if (ev.key === 'Escape' && overlay.style.display !== 'none') closeLb();
       });
+      overlay._npCloseSamplingLb = closeLb;
     }
     var closeBtn2 = overlay.querySelector('#edaficoSamplingLbClose');
     if (closeBtn2) closeBtn2.textContent = '✕ ' + (en ? 'Close' : 'Cerrar');
+    destroySamplingLightboxMap(overlay);
     var body = overlay.querySelector('#edaficoSamplingLbBody');
+    var maxM = sampling.max_search_m != null ? sampling.max_search_m : 500;
     if (body) {
-      body.innerHTML = renderSamplingMinimapSvg(sampling, { en: en, full: true });
+      var hasRing = Array.isArray(sampling.polygon_ring) && sampling.polygon_ring.length >= 3;
+      var canGmap =
+        hasRing && typeof google !== 'undefined' && google.maps && google.maps.Map;
+      var canLeaflet = hasRing && typeof L !== 'undefined' && L.map;
+
+      function fillSvgFallback() {
+        body.innerHTML = renderSamplingMinimapSvg(sampling, { en: en, full: true });
+      }
+
+      function mountInteractive() {
+        body.innerHTML =
+          samplingLightboxLegendHtml(en, maxM) +
+          '<div id="edaficoSamplingGmap" style="width:100%;height:min(68vh,560px);min-height:320px;border-radius:12px;overflow:hidden;border:1px solid #cbd5e1;background:#0f172a;"></div>' +
+          samplingWarnHtml(sampling, en);
+        var mapEl = body.querySelector('#edaficoSamplingGmap');
+        if (typeof google !== 'undefined' && google.maps && google.maps.Map) {
+          var gmap = mountSamplingGoogleMap(mapEl, sampling, en);
+          if (gmap) {
+            overlay._npSamplingMap = gmap;
+            overlay._npSamplingMapOverlays = gmap._npOverlays || null;
+            setTimeout(function () {
+              try {
+                google.maps.event.trigger(gmap, 'resize');
+              } catch (eR) {}
+            }, 80);
+            return true;
+          }
+        }
+        if (typeof L !== 'undefined' && L.map) {
+          var lmap = mountSamplingLeafletMap(mapEl, sampling, en);
+          if (lmap) {
+            overlay._npSamplingLeaflet = lmap;
+            return true;
+          }
+        }
+        return false;
+      }
+
+      if (canGmap || canLeaflet) {
+        overlay.style.display = 'flex';
+        if (mountInteractive()) return;
+      } else if (
+        hasRing &&
+        typeof ensureAdminLeafletLoaded === 'function'
+      ) {
+        body.innerHTML =
+          samplingLightboxLegendHtml(en, maxM) +
+          '<div style="padding:28px;text-align:center;color:#64748b;font-size:13px;">' +
+          (en ? 'Loading satellite map…' : 'Cargando mapa satélite…') +
+          '</div>' +
+          samplingWarnHtml(sampling, en);
+        overlay.style.display = 'flex';
+        ensureAdminLeafletLoaded()
+          .then(function () {
+            destroySamplingLightboxMap(overlay);
+            if (!mountInteractive()) fillSvgFallback();
+          })
+          .catch(function () {
+            fillSvgFallback();
+          });
+        return;
+      }
+      fillSvgFallback();
     }
     overlay.style.display = 'flex';
   }
@@ -1833,12 +2194,21 @@
         : '🟫 Radar Edáfico — suelo estimado del predio') +
       '</div>' +
       meta +
-      (cache.sampling ? renderSamplingMinimapSvg(cache.sampling, { en: reportEn, full: true }) : '') +
       '<div style="font-size:11px;color:#78716c;margin-bottom:8px;">Vista @ profundidad <strong>' +
       esc(depth) +
       '</strong>. *AU = CC−PMP (derivado NutriPlant). Orientativo; no sustituye laboratorio.</div>' +
-      '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;">' +
+      '<div style="display:flex;flex-wrap:wrap;gap:12px;align-items:stretch;margin-bottom:4px;">' +
+      '<div style="flex:1 1 260px;min-width:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;align-content:start;">' +
       cards +
+      '</div>' +
+      (cache.sampling
+        ? '<div class="report-keep-together" style="flex:0 1 240px;width:min(240px,100%);">' +
+          renderSamplingMinimapSvg(cache.sampling, {
+            en: reportEn,
+            static: !(opts && opts.interactive)
+          }) +
+          '</div>'
+        : '') +
       '</div>' +
       '<div style="margin-top:12px;background:#fff;border:1px solid #e7ddd0;border-radius:10px;padding:10px;">' +
       '<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;">' +
@@ -1884,6 +2254,7 @@
     renderWaterCapacityBarSvg: renderWaterCapacityBarSvg,
     renderSamplingMinimapSvg: renderSamplingMinimapSvg,
     openEdaficoSamplingLightbox: openEdaficoSamplingLightbox,
+    bindSamplingMinimapOpen: bindSamplingMinimapOpen,
     layerHydraulics: layerHydraulics,
     rootZoneStorage: rootZoneStorage,
     buildClientInterpretations: buildClientInterpretations,

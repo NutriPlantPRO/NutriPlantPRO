@@ -354,3 +354,5 @@ Mosaico WebDAV México grueso (−118…−86, 14…33, paso 0.1°): **~45 % pí
 | 2026-12-01 | Fix Netlify 502: `geotiff`/`quick-lru` ESM → `import()` dinámico en `soilgrids.js` (no `require`). |
 | 2026-12-01 | UI v1.2: MO (×1.724), C/N, triángulo USDA, hídrica/radicular, perfil por variable, auto-estado, meta píxeles (`np-edafico-viz.js`). WCS intacto. |
 | 2026-12-01 | **Sampling v1.3:** fallback externos ≤500 m al borde; `sampling` en caché (coords, dist min/máx, int/ext); minimapa en Edáfico; ChatGPT ve `sampling`; 0 no es NoData metadatos (preferir ≠0). |
+| 2026-12-01 | **Sampling UI:** minimapa con trazo azul tipo Radar + vértices; lightbox Abrir = satélite Google (mismo polígono, franja 500 m, píxeles). |
+| 2026-12-01 | **Reporte/Admin:** mapita compacto al lado de las cards (como dashboard), no mapa grande arriba. |

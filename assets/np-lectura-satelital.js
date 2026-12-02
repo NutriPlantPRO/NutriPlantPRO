@@ -204,6 +204,13 @@
     var h = host.clientHeight || canvas.clientHeight || 0;
     return w >= 40 && h >= 40;
   }
+  /** Buffer real de Chart.js (a veces el host mide bien pero el canvas quedó en 0 → blanca). */
+  function lecturaChartDrawnOk() {
+    if (!lecturaChart) return false;
+    var w = Number(lecturaChart.width) || 0;
+    var h = Number(lecturaChart.height) || 0;
+    return w >= 40 && h >= 40;
+  }
   function ensureLecturaChartHostSize(canvas) {
     var parent = canvas && canvas.parentElement;
     if (!parent) return;
@@ -213,6 +220,65 @@
       parent.style.width = '100%';
       parent.style.minHeight = '280px';
     }
+  }
+  /** Si el wrap cambia de tamaño (pestaña, layout), resize o reconstruye para no dejar la gráfica blanca. */
+  function ensureLecturaChartResizeObserver() {
+    if (typeof ResizeObserver === 'undefined') return;
+    var wrap = document.getElementById('lecturaChartWrap');
+    if (!wrap) return;
+    if (wrap._npLecturaRo) return;
+    var timer = null;
+    var ro = new ResizeObserver(function () {
+      if (window.__lecturaChartRoBusy) return;
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(function () {
+        if (window.__lecturaChartRoBusy) return;
+        var canvas = document.getElementById('lecturaChart');
+        var w = document.getElementById('lecturaChartWrap');
+        if (!canvas || !w || w.style.display === 'none') return;
+        ensureLecturaChartHostSize(canvas);
+        if (!lecturaChartHostReady(canvas)) return;
+        if (lecturaChart && typeof lecturaChart.resize === 'function') {
+          try {
+            lecturaChart.resize();
+          } catch (eR) {}
+          if (lecturaChartDrawnOk()) {
+            try {
+              lecturaChart.update('resize');
+            } catch (eU) {}
+            return;
+          }
+        }
+        // Host ya mide, pero no hay chart o el buffer sigue en 0 → hard rebuild.
+        var st = typeof loadState === 'function' ? loadState() : null;
+        if (!st || !st.rows || !st.rows.length) return;
+        window.__lecturaChartRoBusy = true;
+        lecturaChartPrefsFp = '';
+        lecturaChartSeriesFp = '';
+        lecturaChartWaterFp = '';
+        window.__lecturaChartDeferPending = false;
+        destroyLecturaChart();
+        try {
+          renderChart(st);
+        } finally {
+          setTimeout(function () {
+            window.__lecturaChartRoBusy = false;
+          }, 200);
+        }
+      }, 60);
+    });
+    ro.observe(wrap);
+    var host = canvasParent(wrap);
+    if (host) {
+      try {
+        ro.observe(host);
+      } catch (eH) {}
+    }
+    wrap._npLecturaRo = ro;
+  }
+  function canvasParent(wrap) {
+    var c = wrap && wrap.querySelector('#lecturaChart');
+    return c && c.parentElement ? c.parentElement : null;
   }
 
   function parseLecturaKcInputValue() {
@@ -1882,7 +1948,8 @@
         var bound = Chart.getChart(lecturaChart.canvas);
         if (bound && bound !== lecturaChart) return false;
       }
-      return lecturaChartHostReady(lecturaChart.canvas);
+      // Host con tamaño no basta: a veces Chart.js quedó en 0×0 (blanca hasta cambiar de pestaña).
+      return lecturaChartHostReady(lecturaChart.canvas) && lecturaChartDrawnOk();
     } catch (e) {
       return false;
     }
@@ -2128,6 +2195,7 @@
     }
     wrap.style.display = 'block';
     ensureLecturaChartHostSize(canvas);
+    ensureLecturaChartResizeObserver();
     var yMmTitle = depthU + ' (ET₀ / ETc / ' +
       (lecturaPrefs().language === 'en' ? 'rain / irrigation / rain+irrigation)' : 'lluvia / riego / lluvia+riego)');
     var seriesFp = ds.map(function (d) { return d.seriesKey || d.label; }).join('|');
@@ -2177,7 +2245,10 @@
           requestAnimationFrame(function () {
             try {
               if (lecturaChart) lecturaChart.resize();
-              if (lecturaChart && !lecturaChartHostReady(lecturaChart.canvas)) {
+              if (
+                lecturaChart &&
+                (!lecturaChartHostReady(lecturaChart.canvas) || !lecturaChartDrawnOk())
+              ) {
                 lecturaChartPrefsFp = '';
                 lecturaChartSeriesFp = '';
                 lecturaChartWaterFp = '';
@@ -2196,6 +2267,7 @@
     destroyLecturaChart();
     wrap.style.display = 'block';
     ensureLecturaChartHostSize(canvas);
+    ensureLecturaChartResizeObserver();
     // Tab still hidden (Radar Polígono): defer until host has size — avoid Chart.js blank canvas.
     if (!lecturaChartHostReady(canvas)) {
       lecturaChartPrefsFp = '';
@@ -2214,13 +2286,14 @@
           }
           w.style.display = 'block';
           ensureLecturaChartHostSize(c);
+          ensureLecturaChartResizeObserver();
           if (lecturaChartHostReady(c)) {
             window.__lecturaChartDeferPending = false;
             renderChart(state);
             return;
           }
-          if (tries > 40) {
-            // Still hidden (e.g. other Radar tab) — wait for tab switch hard rebuild.
+          if (tries > 90) {
+            // Still hidden — ResizeObserver / tab switch will rebuild when visible.
             window.__lecturaChartDeferPending = false;
             return;
           }
@@ -2302,6 +2375,25 @@
         requestAnimationFrame(function () {
           try {
             if (lecturaChart && typeof lecturaChart.resize === 'function') lecturaChart.resize();
+            // Primera pintura a veces queda blanca (buffer 0); reintentar sin esperar cambio de pestaña.
+            if (lecturaChart && !lecturaChartDrawnOk()) {
+              setTimeout(function () {
+                try {
+                  if (!lecturaChart) return;
+                  lecturaChart.resize();
+                  if (!lecturaChartDrawnOk()) {
+                    lecturaChartPrefsFp = '';
+                    lecturaChartSeriesFp = '';
+                    lecturaChartWaterFp = '';
+                    destroyLecturaChart();
+                    window.__lecturaChartDeferPending = false;
+                    renderChart(state);
+                  } else {
+                    lecturaChart.update('resize');
+                  }
+                } catch (eFix) {}
+              }, 120);
+            }
           } catch (e3) {}
         });
       });
@@ -3212,14 +3304,33 @@
       // evita el parpadeo de las miniaturas NDVI/NDMI al volver.
       var gallery = document.getElementById('lecturaGallery');
       var galleryReady = !!(gallery && gallery.querySelector('img'));
-      var alreadyShowing = !!(st && lecturaTableMounted(st) && (galleryReady || lecturaChartIsAlive()));
+      var chartOk = lecturaChartIsAlive();
+      var alreadyShowing = !!(st && lecturaTableMounted(st) && (galleryReady || chartOk));
       if (alreadyShowing) {
         try {
-          if (lecturaChartIsAlive() && lecturaChart && typeof lecturaChart.resize === 'function') {
-            setTimeout(function () {
-              try { lecturaChart.resize(); } catch (eR) {}
-            }, 40);
-          }
+          ensureLecturaChartResizeObserver();
+          setTimeout(function () {
+            try {
+              var c = document.getElementById('lecturaChart');
+              if (c) ensureLecturaChartHostSize(c);
+              if (lecturaChart && typeof lecturaChart.resize === 'function') {
+                lecturaChart.resize();
+              }
+              // Si sigue blanca al volver a la pestaña, reconstruir (no solo resize).
+              if (!lecturaChartIsAlive() && st) {
+                lecturaChartPrefsFp = '';
+                lecturaChartSeriesFp = '';
+                lecturaChartWaterFp = '';
+                destroyLecturaChart();
+                window.__lecturaChartDeferPending = false;
+                renderChart(st);
+              } else if (lecturaChart) {
+                try {
+                  lecturaChart.update('resize');
+                } catch (eU) {}
+              }
+            } catch (eR) {}
+          }, 40);
         } catch (eKeep) {}
       } else {
         lecturaChartPrefsFp = '';

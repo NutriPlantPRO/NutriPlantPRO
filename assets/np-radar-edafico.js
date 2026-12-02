@@ -152,20 +152,21 @@
         'Caracterización digital del suelo con SoilGrids (ISRIC) sobre el mismo polígono del Radar del cultivo. Resolución ~250 m.'
       ) +
       '</div>' +
-      '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px;">' +
+      '<div style="display:grid;grid-template-columns:auto auto;gap:4px 8px;align-items:center;justify-content:start;margin-bottom:10px;">' +
+      '<div aria-hidden="true"></div>' +
+      '<div style="font-size:12px;color:#5c4030;font-weight:700;line-height:1.2;">' +
+      t('radar.edafico_depth', 'Profundidad') +
+      '</div>' +
       '<button type="button" id="edaficoBtnGenerate" class="btn btn-primary" style="font-size:13px;">' +
       t('radar.edafico_btn_generate', '🟫 Consultar / actualizar suelo') +
       '</button>' +
-      '<label style="display:flex;flex-direction:column;gap:3px;font-size:12px;color:#5c4030;font-weight:700;">' +
-      '<span>' +
+      '<select id="edaficoDepthSelect" aria-label="' +
       t('radar.edafico_depth', 'Profundidad') +
-      '</span>' +
-      '<select id="edaficoDepthSelect" style="border:1px solid #d6c7b0;border-radius:8px;padding:6px 8px;font-size:13px;font-weight:600;color:#5c4030;background:#fff;">' +
+      '" style="border:1px solid #d6c7b0;border-radius:8px;padding:6px 8px;font-size:13px;font-weight:600;color:#5c4030;background:#fff;align-self:center;height:fit-content;">' +
       DEPTHS.map(function (d) {
         return '<option value="' + d + '">' + depthLabel(d) + '</option>';
       }).join('') +
       '</select>' +
-      '</label>' +
       '</div>' +
       '<div id="edaficoStatusHint" style="font-size:12px;color:#475569;line-height:1.5;margin-bottom:8px;"></div>' +
       '<div id="edaficoLiveBanner" hidden style="display:none;margin:0 0 10px;padding:8px 10px;border-radius:8px;border:1px solid #f0d9a8;background:#fffbeb;color:#92400e;font-size:12px;line-height:1.45;font-weight:600;"></div>' +

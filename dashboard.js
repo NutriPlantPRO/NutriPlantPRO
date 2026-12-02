@@ -3007,6 +3007,12 @@ function selectSection(name, el) {
     setTimeout(() => {
       console.log('🔧 Inicializando sección Enmienda...');
       initializeEnmiendaCalculator();
+      // Reaplicar meq/ajustes DESPUÉS de montar el DOM (evita quedar en 0.00).
+      try {
+        if (typeof applyProjectDataToUI === 'function') applyProjectDataToUI();
+      } catch (eApplyEnm) {
+        console.warn('applyProjectDataToUI en Enmienda:', eApplyEnm);
+      }
       // Cargar tabla de enmiendas cuando se seleccione esta sección
       console.log('🔄 Cargando tabla de enmiendas para sección Enmienda...');
       loadAmendmentsTable();
@@ -9038,6 +9044,47 @@ async function np_refreshCurrentProjectFromCloud(options) {
           } catch (hydroGuardErr) {
             console.warn('🛡️ Guard hidroponia:', hydroGuardErr);
           }
+
+          // Enmiendas / soilAnalysis meq: no pisar cationes locales con ceros de nube.
+          try {
+            function npSoilHasMeq(sa) {
+              var init = sa && sa.initial;
+              if (!init || typeof init !== 'object') return false;
+              return ['k', 'ca', 'mg', 'h', 'na', 'al', 'cic'].some(function (key) {
+                return Number(init[key]) > 0;
+              });
+            }
+            var localSoil = localObj && localObj.soilAnalysis && typeof localObj.soilAnalysis === 'object'
+              ? localObj.soilAnalysis
+              : null;
+            var cloudSoil = toStore && toStore.soilAnalysis && typeof toStore.soilAnalysis === 'object'
+              ? toStore.soilAnalysis
+              : null;
+            if (localSoil && npSoilHasMeq(localSoil) && !npSoilHasMeq(cloudSoil)) {
+              toStore.soilAnalysis = localSoil;
+              console.warn('🛡️ Cloud refresh: preservando soilAnalysis local (nube sin meq)');
+            }
+            var localAmend = localObj && localObj.amendments && typeof localObj.amendments === 'object'
+              ? localObj.amendments
+              : null;
+            var cloudAmend = toStore && toStore.amendments && typeof toStore.amendments === 'object'
+              ? toStore.amendments
+              : null;
+            var localAmendRich = !!(localAmend && (
+              (Array.isArray(localAmend.selected) && localAmend.selected.length > 0) ||
+              (localAmend.results && (localAmend.results.detailedHTML || localAmend.results.type || localAmend.results.isVisible))
+            ));
+            var cloudAmendRich = !!(cloudAmend && (
+              (Array.isArray(cloudAmend.selected) && cloudAmend.selected.length > 0) ||
+              (cloudAmend.results && (cloudAmend.results.detailedHTML || cloudAmend.results.type || cloudAmend.results.isVisible))
+            ));
+            if (localAmendRich && !cloudAmendRich) {
+              toStore.amendments = localAmend;
+              console.warn('🛡️ Cloud refresh: preservando amendments local (nube incompleta)');
+            }
+          } catch (soilGuardErr) {
+            console.warn('🛡️ Guard soilAnalysis/amendments:', soilGuardErr);
+          }
         }
       } catch (e) {
         console.warn('⚠️ Comparación local vs nube falló, aplicando nube por seguridad:', e);
@@ -12389,6 +12436,23 @@ function saveProjectData(options = {}) {
       }
       
       if (sectionData.soilAnalysis) {
+        // No pisar meq reales con un snapshot todo-cero (p. ej. DOM aún en 0.00).
+        try {
+          const existingSa =
+            (window.projectStorage.loadSection('soilAnalysis', currentProject.id) || existing.soilAnalysis || null);
+          const incomingInit = sectionData.soilAnalysis.initial || {};
+          const existingInit = existingSa && existingSa.initial ? existingSa.initial : null;
+          const incomingHasMeq = ['k', 'ca', 'mg', 'h', 'na', 'al', 'cic'].some(function (key) {
+            return Number(incomingInit[key]) > 0;
+          });
+          const existingHasMeq = !!(existingInit && ['k', 'ca', 'mg', 'h', 'na', 'al', 'cic'].some(function (key) {
+            return Number(existingInit[key]) > 0;
+          }));
+          if (!incomingHasMeq && existingHasMeq) {
+            sectionData.soilAnalysis.initial = { ...existingInit };
+            console.warn('🛡️ Preservando soilAnalysis.initial (evitar guardar meq en 0)');
+          }
+        } catch (eKeepMeq) {}
         const success = window.projectStorage.saveSection('soilAnalysis', sectionData.soilAnalysis, currentProject.id);
         if (success) {
           savedCount++;
@@ -12602,13 +12666,25 @@ function collectCurrentData() {
   const cicElement = document.getElementById('cic-total');
   
   if (kElement || caElement || mgElement || hElement || naElement || alElement || cicElement) {
-    if (kElement) currentProject.soilAnalysis.initial.k = parseFloat(kElement.value) || 0;
-    if (caElement) currentProject.soilAnalysis.initial.ca = parseFloat(caElement.value) || 0;
-    if (mgElement) currentProject.soilAnalysis.initial.mg = parseFloat(mgElement.value) || 0;
-    if (hElement) currentProject.soilAnalysis.initial.h = parseFloat(hElement.value) || 0;
-    if (naElement) currentProject.soilAnalysis.initial.na = parseFloat(naElement.value) || 0;
-    if (alElement) currentProject.soilAnalysis.initial.al = parseFloat(alElement.value) || 0;
-    if (cicElement) currentProject.soilAnalysis.initial.cic = parseFloat(cicElement.value) || 0;
+    const nextInitial = {
+      k: kElement ? (parseFloat(kElement.value) || 0) : (currentProject.soilAnalysis.initial.k || 0),
+      ca: caElement ? (parseFloat(caElement.value) || 0) : (currentProject.soilAnalysis.initial.ca || 0),
+      mg: mgElement ? (parseFloat(mgElement.value) || 0) : (currentProject.soilAnalysis.initial.mg || 0),
+      h: hElement ? (parseFloat(hElement.value) || 0) : (currentProject.soilAnalysis.initial.h || 0),
+      na: naElement ? (parseFloat(naElement.value) || 0) : (currentProject.soilAnalysis.initial.na || 0),
+      al: alElement ? (parseFloat(alElement.value) || 0) : (currentProject.soilAnalysis.initial.al || 0),
+      cic: cicElement ? (parseFloat(cicElement.value) || 0) : (currentProject.soilAnalysis.initial.cic || 0)
+    };
+    const nextHasMeq = ['k', 'ca', 'mg', 'h', 'na', 'al', 'cic'].some(function (key) {
+      return Number(nextInitial[key]) > 0;
+    });
+    const prevHasMeq = ['k', 'ca', 'mg', 'h', 'na', 'al', 'cic'].some(function (key) {
+      return Number(currentProject.soilAnalysis.initial[key]) > 0;
+    });
+    // Evitar que un DOM en 0.00 (recién montado) borre meq ya guardados en memoria.
+    if (nextHasMeq || !prevHasMeq) {
+      currentProject.soilAnalysis.initial = nextInitial;
+    }
     
     // Propiedades del suelo
     const phEl = document.getElementById('soil-ph');
@@ -23516,15 +23592,56 @@ function createEmptyFoliarAnalysis() {
 }
 
 function foliarDOPIconStatus(dop) {
-  if (dop === null || typeof dop !== 'number' || isNaN(dop)) return { icon: '—', status: '—' };
+  if (dop === null || typeof dop !== 'number' || isNaN(dop)) return { icon: '—', status: '—', color: '#94a3b8' };
   var abs = Math.abs(dop);
   var icon = abs <= 10 ? '🟢' : abs <= 25 ? '🔶' : abs <= 50 ? '🟠' : '🔴';
+  var color = abs <= 10 ? '#16a34a' : abs <= 25 ? '#d97706' : abs <= 50 ? '#ea580c' : '#dc2626';
   var status = abs <= 10
     ? dashboardT('analysis.ref_ideal', 'Óptimo')
     : (dop < 0
       ? (abs > 50 ? dashboardT('analysis.status_very_low', 'Muy bajo') : dashboardT('analysis.ref_low', 'Bajo'))
       : (abs > 50 ? dashboardT('analysis.status_very_high', 'Muy alto') : dashboardT('analysis.ref_high', 'Alto')));
-  return { icon: icon, status: status };
+  return { icon: icon, status: status, color: color };
+}
+
+/** Barrita DOP/ICC: 0 al centro; + a la derecha, − a la izquierda; color de semáforo. */
+function renderDopIccMeterHtml(pct, meta) {
+  if (pct === null || typeof pct !== 'number' || isNaN(pct)) return '—';
+  var info = meta || foliarDOPIconStatus(pct);
+  var abs = Math.abs(pct);
+  var label = (pct >= 0 ? '+' : '') + pct.toFixed(1) + '%';
+  var track =
+    '<span class="dop-icc-meter-track" style="position:relative;flex:1 1 auto;height:12px;min-width:72px;background:#f1f5f9;border-radius:999px;overflow:hidden;border:1px solid #e2e8f0;">' +
+    '<span style="position:absolute;left:50%;top:0;bottom:0;width:2px;margin-left:-1px;background:#94a3b8;"></span>';
+  if (abs < 0.05) {
+    track +=
+      '<span style="position:absolute;left:50%;top:2px;bottom:2px;width:8px;margin-left:-4px;border-radius:999px;background:' +
+      info.color +
+      ';"></span>';
+  } else {
+    // Escala visual ±100% = media pista; valores mayores se saturan al borde.
+    var halfFill = Math.max(4, Math.min(50, abs / 2));
+    var barStyle =
+      pct >= 0
+        ? 'left:50%;width:' + halfFill.toFixed(1) + '%;background:' + info.color + ';'
+        : 'right:50%;width:' + halfFill.toFixed(1) + '%;background:' + info.color + ';';
+    track +=
+      '<span style="position:absolute;top:2px;bottom:2px;border-radius:999px;' + barStyle + '"></span>';
+  }
+  track += '</span>';
+  return (
+    '<span class="dop-icc-meter" title="' +
+    label +
+    ' · ' +
+    String(info.status || '') +
+    '" style="display:inline-flex;align-items:center;gap:6px;min-width:118px;max-width:150px;vertical-align:middle;">' +
+    track +
+    '<span style="font-size:11px;font-weight:800;color:' +
+    info.color +
+    ';white-space:nowrap;min-width:3.6em;">' +
+    label +
+    '</span></span>'
+  );
 }
 
 function createFoliarTabHTML() {
@@ -23544,7 +23661,7 @@ function createFoliarTabHTML() {
         <img src="assets/NutriPlant_PRO_blue.png" alt="">
       </div>
       <h2 class="text-xl" style="margin-bottom: 16px;">🔬 Análisis Foliar (DOP)</h2>
-      <p style="margin-bottom:12px;font-size:0.9rem;color:#64748b;">DOP (Desviación del Óptimo Porcentual): DOP = ((Valor − Óptimo) / Óptimo) × 100. Los óptimos son editables y se guardan solo en este análisis. Regla visual igual que foliar: 🟢 |DOP| ≤ 10% | 🔶 10–25% | 🟠 25–50% | 🔴 &gt;50%.</p>
+      <p style="margin-bottom:12px;font-size:0.9rem;color:#64748b;">DOP (Desviación del Óptimo Porcentual): DOP = ((Valor − Óptimo) / Óptimo) × 100. Los óptimos son editables y se guardan solo en este análisis. La barra: − izquierda, + derecha; color = semáforo (🟢 ≤10% · 🔶 10–25% · 🟠 25–50% · 🔴 &gt;50%).</p>
       <div class="soil-analysis-layout">
         <div class="soil-analysis-list-panel">
           <div class="soil-analysis-list-header">
@@ -23693,7 +23810,7 @@ window.foliarUpdateDOP = function foliarUpdateDOP() {
     var dop = (opt && opt !== 0 && !isNaN(val)) ? ((val - opt) / opt) * 100 : NaN;
     var res = foliarDOPIconStatus(isNaN(dop) ? null : dop);
     var dopEl = document.getElementById('f-dop-macro-' + n); var statusEl = document.getElementById('f-status-macro-' + n);
-    if (dopEl) dopEl.textContent = !isNaN(dop) ? res.icon + ' ' + (dop >= 0 ? '+' : '') + dop.toFixed(1) + '%' : '—';
+    if (dopEl) dopEl.innerHTML = !isNaN(dop) ? renderDopIccMeterHtml(dop, res) : '—';
     if (statusEl) statusEl.textContent = res.status;
   });
   ['Fe','Mn','Zn','Cu','B','Mo'].forEach(function(n) {
@@ -23701,7 +23818,7 @@ window.foliarUpdateDOP = function foliarUpdateDOP() {
     var dop = (opt && opt !== 0 && !isNaN(val)) ? ((val - opt) / opt) * 100 : NaN;
     var res = foliarDOPIconStatus(isNaN(dop) ? null : dop);
     var dopEl = document.getElementById('f-dop-micro-' + n); var statusEl = document.getElementById('f-status-micro-' + n);
-    if (dopEl) dopEl.textContent = !isNaN(dop) ? res.icon + ' ' + (dop >= 0 ? '+' : '') + dop.toFixed(1) + '%' : '—';
+    if (dopEl) dopEl.innerHTML = !isNaN(dop) ? renderDopIccMeterHtml(dop, res) : '—';
     if (statusEl) statusEl.textContent = res.status;
   });
   window.foliarUpdateRatios && window.foliarUpdateRatios();
@@ -23723,7 +23840,7 @@ window.foliarUpdateRatios = function foliarUpdateRatios() {
     if (actualEl) actualEl.textContent = isFinite(row.actual) ? api.formatRatio(row.actual) : '—';
     if (idealEl) idealEl.textContent = isFinite(row.ideal) ? api.formatRatio(row.ideal) : '—';
     var res = foliarDOPIconStatus(isFinite(row.dop) ? row.dop : null);
-    if (dopEl) dopEl.textContent = isFinite(row.dop) ? res.icon + ' ' + (row.dop >= 0 ? '+' : '') + row.dop.toFixed(1) + '%' : '—';
+    if (dopEl) dopEl.innerHTML = isFinite(row.dop) ? renderDopIccMeterHtml(row.dop, res) : '—';
     if (statusEl) statusEl.textContent = res.status;
   });
 };
@@ -23920,15 +24037,16 @@ function createEmptyFrutaAnalysis() {
 }
 
 function frutaICCIconStatus(icc) {
-  if (icc === null || typeof icc !== 'number' || isNaN(icc)) return { icon: '—', status: '—' };
+  if (icc === null || typeof icc !== 'number' || isNaN(icc)) return { icon: '—', status: '—', color: '#94a3b8' };
   var abs = Math.abs(icc);
   var icon = abs <= 10 ? '🟢' : abs <= 25 ? '🔶' : abs <= 50 ? '🟠' : '🔴';
+  var color = abs <= 10 ? '#16a34a' : abs <= 25 ? '#d97706' : abs <= 50 ? '#ea580c' : '#dc2626';
   var status = abs <= 10
     ? dashboardT('analysis.ref_ideal', 'Óptimo')
     : (icc < 0
       ? (abs > 50 ? dashboardT('analysis.status_very_low', 'Muy bajo') : dashboardT('analysis.ref_low', 'Bajo'))
       : (abs > 50 ? dashboardT('analysis.status_very_high', 'Muy alto') : dashboardT('analysis.ref_high', 'Alto')));
-  return { icon: icon, status: status };
+  return { icon: icon, status: status, color: color };
 }
 
 function frutaIconFromICC(icc) {
@@ -23961,7 +24079,7 @@ function createFrutaTabHTML() {
         <img src="assets/NutriPlant_PRO_blue.png" alt="">
       </div>
       <h2 class="text-xl" style="margin-bottom: 16px;">🍎 Análisis de Fruta (ICC)</h2>
-      <p style="margin-bottom:12px;font-size:0.9rem;color:#64748b;">ICC (Índice Comparativo de Calidad): ICC = ((Valor − Óptimo) / Óptimo) × 100. Los óptimos son editables y se guardan solo en este análisis. Regla visual igual que foliar: 🟢 |ICC| ≤ 10% | 🔶 10–25% | 🟠 25–50% | 🔴 &gt;50%.</p>
+      <p style="margin-bottom:12px;font-size:0.9rem;color:#64748b;">ICC (Índice Comparativo de Calidad): ICC = ((Valor − Óptimo) / Óptimo) × 100. Los óptimos son editables y se guardan solo en este análisis. La barra: − izquierda, + derecha; color = semáforo (🟢 ≤10% · 🔶 10–25% · 🟠 25–50% · 🔴 &gt;50%).</p>
       <div class="soil-analysis-layout">
         <div class="soil-analysis-list-panel">
           <div class="soil-analysis-list-header">
@@ -24145,7 +24263,7 @@ window.frutaUpdateICC = function frutaUpdateICC() {
     var icc = (opt && opt !== 0 && !isNaN(val)) ? ((val - opt) / opt) * 100 : NaN;
     var res = frutaICCIconStatus(isNaN(icc) ? null : icc);
     var iccEl = document.getElementById('fru-icc-macro-' + n); var statusEl = document.getElementById('fru-status-macro-' + n);
-    if (iccEl) iccEl.textContent = !isNaN(icc) ? res.icon + ' ' + (icc >= 0 ? '+' : '') + icc.toFixed(1) + '%' : '—';
+    if (iccEl) iccEl.innerHTML = !isNaN(icc) ? renderDopIccMeterHtml(icc, res) : '—';
     if (statusEl) statusEl.textContent = res.status;
   });
   ['Fe','Mn','Zn','Cu','B','Mo'].forEach(function(n) {
@@ -24153,7 +24271,7 @@ window.frutaUpdateICC = function frutaUpdateICC() {
     var icc = (opt && opt !== 0 && !isNaN(val)) ? ((val - opt) / opt) * 100 : NaN;
     var res = frutaICCIconStatus(isNaN(icc) ? null : icc);
     var iccEl = document.getElementById('fru-icc-micro-' + n); var statusEl = document.getElementById('fru-status-micro-' + n);
-    if (iccEl) iccEl.textContent = !isNaN(icc) ? res.icon + ' ' + (icc >= 0 ? '+' : '') + icc.toFixed(1) + '%' : '—';
+    if (iccEl) iccEl.innerHTML = !isNaN(icc) ? renderDopIccMeterHtml(icc, res) : '—';
     if (statusEl) statusEl.textContent = res.status;
   });
   ['materiaSeca','brix','firmeza','acidezTitulable'].forEach(function(k) {
@@ -24161,7 +24279,7 @@ window.frutaUpdateICC = function frutaUpdateICC() {
     var icc = (opt !== undefined && opt !== null && opt !== '' && !isNaN(opt) && opt !== 0 && !isNaN(val)) ? ((val - opt) / opt) * 100 : NaN;
     var res = frutaICCIconStatus(isNaN(icc) ? null : icc);
     var iccEl = document.getElementById('fru-icc-calidad-' + k); var statusEl = document.getElementById('fru-status-calidad-' + k);
-    if (iccEl) iccEl.textContent = !isNaN(icc) ? res.icon + ' ' + (icc >= 0 ? '+' : '') + icc.toFixed(1) + '%' : '—';
+    if (iccEl) iccEl.innerHTML = !isNaN(icc) ? renderDopIccMeterHtml(icc, res) : '—';
     if (statusEl) statusEl.textContent = res.status;
   });
   ['caTotal','caSolublePct','caLigadoPct','caInsolublePct'].forEach(function(k) {
