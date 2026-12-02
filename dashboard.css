@@ -9757,72 +9757,29 @@ html.embed-login body {
   margin: 0;
   box-sizing: border-box;
 }
-/* Programa/requerimiento: sin “carril” estrecho ni blanco a los lados */
+/*
+ * Resumen azul: mismo tamaño de letras/cajitas que antes (congruente con la tabla),
+ * pero el recuadro ABRAZA el contenido (width:fit-content) — sin mar vacío a la derecha.
+ * El programa de abajo sí usa todo el ancho (nombres + scroll).
+ */
 .nutricion-granular-container .nutrition-summary {
-  max-width: none;
-  width: 100%;
-  margin: 0 0 14px;
-  padding: 8px 12px 10px;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 0 16px;
+  margin-left: 0;
+  margin-right: auto;
+  padding: 10px 16px 14px;
+  box-sizing: border-box;
 }
-/* Resumen compacto: que no coma la pantalla; el programa (abajo) es lo principal */
 .nutricion-granular-container .nutrition-summary .summary-title {
-  font-size: 1.05rem;
-  margin-bottom: 8px;
-  text-align: left;
-}
-.nutricion-granular-container .nutrition-summary .summary-grid {
-  gap: 6px;
-  margin-bottom: 8px;
-  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-}
-.nutricion-granular-container .nutrition-summary .summary-item {
-  padding: 5px 8px;
-  font-size: 0.85em;
-}
-.nutricion-granular-container .nutrition-summary .summary-value {
-  font-size: 1rem;
-}
-.nutricion-granular-container .nutrition-summary .summary-nutrients {
-  margin-top: 4px;
+  font-size: 1.25rem;
+  margin-bottom: 12px;
+  text-align: center;
 }
 .nutricion-granular-container .nutrition-summary .summary-nutrients h4 {
-  font-size: 0.88rem;
-  margin: 6px 0 4px;
-  text-align: left;
-}
-.nutricion-granular-container .nutrition-summary .nutrients-grid {
-  gap: 5px;
-  margin-top: 4px;
-  padding-bottom: 2px;
-}
-.nutricion-granular-container .nutrition-summary .nutrient-item {
-  width: 64px;
-  min-width: 64px;
-  padding: 3px 4px;
-  min-height: 36px;
-  font-size: 0.78em;
-  border-radius: 5px;
-}
-.nutricion-granular-container .nutrition-summary .nutrient-item .nutrient-label {
-  font-size: 0.72em;
-  margin-bottom: 1px;
-}
-.nutricion-granular-container .nutrition-summary .nutrient-item .nutrient-value {
-  font-size: 0.92em;
-  line-height: 1.15;
-  min-height: 1.1em;
-}
-.nutricion-granular-container .nutrition-summary .summary-nutrients--granular-diff {
-  padding: 6px 8px 8px;
-  margin-top: 6px;
-  border-radius: 8px;
-}
-.nutricion-granular-container .nutrition-summary .granular-diff-hint {
-  margin: 0 0 4px;
-  font-size: 11px;
-}
-.nutricion-granular-container .nutrition-summary .nutrients-grid--diff {
-  gap: 5px;
+  font-size: 1.05rem;
+  margin-bottom: 10px;
+  text-align: center;
 }
 .nutricion-granular-container .fertirriego-requirement-container {
   max-width: none;
@@ -9839,7 +9796,6 @@ html.embed-login body {
 }
 .nutricion-granular-container #granularApplications {
   width: 100%;
-  margin-top: 4px;
 }
 .nutricion-granular-container #granularApplications .granular-application {
   box-shadow: 0 2px 10px rgba(15, 23, 42, 0.06);
