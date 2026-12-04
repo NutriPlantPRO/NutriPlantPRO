@@ -475,7 +475,7 @@
     if (els.disclaimer) {
       els.disclaimer.textContent = t(
         'community.disclaimer',
-        'Las publicaciones son experiencias de suscriptores (no doctrina NutriPlant). Otros suscriptores pueden consultarlas también desde el complemento ChatGPT (solo lectura).'
+        'Publicaciones técnicas'
       );
     }
     if (els.bell) {
@@ -865,15 +865,23 @@
       '</div>' +
       '<button type="button" class="np-community-comments-toggle" data-toggle-comments="' +
       esc(p.id) +
+      '" aria-expanded="' +
+      (state.commentsOpen[p.id] ? 'true' : 'false') +
       '">' +
       esc(
-        t('community.comments_n', '{n} comentarios', {
-          n: ccount
-        })
+        ccount > 0
+          ? t('community.comments_n', '{n} comentarios', { n: ccount })
+          : t('community.comment_cta', 'Comentar')
       ) +
       '</button>' +
       '</div>' +
-      commentsBlock +
+      (state.commentsOpen[p.id]
+        ? commentsBlock
+        : '<button type="button" class="np-community-comment-teaser" data-toggle-comments="' +
+          esc(p.id) +
+          '">' +
+          esc(t('community.comment_ph', 'Escribe un comentario…')) +
+          '</button>') +
       '</article>'
     );
   }
@@ -1291,9 +1299,22 @@
     tEl = e.target.closest('[data-toggle-comments]');
     if (tEl) {
       var pid = tEl.getAttribute('data-toggle-comments');
-      state.commentsOpen[pid] = !state.commentsOpen[pid];
-      if (state.commentsOpen[pid]) loadComments(pid, false);
-      else renderFeed();
+      var opening = !state.commentsOpen[pid];
+      // El teaser siempre abre; el botón Comentar / N comentarios alterna.
+      if (tEl.classList.contains('np-community-comment-teaser')) opening = true;
+      state.commentsOpen[pid] = opening;
+      if (opening) {
+        loadComments(pid, false).then(function () {
+          var input = els.feed && els.feed.querySelector('[data-comment-input="' + pid + '"]');
+          if (input) {
+            try {
+              input.focus();
+            } catch (err) {}
+          }
+        });
+      } else {
+        renderFeed();
+      }
       return;
     }
     tEl = e.target.closest('[data-more-comments]');
