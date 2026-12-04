@@ -448,9 +448,23 @@
 }
 
 .np-community-composer-toggle-chevron {
-  color: #94a3b8;
-  font-size: 12px;
-  transition: transform 0.2s ease;
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #475569;
+  background: #e2e8f0;
+  font-size: 16px;
+  line-height: 1;
+  flex-shrink: 0;
+  transition: transform 0.2s ease, background 0.2s ease, color 0.2s ease;
+}
+
+.np-community-composer-toggle:hover .np-community-composer-toggle-chevron {
+  background: #cbd5e1;
+  color: #0f172a;
 }
 
 .np-community-composer.is-expanded .np-community-composer-toggle-chevron {

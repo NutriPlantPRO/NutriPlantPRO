@@ -2122,7 +2122,7 @@ body.np-dashboard.np-ios-touch .sidebar-overlay.show {
 .footer-content {
   display: flex;
   justify-content: space-between;
-  align-items: center;
+  align-items: flex-start; /* Correo/WhatsApp a la par del © 2026, no centrados en medio */
   flex-wrap: nowrap; /* FIJO: No wrap */
   gap: 16px;
   max-width: 1200px;
@@ -2209,9 +2209,13 @@ body.np-dashboard.np-ios-touch .sidebar-overlay.show {
 
 .footer-contact {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
+  justify-content: flex-end;
   gap: 8px;
   font-size: 14px;
+  flex-shrink: 0;
+  padding-top: 0;
+  margin-top: 0;
 }
 
 .contact-label {

@@ -408,9 +408,18 @@
       els.composerToggle.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
     }
     if (els.composerToggleLabel) {
-      els.composerToggleLabel.textContent = collapsed
+      els.composerToggleLabel.textContent = t('community.composer_new', 'Nueva publicación');
+    }
+    if (els.composerToggle) {
+      els.composerToggle.title = collapsed
         ? t('community.composer_new', 'Nueva publicación')
         : t('community.composer_hide', 'Ocultar editor');
+      els.composerToggle.setAttribute(
+        'aria-label',
+        collapsed
+          ? t('community.composer_new', 'Nueva publicación')
+          : t('community.composer_hide', 'Ocultar editor')
+      );
     }
   }
 
