@@ -473,10 +473,9 @@
       els.fab.setAttribute('aria-label', 'Community PRO');
     }
     if (els.disclaimer) {
-      els.disclaimer.textContent = t(
-        'community.disclaimer',
-        'Publicaciones técnicas'
-      );
+      var disc = t('community.disclaimer', '');
+      els.disclaimer.textContent = disc || '';
+      els.disclaimer.style.display = disc ? '' : 'none';
     }
     if (els.bell) {
       els.bell.title = t('community.notifications', 'Avisos');

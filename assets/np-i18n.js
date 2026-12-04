@@ -1393,7 +1393,7 @@
         init_exception: "Error al inicializar el chat: {message}. Por favor, recarga la página."
       },
       community: {
-        subtitle: "Espacio exclusivo para suscriptores",
+        subtitle: "Publicaciones técnicas",
         search: "Buscar publicaciones…",
         title_ph: "Título de la publicación",
         body_ph: "Comparte una experiencia, pregunta o aporte técnico…",
@@ -1438,7 +1438,7 @@
         cat_campo: "Experiencias de campo",
         cat_invest: "Investigación",
         cat_otros: "Otros temas",
-        disclaimer: "Publicaciones técnicas",
+        disclaimer: "",
         notifications: "Avisos",
         notif_empty: "Sin avisos por ahora.",
         notif_comment: "Nuevo comentario en tu publicación",
@@ -2836,7 +2836,7 @@
         init_exception: "Error initializing chat: {message}. Please reload the page."
       },
       community: {
-        subtitle: "Exclusive space for subscribers",
+        subtitle: "Technical posts",
         search: "Search posts…",
         title_ph: "Post title",
         body_ph: "Share an experience, question, or technical note…",
@@ -2881,7 +2881,7 @@
         cat_campo: "Field experiences",
         cat_invest: "Research",
         cat_otros: "Other topics",
-        disclaimer: "Technical posts",
+        disclaimer: "",
         notifications: "Notifications",
         notif_empty: "No notifications yet.",
         notif_comment: "New comment on your post",

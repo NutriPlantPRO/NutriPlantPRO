@@ -161,7 +161,7 @@
   top: 28px; /* hueco leve arriba en escritorio */
   bottom: var(--np-fab-panel-bottom, 76px);
   right: 16px;
-  width: min(420px, calc(100vw - 24px));
+  width: min(440px, calc(100vw - 24px));
   height: auto;
   max-height: none;
   z-index: 1400;
