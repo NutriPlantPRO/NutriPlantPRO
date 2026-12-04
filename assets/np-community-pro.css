@@ -353,19 +353,24 @@
 }
 
 .np-community-toolbar {
-  padding: 10px 16px 0;
+  padding: 10px 16px 8px;
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
+  align-items: center;
   gap: 8px;
+  min-width: 0;
 }
 
 .np-community-search {
-  width: 100%;
+  flex: 0 0 48%;
+  width: 48%;
+  max-width: 48%;
+  min-width: 0;
   box-sizing: border-box;
   border: 1px solid var(--np-community-border);
-  border-radius: 10px;
-  padding: 8px 12px;
-  font-size: 13px;
+  border-radius: 999px;
+  padding: 7px 12px;
+  font-size: 12.5px;
   outline: none;
 }
 
@@ -375,12 +380,16 @@
 }
 
 .np-community-filters {
+  flex: 1 1 auto;
+  min-width: 0;
   display: flex;
   flex-wrap: nowrap;
+  align-items: center;
   gap: 6px;
   overflow-x: auto;
-  padding-bottom: 8px;
+  padding-bottom: 0;
   -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
 }
 
 .np-community-chip {
