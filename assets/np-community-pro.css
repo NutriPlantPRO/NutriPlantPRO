@@ -1,4 +1,5 @@
 /* Community PRO — FAB dual + overlay (Fase 2) */
+@import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Manrope:wght@600;700;800&display=swap');
 
 :root {
   --np-community-blue: #1e3a5f;
@@ -9,24 +10,35 @@
   --np-community-muted: #64748b;
   --np-community-border: #e2e8f0;
   --np-community-soft: #f8fafc;
+  --np-fab-dock-pad: 5px;
+  --np-fab-btn: 46px;
+  --np-fab-gap: 6px;
+  --np-fab-bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+  --np-fab-dock-h: calc(var(--np-fab-dock-pad) * 2 + var(--np-fab-btn));
+  --np-fab-panel-gap: 10px;
+  --np-fab-panel-bottom: calc(var(--np-fab-bottom) + var(--np-fab-dock-h) + var(--np-fab-panel-gap));
 }
 
-/* ----- Dock vertical (IA + Community PRO) ----- */
+/* ----- Dock horizontal abajo (IA + Community PRO) ----- */
 .np-fab-dock {
   position: fixed;
-  bottom: 20px;
-  right: 20px;
-  z-index: 1001;
+  bottom: var(--np-fab-bottom);
+  right: 16px;
+  left: auto;
+  /* Por encima del sidebar iOS (≈1290) y del overlay del menú */
+  z-index: 1401;
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
   align-items: center;
-  gap: 6px;
-  padding: 6px;
-  background: #fff;
+  justify-content: center;
+  gap: var(--np-fab-gap);
+  padding: var(--np-fab-dock-pad);
+  background: rgba(255, 255, 255, 0.96);
   border-radius: 999px;
   border: 1px solid var(--np-community-border);
-  box-shadow: 0 4px 20px rgba(15, 23, 42, 0.14);
+  box-shadow: 0 8px 28px rgba(15, 23, 42, 0.16);
   box-sizing: border-box;
+  backdrop-filter: blur(8px);
 }
 
 .np-fab-dock .chat-bubble,
@@ -36,15 +48,15 @@
   right: auto;
   left: auto;
   top: auto;
-  width: 44px;
-  height: 44px;
+  width: var(--np-fab-btn);
+  height: var(--np-fab-btn);
   margin: 0;
   flex-shrink: 0;
-  border-radius: 14px;
+  border-radius: 999px;
   box-shadow: none;
-  border: none;
+  border: 2px solid transparent;
   cursor: pointer;
-  transition: transform 0.2s ease, background 0.2s ease;
+  transition: transform 0.2s ease, background 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease, opacity 0.2s ease;
 }
 
 .np-fab-dock .chat-bubble {
@@ -52,10 +64,12 @@
   display: flex;
   align-items: center;
   justify-content: center;
+  opacity: 0.88;
 }
 
 .np-fab-dock .chat-bubble:hover {
-  transform: scale(1.06);
+  transform: scale(1.05);
+  opacity: 1;
   box-shadow: none;
 }
 
@@ -79,17 +93,44 @@
   background: #fff;
   color: var(--np-community-blue);
   padding: 0;
+  opacity: 0.88;
 }
 
 .np-fab-community:hover {
   background: var(--np-community-soft);
-  transform: scale(1.06);
+  transform: scale(1.05);
+  opacity: 1;
 }
 
 .np-fab-community svg {
   width: 22px;
   height: 22px;
   display: block;
+}
+
+/* Botón activo: “reflejo” / seleccionado */
+.np-fab-dock .chat-bubble.is-active,
+.np-fab-dock .np-fab-community.is-active {
+  opacity: 1;
+  transform: scale(1.04);
+  border-color: rgba(37, 99, 235, 0.55);
+  box-shadow:
+    0 0 0 3px rgba(37, 99, 235, 0.18),
+    0 6px 16px rgba(37, 99, 235, 0.28);
+}
+
+.np-fab-dock .chat-bubble.is-active {
+  background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%);
+}
+
+.np-fab-dock .np-fab-community.is-active {
+  background: linear-gradient(135deg, var(--np-community-blue-mid) 0%, var(--np-community-blue-deep) 100%);
+  color: #fff;
+}
+
+.np-fab-dock.np-fab-dock--chat-open .np-fab-community:not(.is-active),
+.np-fab-dock.np-fab-dock--community-open .chat-bubble:not(.is-active) {
+  opacity: 0.55;
 }
 
 .np-fab-community-dot {
@@ -108,30 +149,21 @@
   display: none !important;
 }
 
-/* Chat panel encima del dock más alto */
+/* Paneles crecen hacia arriba desde el dock */
 .chat-panel {
-  bottom: 120px;
+  bottom: var(--np-fab-panel-bottom, 76px) !important;
+  right: 16px;
+  max-height: calc(100vh - var(--np-fab-panel-bottom, 76px) - 12px) !important;
 }
 
-@media (max-width: 768px) {
-  .np-fab-dock {
-    bottom: 16px;
-    right: 16px;
-  }
-  .chat-panel {
-    bottom: 116px;
-  }
-}
-
-/* ----- Panel Community PRO ----- */
 .np-community-panel {
   position: fixed;
-  bottom: 120px;
-  right: 20px;
+  bottom: var(--np-fab-panel-bottom, 76px);
+  right: 16px;
   width: min(420px, calc(100vw - 24px));
-  height: min(640px, calc(100vh - 140px));
-  max-height: calc(100vh - 140px);
-  z-index: 1000;
+  height: min(640px, calc(100vh - var(--np-fab-panel-bottom, 76px) - 12px));
+  max-height: calc(100vh - var(--np-fab-panel-bottom, 76px) - 12px);
+  z-index: 1400;
   background: var(--np-community-bg);
   border-radius: 16px;
   box-shadow: 0 8px 32px rgba(15, 23, 42, 0.18);
@@ -143,6 +175,11 @@
   color: #0f172a;
 }
 
+/* Chat IA también por encima del sidebar móvil */
+.chat-panel {
+  z-index: 1400 !important;
+}
+
 .np-community-panel.open {
   display: flex;
   animation: npCommunitySlide 0.25s ease;
@@ -151,11 +188,24 @@
 @keyframes npCommunitySlide {
   from {
     opacity: 0;
-    transform: translateY(12px);
+    transform: translateY(14px);
   }
   to {
     opacity: 1;
     transform: translateY(0);
+  }
+}
+
+@media (max-width: 768px) {
+  :root {
+    --np-fab-bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+  }
+  .np-fab-dock {
+    right: 12px;
+  }
+  .chat-panel,
+  .np-community-panel {
+    right: 12px;
   }
 }
 
@@ -177,15 +227,17 @@
 }
 
 .np-community-header-icon {
-  width: 36px;
-  height: 36px;
-  border-radius: 10px;
-  background: #eff6ff;
-  color: var(--np-community-blue-mid);
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  background: linear-gradient(160deg, #eff6ff 0%, #dbeafe 100%);
+  color: var(--np-community-blue-deep);
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+  border: 1px solid rgba(37, 99, 235, 0.12);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85);
 }
 
 .np-community-header-icon svg {
@@ -193,16 +245,47 @@
   height: 20px;
 }
 
+/* Wordmark al estilo NutriPlant PRO: nombre + PRO con presencia */
 .np-community-brand {
-  font-size: 16px;
-  font-weight: 700;
-  letter-spacing: -0.02em;
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.28em;
   color: var(--np-community-blue);
-  line-height: 1.2;
+  line-height: 1;
+  font-family: 'Manrope', 'Avenir Next', 'Segoe UI', sans-serif;
+}
+
+.np-community-brand-name {
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  background: linear-gradient(180deg, #1e3a5f 0%, #0f2748 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+  filter: drop-shadow(0 1px 0 rgba(255, 255, 255, 0.55)) drop-shadow(0 1px 1px rgba(15, 23, 42, 0.18));
+}
+
+.np-community-brand-pro {
+  position: relative;
+  top: -1px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  line-height: 1;
+  padding: 3px 7px 2px;
+  border-radius: 6px;
+  color: #fff;
+  background: linear-gradient(135deg, #2563eb 0%, #1e40af 100%);
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.28) inset,
+    0 2px 6px rgba(37, 99, 235, 0.28);
 }
 
 .np-community-subtitle {
-  margin: 2px 0 0;
+  margin: 4px 0 0;
   font-size: 12px;
   color: var(--np-community-muted);
   line-height: 1.35;
@@ -319,10 +402,72 @@
 
 .np-community-composer {
   margin: 0 16px;
-  padding: 10px 12px;
+  padding: 0;
   border: 1px solid var(--np-community-border);
-  border-radius: 12px;
+  border-radius: 14px;
   background: var(--np-community-soft);
+  overflow: hidden;
+}
+
+.np-community-composer-toggle {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: none;
+  background: transparent;
+  padding: 10px 12px;
+  cursor: pointer;
+  color: var(--np-community-blue);
+  font: inherit;
+  text-align: left;
+}
+
+.np-community-composer-toggle:hover {
+  background: #f1f5f9;
+}
+
+.np-community-composer-toggle-icon {
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  background: #eff6ff;
+  color: var(--np-community-blue-mid);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  flex-shrink: 0;
+}
+
+.np-community-composer-toggle-label {
+  flex: 1;
+  font-size: 13px;
+  font-weight: 600;
+  color: #0f172a;
+}
+
+.np-community-composer-toggle-chevron {
+  color: #94a3b8;
+  font-size: 12px;
+  transition: transform 0.2s ease;
+}
+
+.np-community-composer.is-expanded .np-community-composer-toggle-chevron {
+  transform: rotate(180deg);
+}
+
+.np-community-composer-fields {
+  padding: 0 12px 12px;
+  display: none;
+}
+
+.np-community-composer.is-expanded .np-community-composer-fields {
+  display: block;
+}
+
+.np-community-composer.is-collapsed .np-community-composer-toggle {
+  padding: 9px 12px;
 }
 
 .np-community-composer-title,
@@ -330,7 +475,7 @@
   width: 100%;
   box-sizing: border-box;
   border: 1px solid var(--np-community-border);
-  border-radius: 8px;
+  border-radius: 10px;
   padding: 8px 10px;
   font-size: 13px;
   font-family: inherit;
@@ -357,34 +502,80 @@
   flex-wrap: wrap;
 }
 
-.np-community-composer-row select {
+.np-community-field {
   flex: 1 1 140px;
   min-width: 0;
-  border: 1px solid var(--np-community-border);
-  border-radius: 8px;
-  padding: 6px 8px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px 4px 8px;
+  border-radius: 999px;
+  border: 1px solid #c7d7f5;
+  background: linear-gradient(180deg, #ffffff 0%, #f5f9ff 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  box-sizing: border-box;
+}
+
+.np-community-field:focus-within {
+  border-color: #93c5fd;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+}
+
+.np-community-field-icon {
+  flex-shrink: 0;
   font-size: 12px;
-  background: #fff;
+  line-height: 1;
+  opacity: 0.85;
+  color: var(--np-community-blue-mid);
+}
+
+.np-community-select,
+.np-community-crop-input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  background: transparent;
+  outline: none;
+  font-size: 12px;
+  font-family: inherit;
+  color: #0f172a;
+  padding: 6px 2px;
+}
+
+.np-community-select {
+  appearance: none;
+  -webkit-appearance: none;
+  cursor: pointer;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%232563eb' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 2px center;
+  padding-right: 18px;
+}
+
+.np-community-crop-input::placeholder {
+  color: #94a3b8;
 }
 
 .np-community-publish {
   border: none;
-  background: var(--np-community-blue-mid);
+  background: linear-gradient(135deg, var(--np-community-blue-mid) 0%, var(--np-community-blue-deep) 100%);
   color: #fff;
-  border-radius: 8px;
-  padding: 7px 14px;
+  border-radius: 999px;
+  padding: 8px 16px;
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.22);
 }
 
 .np-community-publish:hover {
-  background: var(--np-community-blue-deep);
+  background: linear-gradient(135deg, #3b82f6 0%, #1e3a8a 100%);
 }
 
 .np-community-publish:disabled {
   opacity: 0.55;
   cursor: not-allowed;
+  box-shadow: none;
 }
 
 .np-community-feed {
@@ -426,16 +617,35 @@
 }
 
 .np-community-avatar {
-  width: 36px;
-  height: 36px;
+  width: 38px;
+  height: 38px;
   border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 12px;
+  font-family: 'Fraunces', 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
+  font-size: 13px;
   font-weight: 700;
+  font-optical-sizing: auto;
+  font-variation-settings: 'SOFT' 50, 'WONK' 0;
   flex-shrink: 0;
-  letter-spacing: 0.02em;
+  letter-spacing: 0.06em;
+  line-height: 1;
+  border: 2px solid rgba(255, 255, 255, 0.92);
+  box-shadow:
+    0 1px 2px rgba(15, 23, 42, 0.08),
+    0 0 0 1px rgba(30, 58, 95, 0.1),
+    inset 0 1px 0 rgba(255, 255, 255, 0.55);
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.25);
+}
+
+.np-community-avatar.is-official {
+  border-color: rgba(255, 255, 255, 0.85);
+  box-shadow:
+    0 2px 8px rgba(37, 99, 235, 0.28),
+    0 0 0 1px rgba(30, 64, 175, 0.2),
+    inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  text-shadow: 0 1px 1px rgba(15, 23, 42, 0.25);
 }
 
 .np-community-meta {
@@ -650,12 +860,17 @@
 @media (max-width: 640px) {
   .np-community-panel {
     top: 8px;
-    bottom: 8px;
+    bottom: var(--np-fab-panel-bottom, 76px);
     left: 8px;
     right: 8px;
     width: auto;
     height: auto;
     max-height: none;
     border-radius: 14px;
+  }
+  .chat-panel {
+    left: 8px;
+    right: 8px;
+    width: auto !important;
   }
 }

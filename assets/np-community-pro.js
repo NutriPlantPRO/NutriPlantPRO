@@ -15,8 +15,18 @@
     { type: 'clap', emoji: '👏' },
     { type: 'think', emoji: '🤔' }
   ];
-  var AVATAR_COLORS = ['#dbeafe', '#e0e7ff', '#cffafe', '#ecfccb', '#fce7f3', '#ffedd5'];
-  var AVATAR_TEXT = ['#1e40af', '#3730a3', '#0e7490', '#3f6212', '#9d174d', '#c2410c'];
+  /* [from, to, text] — degradados suaves por nombre */
+  var AVATAR_GRADIENTS = [
+    ['#dbeafe', '#93c5fd', '#1e3a8a'],
+    ['#e0e7ff', '#a5b4fc', '#312e81'],
+    ['#cffafe', '#67e8f9', '#155e75'],
+    ['#dcfce7', '#86efac', '#166534'],
+    ['#fce7f3', '#f9a8d4', '#9d174d'],
+    ['#ffedd5', '#fdba74', '#9a3412'],
+    ['#e2e8f0', '#94a3b8', '#0f172a'],
+    ['#ede9fe', '#c4b5fd', '#5b21b6']
+  ];
+  var AVATAR_OFFICIAL = ['#1e40af', '#0ea5e9', '#ffffff'];
 
   var state = {
     open: false,
@@ -24,6 +34,7 @@
     posts: [],
     categories: [],
     categoryId: null,
+    composerCollapsed: true,
     search: '',
     hasMore: false,
     oldestCreatedAt: null,
@@ -68,8 +79,47 @@
       var raw = localStorage.getItem('np_user');
       if (!raw) return null;
       var u = JSON.parse(raw);
-      if (!u || (!u.id && !u.userId)) return null;
+      if (!u || (!u.id && !u.userId && !u.user_id)) return null;
       if (!u.id && u.userId) u.id = u.userId;
+      if (!u.id && u.user_id) u.id = u.user_id;
+      var uid = u.id || localStorage.getItem('nutriplant_user_id');
+      if (uid) {
+        try {
+          var profileRaw = localStorage.getItem('nutriplant_user_' + uid);
+          if (profileRaw) {
+            var profile = JSON.parse(profileRaw);
+            if (profile && typeof profile === 'object') {
+              u = Object.assign({}, profile, u, {
+                id: u.id || profile.id || uid,
+                subscription_status:
+                  profile.subscription_status || u.subscription_status || null,
+                cancelled_by_admin:
+                  profile.cancelled_by_admin != null
+                    ? profile.cancelled_by_admin
+                    : u.cancelled_by_admin,
+                next_payment_date: profile.next_payment_date || u.next_payment_date || null,
+                name: u.name || profile.name || null,
+                location:
+                  u.location != null && u.location !== ''
+                    ? u.location
+                    : profile.location != null
+                      ? profile.location
+                      : null,
+                isAdmin:
+                  u.isAdmin === true ||
+                  u.is_admin === true ||
+                  profile.isAdmin === true ||
+                  profile.is_admin === true,
+                is_admin:
+                  u.is_admin === true ||
+                  profile.is_admin === true ||
+                  u.isAdmin === true ||
+                  profile.isAdmin === true
+              });
+            }
+          }
+        } catch (e2) {}
+      }
       return u;
     } catch (e) {
       return null;
@@ -95,6 +145,60 @@
     return false;
   }
 
+  async function refreshUserSubscriptionFromCloud() {
+    var user = getUser();
+    var client = getClient();
+    if (!user || !user.id || !client) return user;
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(user.id))) {
+      return user;
+    }
+    try {
+      var res = await client
+        .from('profiles')
+        .select('subscription_status, cancelled_by_admin, next_payment_date, name, location, is_admin')
+        .eq('id', user.id)
+        .maybeSingle();
+      if (res.error || !res.data) return user;
+      var patch = {
+        subscription_status: res.data.subscription_status || user.subscription_status || null,
+        cancelled_by_admin:
+          res.data.cancelled_by_admin != null ? res.data.cancelled_by_admin : user.cancelled_by_admin,
+        next_payment_date: res.data.next_payment_date || user.next_payment_date || null,
+        name: res.data.name || user.name || null,
+        location:
+          res.data.location != null && res.data.location !== ''
+            ? res.data.location
+            : user.location || null
+      };
+      if (res.data.is_admin != null) {
+        patch.is_admin = !!res.data.is_admin;
+        patch.isAdmin = !!res.data.is_admin;
+      }
+      var key = 'nutriplant_user_' + user.id;
+      try {
+        var prev = {};
+        var prevRaw = localStorage.getItem(key);
+        if (prevRaw) prev = JSON.parse(prevRaw) || {};
+        localStorage.setItem(key, JSON.stringify(Object.assign({}, prev, patch)));
+      } catch (e2) {}
+      return Object.assign({}, user, patch);
+    } catch (e) {
+      return user;
+    }
+  }
+
+  function closeMobileSidebarIfOpen() {
+    try {
+      var sidebar = document.getElementById('sidebar') || document.querySelector('.sidebar');
+      var overlay = document.getElementById('sidebarOverlay') || document.querySelector('.sidebar-overlay');
+      if (sidebar && sidebar.classList.contains('open')) {
+        sidebar.classList.remove('open');
+      }
+      if (overlay) overlay.classList.remove('show');
+      document.body.classList.remove('sidebar-open');
+    } catch (e) {}
+  }
+
   function esc(s) {
     return String(s == null ? '' : s)
       .replace(/&/g, '&amp;')
@@ -114,12 +218,24 @@
     return (parts[0][0] + parts[1][0]).toUpperCase();
   }
 
-  function avatarStyle(name) {
+  function avatarStyle(name, official) {
+    if (official) {
+      return (
+        'background:linear-gradient(145deg,' +
+        AVATAR_OFFICIAL[0] +
+        ' 0%,' +
+        AVATAR_OFFICIAL[1] +
+        ' 100%);color:' +
+        AVATAR_OFFICIAL[2]
+      );
+    }
     var n = String(name || 'U');
     var h = 0;
     for (var i = 0; i < n.length; i++) h = (h + n.charCodeAt(i) * (i + 1)) % 997;
-    var idx = h % AVATAR_COLORS.length;
-    return 'background:' + AVATAR_COLORS[idx] + ';color:' + AVATAR_TEXT[idx];
+    var g = AVATAR_GRADIENTS[h % AVATAR_GRADIENTS.length];
+    return (
+      'background:linear-gradient(145deg,' + g[0] + ' 0%,' + g[1] + ' 100%);color:' + g[2]
+    );
   }
 
   function relativeTime(iso) {
@@ -194,7 +310,7 @@
     }
 
     var panel = document.getElementById('npCommunityPanel');
-    if (panel && panel.getAttribute('data-np-community-ui') !== '3') {
+    if (panel && panel.getAttribute('data-np-community-ui') !== '5') {
       panel.parentNode.removeChild(panel);
       panel = null;
     }
@@ -202,7 +318,7 @@
       panel = document.createElement('div');
       panel.id = 'npCommunityPanel';
       panel.className = 'np-community-panel';
-      panel.setAttribute('data-np-community-ui', '3');
+      panel.setAttribute('data-np-community-ui', '5');
       panel.setAttribute('role', 'dialog');
       panel.setAttribute('aria-modal', 'true');
       panel.setAttribute('aria-hidden', 'true');
@@ -213,7 +329,10 @@
         peopleSvg(20) +
         '</div>' +
         '<div>' +
-        '<div class="np-community-brand notranslate" translate="no">Community PRO</div>' +
+        '<div class="np-community-brand notranslate" translate="no" aria-label="Community PRO">' +
+        '<span class="np-community-brand-name">Community</span>' +
+        '<span class="np-community-brand-pro">PRO</span>' +
+        '</div>' +
         '<p class="np-community-subtitle" id="npCommunitySubtitle"></p>' +
         '</div></div>' +
         '<div class="np-community-header-actions">' +
@@ -225,14 +344,26 @@
         '<input type="search" class="np-community-search" id="npCommunitySearch" />' +
         '<div class="np-community-filters" id="npCommunityFilters"></div>' +
         '</div>' +
-        '<div class="np-community-composer" id="npCommunityComposer">' +
+        '<div class="np-community-composer is-collapsed" id="npCommunityComposer">' +
+        '<button type="button" class="np-community-composer-toggle" id="npCommunityComposerToggle" aria-expanded="false">' +
+        '<span class="np-community-composer-toggle-icon" aria-hidden="true">✎</span>' +
+        '<span class="np-community-composer-toggle-label" id="npCommunityComposerToggleLabel"></span>' +
+        '<span class="np-community-composer-toggle-chevron" aria-hidden="true">▾</span>' +
+        '</button>' +
+        '<div class="np-community-composer-fields" id="npCommunityComposerFields">' +
         '<input type="text" class="np-community-composer-title" id="npCommunityTitle" maxlength="200" />' +
         '<textarea class="np-community-composer-body" id="npCommunityBody" maxlength="12000"></textarea>' +
         '<div class="np-community-composer-row">' +
-        '<select id="npCommunityCategorySelect"></select>' +
-        '<input type="text" id="npCommunityCrop" maxlength="80" style="flex:1 1 100px;border:1px solid var(--np-community-border);border-radius:8px;padding:6px 8px;font-size:12px" />' +
+        '<label class="np-community-field np-community-field--select">' +
+        '<span class="np-community-field-icon" aria-hidden="true">☰</span>' +
+        '<select class="np-community-select" id="npCommunityCategorySelect"></select>' +
+        '</label>' +
+        '<label class="np-community-field np-community-field--crop">' +
+        '<span class="np-community-field-icon" aria-hidden="true">🌿</span>' +
+        '<input type="text" class="np-community-crop-input" id="npCommunityCrop" maxlength="80" />' +
+        '</label>' +
         '<button type="button" class="np-community-publish" id="npCommunityPublish"></button>' +
-        '</div></div>' +
+        '</div></div></div>' +
         '<div class="np-community-feed" id="npCommunityFeed"></div>' +
         '<p class="np-community-disclaimer" id="npCommunityDisclaimer"></p>';
       document.body.appendChild(panel);
@@ -249,6 +380,9 @@
     els.search = document.getElementById('npCommunitySearch');
     els.filters = document.getElementById('npCommunityFilters');
     els.composer = document.getElementById('npCommunityComposer');
+    els.composerToggle = document.getElementById('npCommunityComposerToggle');
+    els.composerToggleLabel = document.getElementById('npCommunityComposerToggleLabel');
+    els.composerFields = document.getElementById('npCommunityComposerFields');
     els.title = document.getElementById('npCommunityTitle');
     els.body = document.getElementById('npCommunityBody');
     els.catSelect = document.getElementById('npCommunityCategorySelect');
@@ -257,6 +391,46 @@
     els.feed = document.getElementById('npCommunityFeed');
     els.toolbar = document.getElementById('npCommunityToolbar');
     els.disclaimer = document.getElementById('npCommunityDisclaimer');
+    try {
+      var stored = localStorage.getItem('npCommunityComposerCollapsed');
+      if (stored === '0') state.composerCollapsed = false;
+      if (stored === '1') state.composerCollapsed = true;
+    } catch (e) {}
+    applyComposerCollapsed();
+  }
+
+  function applyComposerCollapsed() {
+    if (!els.composer) return;
+    var collapsed = !!state.composerCollapsed;
+    els.composer.classList.toggle('is-collapsed', collapsed);
+    els.composer.classList.toggle('is-expanded', !collapsed);
+    if (els.composerToggle) {
+      els.composerToggle.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+    }
+    if (els.composerToggleLabel) {
+      els.composerToggleLabel.textContent = collapsed
+        ? t('community.composer_new', 'Nueva publicación')
+        : t('community.composer_hide', 'Ocultar editor');
+    }
+  }
+
+  function setComposerCollapsed(collapsed) {
+    state.composerCollapsed = !!collapsed;
+    applyComposerCollapsed();
+    try {
+      localStorage.setItem('npCommunityComposerCollapsed', state.composerCollapsed ? '1' : '0');
+    } catch (e) {}
+    if (!state.composerCollapsed && els.title) {
+      setTimeout(function () {
+        try {
+          els.title.focus();
+        } catch (err) {}
+      }, 40);
+    }
+  }
+
+  function toggleComposerCollapsed() {
+    setComposerCollapsed(!state.composerCollapsed);
   }
 
   function applyLabels() {
@@ -284,6 +458,7 @@
     if (els.publish) {
       els.publish.textContent = t('community.publish', 'Publicar');
     }
+    applyComposerCollapsed();
     if (els.fab) {
       els.fab.title = 'Community PRO';
       els.fab.setAttribute('aria-label', 'Community PRO');
@@ -310,6 +485,28 @@
     } catch (e) {}
   }
 
+  function syncFabDockActive() {
+    var dock = document.getElementById('npFabDock');
+    var chatBtn = document.getElementById('chatBubble');
+    var commBtn = document.getElementById('npCommunityFab');
+    var chatPanel = document.getElementById('chatPanel');
+    var commPanel = document.getElementById('npCommunityPanel') || els.panel;
+    var chatOpen = !!(chatPanel && chatPanel.classList.contains('open'));
+    var commOpen = !!(commPanel && commPanel.classList.contains('open'));
+    if (chatBtn) {
+      chatBtn.classList.toggle('is-active', chatOpen);
+      chatBtn.setAttribute('aria-pressed', chatOpen ? 'true' : 'false');
+    }
+    if (commBtn) {
+      commBtn.classList.toggle('is-active', commOpen);
+      commBtn.setAttribute('aria-pressed', commOpen ? 'true' : 'false');
+    }
+    if (dock) {
+      dock.classList.toggle('np-fab-dock--chat-open', chatOpen);
+      dock.classList.toggle('np-fab-dock--community-open', commOpen);
+    }
+  }
+
   function setOpen(open) {
     state.open = !!open;
     if (!els.panel) return;
@@ -321,6 +518,7 @@
       els.panel.classList.remove('open');
       els.panel.setAttribute('aria-hidden', 'true');
     }
+    syncFabDockActive();
   }
 
   async function refreshUnreadDot() {
@@ -598,8 +796,10 @@
       esc(p.id) +
       '">' +
       '<div class="np-community-post-head">' +
-      '<div class="np-community-avatar" style="' +
-      avatarStyle(name) +
+      '<div class="np-community-avatar' +
+      (p.is_official ? ' is-official' : '') +
+      '" style="' +
+      avatarStyle(name, !!p.is_official) +
       '">' +
       esc(initials(name)) +
       '</div>' +
@@ -778,6 +978,7 @@
       alert(t('community.rate_post', 'Espera unos segundos antes de publicar otra vez.'));
       return;
     }
+    if (state.composerCollapsed) setComposerCollapsed(false);
     var title = (els.title.value || '').trim();
     var body = (els.body.value || '').trim();
     var categoryId = els.catSelect.value || null;
@@ -816,6 +1017,7 @@
     els.crop.value = '';
     els.catSelect.value = '';
     state.lastPostAt = Date.now();
+    setComposerCollapsed(true);
     await loadPosts(false);
   }
 
@@ -1018,8 +1220,10 @@
   async function openCommunity() {
     ensureDom();
     applyLabels();
+    closeMobileSidebarIfOpen();
     setOpen(true);
-    var user = getUser();
+    var user = await refreshUserSubscriptionFromCloud();
+    if (!user) user = getUser();
     if (!user) {
       showGate();
       return;
@@ -1123,6 +1327,12 @@
         if (state.showNotifications) loadNotifications();
       });
     }
+    if (els.composerToggle) {
+      els.composerToggle.addEventListener('click', function (e) {
+        e.preventDefault();
+        toggleComposerCollapsed();
+      });
+    }
     if (els.publish) els.publish.addEventListener('click', publishPost);
     if (els.feed) els.feed.addEventListener('click', onFeedClick);
     if (els.filters) {
@@ -1166,11 +1376,14 @@
 
   function init() {
     bind();
+    syncFabDockActive();
+    window.syncNpFabDockActive = syncFabDockActive;
     window.NpCommunityPro = {
       open: openCommunity,
       close: closeCommunity,
       toggle: toggleCommunity,
-      refreshDot: refreshUnreadDot
+      refreshDot: refreshUnreadDot,
+      syncFab: syncFabDockActive
     };
   }
 

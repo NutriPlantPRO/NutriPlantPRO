@@ -497,6 +497,7 @@ class NutriPlantChat {
     this.bubble.classList.remove('minimized');
     this.input.focus();
     this.scrollToBottom();
+    if (typeof window.syncNpFabDockActive === 'function') window.syncNpFabDockActive();
   }
 
   closeChat() {
@@ -504,12 +505,14 @@ class NutriPlantChat {
     this.isMinimized = false;
     this.panel.classList.remove('open');
     this.bubble.classList.add('minimized');
+    if (typeof window.syncNpFabDockActive === 'function') window.syncNpFabDockActive();
   }
 
   minimizeChat() {
     this.isMinimized = true;
     this.panel.classList.remove('open');
     this.bubble.classList.add('minimized');
+    if (typeof window.syncNpFabDockActive === 'function') window.syncNpFabDockActive();
   }
 
   // Funciones de arrastre eliminadas - elementos fijos

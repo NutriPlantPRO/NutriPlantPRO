@@ -2037,9 +2037,10 @@
                 <div class="stat-card" style="grid-column: 1 / -1; max-width: 100%; background: #f8fafc; border-left: 4px solid #0B1F4A;">
                     <div class="stat-label" style="margin-bottom: 4px;">Complemento ChatGPT · NutriPlant PRO</div>
                     <div style="font-size: 14px; color: #0f172a; line-height: 1.55;">
-                        <div>Últimos 30 días: <strong id="gptPluginCalls30">—</strong> consultas · <strong id="gptPluginUsers30">—</strong> usuarios</div>
-                        <div>Mes pasado: <strong id="gptPluginCallsPrev">—</strong> consultas · <strong id="gptPluginUsersPrev">—</strong> usuarios</div>
-                        <div>Este mes: <strong id="gptPluginCallsMonth">—</strong> consultas · <strong id="gptPluginUsersMonth">—</strong> usuarios</div>
+                        <div>Últimos 30 días: <strong id="gptPluginCalls30">—</strong> consultas · <strong id="gptPluginUsers30">—</strong> identificables · <strong id="gptPluginSubs30">—</strong> con cuenta · <strong id="gptPluginGuests30">—</strong> sin login</div>
+                        <div>Mes pasado: <strong id="gptPluginCallsPrev">—</strong> consultas · <strong id="gptPluginUsersPrev">—</strong> identificables · <strong id="gptPluginSubsPrev">—</strong> con cuenta · <strong id="gptPluginGuestsPrev">—</strong> sin login</div>
+                        <div>Este mes: <strong id="gptPluginCallsMonth">—</strong> consultas · <strong id="gptPluginUsersMonth">—</strong> identificables · <strong id="gptPluginSubsMonth">—</strong> con cuenta · <strong id="gptPluginGuestsMonth">—</strong> sin login</div>
+                        <div>Total histórico: <strong id="gptPluginCallsAll">—</strong> consultas · <strong id="gptPluginUsersAll">—</strong> identificables · <strong id="gptPluginSubsAll">—</strong> con cuenta · <strong id="gptPluginGuestsAll">—</strong> sin login</div>
                         <span id="gptPluginAnonNote" style="display:block;margin-top:4px;font-size:12px;color:#64748b;"></span>
                     </div>
                 </div>
@@ -3098,6 +3099,19 @@
             return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
         }
 
+        function chatgptPluginParseDay(dayKey) {
+            var p = String(dayKey || '').slice(0, 10).split('-');
+            if (p.length !== 3) return null;
+            return new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]));
+        }
+
+        function chatgptPluginAddDays(dayKey, delta) {
+            var d = chatgptPluginParseDay(dayKey);
+            if (!d) return dayKey;
+            d.setDate(d.getDate() + delta);
+            return chatgptPluginDateKey(d);
+        }
+
         function chatgptPluginUsageRanges() {
             var now = new Date();
             var today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -3107,18 +3121,35 @@
             var prevMonthStart = new Date(today.getFullYear(), today.getMonth() - 1, 1);
             var prevMonthEnd = new Date(today.getFullYear(), today.getMonth(), 0);
             return {
-                fetchSince: chatgptPluginDateKey(prevMonthStart),
+                today: chatgptPluginDateKey(today),
                 last30: { from: chatgptPluginDateKey(last30Start), to: chatgptPluginDateKey(today) },
                 prevMonth: { from: chatgptPluginDateKey(prevMonthStart), to: chatgptPluginDateKey(prevMonthEnd) },
-                thisMonth: { from: chatgptPluginDateKey(thisMonthStart), to: chatgptPluginDateKey(today) },
-                prevMonthLabel: prevMonthStart.toLocaleDateString('es-MX', { month: 'long', year: 'numeric' }),
-                thisMonthLabel: thisMonthStart.toLocaleDateString('es-MX', { month: 'long', year: 'numeric' })
+                thisMonth: { from: chatgptPluginDateKey(thisMonthStart), to: chatgptPluginDateKey(today) }
             };
+        }
+
+        function chatgptPluginWindowRange(windowOffset) {
+            var ranges = chatgptPluginUsageRanges();
+            var offset = Math.max(0, Number(windowOffset) || 0);
+            var to = chatgptPluginAddDays(ranges.today, -(offset * 30));
+            var from = chatgptPluginAddDays(to, -29);
+            return { from: from, to: to, offset: offset };
+        }
+
+        function chatgptPluginResolveKind(row) {
+            if (!row) return 'anon';
+            if (row.actor_hash === 'sin-sesion') return 'anon';
+            var k = String(row.actor_kind || '').toLowerCase();
+            if (k === 'subscriber' || k === 'guest' || k === 'anon') return k;
+            return 'unknown';
         }
 
         function summarizeChatgptPluginUsageRows(rows, rangeFrom, rangeTo) {
             var byDay = {};
             var users = {};
+            var subscribers = {};
+            var guests = {};
+            var unknown = {};
             var calls = 0;
             var anonCalls = 0;
             (rows || []).forEach(function (row) {
@@ -3127,64 +3158,208 @@
                 if (rangeFrom && day < rangeFrom) return;
                 if (rangeTo && day > rangeTo) return;
                 var n = Number(row.calls) || 0;
-                if (!byDay[day]) byDay[day] = { calls: 0, users: {}, anonCalls: 0 };
+                if (!byDay[day]) {
+                    byDay[day] = { calls: 0, users: {}, subscribers: {}, guests: {}, unknown: {}, anonCalls: 0 };
+                }
                 byDay[day].calls += n;
                 calls += n;
-                if (row.actor_hash === 'sin-sesion') {
+                var kind = chatgptPluginResolveKind(row);
+                if (kind === 'anon' || row.actor_hash === 'sin-sesion') {
                     anonCalls += n;
                     byDay[day].anonCalls += n;
                     return;
                 }
                 byDay[day].users[row.actor_hash] = true;
                 users[row.actor_hash] = true;
+                if (kind === 'subscriber') {
+                    byDay[day].subscribers[row.actor_hash] = true;
+                    subscribers[row.actor_hash] = true;
+                } else if (kind === 'guest') {
+                    byDay[day].guests[row.actor_hash] = true;
+                    guests[row.actor_hash] = true;
+                } else {
+                    byDay[day].unknown[row.actor_hash] = true;
+                    unknown[row.actor_hash] = true;
+                }
             });
             return {
                 byDay: byDay,
                 calls: calls,
                 users: Object.keys(users).length,
+                subscribers: Object.keys(subscribers).length,
+                guests: Object.keys(guests).length,
+                unknown: Object.keys(unknown).length,
                 anonCalls: anonCalls
             };
         }
 
+        function chatgptPluginSummaryIds() {
+            return [
+                'gptPluginCalls30', 'gptPluginUsers30', 'gptPluginSubs30', 'gptPluginGuests30',
+                'gptPluginCallsPrev', 'gptPluginUsersPrev', 'gptPluginSubsPrev', 'gptPluginGuestsPrev',
+                'gptPluginCallsMonth', 'gptPluginUsersMonth', 'gptPluginSubsMonth', 'gptPluginGuestsMonth',
+                'gptPluginCallsAll', 'gptPluginUsersAll', 'gptPluginSubsAll', 'gptPluginGuestsAll'
+            ];
+        }
+
         function setChatgptPluginSummaryDash() {
-            ['gptPluginCalls30', 'gptPluginUsers30', 'gptPluginCallsPrev', 'gptPluginUsersPrev', 'gptPluginCallsMonth', 'gptPluginUsersMonth'].forEach(function (id) {
+            chatgptPluginSummaryIds().forEach(function (id) {
                 var el = document.getElementById(id);
                 if (el) el.textContent = '—';
             });
+        }
+
+        function applyChatgptPluginSummaryPair(prefix, summary) {
+            var map = {
+                Calls: summary.calls,
+                Users: summary.users,
+                Subs: summary.subscribers,
+                Guests: summary.guests
+            };
+            Object.keys(map).forEach(function (key) {
+                var el = document.getElementById('gptPlugin' + key + prefix);
+                if (el) el.textContent = String(map[key]);
+            });
+        }
+
+        function chatgptPluginKindNote(summary) {
+            var parts = [];
+            if (summary.anonCalls) {
+                parts.push(summary.anonCalls + ' consultas sin chat identificable (no suman persona)');
+            }
+            if (summary.unknown) {
+                parts.push(summary.unknown + ' identificables previos sin clasificar (antes de guardar con/sin cuenta)');
+            }
+            parts.push('Con cuenta = inició sesión NutriPlant. Sin login = usó el complemento sin conectar cuenta.');
+            parts.push('Detalle por ventanas de 30 días en Consumo Chat IA.');
+            return parts.join(' ');
+        }
+
+        async function fetchChatgptPluginUsageRows(supabaseClient) {
+            var withKind = await supabaseClient.from('chatgpt_public_usage_daily').select('day, actor_hash, calls, actor_kind');
+            if (!withKind.error) return { rows: withKind.data || [], kindReady: true };
+            var msg = String((withKind.error && withKind.error.message) || '');
+            if (/actor_kind/i.test(msg)) {
+                var legacy = await supabaseClient.from('chatgpt_public_usage_daily').select('day, actor_hash, calls');
+                if (legacy.error) return { error: legacy.error };
+                return { rows: legacy.data || [], kindReady: false };
+            }
+            return { error: withKind.error };
         }
 
         function loadChatgptPluginUsage(supabaseClient) {
             var noteEl = document.getElementById('gptPluginAnonNote');
             if (!document.getElementById('gptPluginCalls30') || !supabaseClient) return;
             var ranges = chatgptPluginUsageRanges();
-            supabaseClient.from('chatgpt_public_usage_daily').select('day, actor_hash, calls').gte('day', ranges.fetchSince).then(function (r) {
-                if (r.error) {
+            fetchChatgptPluginUsageRows(supabaseClient).then(function (got) {
+                if (got.error) {
                     setChatgptPluginSummaryDash();
                     if (noteEl) noteEl.textContent = 'Falta la tabla en Supabase (supabase-chatgpt-public-usage.sql).';
                     return;
                 }
-                var rows = r.data || [];
+                var rows = got.rows || [];
+                window._chatgptPluginUsageRows = rows;
+                window._chatgptPluginUsageKindReady = !!got.kindReady;
                 var last30 = summarizeChatgptPluginUsageRows(rows, ranges.last30.from, ranges.last30.to);
                 var prev = summarizeChatgptPluginUsageRows(rows, ranges.prevMonth.from, ranges.prevMonth.to);
                 var month = summarizeChatgptPluginUsageRows(rows, ranges.thisMonth.from, ranges.thisMonth.to);
-                var setPair = function (callsId, usersId, summary) {
-                    var c = document.getElementById(callsId);
-                    var u = document.getElementById(usersId);
-                    if (c) c.textContent = String(summary.calls);
-                    if (u) u.textContent = String(summary.users);
-                };
-                setPair('gptPluginCalls30', 'gptPluginUsers30', last30);
-                setPair('gptPluginCallsPrev', 'gptPluginUsersPrev', prev);
-                setPair('gptPluginCallsMonth', 'gptPluginUsersMonth', month);
+                var all = summarizeChatgptPluginUsageRows(rows);
+                applyChatgptPluginSummaryPair('30', last30);
+                applyChatgptPluginSummaryPair('Prev', prev);
+                applyChatgptPluginSummaryPair('Month', month);
+                applyChatgptPluginSummaryPair('All', all);
                 if (noteEl) {
-                    noteEl.textContent = last30.anonCalls
-                        ? 'Sin nombre. En los últimos 30 días, ' + last30.anonCalls + ' consultas no traían un chat identificable y no suman un usuario. Detalle en Consumo Chat IA.'
-                        : 'Sin nombre. La misma persona, aunque haga muchas consultas, cuenta como un usuario. Detalle en Consumo Chat IA.';
+                    noteEl.textContent = got.kindReady
+                        ? chatgptPluginKindNote(all)
+                        : 'Ejecuta supabase-chatgpt-public-usage.sql en Supabase para clasificar con cuenta vs sin login. Mientras, solo se ven totales. ' + chatgptPluginKindNote(all);
                 }
             }).catch(function () {
                 if (noteEl) noteEl.textContent = 'No se pudo leer la métrica.';
             });
         }
+
+        function renderChatgptPluginUsageDetail(windowOffset) {
+            var rows = window._chatgptPluginUsageRows || [];
+            var ranges = chatgptPluginUsageRanges();
+            var win = chatgptPluginWindowRange(windowOffset);
+            var windowSummary = summarizeChatgptPluginUsageRows(rows, win.from, win.to);
+            var last30 = summarizeChatgptPluginUsageRows(rows, ranges.last30.from, ranges.last30.to);
+            var prevMonth = summarizeChatgptPluginUsageRows(rows, ranges.prevMonth.from, ranges.prevMonth.to);
+            var thisMonth = summarizeChatgptPluginUsageRows(rows, ranges.thisMonth.from, ranges.thisMonth.to);
+            var all = summarizeChatgptPluginUsageRows(rows);
+            var dayKeys = Object.keys(windowSummary.byDay).sort().reverse();
+            var tableRows = dayKeys.map(function (day) {
+                var bucket = windowSummary.byDay[day];
+                return {
+                    day: day,
+                    calls: bucket.calls,
+                    users: Object.keys(bucket.users).length,
+                    subscribers: Object.keys(bucket.subscribers || {}).length,
+                    guests: Object.keys(bucket.guests || {}).length,
+                    unknown: Object.keys(bucket.unknown || {}).length,
+                    anon_calls: bucket.anonCalls || 0
+                };
+            });
+            if (!tableRows.length) {
+                tableRows = [{ day: '—', calls: 0, users: 0, subscribers: 0, guests: 0, unknown: 0, anon_calls: 0 }];
+            }
+
+            var earliest = null;
+            rows.forEach(function (row) {
+                var day = String(row.day || '').slice(0, 10);
+                if (!day) return;
+                if (!earliest || day < earliest) earliest = day;
+            });
+            var canGoOlder = !!(earliest && win.from > earliest);
+            var canGoNewer = win.offset > 0;
+            window._chatgptPluginUsageWindow = win.offset;
+
+            var subtitleHtml =
+                '<div style="font-weight:600;color:#0f172a;margin-bottom:8px;">Ventana ' + win.from + ' → ' + win.to + '</div>' +
+                '<div><strong>' + windowSummary.calls + '</strong> consultas</div>' +
+                '<div><strong>' + windowSummary.users + '</strong> identificables</div>' +
+                '<div><strong>' + windowSummary.subscribers + '</strong> con cuenta (suscriptor / login NutriPlant)</div>' +
+                '<div><strong>' + windowSummary.guests + '</strong> sin login (usuario normal)</div>' +
+                (windowSummary.unknown
+                    ? '<div><strong>' + windowSummary.unknown + '</strong> sin clasificar (datos previos)</div>'
+                    : '') +
+                '<div><strong>' + windowSummary.anonCalls + '</strong> consultas sin sesión</div>' +
+                '<div style="margin-top:10px;padding-top:10px;border-top:1px solid #e2e8f0;font-size:13px;color:#475569;">' +
+                'Referencia fija — 30d: ' + last30.calls + ' · ' + last30.subscribers + ' con cuenta · ' + last30.guests + ' sin login' +
+                ' · mes pasado: ' + prevMonth.calls + '/' + prevMonth.subscribers + '/' + prevMonth.guests +
+                ' · este mes: ' + thisMonth.calls + '/' + thisMonth.subscribers + '/' + thisMonth.guests +
+                ' · total: ' + all.calls + '/' + all.subscribers + '/' + all.guests +
+                '</div>' +
+                '<div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap;">' +
+                '<button type="button" class="btn-admin secondary" ' + (canGoOlder ? '' : 'disabled ') +
+                'onclick="shiftChatgptPluginUsageWindow(1)" style="padding:8px 12px;font-size:13px;' +
+                (canGoOlder ? '' : 'opacity:0.45;cursor:not-allowed;') + '">← 30 días anteriores</button>' +
+                '<button type="button" class="btn-admin secondary" ' + (canGoNewer ? '' : 'disabled ') +
+                'onclick="shiftChatgptPluginUsageWindow(-1)" style="padding:8px 12px;font-size:13px;' +
+                (canGoNewer ? '' : 'opacity:0.45;cursor:not-allowed;') + '">30 días más recientes →</button>' +
+                '</div>';
+
+            showDataViewerWithFilters({
+                title: 'Complemento ChatGPT · NutriPlant PRO',
+                subtitleHtml: subtitleHtml,
+                data: tableRows,
+                columns: [
+                    { key: 'day', label: 'Fecha', format: 'text', filterable: true },
+                    { key: 'calls', label: 'Consultas', format: 'text', filterable: false },
+                    { key: 'subscribers', label: 'Con cuenta', format: 'text', filterable: false },
+                    { key: 'guests', label: 'Sin login', format: 'text', filterable: false },
+                    { key: 'unknown', label: 'Sin clasificar', format: 'text', filterable: false },
+                    { key: 'anon_calls', label: 'Sin sesión', format: 'text', filterable: false }
+                ],
+                actions: { edit: false, delete: false }
+            });
+        }
+
+        function shiftChatgptPluginUsageWindow(delta) {
+            var next = Math.max(0, (Number(window._chatgptPluginUsageWindow) || 0) + (Number(delta) || 0));
+            renderChatgptPluginUsageDetail(next);
+        }
+        window.shiftChatgptPluginUsageWindow = shiftChatgptPluginUsageWindow;
 
         async function showChatgptPluginUsageDetail(ev) {
             var endBusy = typeof adminCloudBusyStart === 'function' ? adminCloudBusyStart(ev, '☁️ Bajando…') : null;
@@ -3194,43 +3369,14 @@
                     alert('No hay conexión a Supabase.');
                     return;
                 }
-                var ranges = chatgptPluginUsageRanges();
-                var r = await client.from('chatgpt_public_usage_daily').select('day, actor_hash, calls').gte('day', ranges.fetchSince);
-                if (r.error) {
+                var got = await fetchChatgptPluginUsageRows(client);
+                if (got.error) {
                     alert('No se pudo leer el uso del complemento ChatGPT. Revisa supabase-chatgpt-public-usage.sql.');
                     return;
                 }
-                var allRows = r.data || [];
-                var last30 = summarizeChatgptPluginUsageRows(allRows, ranges.last30.from, ranges.last30.to);
-                var prev = summarizeChatgptPluginUsageRows(allRows, ranges.prevMonth.from, ranges.prevMonth.to);
-                var month = summarizeChatgptPluginUsageRows(allRows, ranges.thisMonth.from, ranges.thisMonth.to);
-                var full = summarizeChatgptPluginUsageRows(allRows, ranges.fetchSince, ranges.thisMonth.to);
-                var dayKeys = Object.keys(full.byDay).sort().reverse();
-                var rows = dayKeys.map(function (day) {
-                    var bucket = full.byDay[day];
-                    return {
-                        day: day,
-                        calls: bucket.calls,
-                        users: Object.keys(bucket.users).length,
-                        anon_calls: bucket.anonCalls || 0
-                    };
-                });
-                if (!rows.length) {
-                    rows = [{ day: '—', calls: 0, users: 0, anon_calls: 0 }];
-                }
-                showDataViewerWithFilters({
-                    title: 'Complemento ChatGPT · NutriPlant PRO — 30d ' + last30.calls + '/' + last30.users +
-                        ' · mes pasado ' + prev.calls + '/' + prev.users +
-                        ' · este mes ' + month.calls + '/' + month.users,
-                    data: rows,
-                    columns: [
-                        { key: 'day', label: 'Fecha', format: 'text', filterable: true },
-                        { key: 'calls', label: 'Consultas', format: 'text', filterable: false },
-                        { key: 'users', label: 'Usuarios', format: 'text', filterable: false },
-                        { key: 'anon_calls', label: 'Sin sesión', format: 'text', filterable: false }
-                    ],
-                    actions: { edit: false, delete: false }
-                });
+                window._chatgptPluginUsageRows = got.rows || [];
+                window._chatgptPluginUsageKindReady = !!got.kindReady;
+                renderChatgptPluginUsageDetail(0);
             } catch (e) {
                 console.warn('showChatgptPluginUsageDetail:', e);
                 alert('No se pudo abrir el detalle del complemento ChatGPT.');
@@ -9247,6 +9393,9 @@
                         <button onclick="closeDataViewer()" style="background: none; border: none; font-size: 24px; color: #64748b; cursor: pointer; padding: 4px 12px;">×</button>
                     </div>
             `;
+            if (config.subtitleHtml) {
+                html += '<div style="margin: -8px 0 20px; padding: 14px 16px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; color: #334155; font-size: 14px; line-height: 1.55;">' + config.subtitleHtml + '</div>';
+            }
 
             if (filterableCols.length) {
                 html += `

@@ -30,6 +30,13 @@ function actorHash(event, user) {
   return crypto.createHash('sha256').update(raw).digest('hex').slice(0, 32);
 }
 
+/** subscriber = cuenta NutriPlant conectada; guest = sin login; anon = sin sesión. */
+function actorKind(event, user) {
+  if (user && user.userId) return 'subscriber';
+  if (headerValue(event, 'mcp-session-id')) return 'guest';
+  return 'anon';
+}
+
 async function recordToolCall(event, user) {
   try {
     const url = (process.env.SUPABASE_URL || '').trim();
@@ -39,7 +46,8 @@ async function recordToolCall(event, user) {
     const sb = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
     const { error } = await sb.rpc('bump_chatgpt_public_usage', {
       p_day: mexicoDay(),
-      p_actor: actorHash(event, user)
+      p_actor: actorHash(event, user),
+      p_kind: actorKind(event, user)
     });
     if (error) console.warn('chatgpt usage:', error.message);
   } catch (e) {
@@ -47,4 +55,4 @@ async function recordToolCall(event, user) {
   }
 }
 
-module.exports = { recordToolCall, actorHash, mexicoDay };
+module.exports = { recordToolCall, actorHash, actorKind, mexicoDay };

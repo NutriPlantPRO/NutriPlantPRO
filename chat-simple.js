@@ -650,6 +650,7 @@ class NutriPlantChat {
       this.input.focus();
     }
     this.scrollToBottom();
+    if (typeof window.syncNpFabDockActive === 'function') window.syncNpFabDockActive();
   }
 
   closeChat() {
@@ -663,6 +664,7 @@ class NutriPlantChat {
     if (this.bubble) {
       this.bubble.classList.add('minimized');
     }
+    if (typeof window.syncNpFabDockActive === 'function') window.syncNpFabDockActive();
   }
 
   minimizeChat() {
@@ -676,6 +678,7 @@ class NutriPlantChat {
     if (this.bubble) {
       this.bubble.classList.add('minimized');
     }
+    if (typeof window.syncNpFabDockActive === 'function') window.syncNpFabDockActive();
   }
 
   addMessage(content, sender = 'ai') {
