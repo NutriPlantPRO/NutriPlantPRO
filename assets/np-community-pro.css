@@ -389,7 +389,14 @@
   overflow-x: auto;
   padding-bottom: 0;
   -webkit-overflow-scrolling: touch;
-  scrollbar-width: thin;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.np-community-filters::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+  display: none;
 }
 
 .np-community-chip {
