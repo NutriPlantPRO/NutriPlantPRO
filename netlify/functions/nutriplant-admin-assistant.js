@@ -7646,11 +7646,219 @@ async function handleInvestProLists(supabase, params) {
   };
 }
 
+const COMMUNITY_DISCLAIMER =
+  'Community PRO: experiencias/opiniones de suscriptores. No son recomendaciones científicas validadas por NutriPlant. El admin puede leer todo el muro (incl. borrados si include_deleted=true).';
+
+async function communityCategoryMap(sb) {
+  const { data } = await sb.from('community_categories').select('id, slug').eq('active', true);
+  const map = {};
+  (data || []).forEach((c) => {
+    map[c.id] = c.slug;
+  });
+  return map;
+}
+
+function mapCommunityPostAdmin(row, cats) {
+  return {
+    id: row.id,
+    title: row.title,
+    body: row.body,
+    author_id: row.author_id,
+    author: row.author_display_name,
+    location: row.author_location || null,
+    category: (cats && cats[row.category_id]) || null,
+    crop_tag: row.crop_tag || null,
+    is_official: !!row.is_official,
+    pinned: !!row.pinned,
+    deleted_at: row.deleted_at || null,
+    created_at: row.created_at,
+    updated_at: row.updated_at || null
+  };
+}
+
+async function handleCommunityCategories(sb) {
+  const { data, error } = await sb
+    .from('community_categories')
+    .select('id, slug, sort_order, active')
+    .order('sort_order', { ascending: true });
+  if (error) return { ok: false, error: error.message };
+  return { ok: true, disclaimer: COMMUNITY_DISCLAIMER, categories: data || [] };
+}
+
+async function handleCommunityRecent(sb, params) {
+  params = params || {};
+  const limit = Math.min(Math.max(Number(params.limit) || 15, 1), 50);
+  const cats = await communityCategoryMap(sb);
+  let q = sb
+    .from('community_posts')
+    .select(
+      'id, author_id, author_display_name, author_location, title, body, category_id, crop_tag, is_official, pinned, deleted_at, created_at, updated_at'
+    )
+    .order('pinned', { ascending: false })
+    .order('created_at', { ascending: false })
+    .limit(limit);
+  if (!params.include_deleted) q = q.is('deleted_at', null);
+  if (params.category_slug) {
+    const { data: cat } = await sb
+      .from('community_categories')
+      .select('id')
+      .eq('slug', String(params.category_slug).trim())
+      .maybeSingle();
+    if (cat && cat.id) q = q.eq('category_id', cat.id);
+  }
+  if (params.crop_tag) q = q.ilike('crop_tag', '%' + String(params.crop_tag).trim() + '%');
+  if (params.author_id) q = q.eq('author_id', String(params.author_id).trim());
+  const { data, error } = await q;
+  if (error) return { ok: false, error: error.message };
+  return {
+    ok: true,
+    disclaimer: COMMUNITY_DISCLAIMER,
+    count: (data || []).length,
+    posts: (data || []).map((r) => mapCommunityPostAdmin(r, cats))
+  };
+}
+
+async function handleCommunitySearch(sb, params) {
+  params = params || {};
+  const qText = String(params.q || params.search || '').trim();
+  if (!qText) return { ok: false, error: 'Falta q (texto a buscar en título/cuerpo/cultivo/autor).' };
+  const limit = Math.min(Math.max(Number(params.limit) || 20, 1), 60);
+  const cats = await communityCategoryMap(sb);
+  const term = '%' + qText.replace(/%/g, '') + '%';
+  let query = sb
+    .from('community_posts')
+    .select(
+      'id, author_id, author_display_name, author_location, title, body, category_id, crop_tag, is_official, pinned, deleted_at, created_at, updated_at'
+    )
+    .or(
+      'title.ilike.' +
+        term +
+        ',body.ilike.' +
+        term +
+        ',crop_tag.ilike.' +
+        term +
+        ',author_display_name.ilike.' +
+        term
+    )
+    .order('created_at', { ascending: false })
+    .limit(limit);
+  if (!params.include_deleted) query = query.is('deleted_at', null);
+  if (params.category_slug) {
+    const { data: cat } = await sb
+      .from('community_categories')
+      .select('id')
+      .eq('slug', String(params.category_slug).trim())
+      .maybeSingle();
+    if (cat && cat.id) query = query.eq('category_id', cat.id);
+  }
+  const { data, error } = await query;
+  if (error) return { ok: false, error: error.message };
+  return {
+    ok: true,
+    disclaimer: COMMUNITY_DISCLAIMER,
+    query: qText,
+    count: (data || []).length,
+    posts: (data || []).map((r) => mapCommunityPostAdmin(r, cats))
+  };
+}
+
+async function handleCommunityPost(sb, params) {
+  params = params || {};
+  const id = String(params.post_id || params.id || '').trim();
+  if (!id) return { ok: false, error: 'Falta post_id.' };
+  const cats = await communityCategoryMap(sb);
+  let q = sb
+    .from('community_posts')
+    .select(
+      'id, author_id, author_display_name, author_location, title, body, category_id, crop_tag, is_official, pinned, deleted_at, created_at, updated_at'
+    )
+    .eq('id', id);
+  if (!params.include_deleted) q = q.is('deleted_at', null);
+  const { data, error } = await q.maybeSingle();
+  if (error) return { ok: false, error: error.message };
+  if (!data) return { ok: false, error: 'Publicación no encontrada.' };
+  let author_email = null;
+  if (data.author_id) {
+    const { data: prof } = await sb.from('profiles').select('email, name').eq('id', data.author_id).maybeSingle();
+    if (prof) author_email = prof.email || null;
+  }
+  return {
+    ok: true,
+    disclaimer: COMMUNITY_DISCLAIMER,
+    post: Object.assign(mapCommunityPostAdmin(data, cats), { author_email })
+  };
+}
+
+async function handleCommunityComments(sb, params) {
+  params = params || {};
+  const postId = String(params.post_id || '').trim();
+  if (!postId) return { ok: false, error: 'Falta post_id.' };
+  const limit = Math.min(Math.max(Number(params.limit) || 50, 1), 120);
+  let q = sb
+    .from('community_comments')
+    .select('id, post_id, author_id, author_display_name, parent_id, body, deleted_at, created_at')
+    .eq('post_id', postId)
+    .order('created_at', { ascending: true })
+    .limit(limit);
+  if (!params.include_deleted) q = q.is('deleted_at', null);
+  const { data, error } = await q;
+  if (error) return { ok: false, error: error.message };
+  return {
+    ok: true,
+    disclaimer: COMMUNITY_DISCLAIMER,
+    post_id: postId,
+    count: (data || []).length,
+    comments: (data || []).map((c) => ({
+      id: c.id,
+      author_id: c.author_id,
+      author: c.author_display_name,
+      parent_id: c.parent_id || null,
+      body: c.body,
+      deleted_at: c.deleted_at || null,
+      created_at: c.created_at
+    }))
+  };
+}
+
+async function handleCommunityStats(sb, params) {
+  params = params || {};
+  const days = Math.min(Math.max(Number(params.days) || 7, 1), 90);
+  const since = new Date(Date.now() - days * 86400000).toISOString();
+  const [postsAll, postsRecent, commentsRecent, reactionsRecent] = await Promise.all([
+    sb.from('community_posts').select('id', { count: 'exact', head: true }).is('deleted_at', null),
+    sb
+      .from('community_posts')
+      .select('id, author_id', { count: 'exact' })
+      .is('deleted_at', null)
+      .gte('created_at', since),
+    sb
+      .from('community_comments')
+      .select('id', { count: 'exact', head: true })
+      .is('deleted_at', null)
+      .gte('created_at', since),
+    sb.from('community_reactions').select('id', { count: 'exact', head: true }).gte('created_at', since)
+  ]);
+  const authors = {};
+  ((postsRecent.data || []) || []).forEach((p) => {
+    if (p.author_id) authors[p.author_id] = true;
+  });
+  return {
+    ok: true,
+    disclaimer: COMMUNITY_DISCLAIMER,
+    window_days: days,
+    posts_total_live: postsAll.count || 0,
+    posts_in_window: postsRecent.count || 0,
+    comments_in_window: commentsRecent.count || 0,
+    reactions_in_window: reactionsRecent.count || 0,
+    distinct_authors_posts_in_window: Object.keys(authors).length
+  };
+}
+
 async function handleDescribeApi() {
   return {
     ok: true,
-    version: '2.17.0',
-    openapi_version: '2.17.0',
+    version: '2.18.0',
+    openapi_version: '2.18.0',
     chatgpt_tool: {
       operationId: 'nutriplantAdminQuery',
       note:
@@ -7682,7 +7890,15 @@ async function handleDescribeApi() {
         action: 'radar_edafico_project',
         params: { project_name: 'Nombre del predio', depth: '0-5cm' }
       },
-      verify: 'Si describe_api devuelve version 2.17.0, el GPT tiene schema y token correctos.'
+      example_community_search: {
+        action: 'community_search',
+        params: { q: 'balance iónico tomate', limit: 15 }
+      },
+      example_community_recent: { action: 'community_recent', params: { limit: 10 } },
+      example_community_post: { action: 'community_post', params: { post_id: 'UUID' } },
+      example_community_comments: { action: 'community_comments', params: { post_id: 'UUID' } },
+      example_community_stats: { action: 'community_stats', params: { days: 7 } },
+      verify: 'Si describe_api devuelve version 2.18.0, el GPT tiene schema y token correctos.'
     },
     mcp: {
       url: nutriProPublicBaseUrl() + '/mcp-admin',
@@ -7737,10 +7953,20 @@ async function handleDescribeApi() {
       free_tools: ['free_tools_catalog'],
       lab_analyses: ['lab_analyses_catalog', 'project_analyses'],
       manual_publico: ['manual_tecnico_catalog'],
-      nutrition: ['nutrition_catalogs']
+      nutrition: ['nutrition_catalogs'],
+      community_pro: [
+        'community_search',
+        'community_recent',
+        'community_post',
+        'community_comments',
+        'community_categories',
+        'community_stats'
+      ]
     },
     usage:
-      'Suscriptores / cuándo pagaron / cuándo les toca: subscription_roster (lista compacta last_payment_date + next_payment_date; no inventar fechas). Totales: admin_stats. Un usuario: user_summary. Reportes laboratorio (nube): project_analyses. Clima: project_climate mode=saved|live|rainfall_refresh|rolling|all; project_vpd_live. Radar satelital: radar_project. Radar Edáfico (SoilGrids): radar_edafico_project (o radar_project.radar_edafico). AirCI: airci_list_sites / airci_site_detail / airci_save_layer (capa nombrada; no pisa copas). Plan PRO: plan_pro_*. Invest PRO: invest_pro_overview|holdings|lists (solo lectura; no inventar precios).',
+      'Suscriptores / cuándo pagaron / cuándo les toca: subscription_roster (lista compacta last_payment_date + next_payment_date; no inventar fechas). Totales: admin_stats. Un usuario: user_summary. Reportes laboratorio (nube): project_analyses. Clima: project_climate mode=saved|live|rainfall_refresh|rolling|all; project_vpd_live. Radar satelital: radar_project. Radar Edáfico (SoilGrids): radar_edafico_project (o radar_project.radar_edafico). AirCI: airci_list_sites / airci_site_detail / airci_save_layer (capa nombrada; no pisa copas). Plan PRO: plan_pro_*. Invest PRO: invest_pro_overview|holdings|lists (solo lectura; no inventar precios). Community PRO (muro suscriptores): community_search|recent|post|comments|categories|stats — solo lectura; opinions de usuarios, no doctrina.',
+    community_pro_gpt:
+      'Leer el muro Community PRO: community_search (q), community_recent, community_post (post_id; trae author_email), community_comments, community_categories, community_stats (days). include_deleted=true para ver soft-deleted. No publicar ni moderar desde aquí (moderación en dashboard). Ver docs/COMUNIDAD-PRO-PLAN.md.',
     my_programs_gpt:
       'Escritura limitada y segura para laboratorio personal de Jesús: my_program_project_create/list/get/update. Solo opera proyectos del email admin configurado (default admin@nutriplantpro.com) marcados gptPersonalProgram=true y created_by_gpt=true. Nunca edita proyectos de suscriptores.',
     climate_gpt:
@@ -7804,6 +8030,12 @@ const HANDLERS = {
   invest_pro_overview: (sb) => handleInvestProOverview(sb),
   invest_pro_holdings: (sb, p) => handleInvestProHoldings(sb, p || {}),
   invest_pro_lists: (sb, p) => handleInvestProLists(sb, p || {}),
+  community_categories: (sb) => handleCommunityCategories(sb),
+  community_recent: (sb, p) => handleCommunityRecent(sb, p || {}),
+  community_search: (sb, p) => handleCommunitySearch(sb, p || {}),
+  community_post: (sb, p) => handleCommunityPost(sb, p || {}),
+  community_comments: (sb, p) => handleCommunityComments(sb, p || {}),
+  community_stats: (sb, p) => handleCommunityStats(sb, p || {}),
   describe_api: () => handleDescribeApi()
 };
 
@@ -7813,9 +8045,9 @@ function getOpenApiSpec() {
     openapi: '3.1.0',
     info: {
       title: 'NutriPlant Admin Assistant',
-      version: '2.17.0',
+      version: '2.18.0',
       description:
-        'v2.17.0 — Radar Edáfico: radar_edafico_project + bloque radar_edafico en radar_project (SoilGrids guardado). v2.16.0 — AirCI capas nombradas. subscription_roster + Invest PRO + nutri_pro_file_inspect.'
+        'v2.18.0 — Community PRO: community_search|recent|post|comments|categories|stats. v2.17.0 — Radar Edáfico. v2.16.0 — AirCI capas. subscription_roster + Invest PRO + nutri_pro_file_inspect.'
     },
     servers: [{ url: 'https://nutriplantpro.com' }],
     paths: {
@@ -7824,7 +8056,7 @@ function getOpenApiSpec() {
           operationId: 'nutriplantAdminQuery',
           summary: 'Única Action ChatGPT — consulta NutriPlant, Plan PRO y Nutri PRO',
           description:
-            'Única Action ChatGPT. Body: action + params. Suscriptores/pagos: subscription_roster. Radar satelital: radar_project. Radar Edáfico: radar_edafico_project. AirCI: airci_*. Invest PRO: invest_pro_*. nutri_pro_ask → si falta contexto: nutri_pro_file_inspect. describe_api → version 2.17.0.',
+            'Única Action ChatGPT. Body: action + params. Suscriptores/pagos: subscription_roster. Radar satelital: radar_project. Radar Edáfico: radar_edafico_project. Community PRO: community_*. AirCI: airci_*. Invest PRO: invest_pro_*. nutri_pro_ask → si falta contexto: nutri_pro_file_inspect. describe_api → version 2.18.0.',
           requestBody: {
             required: true,
             content: {

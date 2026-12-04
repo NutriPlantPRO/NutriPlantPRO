@@ -26,7 +26,7 @@ Todo lo demás sobra:
 
 - MCP: `https://nutriplantpro.com/mcp-admin`
 - API vieja (sigue viva): `https://nutriplantpro.com/api/admin-assistant`
-- Tool única: `nutriplantAdminQuery` → `{ "action":"…", "params":{…} }` **v2.15.0**
+- Tool única: `nutriplantAdminQuery` → `{ "action":"…", "params":{…} }` **v2.18.0** (incluye Community PRO: `community_search`, `community_recent`, `community_post`, `community_comments`, `community_categories`, `community_stats`)
 - Auth: mismo `NUTRIPLANT_ADMIN_GPT_TOKEN`. Login ChatGPT: **PIN admin** (4 dígitos) o ese token.
 - **No** es `https://nutriplantpro.com/mcp` (público).
 
@@ -39,7 +39,7 @@ Login OAuth: `/mcp-admin/oauth/*`. Well-known: `/.well-known/oauth-*-/mcp-admin`
 ChatGPT **normal** (pestaña **Chat**, no Work):
 
 1. `@Nutriplant Socio Admin` (el de la N).
-2. «consulta describe_api» → **2.15.0**
+2. «consulta describe_api» → **2.18.0**
 3. «¿cuántos activos en 30 días?» / roster de pagos.
 
 Si no trae cifras: también `@` **NutriPlant App Private**. App Private se queda instalada aunque no se mencione.
@@ -83,7 +83,7 @@ curl -sS -X POST 'https://nutriplantpro.com/mcp-admin' \
   -H 'Content-Type: application/json' \
   -H "Authorization: Bearer $NUTRIPLANT_ADMIN_GPT_TOKEN" \
   -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"nutriplantAdminQuery","arguments":{"action":"describe_api","params":{}}}}'
-# version 2.15.0
+# version 2.18.0
 ```
 
 ---

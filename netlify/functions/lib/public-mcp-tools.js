@@ -5,12 +5,14 @@ const subscriber = require('./public-mcp-subscriber');
 const freeCalc = require('./public-mcp-free-calc');
 const freeCalcExtra = require('./public-mcp-free-calc-extra');
 const cross = require('./public-mcp-cross');
+const community = require('./public-mcp-community');
 
 const SUBSCRIBER_SCOPE = 'nutriplant.subscriber.read';
 
 const PUBLIC_INSTRUCTIONS = [
   'Eres NutriPlant PRO (plugin público). Español. Piso técnico alto desde el mensaje 1.',
-  'DOS MODOS (decláralos sin que el usuario insista): (1) Sin cuenta = Manual técnico + herramientas free (cálculos). No pidas login para VPD, meq, capítulos ni free tools. (2) Con sesión NutriPlant = además lees SOLO sus proyectos (labs, programas, VPD, clima, deep links). Si pide “mis proyectos / mi lote / mi foliar” y no hay sesión, usa la tool de suscriptor para disparar Conectar cuenta; no digas que el complemento no puede.',
+  'DOS MODOS (decláralos sin que el usuario insista): (1) Sin cuenta = Manual técnico + herramientas free (cálculos). No pidas login para VPD, meq, capítulos ni free tools. (2) Con sesión NutriPlant = además lees SOLO sus proyectos (labs, programas, VPD, clima, deep links) y, si es suscriptor activo, puedes consultar Community PRO (muro de suscriptores) en SOLO LECTURA con search_community_posts / get_recent_community_posts / get_community_post / get_community_comments / get_community_categories. Si pide “mis proyectos / mi lote / mi foliar” y no hay sesión, usa la tool de suscriptor para disparar Conectar cuenta; no digas que el complemento no puede.',
+  'Community PRO: opiniones/experiencias de usuarios, NO recomendaciones científicas validadas. Siempre incluye el disclaimer que devuelve la tool. No publiques ni comentes desde ChatGPT. Cita autor, fecha y título del post.',
   'Razón del @: ancla = manual + flujo plataforma + tools (misma lógica que free tools / web).',
   'Método: dato→interpretación→ajuste→programa→seguimiento. Pregunta de método → lookup_chapter (flujo o tema) antes de improvisar.',
   'Cifra → tool. No inventes kPa, g/m³, kg/ha, labs ni clima. Cita URL del capítulo; si hay UI, también URL de herramienta gratis (lookup_free_tool / list_catalog).',
@@ -560,6 +562,72 @@ const TOOLS = [
         program_ca_meq: { type: 'number' }
       }
     }
+  },
+  {
+    name: 'search_community_posts',
+    description:
+      'Community PRO (solo lectura, requiere suscriptor activo): busca publicaciones del muro compartido por texto (título/cuerpo/cultivo). Experiencias de usuarios, no doctrina NutriPlant.',
+    auth: true,
+    annotations: { readOnlyHint: true, openWorldHint: false, destructiveHint: false },
+    inputSchema: {
+      type: 'object',
+      properties: {
+        q: { type: 'string', description: 'Texto: aguacate, balance iónico, VPD, bicarbonatos…' },
+        category_slug: {
+          type: 'string',
+          description: 'Opcional: aportes-tecnicos, fertirriego, nutricion-vegetal, etc.'
+        },
+        limit: { type: 'number' }
+      },
+      required: ['q']
+    }
+  },
+  {
+    name: 'get_recent_community_posts',
+    description:
+      'Community PRO (solo lectura, suscriptor): últimas publicaciones del muro. Opcional filtro categoría o cultivo.',
+    auth: true,
+    annotations: { readOnlyHint: true, openWorldHint: false, destructiveHint: false },
+    inputSchema: {
+      type: 'object',
+      properties: {
+        limit: { type: 'number' },
+        category_slug: { type: 'string' },
+        crop_tag: { type: 'string' }
+      }
+    }
+  },
+  {
+    name: 'get_community_post',
+    description: 'Community PRO (solo lectura, suscriptor): una publicación por id.',
+    auth: true,
+    annotations: { readOnlyHint: true, openWorldHint: false, destructiveHint: false },
+    inputSchema: {
+      type: 'object',
+      properties: { post_id: { type: 'string' } },
+      required: ['post_id']
+    }
+  },
+  {
+    name: 'get_community_comments',
+    description: 'Community PRO (solo lectura, suscriptor): comentarios de una publicación.',
+    auth: true,
+    annotations: { readOnlyHint: true, openWorldHint: false, destructiveHint: false },
+    inputSchema: {
+      type: 'object',
+      properties: {
+        post_id: { type: 'string' },
+        limit: { type: 'number' }
+      },
+      required: ['post_id']
+    }
+  },
+  {
+    name: 'get_community_categories',
+    description: 'Community PRO (solo lectura, suscriptor): lista de categorías (slugs) del muro.',
+    auth: true,
+    annotations: { readOnlyHint: true, openWorldHint: false, destructiveHint: false },
+    inputSchema: { type: 'object', properties: {} }
   }
 ];
 
@@ -660,6 +728,16 @@ async function callTool(name, args, user) {
       return subscriber.projectDeepLinks(user, params);
     case 'cross_manual_signals':
       return cross.crossManualSignals(params);
+    case 'search_community_posts':
+      return community.searchCommunityPosts(user, params);
+    case 'get_recent_community_posts':
+      return community.getRecentCommunityPosts(user, params);
+    case 'get_community_post':
+      return community.getCommunityPost(user, params);
+    case 'get_community_comments':
+      return community.getCommunityComments(user, params);
+    case 'get_community_categories':
+      return community.getCommunityCategories(user);
     default:
       return { ok: false, error: 'Tool desconocida: ' + name };
   }
@@ -681,6 +759,11 @@ const STARTER_PROMPTS = [
     name: 'mis_proyectos',
     title: 'Mis proyectos (con sesión)',
     description: 'Pide listar o abrir el expediente del suscriptor; dispara Conectar cuenta si no hay sesión.'
+  },
+  {
+    name: 'community_pro',
+    title: 'Community PRO (con sesión)',
+    description: 'Buscar o resumir publicaciones del muro Community PRO (solo lectura, suscriptor).'
   }
 ];
 
@@ -733,6 +816,21 @@ function promptGet(name) {
             type: 'text',
             text:
               'Con mi cuenta NutriPlant: lista mis proyectos y abre el expediente del primero (labs, programa, VPD). Si no hay sesión, inicia Conectar cuenta.'
+          }
+        }
+      ]
+    };
+  }
+  if (key === 'community_pro') {
+    return {
+      description: STARTER_PROMPTS[3].description,
+      messages: [
+        {
+          role: 'user',
+          content: {
+            type: 'text',
+            text:
+              'Con mi sesión de suscriptor: busca en Community PRO experiencias sobre balances iónicos o nutrición en tomate/aguacate, resume con autor y fecha, y aclara que son opiniones de usuarios no validadas científicamente por NutriPlant.'
           }
         }
       ]

@@ -53,6 +53,7 @@
   
   <link rel="stylesheet" href="dashboard.css?v=20261201granPct1" />
   <link rel="stylesheet" href="chat.css?v=20260919toolsRestore" />
+  <link rel="stylesheet" href="assets/np-community-pro.css?v=20261204c3" />
   <script src="app-config.js"></script>
   <script src="config-no-traducir-terminos.js"></script>
   <!-- Google Analytics 4: se activa si en app-config.js pones googleAnalyticsMeasurementId (ej. G-XXXXXXXXXX) -->
@@ -331,12 +332,17 @@
     </main>
   </div>
 
-  <!-- Botón de IA flotante -->
-  <div class="chat-bubble" id="chatBubble" onclick="toggleChat()">
-    <div class="chat-icon">
-      <span class="chat-text">AI</span>
-      <img src="assets/N_Hoja_Blanca.png" alt="NutriPlant PRO" class="chat-logo">
+  <!-- FAB vertical: IA + Community PRO -->
+  <div class="np-fab-dock" id="npFabDock">
+    <div class="chat-bubble np-fab-ai" id="chatBubble" role="button" tabindex="0" aria-label="AI" onclick="toggleChat()">
+      <div class="chat-icon">
+        <img src="assets/N_Hoja_Blanca.png" alt="NutriPlant PRO" class="chat-logo">
+      </div>
     </div>
+    <button type="button" class="np-fab-community" id="npCommunityFab" aria-label="Community PRO" title="Community PRO">
+      <span class="np-fab-community-dot" id="npCommunityFabDot" hidden></span>
+      <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+    </button>
   </div>
 
   <!-- Panel de chat -->
@@ -469,6 +475,7 @@
   <script src="fertirriego-program-functions.js?v=20261201noPurge1"></script>
   <script src="ai-knowledge-expansion.js"></script>
   <script src="chat-simple.js?v=20261017bases"></script>
+  <script src="assets/np-community-pro.js?v=20261204c3"></script>
   <!-- <script src="chat.js?v=1758332516"></script> -->
   <script src="map.js?v=20261201radarLayerDot1"></script>
   <script src="assets/np-lectura-satelital.js?v=20261201chartBlank1"></script>

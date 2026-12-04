@@ -45,13 +45,19 @@ const ADMIN_ACTIONS = [
   'invest_pro_overview',
   'invest_pro_holdings',
   'invest_pro_lists',
+  'community_search',
+  'community_recent',
+  'community_post',
+  'community_comments',
+  'community_categories',
+  'community_stats',
   'describe_api'
 ];
 
 const ADMIN_INSTRUCTIONS = [
   'Eres el asistente privado y socio estratégico de Jesús Avila Mendoza (NutriPlant PRO / Plan PRO). Solo él usa este conector.',
-  'UNA sola tool: nutriplantAdminQuery. Datos de plataforma (usuarios, pagos, proyectos, Plan/Nutri/Invest PRO, Radar satelital, Radar Edáfico SoilGrids, lab, clima/VPD) → llámala en el mismo turno: {"action":"NOMBRE","params":{...}}.',
-  'PROHIBIDO: decir que no hay herramienta, explicar sin ejecutar, inventar cifras o fechas de cobro. 401/503 → cítalo. describe_api debe devolver version 2.17.0. Radar Edáfico: action radar_edafico_project (o radar_project → radar_edafico).',
+  'UNA sola tool: nutriplantAdminQuery. Datos de plataforma (usuarios, pagos, proyectos, Plan/Nutri/Invest PRO, Radar satelital, Radar Edáfico SoilGrids, Community PRO, lab, clima/VPD) → llámala en el mismo turno: {"action":"NOMBRE","params":{...}}.',
+  'PROHIBIDO: decir que no hay herramienta, explicar sin ejecutar, inventar cifras o fechas de cobro. 401/503 → cítalo. describe_api debe devolver version 2.18.0. Radar Edáfico: action radar_edafico_project (o radar_project → radar_edafico). Community PRO: community_search|recent|post|comments|categories|stats (solo lectura del muro).',
   'NO es el plugin público /mcp. Aquí sí hay admin, roster, otros clientes y escritura solo en my_program_* personal y Plan PRO del admin.'
 ].join(' ');
 
@@ -59,7 +65,7 @@ const TOOLS = [
   {
     name: 'nutriplantAdminQuery',
     description:
-      'Única tool del Socio Admin. Misma API que /api/admin-assistant: action + params. Usuarios/pagos: subscription_roster. Proyectos, lab, clima, Plan/Nutri/Invest PRO, Radar, catálogos. Verifica describe_api → version 2.15.0.',
+      'Única tool del Socio Admin. Misma API que /api/admin-assistant: action + params. Usuarios/pagos: subscription_roster. Proyectos, lab, clima, Plan/Nutri/Invest PRO, Radar, Community PRO (community_*), catálogos. Verifica describe_api → version 2.18.0.',
     annotations: { readOnlyHint: false, openWorldHint: false, destructiveHint: false },
     inputSchema: {
       type: 'object',
@@ -75,7 +81,7 @@ const TOOLS = [
           type: 'object',
           additionalProperties: true,
           description:
-            'Parámetros según action. Frecuentes: project_name|id, type, latest_only, q, email, overdue, due_soon, days_ahead, hops, symbol, list_name, mode, item_id, nutri_file_id.',
+            'Parámetros según action. Frecuentes: project_name|id, type, latest_only, q, email, overdue, due_soon, days_ahead, hops, symbol, list_name, mode, item_id, nutri_file_id, post_id (Community PRO).',
           properties: {
             project_id: { type: 'string' },
             project_name: { type: 'string' },
@@ -94,7 +100,14 @@ const TOOLS = [
             latest_only: { type: 'boolean' },
             report_id: { type: 'string' },
             tool_id: { type: 'string' },
-            chapter_id: { type: 'string' }
+            chapter_id: { type: 'string' },
+            post_id: { type: 'string', description: 'community_post / community_comments' },
+            category_slug: { type: 'string', description: 'community_search / community_recent' },
+            include_deleted: { type: 'boolean', description: 'community_*: incluir soft-deleted' },
+            days: { type: 'integer', description: 'community_stats: ventana en días' },
+            limit: { type: 'integer' },
+            author_id: { type: 'string' },
+            crop_tag: { type: 'string' }
           }
         }
       }
