@@ -277,7 +277,7 @@ function refreshGranularDashboardChrome() {
   const cropSelect = root.querySelector('#granularRequerimientoCropType');
   if (cropSelect && window.NpGranularUI) {
     const cropLabelsEs = {
-      maiz: 'Maíz', cana: 'Caña', aguacate: 'Aguacate', limon: 'Limón',
+      maiz: 'Maíz', maiz_grano: 'Maíz (solo grano)', cana: 'Caña', aguacate: 'Aguacate', limon: 'Limón',
       banano: 'Banano', trigo: 'Trigo', sorgo: 'Sorgo', arroz: 'Arroz', cebada: 'Cebada'
     };
     Array.from(cropSelect.options).forEach(function(option) {
@@ -1658,6 +1658,7 @@ function sectionTemplate(name) {
         if (typeof window.GRANULAR_CROP_EXTRACTION_DB === 'undefined') {
           window.GRANULAR_CROP_EXTRACTION_DB = {
             maiz:{ N:18, P2O5:4, K2O:16, CaO:2, MgO:1, S:0, SO4:6, Fe:0.08, Mn:0.07, B:0.05, Zn:0.175, Cu:0.01, Mo:0.05, SiO2:0 },
+            maiz_grano:{ N:14, P2O5:7, K2O:5, CaO:0.3, MgO:2, S:0, SO4:3.9, Fe:0.014, Mn:0.005, B:0.004, Zn:0.017, Cu:0.002, Mo:0, SiO2:0 },
             cana:{ N:1.81, P2O5:0.36, K2O:2.11, CaO:0.91, MgO:0.42, S:0, SO4:1.50, Fe:0.0375, Mn:0.0155, B:0.00074, Zn:0.0062, Cu:0.0022, Mo:0.0, SiO2:0 },
             aguacate:{ N:9, P2O5:4, K2O:16, CaO:8, MgO:4, S:0, SO4:10, Fe:0.08, Mn:0.07, B:0.05, Zn:0.175, Cu:0.01, Mo:0.05, SiO2:0 },
             limon:{ N:10, P2O5:3.5, K2O:18, CaO:12, MgO:3, S:0, SO4:7.5, Fe:0.08, Mn:0.07, B:0.05, Zn:0.15, Cu:0.015, Mo:0.03, SiO2:0 },
@@ -1809,6 +1810,7 @@ function sectionTemplate(name) {
                 <label for="granularRequerimientoCropType">${granularT('crop', 'Cultivo:')}</label>
                 <select id="granularRequerimientoCropType" onchange="calculateGranularNutrientRequirements(); window.scheduleSaveGranularRequirements && window.scheduleSaveGranularRequirements();">
                   <option value="maiz">${window.NpGranularUI ? window.NpGranularUI.cropName('maiz', 'Maíz') : 'Maíz'}</option>
+                  <option value="maiz_grano">${window.NpGranularUI ? window.NpGranularUI.cropName('maiz_grano', 'Maíz (solo grano)') : 'Maíz (solo grano)'}</option>
                   <option value="cana">${window.NpGranularUI ? window.NpGranularUI.cropName('cana', 'Caña') : 'Caña'}</option>
                   <option value="aguacate">${window.NpGranularUI ? window.NpGranularUI.cropName('aguacate', 'Aguacate') : 'Aguacate'}</option>
                   <option value="limon">${window.NpGranularUI ? window.NpGranularUI.cropName('limon', 'Limón') : 'Limón'}</option>
@@ -3191,8 +3193,9 @@ function renderSidebarCards(){
         </div>
       </div>
       <div class="sb-chiprow">
-        <div class="no-project-message">
-          <p>📁 ${dashboardT('dashboard.select_project', 'Selecciona un proyecto desde la página de inicio para comenzar')}</p>
+        <div class="no-project-message" title="${dashboardT('dashboard.select_project', 'Selecciona un proyecto desde la página de inicio para comenzar')}">
+          <span class="no-project-icon" aria-hidden="true">📁</span>
+          <p class="no-project-text">${dashboardT('dashboard.select_project', 'Selecciona un proyecto desde la página de inicio para comenzar')}</p>
         </div>
       </div>
     `;

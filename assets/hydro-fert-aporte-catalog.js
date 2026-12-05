@@ -85,6 +85,7 @@
     if (row.id === 'fosfonitrato_33_03_00') entry.blend = fosfonitratoMeta(comp);
     if (row.id === 'sulfonit_33_00_00_2s') entry.blend = { note: 'Etiqueta 33-00-00 + 2S: N 33,0% (NO₃ 15,5 + NH₄ 17,5) y S elemental 2,0%.' };
     if (row.id === 'nk_mg') entry.blend = { note: 'Mezcla comercial NK+Mg (KNO₃ + fuente Mg); % según catálogo NutriPlant — editable abajo.' };
+    if (row.id === 'nitrato_calcio_cristal') entry.blend = { note: 'Cristal comercial: tetrahidrato de calcio + sal de nitrato de magnesio (~0,5% MgO).' };
     return entry;
   }
 
@@ -100,7 +101,7 @@
     { id: 'kcl_soluble', name: 'KCl soluble', formula: 'KCl', N_NO3: 0, N_NH4: 0, K2O: 60, Cl: 45.2 },
     { id: 'cacl2_dihidratado', name: 'Cloruro de calcio (dih.)', formula: 'CaCl₂·2H₂O', N_NO3: 0, N_NH4: 0, CaO: 38.1, Cl: 48.2 },
     { id: 'nitrato_calcio_granular', name: 'Nitrato de calcio granular', formula: '5Ca(NO₃)₂+NH₄NO₃+10H₂O', N_NO3: 14.4, N_NH4: 1.1, CaO: 26 },
-    { id: 'nitrato_calcio_cristal', name: 'Nitrato de calcio cristal', formula: 'Ca(NO₃)₂·4H₂O', N_NO3: 12, N_NH4: 0, CaO: 23, MgO: 0.5 },
+    { id: 'nitrato_calcio_cristal', name: 'Nitrato de calcio cristal', formula: 'Ca(NO₃)₂·4H₂O + Mg(NO₃)₂·6H₂O', N_NO3: 12, N_NH4: 0, CaO: 23, MgO: 0.5 },
     { id: 'nitrato_magnesio', name: 'Nitrato de magnesio', formula: 'Mg(NO₃)₂·6H₂O', N_NO3: 10.8, N_NH4: 0, MgO: 15 },
     { id: 'sulfato_magnesio', name: 'Sulfato de magnesio', formula: 'MgSO₄·7H₂O', N_NO3: 0, N_NH4: 0, MgO: 16, SO4: 37.5 },
     { id: 'sulfato_zinc', name: 'Sulfato de zinc', formula: 'ZnSO₄·H₂O', Zn: 22.5, SO4: 33.5 },

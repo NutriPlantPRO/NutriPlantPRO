@@ -5,6 +5,9 @@
 // Base de datos de extracción por tonelada de cultivos
 const GRANULAR_CROP_EXTRACTION_DB = {
   'maiz': { N: 18, P2O5: 4, K2O: 16, CaO: 2, MgO: 1, S: 0, SO4: 6, Fe: 0.08, Mn: 0.07, B: 0.05, Zn: 0.175, Cu: 0.01, Mo: 0.05, SiO2: 0 },
+  // Solo grano exportado (kg/t). Macros: Olson y Sander (1988), guía MAPA; cercanos a IPNI 2014 y Ontario.
+  // SO4 = 1.3 kg S × 3. Micros: Duarte et al. 2019 (Rev. Bras. Ciênc. Solo), mg/kg de grano → kg/t. Mo sin cifra útil.
+  'maiz_grano': { N: 14, P2O5: 7, K2O: 5, CaO: 0.3, MgO: 2, S: 0, SO4: 3.9, Fe: 0.014, Mn: 0.005, B: 0.004, Zn: 0.017, Cu: 0.002, Mo: 0, SiO2: 0 },
   // Caña (ajustado a referencia por tonelada)
   // S expresado como SO4 (0.50 S → ≈1.50 SO4)
   'cana': { N: 1.81, P2O5: 0.36, K2O: 2.11, CaO: 0.91, MgO: 0.42, S: 0, SO4: 1.50, Fe: 0.0375, Mn: 0.0155, B: 0.00074, Zn: 0.0062, Cu: 0.0022, Mo: 0.0, SiO2: 0 },
@@ -22,6 +25,7 @@ const GRANULAR_CROP_EXTRACTION_DB = {
 // cuando se guardan extractionOverrides
 const ORIGINAL_GRANULAR_CROP_EXTRACTION_DB = {
   'maiz': { N: 18, P2O5: 4, K2O: 16, CaO: 2, MgO: 1, S: 0, SO4: 6, Fe: 0.08, Mn: 0.07, B: 0.05, Zn: 0.175, Cu: 0.01, Mo: 0.05, SiO2: 0 },
+  'maiz_grano': { N: 14, P2O5: 7, K2O: 5, CaO: 0.3, MgO: 2, S: 0, SO4: 3.9, Fe: 0.014, Mn: 0.005, B: 0.004, Zn: 0.017, Cu: 0.002, Mo: 0, SiO2: 0 },
   'cana': { N: 1.81, P2O5: 0.36, K2O: 2.11, CaO: 0.91, MgO: 0.42, S: 0, SO4: 1.50, Fe: 0.0375, Mn: 0.0155, B: 0.00074, Zn: 0.0062, Cu: 0.0022, Mo: 0.0, SiO2: 0 },
   'aguacate': { N: 9, P2O5: 4, K2O: 16, CaO: 8, MgO: 4, S: 0, SO4: 10, Fe: 0.08, Mn: 0.07, B: 0.05, Zn: 0.175, Cu: 0.01, Mo: 0.05, SiO2: 0 },
   'limon': { N: 10, P2O5: 3.5, K2O: 18, CaO: 12, MgO: 3, S: 0, SO4: 7.5, Fe: 0.08, Mn: 0.07, B: 0.05, Zn: 0.15, Cu: 0.015, Mo: 0.03, SiO2: 0 },
@@ -1323,7 +1327,7 @@ function addCustomGranularCrop() {
   // CRÍTICO: Guardar cultivo personalizado en el catálogo del usuario
   try {
     // Cultivos predefinidos (no deben guardarse como personalizados)
-    const predefinedCrops = ['maiz', 'cana', 'aguacate', 'limon', 'banano', 'trigo', 'sorgo', 'arroz', 'cebada'];
+    const predefinedCrops = ['maiz', 'maiz_grano', 'cana', 'aguacate', 'limon', 'banano', 'trigo', 'sorgo', 'arroz', 'cebada'];
     const isPredefined = predefinedCrops.includes(cropId);
     if (!isPredefined) {
       np_saveUserCustomGranularCrop(cropId, cropName, extraction);
@@ -1694,7 +1698,7 @@ function saveGranularRequirements(options = {}) {
     }
 
     // Guardar cultivos personalizados (solo los que NO son predefinidos)
-    const predefinedCrops = ['maiz', 'cana', 'aguacate', 'limon', 'banano', 'trigo', 'sorgo', 'arroz', 'cebada'];
+    const predefinedCrops = ['maiz', 'maiz_grano', 'cana', 'aguacate', 'limon', 'banano', 'trigo', 'sorgo', 'arroz', 'cebada'];
     const customCrops = {};
     Object.keys(GRANULAR_CROP_EXTRACTION_DB).forEach(cropId => {
       if (!predefinedCrops.includes(cropId)) {

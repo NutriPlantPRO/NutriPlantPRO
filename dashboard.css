@@ -436,10 +436,10 @@ body.np-dashboard.np-ios-touch .sidebar-overlay.show {
   .sidebar.open.sidebar-minimized .sb-card .title .text,
   .sidebar.open.sidebar-minimized .sb-chip span.text,
   .sidebar.open.sidebar-minimized .logout .logout-text,
-  .sidebar.open.sidebar-minimized .no-project-message,
-  .sidebar.open.sidebar-minimized .no-project-message p {
+  .sidebar.open.sidebar-minimized .no-project-message .no-project-text {
     opacity: 0 !important;
     visibility: hidden !important;
+    display: none !important;
     width: 0 !important;
     height: 0 !important;
     max-width: 0 !important;
@@ -450,6 +450,18 @@ body.np-dashboard.np-ios-touch .sidebar-overlay.show {
     pointer-events: none !important;
   }
 
+  .sidebar.open.sidebar-minimized .no-project-message {
+    padding: 0 !important;
+    gap: 0 !important;
+  }
+
+  .sidebar.open.sidebar-minimized .no-project-icon {
+    display: inline-block !important;
+    opacity: 1 !important;
+    visibility: visible !important;
+    font-size: 18px !important;
+  }
+
   /* En algunos móviles el pseudo-hover queda "pegado" al tocar.
      Forzamos ocultar texto en minimizado aunque el navegador active :hover. */
   .sidebar.open.sidebar-minimized:hover .sidebar a .label,
@@ -458,10 +470,10 @@ body.np-dashboard.np-ios-touch .sidebar-overlay.show {
   .sidebar.open.sidebar-minimized:hover .sb-card .title .text,
   .sidebar.open.sidebar-minimized:hover .sb-chip span.text,
   .sidebar.open.sidebar-minimized:hover .logout .logout-text,
-  .sidebar.open.sidebar-minimized:hover .no-project-message,
-  .sidebar.open.sidebar-minimized:hover .no-project-message p {
+  .sidebar.open.sidebar-minimized:hover .no-project-message .no-project-text {
     opacity: 0 !important;
     visibility: hidden !important;
+    display: none !important;
     width: 0 !important;
     height: 0 !important;
     max-width: 0 !important;
@@ -1013,14 +1025,24 @@ body.np-dashboard.np-ios-touch .sidebar-overlay.show {
 /* Mensaje de "no hay proyecto seleccionado" */
 .no-project-message {
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
+  gap: 10px;
   height: 100%;
   padding: 20px;
   text-align: center;
 }
 
-.no-project-message p {
+.no-project-icon {
+  font-size: 22px;
+  line-height: 1;
+  flex-shrink: 0;
+  filter: grayscale(1) opacity(0.72);
+}
+
+.no-project-message .no-project-text,
+.no-project-message p.no-project-text {
   color: #94a3b8;
   font-size: 14px;
   line-height: 1.5;
@@ -1028,7 +1050,32 @@ body.np-dashboard.np-ios-touch .sidebar-overlay.show {
   opacity: 0.8;
 }
 
-.sidebar:hover .no-project-message p {
+/* Colapsada (escritorio): solo la carpetita, sin el texto aplastado */
+.sidebar:not(:hover):not(.is-hover-expanded) .no-project-message {
+  padding: 0 !important;
+  gap: 0 !important;
+}
+
+.sidebar:not(:hover):not(.is-hover-expanded) .no-project-message .no-project-text {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+  max-width: 0 !important;
+  overflow: hidden !important;
+  opacity: 0 !important;
+  visibility: hidden !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  font-size: 0 !important;
+  line-height: 0 !important;
+}
+
+.sidebar:not(:hover):not(.is-hover-expanded) .no-project-icon {
+  font-size: 18px;
+}
+
+.sidebar:hover .no-project-message .no-project-text,
+.sidebar.is-hover-expanded .no-project-message .no-project-text {
   opacity: 1;
   color: #cbd5e1;
 }

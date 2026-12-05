@@ -97,7 +97,7 @@
   };
 
   var CROPS_EN = {
-    maiz: 'Corn', cana: 'Sugarcane', aguacate: 'Avocado', limon: 'Lemon',
+    maiz: 'Corn', maiz_grano: 'Corn (grain only)', cana: 'Sugarcane', aguacate: 'Avocado', limon: 'Lemon',
     banano: 'Banana', trigo: 'Wheat', sorgo: 'Sorghum', arroz: 'Rice', cebada: 'Barley'
   };
 
