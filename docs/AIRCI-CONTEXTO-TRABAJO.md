@@ -67,7 +67,8 @@ Prohibido: peinar color (ExG/suelo) como verdad; soldar con buffers grandes; emp
 
 ## Bitácora corta
 
-- **2026-12-07** — Pasada relleno local (`fill_local_gaps.py` + SAM en bbox de huecos): ~+25 parches, cobertura ~36.7 % / 16 331 m²; huecos locales ~3 026 m² (antes ~3 850). Sin morph-close (no soldar calles).
+- **2026-12-07** — Parar jalones: doc `AIRCI-COBERTURA-CRITERIO.md`. Relleno local REJECT (empeoró denso/sombra). Oficial restaurado a baseline ~35.6 %. Siguiente = instancia + freno sombra/calle DENTRO de máscara, no morph.
+- **2026-12-07** — Experimento relleno local: ~36.7 % pero peor criterio visual → archivado `REJECT-fill-local`.
 - **2026-12-07** — Capa **Huecos / sin dosel** (`build_coverage_gaps.py`). Restaurado dosel izq. (no era pino); cortina este sí fuera.
 - **2026-12-07** — Afinado Campo 1: cortina este fuera; JSON limpio ~35.6 %. UI clipa cobertura al predio naranja. Script `clean_coverage_predio.py`.
 - **2026-12-07** — Doc método `AIRCI-COBERTURA-FOLIAR.md`. UI foco cobertura (stand-by copas). Cobertura foliar ~35.6 % (unión copas 0.85 m). Rechazo weld ~57 % (mancha entre hileras).
