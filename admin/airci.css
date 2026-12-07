@@ -1436,7 +1436,24 @@ button, input, select, textarea { font: inherit; }
 .aci-coverage-focus #aciLegend,
 .aci-coverage-focus #aciDeltaLegend,
 .aci-coverage-focus #aciPhenoLegend,
-.aci-coverage-focus #aciColorLegend {
+.aci-coverage-focus #aciColorLegend,
+.aci-coverage-focus #aciLayerBar [data-layer="copas"],
+.aci-coverage-focus #aciLayerBar [data-layer="semaforo"],
+.aci-coverage-focus #aciLayerBar [data-layer="numeros"],
+.aci-coverage-focus #aciLayerBar [data-paint-mode],
+.aci-coverage-focus #aciMetricTrees,
+.aci-coverage-focus #aciMetricTreesSub,
+.aci-coverage-focus #aciMetricDensity,
+.aci-coverage-focus #aciMetricDensitySub,
+.aci-coverage-focus #aciMetricMean,
+.aci-coverage-focus #aciMetricMeanSub {
+  display: none !important;
+}
+
+/* Ocultar las tarjetas enteras de conteo / densidad / área media */
+.aci-coverage-focus .aci-metrics .aci-metric:has(#aciMetricTrees),
+.aci-coverage-focus .aci-metrics .aci-metric:has(#aciMetricDensity),
+.aci-coverage-focus .aci-metrics .aci-metric:has(#aciMetricMean) {
   display: none !important;
 }
 

@@ -2631,29 +2631,72 @@
         coverage: coverage || null
       };
       if (coverage && coverage.polygons && coverage.polygons.length) {
+        // Restaurar en modo cobertura foliar (sin ruido de copas)
+        if (canopyOutlineLayer && map) {
+          try {
+            map.removeLayer(canopyOutlineLayer);
+          } catch (eR1) {}
+        }
+        if (canopyFillLayer && map) {
+          try {
+            map.removeLayer(canopyFillLayer);
+          } catch (eR2) {}
+        }
+        if (canopyLabelLayer && map) {
+          try {
+            map.removeLayer(canopyLabelLayer);
+          } catch (eR3) {}
+        }
+        canopyOutlineLayer = null;
+        canopyFillLayer = null;
+        canopyLabelLayer = null;
+        treeLayersById = {};
+        layerOn.copas = false;
+        layerOn.semaforo = false;
+        layerOn.numeros = false;
+        canopyResult = {
+          trees: [],
+          treesStandby: result.trees,
+          stats: result.stats,
+          coverage: coverage,
+          source: 'cursor_local'
+        };
+        setCoverageFocusMode(true);
         drawCoverage(coverage);
         enableLayers(['cobertura']);
+        updateMetrics({
+          treeCount: 0,
+          coverPct: result.stats.coverPct != null ? result.stats.coverPct : coverage.coverPct,
+          barePct: result.stats.barePct != null ? result.stats.barePct : coverage.barePct,
+          canopyAreaM2: result.stats.canopyAreaM2 || result.stats.cultivationSurfaceM2,
+          cultivationSurfaceM2: result.stats.cultivationSurfaceM2,
+          canopyVolumeM3: result.stats.canopyVolumeM3,
+          bareAreaM2: result.stats.bareAreaM2,
+          orthoAreaHa: result.stats.predioAreaHa || result.stats.orthoAreaHa,
+          hasScale: result.stats.hasScale || result.stats.predioAreaHa != null,
+          gsdCm: result.stats.gsdCm
+        });
+        renderAnalysisSummary(canopyResult);
+        showMapPane(true);
+        var covPct =
+          result.stats.coverPct != null
+            ? Number(result.stats.coverPct).toFixed(1) + '%'
+            : coverage.coverPct != null
+              ? Number(coverage.coverPct).toFixed(1) + '%'
+              : null;
+        setMapStatus(
+          covPct
+            ? 'Cobertura foliar restaurada · ' + covPct
+            : 'Cobertura foliar restaurada',
+          'ok'
+        );
+        applyLayerVisibility();
+        return true;
       }
       if (!result.trees.length) {
-        if (coverage && coverage.polygons && coverage.polygons.length) {
-          canopyResult = result;
-          updateMetrics({
-            treeCount: 0,
-            coverPct: result.stats.coverPct != null ? result.stats.coverPct : coverage.coverPct,
-            barePct: result.stats.barePct != null ? result.stats.barePct : coverage.barePct,
-            canopyAreaM2: result.stats.canopyAreaM2,
-            bareAreaM2: result.stats.bareAreaM2,
-            orthoAreaHa: result.stats.predioAreaHa || result.stats.orthoAreaHa,
-            hasScale: result.stats.hasScale,
-            gsdCm: result.stats.gsdCm
-          });
-          showMapPane(true);
-          setMapStatus(statusMsg || 'Cobertura restaurada', 'ok');
-          applyLayerVisibility();
-          return true;
-        }
         return false;
       }
+      setCoverageFocusMode(false);
       if (!(result.stats.match && result.stats.match.hasHistory)) {
         var hist = loadCanopyHistory(siteId);
         if (hist.length && hist[0].trees && hist[0].trees.length) {
@@ -2686,31 +2729,39 @@
     }
     try {
       var r = await apiOrtho({ action: 'load_canopy', site_id: siteId });
-      if (r.ok && r.result && Array.isArray(r.result.trees) && r.result.trees.length) {
-        return finalizeRestore(
-          r.result.trees,
-          r.result.stats,
-          r.result.trees.length + ' copas restauradas desde Supabase',
-          r.result.coverage || null
-        );
+      if (r.ok && r.result) {
+        var remoteTrees = Array.isArray(r.result.trees) ? r.result.trees : [];
+        var remoteCov = r.result.coverage || null;
+        var hasRemoteCov =
+          !!(remoteCov && remoteCov.polygons && remoteCov.polygons.length);
+        if (remoteTrees.length || hasRemoteCov) {
+          return finalizeRestore(
+            remoteTrees,
+            r.result.stats,
+            hasRemoteCov
+              ? 'Cobertura foliar restaurada (nube)'
+              : remoteTrees.length + ' copas restauradas desde Supabase',
+            remoteCov
+          );
+        }
       }
     } catch (e) {}
     var local = loadCanopyLocal(siteId);
-    if (local && Array.isArray(local.trees) && local.trees.length) {
-      return finalizeRestore(
-        local.trees,
-        local.stats,
-        local.trees.length + ' copas restauradas (local)',
-        local.coverage || null
-      );
-    }
-    if (local && local.coverage && local.coverage.polygons && local.coverage.polygons.length) {
-      return finalizeRestore(
-        [],
-        local.stats,
-        'Cobertura restaurada (local)',
-        local.coverage
-      );
+    if (local) {
+      var localTrees = Array.isArray(local.trees) ? local.trees : [];
+      var localCov = local.coverage || null;
+      var hasLocalCov =
+        !!(localCov && localCov.polygons && localCov.polygons.length);
+      if (localTrees.length || hasLocalCov) {
+        return finalizeRestore(
+          localTrees,
+          local.stats,
+          hasLocalCov
+            ? 'Cobertura foliar restaurada (local)'
+            : localTrees.length + ' copas restauradas (local)',
+          localCov
+        );
+      }
     }
     return false;
   }
@@ -7799,9 +7850,12 @@
     };
     professionalResultId = null;
     professionalStats = result.stats;
-    var coverageOnly =
-      !!(coverage && coverage.polygons && coverage.polygons.length) &&
-      (!trees.length || payload.mode === 'coverage');
+    // Foco cobertura foliar: si hay polígonos de cobertura, el panel es de dosel
+    // (aunque el JSON aún traiga copas de apoyo). Conteo / semáforo en stand-by.
+    // Si hay capa de cobertura, el producto actual es foliar (copas en stand-by).
+    var hasCoverageLayer =
+      !!(coverage && coverage.polygons && coverage.polygons.length);
+    var coverageFocus = hasCoverageLayer;
 
     // Dens. ref. del JSON → campo del predio (no pisar si ya hay valor)
     if (result.stats.targetTreesPerHa != null) {
@@ -7812,8 +7866,8 @@
       }
     }
 
-    if (coverageOnly) {
-      // Quitar copas viejas del mapa (antes quedaban pintadas encima)
+    if (hasCoverageLayer && coverageFocus) {
+      // Quitar copas del mapa (stand-by visual)
       if (canopyOutlineLayer && map) {
         try {
           map.removeLayer(canopyOutlineLayer);
@@ -7833,7 +7887,14 @@
       canopyFillLayer = null;
       canopyLabelLayer = null;
       treeLayersById = {};
-      canopyResult = { trees: [], stats: result.stats, coverage: coverage, source: 'cursor_local' };
+      // Guardamos copas en memoria por si se reactivan luego; UI no las muestra
+      canopyResult = {
+        trees: [],
+        treesStandby: trees,
+        stats: result.stats,
+        coverage: coverage,
+        source: 'cursor_local'
+      };
       layerOn.copas = false;
       layerOn.semaforo = false;
       layerOn.numeros = false;
@@ -7856,6 +7917,12 @@
       });
       renderAnalysisSummary(canopyResult);
       applyLayerVisibility();
+      // Persistencia: no reinyectar conteo en el status
+      persistCanopyResult({
+        trees: [],
+        stats: result.stats,
+        coverage: coverage
+      });
     } else {
       setCoverageFocusMode(false);
       if (coverage && coverage.polygons && coverage.polygons.length) {
@@ -7881,8 +7948,8 @@
           targetTreesPerHa: result.stats.targetTreesPerHa
         });
       }
+      persistCanopyResult(result);
     }
-    persistCanopyResult(result);
     var name =
       (payload.ortho && payload.ortho.filename) ||
       (payload.ortho && payload.ortho.path && String(payload.ortho.path).split('/').pop()) ||
@@ -7902,8 +7969,14 @@
           ' m³'
         : null;
     var statusMsg;
-    if (coverage && (!trees.length || payload.mode === 'coverage')) {
-      statusMsg = 'Cursor · ' + (coverBit || 'cobertura') + (surfBit ? ' · ' + surfBit : '') + ' · ' + name;
+    if (hasCoverageLayer && coverageFocus) {
+      statusMsg =
+        'Cobertura foliar · ' +
+        (coverBit || '') +
+        (surfBit ? ' · ' + surfBit : '') +
+        (volBit ? ' · ' + volBit : '') +
+        ' · ' +
+        name;
     } else if (coverBit) {
       statusMsg =
         'Cursor · ' +
