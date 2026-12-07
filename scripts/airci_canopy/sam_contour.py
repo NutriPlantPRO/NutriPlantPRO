@@ -64,6 +64,38 @@ def _to_u8_rgb(tile: np.ndarray) -> np.ndarray:
     return np.dstack(bands)
 
 
+def _floor_shadow_mask(rgb: np.ndarray) -> np.ndarray:
+    """True = sombra de piso (gris oscuro sin verdor), no hoja oscura."""
+    r = rgb[:, :, 0].astype(np.float32)
+    g = rgb[:, :, 1].astype(np.float32)
+    b = rgb[:, :, 2].astype(np.float32)
+    tot = np.maximum(r + g + b, 1.0)
+    gchr = (g / tot) - 0.5 * ((r / tot) + (b / tot))
+    lum = 0.30 * r + 0.59 * g + 0.11 * b
+    hsv = cv2.cvtColor(rgb, cv2.COLOR_RGB2HSV)
+    sat = hsv[:, :, 1].astype(np.float32)
+    val = hsv[:, :, 2].astype(np.float32)
+    return (
+        ((val < 46) & (sat < 34) & (gchr < 0.012))
+        | ((val < 34) & (sat < 30) & (gchr < 0.016))
+        | ((lum < 28) & (sat < 36) & (gchr < 0.014))
+        | ((val < 40) & (sat < 22) & (gchr < 0.018))
+    )
+
+
+def _foliage_edge_mask(rgb: np.ndarray) -> np.ndarray:
+    """Follaje claro para estirar borde (no calle / sombra)."""
+    r = rgb[:, :, 0].astype(np.float32)
+    g = rgb[:, :, 1].astype(np.float32)
+    b = rgb[:, :, 2].astype(np.float32)
+    tot = np.maximum(r + g + b, 1.0)
+    gchr = (g / tot) - 0.5 * ((r / tot) + (b / tot))
+    hsv = cv2.cvtColor(rgb, cv2.COLOR_RGB2HSV)
+    sat = hsv[:, :, 1].astype(np.float32)
+    val = hsv[:, :, 2].astype(np.float32)
+    return (gchr >= 0.016) & (sat >= 18) & (val >= 36) & (val <= 220)
+
+
 def contour_from_sam_box(
     dataset: rasterio.io.DatasetReader,
     xmin: float,
@@ -73,17 +105,29 @@ def contour_from_sam_box(
     *,
     model: Any = None,
     weights: str = "mobile_sam.pt",
-    pad_frac: float = 0.15,
+    pad_frac: float = 0.22,
+    scrub_shadow: bool = True,
+    edge_grow_px: int = 3,
 ) -> tuple[list[tuple[float, float]], float] | None:
-    """Devuelve anillo en píxeles del raster + área px, o None si falla."""
+    """Devuelve anillo en píxeles del raster + área px, o None si falla.
+
+    Ajustes vs v1: caja más holgada (pad), quita sombra de piso en la máscara,
+    crece 1–2 px solo sobre follaje claro.
+    """
     sam = model or load_sam(weights)
     bw = max(1.0, xmax - xmin)
     bh = max(1.0, ymax - ymin)
-    pad = max(8, int(round(pad_frac * max(bw, bh))))
-    x0 = max(0, int(math.floor(xmin)) - pad)
-    y0 = max(0, int(math.floor(ymin)) - pad)
-    x1 = min(dataset.width, int(math.ceil(xmax)) + pad)
-    y1 = min(dataset.height, int(math.ceil(ymax)) + pad)
+    # Caja DF un poco más grande → SAM puede alcanzar el borde de la copa
+    box_pad = max(2.0, 0.08 * max(bw, bh))
+    xmin_p = xmin - box_pad
+    ymin_p = ymin - box_pad
+    xmax_p = xmax + box_pad
+    ymax_p = ymax + box_pad
+    pad = max(10, int(round(pad_frac * max(bw, bh))))
+    x0 = max(0, int(math.floor(xmin_p)) - pad)
+    y0 = max(0, int(math.floor(ymin_p)) - pad)
+    x1 = min(dataset.width, int(math.ceil(xmax_p)) + pad)
+    y1 = min(dataset.height, int(math.ceil(ymax_p)) + pad)
     w = x1 - x0
     h = y1 - y0
     if w < 16 or h < 16:
@@ -97,12 +141,11 @@ def contour_from_sam_box(
     )
     rgb = _to_u8_rgb(tile)
 
-    # bbox en coords del crop
-    bx0 = float(xmin - x0)
-    by0 = float(ymin - y0)
-    bx1 = float(xmax - x0)
-    by1 = float(ymax - y0)
-    # clip
+    # bbox en coords del crop (ya con box_pad)
+    bx0 = float(xmin_p - x0)
+    by0 = float(ymin_p - y0)
+    bx1 = float(xmax_p - x0)
+    by1 = float(ymax_p - y0)
     bx0 = max(0.0, min(w - 2.0, bx0))
     by0 = max(0.0, min(h - 2.0, by0))
     bx1 = max(bx0 + 2.0, min(float(w), bx1))
@@ -123,7 +166,6 @@ def contour_from_sam_box(
     if r0.masks is None:
         return None
 
-    # Máscara binaria de la mejor (primera) predicción
     masks = r0.masks.data
     if masks is None or len(masks) == 0:
         return None
@@ -131,6 +173,30 @@ def contour_from_sam_box(
     if mask.shape[0] != h or mask.shape[1] != w:
         mask = cv2.resize(mask.astype(np.float32), (w, h), interpolation=cv2.INTER_LINEAR)
     mask_u8 = (mask > 0.5).astype(np.uint8) * 255
+    if cv2.countNonZero(mask_u8) < 20:
+        return None
+
+    if scrub_shadow:
+        shadow = _floor_shadow_mask(rgb)
+        foliage = _foliage_edge_mask(rgb)
+        # Quitar sombra de piso que SAM metió
+        mask_u8[shadow] = 0
+        if edge_grow_px > 0:
+            k = cv2.getStructuringElement(
+                cv2.MORPH_ELLIPSE, (2 * edge_grow_px + 1, 2 * edge_grow_px + 1)
+            )
+            grown = cv2.dilate(mask_u8, k, iterations=1)
+            # Solo crecer sobre follaje (llegar al borde sin calle/sombra)
+            add = (grown > 0) & (mask_u8 == 0) & foliage & (~shadow)
+            mask_u8[add] = 255
+        # Abrir suave: suelta puentes finos sombra/calle
+        mask_u8 = cv2.morphologyEx(
+            mask_u8,
+            cv2.MORPH_OPEN,
+            cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (3, 3)),
+            iterations=1,
+        )
+
     if cv2.countNonZero(mask_u8) < 20:
         return None
 

@@ -27,8 +27,9 @@ Fecha: 2026-12-07
 - Smoke OK ~35.6 % (sin tocar oficial Campo 1)
 
 ### 3. Gate de calidad (yo, sin quemarte deploy)
-- Preview 3 zonas → yo leo PNG
-- Solo si el método nuevo gana vs oficial → sustituye
+- `preview_coverage_qa.py` → 3 PNG (denso/medio/borde)
+- Solo si el método nuevo gana vs oficial → `--promote`
+- **Estado:** v2preview corrido; **no gana** aún → oficial intacta
 
 ### 4. Generalizar (cuando haya 2º vuelo)
 - Correr el mismo comando

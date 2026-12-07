@@ -513,6 +513,330 @@ def scrub_franja_soil(
         return _smooth_poly(merged, round_m=0.30, simplify_m=0.12) if merged is not None else None
 
 
+def scrub_crown_leaf_v2(
+    franja: Polygon,
+    ortho_path: str | None,
+    lat0: float,
+    lng0: float,
+    *,
+    edge_grow_m: float = 0.40,
+) -> Polygon | None:
+    """Recorte intra-copa v2 (método, no parche).
+
+    1) Quita sombra de *piso* (oscuro + gris + sin verdor) — no el aguacate oscuro.
+    2) Estira el borde solo hacia follaje adyacente (~edge_grow_m), no hacia calle.
+    3) Todo anclado a la instancia; no ExG global.
+    """
+    if not ortho_path or franja is None or franja.is_empty:
+        return _smooth_poly(franja) if franja is not None else None
+    try:
+        import cv2
+        import rasterio
+        from rasterio import features as rio_features
+        from rasterio.windows import Window
+        from rasterio.warp import transform as warp_transform
+    except Exception:
+        return _smooth_poly(franja)
+
+    m_lat, m_lng = _local_frame(lat0, lng0)
+    minx, miny, maxx, maxy = franja.bounds
+    pad = max(1.4, float(edge_grow_m) + 0.6)
+    corners = _xy_to_ring(
+        [
+            (minx - pad, miny - pad),
+            (maxx + pad, miny - pad),
+            (maxx + pad, maxy + pad),
+            (minx - pad, maxy + pad),
+        ],
+        lat0,
+        lng0,
+    )
+    with rasterio.open(ortho_path) as ds:
+        lngs = [p[1] for p in corners]
+        lats = [p[0] for p in corners]
+        if ds.crs and str(ds.crs).upper() not in {"EPSG:4326", "WGS84"}:
+            xs, ys = warp_transform("EPSG:4326", ds.crs, lngs, lats)
+        else:
+            xs, ys = lngs, lats
+        rows, cols = rasterio.transform.rowcol(ds.transform, xs, ys)
+        r0 = max(0, int(min(rows)))
+        c0 = max(0, int(min(cols)))
+        r1 = min(ds.height, int(max(rows)) + 1)
+        c1 = min(ds.width, int(max(cols)) + 1)
+        if r1 - r0 < 8 or c1 - c0 < 8:
+            return _smooth_poly(franja)
+        full_h, full_w = r1 - r0, c1 - c0
+        scale = max(1, int(math.ceil(max(full_h, full_w) / 1600)))
+        out_h = max(8, full_h // scale)
+        out_w = max(8, full_w // scale)
+        window = Window(c0, r0, full_w, full_h)
+        tile = ds.read(
+            indexes=[1, 2, 3],
+            window=window,
+            out_shape=(3, out_h, out_w),
+            resampling=rasterio.enums.Resampling.bilinear,
+        )
+        rgb = np.dstack([tile[0], tile[1], tile[2]])
+        if float(np.nanmax(rgb)) > 255:
+            rgb_u8 = np.clip(rgb / 256.0, 0, 255).astype(np.uint8)
+        else:
+            rgb_u8 = np.clip(rgb, 0, 255).astype(np.uint8)
+        r = rgb_u8[:, :, 0].astype(np.float32)
+        g = rgb_u8[:, :, 1].astype(np.float32)
+        b = rgb_u8[:, :, 2].astype(np.float32)
+        tot = np.maximum(r + g + b, 1.0)
+        gchr = (g / tot) - 0.5 * ((r / tot) + (b / tot))
+        lum = 0.30 * r + 0.59 * g + 0.11 * b
+        hsv = cv2.cvtColor(rgb_u8, cv2.COLOR_RGB2HSV)
+        sat = hsv[:, :, 1].astype(np.float32)
+        val = hsv[:, :, 2].astype(np.float32)
+
+        # Sombra de piso (gris oscuro sin verdor). Más agresivo que v2a.
+        floor_shadow = (
+            ((val < 46) & (sat < 34) & (gchr < 0.012))
+            | ((val < 34) & (sat < 30) & (gchr < 0.016))
+            | ((lum < 28) & (sat < 36) & (gchr < 0.014))
+            | ((val < 40) & (sat < 22) & (gchr < 0.018))
+        )
+        soil = ((gchr < 0.009) & (lum > 70) & (sat < 80)) | ((gchr < 0.006) & (lum > 55))
+
+        # Interior: hoja con verdor; aguacate oscuro solo si hay sat/gchr real
+        canopy_core = (gchr >= 0.014) & (sat >= 16) & (~floor_shadow) & (~soil)
+        canopy_core = canopy_core | (
+            (gchr >= 0.010)
+            & (sat >= 22)
+            & (val >= 30)
+            & (val <= 210)
+            & (~floor_shadow)
+            & (~soil)
+        )
+        # Anillo de borde: solo follaje claro (no sombra)
+        canopy_edge = (
+            (gchr >= 0.018) & (sat >= 20) & (val >= 40) & (~floor_shadow) & (~soil)
+        )
+        canopy = canopy_core
+
+        sx = full_w / float(out_w)
+        sy = full_h / float(out_h)
+        m_per_px_x = abs(ds.transform.a) * sx
+        m_per_px_y = abs(ds.transform.e) * sy
+        m_per_px = max(0.02, float(np.mean([m_per_px_x, m_per_px_y])))
+
+        def xy_to_grid(x: float, y: float) -> tuple[float, float]:
+            lat = lat0 + y / m_lat
+            lng = lng0 + x / m_lng
+            if ds.crs and str(ds.crs).upper() not in {"EPSG:4326", "WGS84"}:
+                xx, yy = warp_transform("EPSG:4326", ds.crs, [lng], [lat])
+                col, row = ~ds.transform * (xx[0], yy[0])
+            else:
+                col, row = ~ds.transform * (lng, lat)
+            return ((col - c0) / sx, (row - r0) / sy)
+
+        pix = [xy_to_grid(float(x), float(y)) for x, y in franja.exterior.coords]
+        fr_mask = rio_features.geometry_mask(
+            [{"type": "Polygon", "coordinates": [[(p[0], p[1]) for p in pix]]}],
+            out_shape=(out_h, out_w),
+            transform=rasterio.Affine(1, 0, 0, 0, 1, 0),
+            invert=True,
+            all_touched=True,
+        )
+        grow_px = max(1, int(round(float(edge_grow_m) / m_per_px)))
+        k_grow = cv2.getStructuringElement(
+            cv2.MORPH_ELLIPSE, (2 * grow_px + 1, 2 * grow_px + 1)
+        )
+        near = cv2.dilate(fr_mask.astype(np.uint8) * 255, k_grow, iterations=1) > 0
+        ring = near & (~fr_mask)
+        # Interior: dosel; anillo: solo verdor claro (anti-sombra / anti-calle)
+        keep_bool = (fr_mask & canopy_core) | (ring & canopy_edge)
+        keep_bool = keep_bool & (~floor_shadow) & (~soil)
+
+        keep = (keep_bool.astype(np.uint8) * 255)
+        k3 = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (3, 3))
+        k5 = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5))
+        keep = cv2.morphologyEx(keep, cv2.MORPH_OPEN, k3, iterations=1)
+        keep = cv2.morphologyEx(keep, cv2.MORPH_CLOSE, k5, iterations=1)
+        keep = cv2.GaussianBlur(keep, (5, 5), 0)
+        _, keep = cv2.threshold(keep, 90, 255, cv2.THRESH_BINARY)
+        # No crecer hacia suelo/sombra tras morph
+        keep[soil | floor_shadow] = 0
+
+        if np.count_nonzero(keep) < 20:
+            return None
+
+        contours, _ = cv2.findContours(keep, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+        rebuilt: list[Polygon] = []
+        for cnt in contours:
+            if cv2.contourArea(cnt) < 18:
+                continue
+            peri = cv2.arcLength(cnt, True)
+            approx = cv2.approxPolyDP(cnt, max(1.0, 0.008 * peri), True)
+            if len(approx) < 3:
+                approx = cnt
+            xy_m = []
+            for p in approx.reshape(-1, 2):
+                gc, gr = float(p[0]), float(p[1])
+                col = c0 + gc * sx
+                row = r0 + gr * sy
+                x_geo, y_geo = ds.transform * (col, row)
+                if ds.crs and str(ds.crs).upper() not in {"EPSG:4326", "WGS84"}:
+                    lngs2, lats2 = warp_transform(ds.crs, "EPSG:4326", [x_geo], [y_geo])
+                    lng, lat = float(lngs2[0]), float(lats2[0])
+                else:
+                    lng, lat = float(x_geo), float(y_geo)
+                xy_m.append(((lng - lng0) * m_lng, (lat - lat0) * m_lat))
+            if xy_m and xy_m[0] != xy_m[-1]:
+                xy_m.append(xy_m[0])
+            p = _as_polygon(Polygon(xy_m))
+            p = _smooth_poly(p, round_m=0.28, simplify_m=0.10) if p is not None else None
+            if p is not None and p.area >= 1.5:
+                rebuilt.append(p)
+        if not rebuilt:
+            return None
+        merged = _as_polygon(unary_union(rebuilt))
+        return _smooth_poly(merged, round_m=0.22, simplify_m=0.09) if merged is not None else None
+
+
+def union_crowns_street_aware(
+    crowns: list[Polygon],
+    ortho_path: str | None,
+    lat0: float,
+    lng0: float,
+    *,
+    merge_gap_m: float = 0.55,
+    cell_m: float = 0.18,
+) -> Polygon | None:
+    """Une copas con puente corto; no inventa masa sobre calle/suelo."""
+    if not crowns:
+        return None
+    crown_u = unary_union(crowns)
+    gap = float(merge_gap_m)
+    if gap <= 0 or not ortho_path:
+        return _as_polygon(crown_u)
+
+    try:
+        import cv2
+        import rasterio
+        from rasterio import features as rio_features
+        from rasterio.transform import from_origin
+        from rasterio.windows import Window
+        from rasterio.warp import transform as warp_transform
+    except Exception:
+        closed = crown_u.buffer(gap * 0.40).buffer(-gap * 0.28)
+        if closed.is_empty:
+            return _as_polygon(crown_u)
+        core = crown_u.buffer(0.20)
+        return _as_polygon(closed.intersection(core)) or _as_polygon(crown_u)
+
+    minx, miny, maxx, maxy = crown_u.bounds
+    pad = gap + 1.0
+    minx -= pad
+    miny -= pad
+    maxx += pad
+    maxy += pad
+    w = max(8, int(math.ceil((maxx - minx) / cell_m)))
+    h = max(8, int(math.ceil((maxy - miny) / cell_m)))
+    transform = from_origin(minx, maxy, cell_m, cell_m)
+
+    labels = rio_features.rasterize(
+        [(mapping(p), 1) for p in crowns],
+        out_shape=(h, w),
+        transform=transform,
+        fill=0,
+        dtype=np.uint8,
+        all_touched=True,
+    )
+    gap_px = max(1, int(round(gap / cell_m)))
+    k = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * gap_px + 1, 2 * gap_px + 1))
+    dilated = cv2.dilate(labels, k, iterations=1)
+
+    # Máscara suelo/calle desde orto (misma ventana en metros locales → WGS)
+    m_lat, m_lng = _local_frame(lat0, lng0)
+    corners_m = [
+        (minx, miny),
+        (maxx, miny),
+        (maxx, maxy),
+        (minx, maxy),
+    ]
+    corners = _xy_to_ring(corners_m, lat0, lng0)
+    soil = np.zeros((h, w), dtype=bool)
+    try:
+        with rasterio.open(ortho_path) as ds:
+            lngs = [p[1] for p in corners]
+            lats = [p[0] for p in corners]
+            if ds.crs and str(ds.crs).upper() not in {"EPSG:4326", "WGS84"}:
+                xs, ys = warp_transform("EPSG:4326", ds.crs, lngs, lats)
+            else:
+                xs, ys = lngs, lats
+            rows, cols = rasterio.transform.rowcol(ds.transform, xs, ys)
+            r0 = max(0, int(min(rows)))
+            c0 = max(0, int(min(cols)))
+            r1 = min(ds.height, int(max(rows)) + 1)
+            c1 = min(ds.width, int(max(cols)) + 1)
+            if r1 - r0 >= 8 and c1 - c0 >= 8:
+                tile = ds.read(
+                    indexes=[1, 2, 3],
+                    window=Window(c0, r0, c1 - c0, r1 - r0),
+                    out_shape=(3, h, w),
+                    resampling=rasterio.enums.Resampling.bilinear,
+                )
+                rgb = np.dstack([tile[0], tile[1], tile[2]])
+                if float(np.nanmax(rgb)) > 255:
+                    rgb_u8 = np.clip(rgb / 256.0, 0, 255).astype(np.uint8)
+                else:
+                    rgb_u8 = np.clip(rgb, 0, 255).astype(np.uint8)
+                rr = rgb_u8[:, :, 0].astype(np.float32)
+                gg = rgb_u8[:, :, 1].astype(np.float32)
+                bb = rgb_u8[:, :, 2].astype(np.float32)
+                tot = np.maximum(rr + gg + bb, 1.0)
+                gchr = (gg / tot) - 0.5 * ((rr / tot) + (bb / tot))
+                lum = 0.30 * rr + 0.59 * gg + 0.11 * bb
+                hsv = cv2.cvtColor(rgb_u8, cv2.COLOR_RGB2HSV)
+                sat = hsv[:, :, 1].astype(np.float32)
+                # Calle/suelo claro o pasto seco entre hileras
+                soil = ((gchr < 0.012) & (lum > 58)) | ((gchr < 0.009) & (lum > 48) & (sat < 70))
+    except Exception:
+        soil = np.zeros((h, w), dtype=bool)
+
+    core_px = max(1, int(round(0.22 / cell_m)))
+    k_core = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * core_px + 1, 2 * core_px + 1))
+    near_core = cv2.dilate(labels, k_core, iterations=1) > 0
+    # Puente solo si no es suelo; cerca del núcleo de copa siempre se conserva
+    keep = (dilated > 0) & (near_core | (~soil))
+    keep_u8 = (keep.astype(np.uint8) * 255)
+    # Quitar hilos finos sobre calle
+    keep_u8 = cv2.morphologyEx(
+        keep_u8,
+        cv2.MORPH_OPEN,
+        cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (3, 3)),
+        iterations=1,
+    )
+    keep_u8 = np.where(labels > 0, 255, keep_u8).astype(np.uint8)
+
+    from shapely.geometry import shape as shp_shape
+
+    shapes = list(
+        rio_features.shapes(keep_u8, mask=keep_u8 > 0, transform=transform)
+    )
+    polys: list[Polygon] = []
+    for geom, val in shapes:
+        if int(val) == 0:
+            continue
+        p = _as_polygon(make_valid(shp_shape(geom)))
+        if p is not None and p.area >= 2.0:
+            polys.append(p)
+    if not polys:
+        return _as_polygon(crown_u)
+    merged = _as_polygon(unary_union(polys))
+    # Freno: si el gate de calle se comió el dosel, caer a puente geométrico corto
+    if merged is None or merged.area < 0.88 * float(crown_u.area):
+        closed = crown_u.buffer(gap * 0.40).buffer(-gap * 0.28)
+        if closed.is_empty:
+            return _as_polygon(crown_u)
+        core = crown_u.buffer(0.20)
+        return _as_polygon(closed.intersection(core)) or _as_polygon(crown_u)
+    return merged
+
+
 def build_franjas_from_crowns(
     trees: list[dict],
     predio_ring: list[tuple[float, float]] | list[list[float]] | None,

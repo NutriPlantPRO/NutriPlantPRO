@@ -10,19 +10,22 @@ Sin teoría larga. Esto es el **cómo**.
 2. DeepForest FT (`airci-campo1.pt`) → caja “hay árbol”  
 3. SAM por caja → contorno de copa  
 4. Unión corta (~0.85 m) → `% / m² / m³`  
-5. Script `finish_coverage.py` → quita sombra/piso **dentro** de cada copa  
+5. Script `finish_coverage.py` → scrub intra-copa + unión (preview hasta que gane QA)
 
 ## Cómo se termina (método fijo — investigación + lo construido)
 
 ```
 1. DF propone árbol
 2. SAM pinta máscara de ESA copa
-3. Quitar sombra de piso (HSV V bajo + poco verdor) SOLO dentro de esa máscara
-4. Unir máscaras (puente ≤ 0.85 m; NO soldar calle)
+3. scrub_crown_leaf_v2: quita sombra de piso; borde solo a follaje claro
+4. Unir (puente ≤ 0.45–0.55 m; union=buffer estable; street=experimental)
 5. ∩ predio; fuera pino/cortina
-6. Yo genero 3 previews (denso / medio / borde) y las leo
-7. Si pasan → oficial. Si no → se cambia el paso 3 (umbrales), NO mil scripts distintos
+6. preview_coverage_qa.py → 3 PNG; yo los leo
+7. Si pasan → --promote. Si no → umbrales del paso 3/4, NO mil scripts
 ```
+
+**2026-12-07 v2preview:** ~34.4 % (`airci-coverage-result-v2preview.json`).  
+QA aún muestra borde corto / calle junta / sombra. **No promote.** Oficial sigue ~35.6 %.
 
 Eso es lo mismo que papers de huerta UAV: **detectar → segmentar instancia → restar sombra → unir**  
 (mango YOLO+SAM; olivo corona vs sombra; Mask R-CNN + borde fino).

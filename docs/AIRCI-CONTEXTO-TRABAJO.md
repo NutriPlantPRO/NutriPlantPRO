@@ -67,6 +67,8 @@ Prohibido: peinar color (ExG/suelo) como verdad; soldar con buffers grandes; emp
 
 ## Bitácora corta
 
+- **2026-12-07** — Re-SAM desde copas (`refine_sam_from_crowns.py`, pad+anti-sombra en máscara). Preview ~38.9 % en `preview-resam-v2/`. QA visual **aún no gana** (borde/calle/sombra). Oficial intacta. Quién hace el trabajo técnico: el agente; Jesús solo importa cuando diga “oficial listo”.
+- **2026-12-07** — Ajuste método v2 (`scrub_crown_leaf_v2` + merge 0.45 + `preview_coverage_qa.py`). Preview ~34.4 %; QA visual **no gana** vs oficial (sombra/calle/borde). Sin promote. Siguiente: afinar paso 3 en detección/SAM (caja/borde), no otro morph.
 - **2026-12-07** — **Plan acción** `AIRCI-PLAN-ACCION-COBERTURA.md`. Oficial **congelada** ~35.6 % (`crown_foliar_union_v1_clean`). Scrub 33.9 % archivado (se comía árboles). No desarmar postura; huerta 2 = mismo pipeline.
 - **2026-12-07** — Scrub `finish_coverage.py` probado y **rechazado** vs baseline (preview QA). Relleno local REJECT.
 - **2026-12-07** — Experimento relleno local: ~36.7 % pero peor criterio visual → archivado `REJECT-fill-local`.
