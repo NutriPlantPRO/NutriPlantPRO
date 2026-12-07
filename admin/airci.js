@@ -6644,7 +6644,12 @@
         totalM2 += Number(p.areaM2);
       }
     });
-    if (kept.length === coverage.polygons.length) return coverage;
+    // Conservar gaps del JSON: son claros internos; no vaciarlos si el naranja
+    // difiere un poco del predio con el que se calcularon.
+    var gapsKept = coverage.gaps || [];
+    if (kept.length === coverage.polygons.length) {
+      return Object.assign({}, coverage, { gaps: gapsKept });
+    }
     var ha = predioAreaHa(predioRing);
     var predioM2 = ha != null ? ha * 10000 : null;
     var height =
@@ -6652,10 +6657,6 @@
     var coverPct =
       predioM2 && predioM2 > 0 ? Math.min(100, (100 * totalM2) / predioM2) : coverage.coverPct;
     var barePct = coverPct != null ? Math.max(0, 100 - coverPct) : coverage.barePct;
-    var gapsKept = (coverage.gaps || []).filter(function (g) {
-      var c = coveragePolyCentroid(g);
-      return c && pointInPredioRing(c[0], c[1], predioRing);
-    });
     return Object.assign({}, coverage, {
       polygons: kept,
       gaps: gapsKept,
@@ -7928,18 +7929,12 @@
     }
     coverageGapsLayer = L.layerGroup();
     var gaps = (coverage && coverage.gaps) || [];
+    var drawn = 0;
     gaps.forEach(function (g) {
       var ring = g && (g.latlngs || g);
       if (!ring || ring.length < 3) return;
-      var c = coveragePolyCentroid(g);
-      if (
-        c &&
-        predioClosed &&
-        predioRing.length >= 3 &&
-        !pointInPredioRing(c[0], c[1], predioRing)
-      ) {
-        return;
-      }
+      // Preferir center del JSON; si cae fuera del naranja, igual dibujar
+      // (el hueco es interior al dosel; no lo apagues por un predio un poco distinto)
       var m2 = g.areaM2 != null ? Math.round(Number(g.areaM2)) : null;
       var poly = L.polygon(ring, {
         color: '#b45309',
@@ -7955,15 +7950,23 @@
         );
       }
       coverageGapsLayer.addLayer(poly);
+      drawn += 1;
     });
     var gapBtn = document.querySelector('#aciLayerBar [data-layer="huecos"]');
     if (gapBtn) {
-      gapBtn.disabled = !gaps.length;
-      gapBtn.title = gaps.length
-        ? gaps.length +
-          ' claros locales sin dosel (faltantes en hilera). Clic para ver.'
+      var n =
+        drawn ||
+        gaps.length ||
+        (coverage && coverage.gapsCount) ||
+        0;
+      gapBtn.disabled = !n;
+      gapBtn.removeAttribute('aria-disabled');
+      if (!n) gapBtn.setAttribute('aria-disabled', 'true');
+      gapBtn.title = n
+        ? n + ' claros locales sin dosel (faltantes en hilera). Clic para ver.'
         : 'Sin huecos locales en este JSON';
     }
+    return drawn;
   }
 
   function drawCoverage(coverage) {
@@ -8004,7 +8007,8 @@
       covBtn.disabled = false;
       covBtn.title = 'Franjas / dosel delineado → % cobertura y superficie de cultivo';
     }
-    drawCoverageGaps(coverage);
+    // Huecos van con la cobertura clipada (conserva gaps del JSON)
+    drawCoverageGaps(clipped || coverage);
   }
 
   function applyCursorImportPayload(payload) {
