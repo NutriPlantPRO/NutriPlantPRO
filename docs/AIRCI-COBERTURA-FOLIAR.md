@@ -40,6 +40,8 @@ Limpieza: `scripts/airci_canopy/clean_coverage_predio.py` (clip predio + drop id
 
 **Huecos locales:** `scripts/airci_canopy/build_coverage_gaps.py` mete `coverage.gaps` (claros concretos dentro de la masa de cultivo, no la calle). En AirCI: capa **Huecos / sin dosel** (ámbar) + filas en el resumen.
 
+**Relleno profesional:** `scripts/airci_canopy/fill_local_gaps.py` — DF+SAM solo dentro de huecos; unión pura (sin morph-close). Opcional: SAM sobre bbox de huecos grandes.
+
 ---
 
 ## Cómo se llega (pipeline)
