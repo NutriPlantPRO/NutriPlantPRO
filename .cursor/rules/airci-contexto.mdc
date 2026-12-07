@@ -9,12 +9,14 @@ globs:
 
 # AirCI — contexto
 
-Antes de cambiar detección, etiquetado, Importar Cursor o Radar AirCI, lee y respeta:
+Antes de cambiar detección, cobertura, Importar Cursor o Radar AirCI, lee y respeta:
 
-`docs/AIRCI-CONTEXTO-TRABAJO.md`
+1. `docs/AIRCI-COBERTURA-FOLIAR.md` — **método** (qué es cobertura, SÍ/NO, pipeline)
+2. `docs/AIRCI-CONTEXTO-TRABAJO.md` — bitácora viva + rutas Campo 1
 
-- KPI = **copas + franjas → % cobertura → m² cultivo → m³** (no empatar conteo/densidad).
-- Densidad del productor = dato de referencia; **no** reportar gap vs detección ni pelear el número.
-- **NO** peinar color (ExG/suelo café-gris) como verdad de árbol/copa. Criterio = modelo + etiquetas (cajas → contornos/SAM).
-- Umbrales y checkpoints son por huerta/corrida.
-- Al cerrar trabajo sustancial, actualiza la bitácora de ese doc (pocas líneas).
+- KPI actual = **cobertura foliar** (% / m² / m³), anclada a contornos de copa (DF FT + SAM).
+- **NO** mancha entre hileras; **NO** buffers/soldados agresivos; **NO** peinar color como verdad.
+- Conteo de copas / semáforo / filtros por árbol = **stand-by** mientras se afina cobertura.
+- Densidad del productor = referencia; no empatar conteo.
+- Umbrales y checkpoints por huerta.
+- Al cerrar trabajo sustancial: bitácora en CONTEXTO; si cambia la definición, actualizar COBERTURA-FOLIAR.

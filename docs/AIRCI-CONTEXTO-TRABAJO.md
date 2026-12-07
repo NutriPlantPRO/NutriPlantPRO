@@ -1,35 +1,21 @@
 # AirCI — Contexto de trabajo (vivo)
 
 Documento interno para chats / agentes. **Actualizar** cuando cambie algo importante (huerta, modelo, umbral, decisión).  
-No sustituye arquitectura (`AIRCI-CANOPY-DETECTION-ARCHITECTURE.md`) ni status legacy (`AIRCI-STATUS.md`).
+**Método de cobertura foliar:** `docs/AIRCI-COBERTURA-FOLIAR.md` (léelo primero si el tema es % / m² / dosel).
 
-Última actualización: 2026-11-21 (copas + franjas → cobertura / m² / m³)
-
----
-
-## Prioridad de producto (evitar ajuste infinito)
-
-Orden acordado (como el ejemplo ChatGPT):
-
-1. **Árbol sí/no** = modelo etiquetado (DeepForest FT), no color de suelo.
-2. **Contorno de copa** = segmentación aprendida / SAM sobre caja — **no** ExG ni “café vs verde”.
-3. **Franjas** → **% cobertura** → **m²** → **m³**.
-4. Densidad productor = dato de campo; **no es el KPI**.
-
-Socio: delineado tipo ChatGPT. Conteo fuera.  
-Socio: **“tú solo te encajonaste con el color”** — corte a heurísticas de color.  
-Socio: el producto innovador = **agente mira la orto (tiles) y delimita**; el modelo solo propone. No “corre solo y ya”.
+Última actualización: 2026-12-07 (foco cobertura foliar; conteo en stand-by)
 
 ---
 
-## Principios
+## Prioridad de producto (2026-12-07)
 
-1. **PROHIBIDO** peinar color (ExG/sat/suelo café-gris) como verdad de árbol/copa.
-2. Criterio = **etiquetas + modelo**. Cajas = DF FT. Contorno = **SAM por caja** (`--contour sam`), no color.
-3. **No liderar con conteo ni gap de densidad.**
-4. Umbrales/checkpoints **por huerta**.
-5. Trabajo pesado en **Cursor/Mac** → JSON → **Importar Cursor**.
-6. Capas nombradas ChatGPT: `airci_save_layer` / `supabase-airci-layers.sql`.
+1. **Cobertura foliar de cultivo** = unión del dosel delimitado por copas (DF FT + SAM).
+2. Métricas: **% cobertura → m² → m³** (altura default 4 m).
+3. **NO** mancha entre hileras (calle/pasto). Puente corto (~0.85 m), anclado a contorno de copa.
+4. **Conteo de copas / semáforo / filtros por árbol = stand-by** (UI `COVERAGE_FOCUS`).
+5. Densidad productor = dato de campo; **no es el KPI**.
+
+Prohibido: peinar color (ExG/suelo) como verdad; soldar con buffers grandes; empatar conteo vs 404/ha.
 
 ---
 
@@ -40,80 +26,54 @@ Socio: el producto innovador = **agente mira la orto (tiles) y delimita**; el mo
 | Carpeta | `~/Desktop/AirCI/Ojo Zarco/Campo 1 (13Nov26)/` |
 | Orto | `Task-of-2026-11-19T190356705Z-orthophoto.tif` (GSD ~5 cm) |
 | Predio | `airci-predio.geojson` (~4.45 ha) |
-| Resultado import | `airci-canopy-result-light.json` (+ preview `.jpg`, geojson) |
-| Label set | `label-set-campo1/` (`annotations.csv`, tiles) |
+| **Import cobertura** | `airci-coverage-result.json` (modo `coverage`) |
+| Copas (ref.) | `airci-canopy-result-light.json` |
 | Checkpoint FT | `label-set-campo1/model/airci-campo1.pt` |
+| Tmp / logs | `MI PROYECTO/tmp/airci-ojo-zarco-campo1/` |
 
-### Densidad
+### Último estado cobertura (2026-12-07)
 
-- Referencia productor: **~404 árboles/ha** (aproximada; no exacta).
-- Uso: `targetTreesPerHa` / `expectedTrees` en stats (~1797 esperados en predio).
-- **No** usar `estimatedTreesPerHa` del espaciado NN (se infla; ignorar para decisiones).
+- Método: `crown_foliar_union_v1` (unión de ~1292 contornos SAM, merge_gap **0.85 m**)
+- **coverPct ~35.6 %** · ~**15 827 m²** · m³ ≈ m² × 4
+- Evitar la corrida “dense weld” (~57 %) — rellenaba calle entre surcos
 
-### Última corrida producto (copas + franjas)
+### Densidad (referencia solamente)
 
-- Refine **foliage_mask** (sin GrabCut/elipse): verdor+sat dentro de caja DF, corta sombra/suelo
-- ~1196 copas en predio · área mediana ~3.2 m² · cover ~**15 %** · ~**6 560 m²**
-- Franjas v4 ancladas a contornos · JSON light listo Importar Cursor
-- Siguiente juicio visual: ¿el verde pega a la hoja o sigue corto/largo?
-
-### Etiquetado / fine-tune
-
-- Scripts: `scripts/airci_canopy/labeling/` (ver `README.md` ahí)
-- Annots útiles train: ~274 cajas (tiles 0–25 filtrados); total CSV puede ser mayor
-- Guardar modelo: DeepForest 1.5 → `save_model` / checkpoint Lightning (**no** `.save()`)
-- Predict: `run_local.py --engine deepforest --weights … --predio … [--trees-per-ha 404] [--score-thresh 0.10]`
+- Productor: ~404 árboles/ha. No usar para juzgar la capa de cobertura.
 
 ---
 
-## Código clave (repo)
+## Código clave
 
-- `scripts/airci_canopy/run_local.py` — detect → contornos → franjas → JSON AirCI
-- `scripts/airci_canopy/deepforest_engine.py` — DF + refine contorno in-box
-- `scripts/airci_canopy/franjas_engine.py` + `run_franjas.py` — copas → franjas → cover% / m² / m³
-- `scripts/airci_canopy/labeling/finetune_deepforest.py` — fine-tune
-- `admin/airci.{html,js,css}` — Importar Cursor, capas Franjas/cobertura + Copas
-- `netlify/functions/airci-radar.js` + `airci-radar-background.js` — Radar async
+- `scripts/airci_canopy/run_local.py` — DF + SAM + franjas
+- `scripts/airci_canopy/sam_contour.py` — contorno SAM por caja
+- `scripts/airci_canopy/fill_gaps.py` — SAM solo en huecos
+- `scripts/airci_canopy/franjas_engine.py` — copas → cobertura % / m² / m³
+- `scripts/airci_canopy/expand_coverage.py` — expandir cobertura (cuidado con merge agresivo)
+- `scripts/airci_canopy/refine_layer.py` — fusionar dobles sin re-detectar
+- `admin/airci.{html,js,css}` — Import Cursor; `setCoverageFocusMode`
 
 ---
 
 ## Decisiones abiertas / siguientes
 
-- [x] Contornos refine in-box
-- [x] Franjas desde contornos → cover% / m² / m³ (altura default 4 m)
-- [ ] Validar visual Campo 1: ¿franjas se ven como el ejemplo ChatGPT?
-- [ ] Ajustar altura media de copa por huerta (hoy 4 m → m³)
-- [ ] Deploy Netlify (UI franjas + métricas)
-- [ ] No asumir mismo checkpoint/umbral en otras huertas
-- [x] Reabrir orto desde nube (Cursor-first baja TIFF aunque sea >80 MB)
-
-### Cobertura Campo 1 (última)
-
-- JSON: `…/Campo 1 (13Nov26)/airci-coverage-result.json`
-- Motor: `coverage_local_soil_v3_antishadow` (contraste suelo↔copa + rechazo sombra)
-- **coverPct ~35.7 %** · bare ~64.3 % · preview + `airci-coverage-contrast.jpg`
-- Comando: `scripts/airci_canopy/.venv/bin/python run_coverage.py <tif> --predio … --out …`
-- Principio: **cobertura primero**; no confundir sombra proyectada con dosel.
+- [ ] Validar visual Campo 1: cobertura sigue hoja, no calle
+- [ ] Rellenar huecos foliares que aún escapan (sin mancha)
+- [ ] Ajustar altura media de copa por huerta (m³)
+- [ ] Deploy UI coverage-focus
+- [ ] No asumir mismo checkpoint en otras huertas
 
 ---
 
 ## Bitácora corta
 
-- **2026-11-21** — Siguiente = SAM por caja DF (`sam_contour.py`, `--contour sam`). No más afinar color.
-- **2026-11-21** — Socio: “tú solo te encajonaste con el color”. Corte a heurísticas de color.
-- **2026-11-21** — Socio: afinar con contornos de árboles. Franjas=unión de copas (v4).
-- **2026-11-21** — Socio: “falta afinar” (escalones + sombra). v3: blur/contorno suave + rechazo sombra.
-- **2026-11-21** — Socio: suelo marcado + polígonos encima. Fix: scrub anti-suelo; copas sin traslape.
-- **2026-11-21** — Socio: copas + franjas como ChatGPT → cover% → m²/m³. `franjas_engine` + Import Cursor; KPI = superficie de cultivo.
-- **2026-11-21** — Socio: “sigues terco con el conteo”. UI Densidad = solo ref productor; KPI = contorno / franja.
-- **2026-11-21** — Socio: olvidar jabón “30 s”; acción = contornos reales. Implementado `_refine_crown_ring_in_bbox` (GrabCut+verdo local); Campo 1 re-corrido.
-- **2026-11-21** — Fase A hecha: cobertura máscara en ~2 s; Import Cursor acepta JSON sin copas; capa UI. Socio pidió ágil/profesional vs ajuste infinito de cajas.
-- **2026-11-21** — Socio: “nunca terminaremos” con ajustes de copas. Acuerdo: **Fase A cobertura** antes de seguir etiqutando/umbrales.
-- **2026-11-21** — Fine-tune Campo 1 OK; primer save falló (`AttributeError: save`); corregido `save_model`. Detect FT → 1313@0.15 luego 1411@0.10 + target 404 blando.
-- **2026-11** — Abandono calibración clásica a mano; pivot a DeepForest + etiquetado.
+- **2026-12-07** — Doc método `AIRCI-COBERTURA-FOLIAR.md`. UI foco cobertura (stand-by copas). Cobertura foliar ~35.6 % (unión copas 0.85 m). Rechazo weld ~57 % (mancha entre hileras).
+- **2026-12-07** — Socio: KPI = cobertura foliar; copas entrenadas delimitan dosel; no rellenar surcos.
+- **2026-12-07** — `fill_gaps.py`: +huecos SAM sin tocar buenas. `expand_coverage` / dense weld → demasiado agresivo.
+- **2026-11-21** — SAM por caja DF. Franjas v4. Corte a color. Campo 1 FT `airci-campo1.pt`.
 
 ---
 
 ## Cómo enriquecer
 
-Al final de una sesión útil, añadir 2–5 líneas en **Bitácora** y actualizar tablas/principios si cambió la verdad operativa.
+Al final de una sesión útil: 2–5 líneas en **Bitácora** + actualizar tablas si cambió la verdad operativa. Si cambió la **definición** de cobertura, actualizar también `AIRCI-COBERTURA-FOLIAR.md`.

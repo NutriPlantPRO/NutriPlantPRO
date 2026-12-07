@@ -15,7 +15,107 @@
   var CANOPY_HISTORY_MAX = 5;
   /** UI limpia: detección la hace Cursor en Mac; no calibración 10 ni selector ChatGPT. */
   var CURSOR_FIRST_UI = true;
+  /** Stand-by de conteo/filtros por copa: foco en cobertura foliar de cultivo. */
+  var COVERAGE_FOCUS_UI = false;
   var PREDIO_BY_SITE_KEY = 'airci_predio_by_site_v1';
+
+  function setCoverageFocusMode(on) {
+    COVERAGE_FOCUS_UI = !!on;
+    var app = document.getElementById('aciApp');
+    if (app) app.classList.toggle('aci-coverage-focus', COVERAGE_FOCUS_UI);
+    // Capas / filtros de ruido por árbol
+    document
+      .querySelectorAll(
+        '#aciLayerBar [data-layer="copas"], #aciLayerBar [data-layer="semaforo"], #aciLayerBar [data-layer="numeros"], #aciLayerBar [data-paint-mode]'
+      )
+      .forEach(function (btn) {
+        if (COVERAGE_FOCUS_UI) {
+          btn.hidden = true;
+          btn.classList.remove('is-active');
+          btn.disabled = true;
+        } else {
+          btn.hidden = false;
+        }
+      });
+    ['aciLegend', 'aciDeltaLegend', 'aciPhenoLegend', 'aciColorLegend', 'aciResultEdit'].forEach(
+      function (id) {
+        var el = document.getElementById(id);
+        if (el) el.hidden = COVERAGE_FOCUS_UI ? true : el.hidden;
+        if (COVERAGE_FOCUS_UI && el) el.hidden = true;
+      }
+    );
+    // Paneles de semáforo / feno / historial / detalle por árbol
+    [
+      'aciSemCompareTitle',
+      'aciSemModeHint',
+      'aciSemStatsTable',
+      'aciSemBreakdown',
+      'aciPhenoPanel',
+      'aciDeltaFilter',
+      'aciTablePanel'
+    ].forEach(function (id) {
+      var el = document.getElementById(id);
+      if (!el) return;
+      var block = el.closest('.aci-orchard-block') || el.closest('.aci-history-block') || el;
+      if (id === 'aciTablePanel') {
+        el.hidden = COVERAGE_FOCUS_UI;
+        return;
+      }
+      if (block && block !== el) {
+        if (COVERAGE_FOCUS_UI) block.setAttribute('hidden', '');
+        else block.removeAttribute('hidden');
+      } else {
+        el.hidden = COVERAGE_FOCUS_UI;
+      }
+    });
+    // Historial F4 + bloque semáforo del resumen
+    var histPanel = document.getElementById('aciHistoryPanel');
+    if (histPanel) histPanel.hidden = COVERAGE_FOCUS_UI;
+    var semBlock = document.querySelector('.aci-orchard-block--sem');
+    if (semBlock) {
+      if (COVERAGE_FOCUS_UI) semBlock.setAttribute('hidden', '');
+      else semBlock.removeAttribute('hidden');
+    }
+    var phenoBlock = document.querySelector('.aci-orchard-block--pheno');
+    if (phenoBlock) {
+      if (COVERAGE_FOCUS_UI) phenoBlock.setAttribute('hidden', '');
+      else phenoBlock.removeAttribute('hidden');
+    }
+    var lead = document.querySelector('.aci-orchard-lead');
+    if (lead) {
+      if (COVERAGE_FOCUS_UI) {
+        lead.dataset.prevHtml = lead.dataset.prevHtml || lead.innerHTML;
+        lead.innerHTML =
+          'Modo <strong>cobertura foliar</strong>: % de dosel sobre el predio, m² de cultivo y m³. ' +
+          'Conteo de copas, semáforo y filtros por árbol en stand-by.';
+      } else if (lead.dataset.prevHtml) {
+        lead.innerHTML = lead.dataset.prevHtml;
+      }
+    }
+    var statsTitle = document.getElementById('aciOrchardStatsTitle');
+    if (statsTitle) {
+      statsTitle.textContent = COVERAGE_FOCUS_UI
+        ? 'Indicadores de cobertura foliar'
+        : 'Indicadores del predio';
+    }
+    var banner = document.getElementById('aciCoverageFocusBanner');
+    if (!banner) {
+      var layerBar = document.getElementById('aciLayerBar');
+      if (layerBar && layerBar.parentNode) {
+        banner = document.createElement('p');
+        banner.id = 'aciCoverageFocusBanner';
+        banner.className = 'aci-coverage-focus-banner';
+        banner.setAttribute('role', 'status');
+        layerBar.parentNode.insertBefore(banner, layerBar);
+      }
+    }
+    if (banner) {
+      banner.hidden = !COVERAGE_FOCUS_UI;
+      banner.textContent = COVERAGE_FOCUS_UI
+        ? 'Foco: cobertura foliar del cultivo · copas/conteo en stand-by'
+        : '';
+    }
+  }
 
   function setAnalyzeButtonVisible(visible) {
     var analyze = document.getElementById('aciAnalyzeBtn');
@@ -230,9 +330,28 @@
     if (cloudEl) {
       cloudEl.textContent = info.cloud_sub || info.crs || (info.byte_size ? formatBytes(info.byte_size) : 'nube');
     }
-    if (treesEl && info.treeCount != null) treesEl.textContent = String(info.treeCount);
-    if (treesSub && info.treeCount != null) {
-      treesSub.textContent = 'copas detectadas';
+    if (treesEl && info.treeCount != null) {
+      treesEl.textContent = COVERAGE_FOCUS_UI ? '—' : String(info.treeCount);
+    }
+    if (treesSub) {
+      treesSub.textContent = COVERAGE_FOCUS_UI ? 'stand-by' : 'copas detectadas';
+    }
+    var treesMetric = treesEl && treesEl.closest ? treesEl.closest('.aci-metric') : null;
+    var densMetric = densEl && densEl.closest ? densEl.closest('.aci-metric') : null;
+    var meanMetric = meanEl && meanEl.closest ? meanEl.closest('.aci-metric') : null;
+    if (treesMetric) treesMetric.hidden = !!COVERAGE_FOCUS_UI;
+    if (densMetric) densMetric.hidden = !!COVERAGE_FOCUS_UI;
+    if (meanMetric) meanMetric.hidden = !!COVERAGE_FOCUS_UI;
+    if (coverSub && COVERAGE_FOCUS_UI) {
+      /* labels handled below */
+    }
+    var coverMetricLabel = coverEl && coverEl.parentElement && coverEl.parentElement.querySelector('small');
+    if (coverMetricLabel) {
+      coverMetricLabel.textContent = COVERAGE_FOCUS_UI ? 'Cobertura foliar' : 'Cobertura total';
+    }
+    var bareMetricLabel = bareEl && bareEl.parentElement && bareEl.parentElement.querySelector('small');
+    if (bareMetricLabel) {
+      bareMetricLabel.textContent = COVERAGE_FOCUS_UI ? 'Sin cobertura foliar' : 'Sin cobertura';
     }
     if (coverEl && info.coverPct != null) {
       coverEl.textContent = Number(info.coverPct).toFixed(1) + '%';
@@ -491,10 +610,20 @@
       result.source === 'professional' &&
       result.stats &&
       Number(result.stats.count);
+    var hasCoverageStats =
+      !!(result && result.stats && result.stats.coverPct != null) ||
+      !!(result && result.coverage && result.coverage.coverPct != null) ||
+      !!(
+        result &&
+        result.coverage &&
+        result.coverage.polygons &&
+        result.coverage.polygons.length
+      );
     if (
       !result ||
       ((!result.trees || !result.trees.length) &&
-        !(Number.isFinite(professionalCount) && professionalCount > 0))
+        !(Number.isFinite(professionalCount) && professionalCount > 0) &&
+        !hasCoverageStats)
     ) {
       list.innerHTML = '';
       var brEmpty = document.getElementById('aciSemBreakdown');
@@ -506,7 +635,25 @@
       panel.hidden = true;
       return;
     }
-    var s = enrichStatsFromTrees(result.stats || {}, result.trees);
+    var s = enrichStatsFromTrees(result.stats || {}, result.trees || []);
+    if (result.coverage && typeof result.coverage === 'object') {
+      if (s.coverPct == null && result.coverage.coverPct != null) {
+        s.coverPct = result.coverage.coverPct;
+      }
+      if (s.barePct == null && result.coverage.barePct != null) {
+        s.barePct = result.coverage.barePct;
+      }
+      if (s.cultivationSurfaceM2 == null && result.coverage.cultivationSurfaceM2 != null) {
+        s.cultivationSurfaceM2 = result.coverage.cultivationSurfaceM2;
+        s.canopyAreaM2 = result.coverage.cultivationSurfaceM2;
+      }
+      if (s.canopyVolumeM3 == null && result.coverage.canopyVolumeM3 != null) {
+        s.canopyVolumeM3 = result.coverage.canopyVolumeM3;
+      }
+      if (s.meanCanopyHeightM == null && result.coverage.meanCanopyHeightM != null) {
+        s.meanCanopyHeightM = result.coverage.meanCanopyHeightM;
+      }
+    }
     var cover = s.coverPct != null ? Number(s.coverPct) : null;
     var bare =
       s.barePct != null
@@ -514,14 +661,18 @@
         : cover != null
           ? Math.max(0, 100 - cover)
           : null;
-    var hasScale = !!s.hasScale;
+    var hasScale = !!s.hasScale || s.predioAreaHa != null || s.cultivationSurfaceM2 != null;
     syncScaleBadge(hasScale, s.gsdCm);
 
+    var coverM2 =
+      s.cultivationSurfaceM2 != null
+        ? Number(s.cultivationSurfaceM2)
+        : s.canopyAreaM2 != null
+          ? Number(s.canopyAreaM2)
+          : null;
     var coverValue =
       cover != null
-        ? cover.toFixed(1) +
-          '%' +
-          (hasScale && s.canopyAreaM2 != null ? ' · ' + fmtM2(s.canopyAreaM2) : '')
+        ? cover.toFixed(1) + '%' + (coverM2 != null ? ' · ' + fmtM2(coverM2) : '')
         : '—';
     var bareValue =
       bare != null
@@ -529,11 +680,69 @@
           '%' +
           (hasScale && s.bareAreaM2 != null ? ' · ' + fmtM2(s.bareAreaM2) : '')
         : '—';
+    var volNote =
+      coverM2 != null
+        ? Number(coverM2).toLocaleString('es-MX', { maximumFractionDigits: 0 }) +
+          ' m² de dosel foliar' +
+          (s.canopyVolumeM3 != null
+            ? ' · ~' +
+              Number(s.canopyVolumeM3).toLocaleString('es-MX', {
+                maximumFractionDigits: 0
+              }) +
+              ' m³ (alt. ' +
+              (s.meanCanopyHeightM != null ? Number(s.meanCanopyHeightM) : 4) +
+              ' m)'
+            : '')
+        : 'Dosel foliar ÷ predio (no calle entre hileras)';
 
-    var rows = [
+    var rows;
+    if (
+      COVERAGE_FOCUS_UI ||
+      (hasCoverageStats && !(result.trees && result.trees.length))
+    ) {
+      rows = [
+        {
+          label: 'Cobertura foliar',
+          value: coverValue,
+          note: volNote,
+          cls: 'aci-sum--accent'
+        },
+        {
+          label: 'Sin cobertura foliar',
+          value: bareValue,
+          note: 'Calle / huecos / suelo dentro del predio (100% − foliar)',
+          cls: 'aci-sum--warn'
+        },
+        {
+          label: 'Área del predio',
+          value:
+            s.predioAreaHa != null
+              ? fmtHa(s.predioAreaHa)
+              : hasScale
+                ? fmtHa(s.orthoAreaHa)
+                : '—',
+          note: 'Denominador del % (predio dibujado)',
+          cls: 'aci-sum--accent'
+        },
+        {
+          label: 'Método',
+          value: String(s.coverageMethod || (result.coverage && result.coverage.method) || 'dosel'),
+          note: 'Unión de contornos de copa (DF+SAM). Conteo de árboles en stand-by.'
+        },
+        {
+          label: 'GSD',
+          value:
+            s.gsdCm != null
+              ? Number(s.gsdCm).toFixed(1) + ' cm/px'
+              : '—',
+          note: 'Resolución del ortomosaico'
+        }
+      ];
+    } else {
+      rows = [
       {
         label: 'Copas en mapa',
-        value: String(s.count != null ? s.count : result.trees.length),
+        value: String(s.count != null ? s.count : (result.trees && result.trees.length) || 0),
         note: 'Inventario dibujado (estimado). El KPI es el contorno, no empatar densidad.',
         cls: ''
       },
@@ -548,24 +757,7 @@
       {
         label: 'Cobertura (franjas / dosel)',
         value: coverValue,
-        note:
-          s.cultivationSurfaceM2 != null
-            ? Number(s.cultivationSurfaceM2).toLocaleString('es-MX', {
-                maximumFractionDigits: 0
-              }) +
-              ' m² cultivo' +
-              (s.canopyVolumeM3 != null
-                ? ' · ~' +
-                  Number(s.canopyVolumeM3).toLocaleString('es-MX', {
-                    maximumFractionDigits: 0
-                  }) +
-                  ' m³ (alt. ' +
-                  (s.meanCanopyHeightM != null ? Number(s.meanCanopyHeightM) : 4) +
-                  ' m)'
-                : '')
-            : hasScale
-              ? '% del predio + m² de dosel'
-              : 'Franjas delineadas ÷ predio',
+        note: volNote,
         cls: 'aci-sum--accent'
       },
       {
@@ -679,9 +871,10 @@
         note: 'Cuántas veces cabe la mínima en la máxima'
       }
     ];
+    }
 
     var match = s.match || (result.stats && result.stats.match);
-    if (match && match.hasHistory) {
+    if (!COVERAGE_FOCUS_UI && match && match.hasHistory) {
       rows.push({
         label: 'Match vs vuelo anterior',
         value:
@@ -715,7 +908,7 @@
       }
     }
 
-    if (s.hasPhenology) {
+    if (!COVERAGE_FOCUS_UI && s.hasPhenology) {
       var pmeta =
         window.AirCICanopy && AirCICanopy.PHENO_META
           ? AirCICanopy.PHENO_META
@@ -746,7 +939,7 @@
       });
     }
 
-    if (s.hasColorScore) {
+    if (!COVERAGE_FOCUS_UI && s.hasColorScore) {
       rows.push({
         label: 'AirCI Color Score (GLI)',
         value:
@@ -762,7 +955,7 @@
       });
     }
 
-    if (s.rowCount) {
+    if (!COVERAGE_FOCUS_UI && s.rowCount) {
       rows.splice(1, 0, {
         label: 'Surcos detectados',
         value: String(s.rowCount),
@@ -784,7 +977,12 @@
         );
       })
       .join('');
-    if (result.source === 'professional' && professionalSemCounts) {
+    if (COVERAGE_FOCUS_UI) {
+      var brCov = document.getElementById('aciSemBreakdown');
+      if (brCov) brCov.innerHTML = '';
+      var semBodyCov = document.getElementById('aciSemStatsBody');
+      if (semBodyCov) semBodyCov.innerHTML = '';
+    } else if (result.source === 'professional' && professionalSemCounts) {
       renderSemBreakdownFromCounts(professionalSemCounts);
     } else if (result.source !== 'professional') {
       renderSemBreakdown(result.trees || []);
@@ -2341,17 +2539,26 @@
     });
     if (r.ok) {
       var nTrees = (result.trees && result.trees.length) || Number(result.stats.count) || 0;
-      setMapStatus(
-        (nTrees
-          ? nTrees + ' copas guardadas · cobertura '
-          : 'Cobertura guardada ') +
-          Number(result.stats.coverPct || 0).toFixed(1) +
-          '%' +
+      var coverTxt = Number(result.stats.coverPct || 0).toFixed(1) + '%';
+      var statusPersist;
+      if (COVERAGE_FOCUS_UI || (!nTrees && result.coverage)) {
+        statusPersist =
+          'Cobertura foliar ' +
+          coverTxt +
+          (result.stats.cultivationSurfaceM2 != null
+            ? ' · ' +
+              Math.round(Number(result.stats.cultivationSurfaceM2)).toLocaleString('es-MX') +
+              ' m²'
+            : '');
+      } else {
+        statusPersist =
+          (nTrees ? nTrees + ' copas · cobertura ' : 'Cobertura ') +
+          coverTxt +
           (result.stats.match && result.stats.match.hasHistory
             ? ' · match ' + result.stats.match.matched
-            : ''),
-        'ok'
-      );
+            : '');
+      }
+      setMapStatus(statusPersist, 'ok');
       return true;
     }
     setMapStatus(
@@ -7630,14 +7837,7 @@
       layerOn.copas = false;
       layerOn.semaforo = false;
       layerOn.numeros = false;
-      document
-        .querySelectorAll(
-          '#aciLayerBar [data-layer="copas"], #aciLayerBar [data-layer="semaforo"], #aciLayerBar [data-layer="numeros"]'
-        )
-        .forEach(function (btn) {
-          btn.disabled = true;
-          btn.classList.remove('is-active');
-        });
+      setCoverageFocusMode(true);
       drawCoverage(coverage);
       enableLayers(['cobertura']);
       updateMetrics({
@@ -7649,13 +7849,15 @@
         canopyVolumeM3: result.stats.canopyVolumeM3,
         bareAreaM2: result.stats.bareAreaM2,
         orthoAreaHa: result.stats.predioAreaHa || result.stats.orthoAreaHa,
-        hasScale: result.stats.hasScale,
+        hasScale: result.stats.hasScale || result.stats.predioAreaHa != null,
         gsdCm: result.stats.gsdCm,
         targetTreesPerHa: result.stats.targetTreesPerHa,
         treesPerHa: null
       });
+      renderAnalysisSummary(canopyResult);
       applyLayerVisibility();
     } else {
+      setCoverageFocusMode(false);
       if (coverage && coverage.polygons && coverage.polygons.length) {
         drawCoverage(coverage);
         enableLayers(['cobertura']);
