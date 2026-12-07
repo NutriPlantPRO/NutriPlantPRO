@@ -44,10 +44,10 @@ cobertura = unión de máscaras de INSTANCIA de dosel de aguacate
 
 ### Reglas operativas
 
-1. **Baseline oficial** = última capa que pasa el juicio visual en 3 zooms (denso / medio / borde). Hoy: `crown_foliar_union_v1_clean` ~35.6 % (backup prefill). El experimento `fill_local` queda en `airci-coverage-REJECT-fill-local.json`.
-2. **Cualquier cambio** se prueba en copia. Solo sustituye oficial si gana en las 3 vistas **sin** mancha nueva de calle/sombra.
-3. **Prohibido** en cobertura: merge_gap ≳ 1.2 m, morph-close agresivo, ExG como verdad, soldar surcos.
-4. **Pino / cortina / fuera** = fuera del verde (predio o filtro). No son “huecos a rellenar”.
+1. **Oficial actual:** `crown_scrub_union_v1` vía `finish_coverage.py` (~33.9 %). Recorte sombra/piso **dentro** de cada copa + puente 0.85 m. Backup pre-finish ~35.6 %.
+2. **Juicio:** 3 zooms (denso / medio / borde). Si el scrub se come hoja real → restaurar backup; no “otro jalón”.
+3. **Prohibido:** merge_gap ≳ 1.2 m, morph agresivo, ExG global, relleno eterno de huecos.
+4. **Pino / cortina / fuera** = fuera del verde.
 
 ### Juicio visual “listo”
 

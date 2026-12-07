@@ -67,7 +67,8 @@ Prohibido: peinar color (ExG/suelo) como verdad; soldar con buffers grandes; emp
 
 ## Bitácora corta
 
-- **2026-12-07** — Parar jalones: doc `AIRCI-COBERTURA-CRITERIO.md`. Relleno local REJECT (empeoró denso/sombra). Oficial restaurado a baseline ~35.6 %. Siguiente = instancia + freno sombra/calle DENTRO de máscara, no morph.
+- **2026-12-07** — **Plan acción** `AIRCI-PLAN-ACCION-COBERTURA.md`. Oficial **congelada** ~35.6 % (`crown_foliar_union_v1_clean`). Scrub 33.9 % archivado (se comía árboles). No desarmar postura; huerta 2 = mismo pipeline.
+- **2026-12-07** — Scrub `finish_coverage.py` probado y **rechazado** vs baseline (preview QA). Relleno local REJECT.
 - **2026-12-07** — Experimento relleno local: ~36.7 % pero peor criterio visual → archivado `REJECT-fill-local`.
 - **2026-12-07** — Capa **Huecos / sin dosel** (`build_coverage_gaps.py`). Restaurado dosel izq. (no era pino); cortina este sí fuera.
 - **2026-12-07** — Afinado Campo 1: cortina este fuera; JSON limpio ~35.6 %. UI clipa cobertura al predio naranja. Script `clean_coverage_predio.py`.

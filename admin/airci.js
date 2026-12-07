@@ -2733,7 +2733,8 @@
         };
         setCoverageFocusMode(true);
         drawCoverage(coverage);
-        enableLayers(['cobertura', 'huecos']);
+        enableLayers(['cobertura']);
+        layerOn.huecos = false;
         updateMetrics({
           treeCount: 0,
           coverPct: result.stats.coverPct != null ? result.stats.coverPct : coverage.coverPct,
@@ -7952,19 +7953,12 @@
       coverageGapsLayer.addLayer(poly);
       drawn += 1;
     });
+    // Botón Huecos oculto en UI (herramienta interna); no habilitar
     var gapBtn = document.querySelector('#aciLayerBar [data-layer="huecos"]');
     if (gapBtn) {
-      var n =
-        drawn ||
-        gaps.length ||
-        (coverage && coverage.gapsCount) ||
-        0;
-      gapBtn.disabled = !n;
-      gapBtn.removeAttribute('aria-disabled');
-      if (!n) gapBtn.setAttribute('aria-disabled', 'true');
-      gapBtn.title = n
-        ? n + ' claros locales sin dosel (faltantes en hilera). Clic para ver.'
-        : 'Sin huecos locales en este JSON';
+      gapBtn.hidden = true;
+      gapBtn.disabled = true;
+      gapBtn.setAttribute('aria-hidden', 'true');
     }
     return drawn;
   }
@@ -8139,11 +8133,8 @@
       layerOn.numeros = false;
       setCoverageFocusMode(true);
       drawCoverage(coverage);
-      enableLayers(
-        coverage.gaps && coverage.gaps.length
-          ? ['cobertura', 'huecos']
-          : ['cobertura']
-      );
+      enableLayers(['cobertura']);
+      layerOn.huecos = false;
       updateMetrics({
         treeCount: 0,
         coverPct: result.stats.coverPct,
@@ -8170,11 +8161,8 @@
       setCoverageFocusMode(false);
       if (coverage && coverage.polygons && coverage.polygons.length) {
         drawCoverage(coverage);
-        enableLayers(
-          coverage.gaps && coverage.gaps.length
-            ? ['cobertura', 'huecos']
-            : ['cobertura']
-        );
+        enableLayers(['cobertura']);
+        layerOn.huecos = false;
       }
       if (trees.length) {
         drawCanopies(result);
