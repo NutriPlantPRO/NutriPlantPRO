@@ -172,9 +172,17 @@
   var canopyOutlineLayer = null;
   var canopyFillLayer = null;
   var coverageLayer = null;
+  var coverageGapsLayer = null;
   var canopyLabelLayer = null;
   var activeLayer = 'ortho'; // compat: última capa tocada
-  var layerOn = { ortho: true, cobertura: false, copas: false, semaforo: false, numeros: false };
+  var layerOn = {
+    ortho: true,
+    cobertura: false,
+    huecos: false,
+    copas: false,
+    semaforo: false,
+    numeros: false
+  };
   var activeSemFilter = 'all';
   /** Filtrar por cambio vs vuelo anterior */
   var activeDeltaFilter = 'all';
@@ -725,6 +733,56 @@
           cls: 'aci-sum--accent'
         },
         {
+          label: 'Huecos locales (claros)',
+          value: (function () {
+            var list = (result.coverage && result.coverage.gaps) || [];
+            var n =
+              list.length ||
+              (s.gapsCount != null ? Number(s.gapsCount) : null);
+            var tm =
+              result.coverage && result.coverage.gapsTotalM2 != null
+                ? Number(result.coverage.gapsTotalM2)
+                : s.gapsTotalM2 != null
+                  ? Number(s.gapsTotalM2)
+                  : null;
+            if (n == null || n === 0) return '—';
+            return (
+              n +
+              ' claros' +
+              (tm != null
+                ? ' · ' +
+                  tm.toLocaleString('es-MX', { maximumFractionDigits: 0 }) +
+                  ' m²'
+                : '')
+            );
+          })(),
+          note:
+            'Claros concretos dentro de la masa de cultivo (capa Huecos). No incluye calle entre hileras.',
+          cls: 'aci-sum--warn'
+        },
+        {
+          label: 'Mayores huecos',
+          value: (function () {
+            var gaps = (result.coverage && result.coverage.gaps) || [];
+            if (!gaps.length && s.gapsTopM2 && s.gapsTopM2.length) {
+              gaps = s.gapsTopM2.map(function (a, i) {
+                return { id: 'hueco-' + (i + 1), areaM2: a };
+              });
+            }
+            if (!gaps.length) return '—';
+            return gaps
+              .slice(0, 5)
+              .map(function (g) {
+                return (
+                  Math.round(Number(g.areaM2 || 0)).toLocaleString('es-MX') + ' m²'
+                );
+              })
+              .join(' · ');
+          })(),
+          note: 'Los 5 claros más grandes — activa capa «Huecos / sin dosel» para verlos en mapa',
+          cls: 'aci-sum--warn'
+        },
+        {
           label: 'Método',
           value: String(s.coverageMethod || (result.coverage && result.coverage.method) || 'dosel'),
           note: 'Unión de contornos de copa (DF+SAM). Conteo de árboles en stand-by.'
@@ -1111,6 +1169,13 @@
         map.removeLayer(coverageLayer);
       }
     }
+    if (coverageGapsLayer && map) {
+      if (layerOn.huecos) {
+        if (!map.hasLayer(coverageGapsLayer)) coverageGapsLayer.addTo(map);
+      } else if (map.hasLayer(coverageGapsLayer)) {
+        map.removeLayer(coverageGapsLayer);
+      }
+    }
     if (canopyOutlineLayer && map) {
       if (layerOn.copas) {
         if (!map.hasLayer(canopyOutlineLayer)) canopyOutlineLayer.addTo(map);
@@ -1162,7 +1227,12 @@
     if (!Object.prototype.hasOwnProperty.call(layerOn, mode)) return;
     var next = !layerOn[mode];
     if (!next && mode === 'ortho') {
-      var otherOn = layerOn.cobertura || layerOn.copas || layerOn.semaforo || layerOn.numeros;
+      var otherOn =
+        layerOn.cobertura ||
+        layerOn.huecos ||
+        layerOn.copas ||
+        layerOn.semaforo ||
+        layerOn.numeros;
       if (!otherOn) {
         // dejar al menos el orto visible
         next = true;
@@ -2663,7 +2733,7 @@
         };
         setCoverageFocusMode(true);
         drawCoverage(coverage);
-        enableLayers(['cobertura']);
+        enableLayers(['cobertura', 'huecos']);
         updateMetrics({
           treeCount: 0,
           coverPct: result.stats.coverPct != null ? result.stats.coverPct : coverage.coverPct,
@@ -2684,10 +2754,12 @@
             : coverage.coverPct != null
               ? Number(coverage.coverPct).toFixed(1) + '%'
               : null;
+        var gapN = (coverage.gaps && coverage.gaps.length) || 0;
         setMapStatus(
-          covPct
+          (covPct
             ? 'Cobertura foliar restaurada · ' + covPct
-            : 'Cobertura foliar restaurada',
+            : 'Cobertura foliar restaurada') +
+            (gapN ? ' · ' + gapN + ' huecos locales' : ''),
           'ok'
         );
         applyLayerVisibility();
@@ -6241,6 +6313,14 @@
     if (coverageLayer && map && map.hasLayer(coverageLayer) && coverageLayer.bringToFront) {
       coverageLayer.bringToFront();
     }
+    if (
+      coverageGapsLayer &&
+      map &&
+      map.hasLayer(coverageGapsLayer) &&
+      coverageGapsLayer.bringToFront
+    ) {
+      coverageGapsLayer.bringToFront();
+    }
     if (canopyOutlineLayer && map && map.hasLayer(canopyOutlineLayer) && canopyOutlineLayer.bringToFront) {
       canopyOutlineLayer.bringToFront();
     }
@@ -6510,6 +6590,88 @@
       area += pts[i][0] * pts[j][1] - pts[j][0] * pts[i][1];
     }
     return Math.abs(area) / 2 / 10000;
+  }
+
+  /** Ray casting: ¿[lat,lng] dentro del predio dibujado? */
+  function pointInPredioRing(lat, lng, ring) {
+    ring = ring || predioRing;
+    if (!ring || ring.length < 3) return true;
+    var inside = false;
+    for (var i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      var yi = ring[i][0];
+      var xi = ring[i][1];
+      var yj = ring[j][0];
+      var xj = ring[j][1];
+      var intersect =
+        yi > lat !== yj > lat &&
+        lng < ((xj - xi) * (lat - yi)) / (yj - yi + 0.0) + xi;
+      if (intersect) inside = !inside;
+    }
+    return inside;
+  }
+
+  function coveragePolyCentroid(poly) {
+    var ring = poly && (poly.latlngs || poly);
+    if (!ring || ring.length < 3) return null;
+    var lat = 0;
+    var lng = 0;
+    var n = 0;
+    for (var i = 0; i < ring.length; i++) {
+      if (!ring[i] || ring[i].length < 2) continue;
+      lat += Number(ring[i][0]);
+      lng += Number(ring[i][1]);
+      n += 1;
+    }
+    if (!n) return null;
+    return [lat / n, lng / n];
+  }
+
+  /**
+   * Quita blobs fuera del predio naranja y recalcula % / m² / m³.
+   * Así cortina / fuera de huerta no cuentan aunque el JSON viejo los traiga.
+   */
+  function filterCoverageToPredio(coverage) {
+    if (!coverage || !coverage.polygons || !coverage.polygons.length) return coverage;
+    if (!predioClosed || !predioRing || predioRing.length < 3) return coverage;
+    var kept = [];
+    var totalM2 = 0;
+    coverage.polygons.forEach(function (p) {
+      var c = coveragePolyCentroid(p);
+      if (!c) return;
+      if (!pointInPredioRing(c[0], c[1], predioRing)) return;
+      kept.push(p);
+      if (p.areaM2 != null && Number.isFinite(Number(p.areaM2))) {
+        totalM2 += Number(p.areaM2);
+      }
+    });
+    if (kept.length === coverage.polygons.length) return coverage;
+    var ha = predioAreaHa(predioRing);
+    var predioM2 = ha != null ? ha * 10000 : null;
+    var height =
+      coverage.meanCanopyHeightM != null ? Number(coverage.meanCanopyHeightM) : 4;
+    var coverPct =
+      predioM2 && predioM2 > 0 ? Math.min(100, (100 * totalM2) / predioM2) : coverage.coverPct;
+    var barePct = coverPct != null ? Math.max(0, 100 - coverPct) : coverage.barePct;
+    var gapsKept = (coverage.gaps || []).filter(function (g) {
+      var c = coveragePolyCentroid(g);
+      return c && pointInPredioRing(c[0], c[1], predioRing);
+    });
+    return Object.assign({}, coverage, {
+      polygons: kept,
+      gaps: gapsKept,
+      gapsCount: gapsKept.length,
+      gapsTotalM2: Math.round(
+        gapsKept.reduce(function (acc, g) {
+          return acc + (Number(g.areaM2) || 0);
+        }, 0) * 10
+      ) / 10,
+      coverPct: coverPct != null ? Math.round(coverPct * 1000) / 1000 : coverage.coverPct,
+      barePct: barePct != null ? Math.round(barePct * 1000) / 1000 : coverage.barePct,
+      cultivationSurfaceM2: Math.round(totalM2 * 10) / 10,
+      canopyVolumeM3: Math.round(totalM2 * height * 10) / 10,
+      clippedToPredio: true,
+      polygonsDropped: coverage.polygons.length - kept.length
+    });
   }
 
   function syncPredioUi() {
@@ -7757,6 +7919,53 @@
       .filter(Boolean);
   }
 
+  function drawCoverageGaps(coverage) {
+    if (!map || typeof L === 'undefined') return;
+    if (coverageGapsLayer && map) {
+      try {
+        map.removeLayer(coverageGapsLayer);
+      } catch (eGap) {}
+    }
+    coverageGapsLayer = L.layerGroup();
+    var gaps = (coverage && coverage.gaps) || [];
+    gaps.forEach(function (g) {
+      var ring = g && (g.latlngs || g);
+      if (!ring || ring.length < 3) return;
+      var c = coveragePolyCentroid(g);
+      if (
+        c &&
+        predioClosed &&
+        predioRing.length >= 3 &&
+        !pointInPredioRing(c[0], c[1], predioRing)
+      ) {
+        return;
+      }
+      var m2 = g.areaM2 != null ? Math.round(Number(g.areaM2)) : null;
+      var poly = L.polygon(ring, {
+        color: '#b45309',
+        weight: 1.5,
+        fillColor: '#f59e0b',
+        fillOpacity: 0.38,
+        interactive: true
+      });
+      if (m2 != null) {
+        poly.bindTooltip(
+          'Hueco · ' + m2.toLocaleString('es-MX') + ' m² sin dosel',
+          { sticky: true, direction: 'top' }
+        );
+      }
+      coverageGapsLayer.addLayer(poly);
+    });
+    var gapBtn = document.querySelector('#aciLayerBar [data-layer="huecos"]');
+    if (gapBtn) {
+      gapBtn.disabled = !gaps.length;
+      gapBtn.title = gaps.length
+        ? gaps.length +
+          ' claros locales sin dosel (faltantes en hilera). Clic para ver.'
+        : 'Sin huecos locales en este JSON';
+    }
+  }
+
   function drawCoverage(coverage) {
     if (!map || typeof L === 'undefined') return;
     if (coverageLayer && map) {
@@ -7765,10 +7974,21 @@
       } catch (eCov) {}
     }
     coverageLayer = L.layerGroup();
-    var polys = (coverage && coverage.polygons) || [];
+    var clipped = filterCoverageToPredio(coverage);
+    var polys = (clipped && clipped.polygons) || [];
     polys.forEach(function (p) {
       var ring = p && (p.latlngs || p);
       if (!ring || ring.length < 3) return;
+      // Doble chequeo: no pintar centroide fuera del predio naranja
+      var c = coveragePolyCentroid(p);
+      if (
+        c &&
+        predioClosed &&
+        predioRing.length >= 3 &&
+        !pointInPredioRing(c[0], c[1], predioRing)
+      ) {
+        return;
+      }
       coverageLayer.addLayer(
         L.polygon(ring, {
           color: '#166534',
@@ -7784,6 +8004,7 @@
       covBtn.disabled = false;
       covBtn.title = 'Franjas / dosel delineado → % cobertura y superficie de cultivo';
     }
+    drawCoverageGaps(coverage);
   }
 
   function applyCursorImportPayload(payload) {
@@ -7792,6 +8013,9 @@
     }
     var coverage =
       payload.coverage && typeof payload.coverage === 'object' ? payload.coverage : null;
+    if (coverage) {
+      coverage = filterCoverageToPredio(coverage);
+    }
     var trees = normalizeCursorImportTrees(
       payload.trees && payload.trees.length ? payload.trees : payload.trees_raw
     );
@@ -7809,6 +8033,17 @@
       if (coverage.canopyVolumeM3 != null) stats.canopyVolumeM3 = coverage.canopyVolumeM3;
       if (coverage.meanCanopyHeightM != null) {
         stats.meanCanopyHeightM = coverage.meanCanopyHeightM;
+      }
+      if (predioClosed && predioRing.length >= 3) {
+        var pha = predioAreaHa(predioRing);
+        if (pha != null) {
+          stats.predioAreaHa = pha;
+          stats.hasScale = true;
+          if (stats.coverPct != null) {
+            stats.bareAreaM2 =
+              (pha * 10000 * Math.max(0, 100 - Number(stats.coverPct))) / 100;
+          }
+        }
       }
     }
     stats.count = Number(stats.count != null ? stats.count : trees.length) || trees.length;
@@ -7900,7 +8135,11 @@
       layerOn.numeros = false;
       setCoverageFocusMode(true);
       drawCoverage(coverage);
-      enableLayers(['cobertura']);
+      enableLayers(
+        coverage.gaps && coverage.gaps.length
+          ? ['cobertura', 'huecos']
+          : ['cobertura']
+      );
       updateMetrics({
         treeCount: 0,
         coverPct: result.stats.coverPct,
@@ -7927,7 +8166,11 @@
       setCoverageFocusMode(false);
       if (coverage && coverage.polygons && coverage.polygons.length) {
         drawCoverage(coverage);
-        enableLayers(['cobertura']);
+        enableLayers(
+          coverage.gaps && coverage.gaps.length
+            ? ['cobertura', 'huecos']
+            : ['cobertura']
+        );
       }
       if (trees.length) {
         drawCanopies(result);

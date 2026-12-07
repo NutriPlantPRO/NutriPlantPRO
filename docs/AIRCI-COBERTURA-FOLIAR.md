@@ -33,6 +33,12 @@ Documento de **método** para cualquier chat/agente. Complementa `AIRCI-CONTEXTO
 - Sombra en el piso como si fuera hoja.
 - Inventar masa con buffers grandes (“soldar” el predio entero).
 - Pelear el número de árboles vs densidad del productor.
+- Vegetación **fuera del predio** (cortina, camino, vecino).
+- Árboles no cultivo dentro del predio (p. ej. un **pino** suelto).
+
+Limpieza: `scripts/airci_canopy/clean_coverage_predio.py` (clip predio + drop ids / este / pino sur). En el visor, la cobertura se filtra al polígono naranja al importar.
+
+**Huecos locales:** `scripts/airci_canopy/build_coverage_gaps.py` mete `coverage.gaps` (claros concretos dentro de la masa de cultivo, no la calle). En AirCI: capa **Huecos / sin dosel** (ámbar) + filas en el resumen.
 
 ---
 
