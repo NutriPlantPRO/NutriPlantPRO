@@ -107,7 +107,7 @@ async function handleMcpMessage(msg, event, origin) {
         tools: { listChanged: false },
         prompts: { listChanged: false }
       },
-      serverInfo: { name: 'NutriPlant PRO', version: '0.7.0' },
+      serverInfo: { name: 'NutriPlant PRO', version: '0.7.1' },
       instructions: tools.PUBLIC_INSTRUCTIONS
     });
   }
@@ -135,31 +135,39 @@ async function handleMcpMessage(msg, event, origin) {
     if (!name) return mcpError(id, -32602, 'Falta params.name');
 
     let user = null;
+    let authFail = null;
     const bearer = auth.parseBearer(event);
     if (bearer) {
       const verified = await auth.verifySubscriber(bearer);
       if (verified.ok) user = verified;
+      else authFail = verified;
     }
 
     await usage.recordToolCall(event, user);
 
     if (tools.toolNeedsAuth(name) && !user) {
-      // Mixed auth (OpenAI): result + isError + _meta www_authenticate dispara Conectar cuenta
-      // solo en tools de suscriptor. Las free (noauth) nunca llegan aquí.
+      // Mixed auth (OpenAI):
+      // - sin Bearer → insufficient_scope → "Conectar cuenta" (primera vez)
+      // - Bearer caducado/inválido → invalid_token → ChatGPT intenta refresh en silencio
+      //   (antes tratábamos ambos igual y pedía login a cada rato)
+      const hadBearer = !!bearer;
       const challenge = wwwAuth(origin, {
-        error: 'insufficient_scope',
-        error_description:
-          'Inicia sesión de suscriptor NutriPlant PRO para ver tus proyectos. Manual y free tools no requieren login.'
+        error: hadBearer ? 'invalid_token' : 'insufficient_scope',
+        error_description: hadBearer
+          ? 'Sesión caducada o inválida. Renueva el token (refresh) o vuelve a conectar NutriPlant PRO.'
+          : 'Inicia sesión de suscriptor NutriPlant PRO para ver tus proyectos. Manual y free tools no requieren login.'
       });
+      const userText = hadBearer
+        ? 'La sesión de NutriPlant PRO caducó o no es válida. ChatGPT debería renovarla en silencio; si sigue fallando, usa Conectar cuenta una vez.'
+        : 'Se requiere iniciar sesión de suscriptor NutriPlant PRO (Conectar cuenta) para esta tool. ' +
+          'Sin cuenta puedes usar Manual técnico + herramientas free (VPD, meq, capítulos, etc.).';
       return mcpResult(
         id,
         {
           content: [
             {
               type: 'text',
-              text:
-                'Se requiere iniciar sesión de suscriptor NutriPlant PRO (Conectar cuenta) para esta tool. ' +
-                'Sin cuenta puedes usar Manual técnico + herramientas free (VPD, meq, capítulos, etc.).'
+              text: userText + (authFail && authFail.error ? ' (' + authFail.error + ')' : '')
             }
           ],
           isError: true,
@@ -229,7 +237,7 @@ exports.handler = async function (event) {
     return json(200, {
       ok: true,
       name: 'NutriPlant PRO',
-      version: '0.7.0',
+      version: '0.7.1',
       mcp: origin + '/mcp',
       manual: 'https://nutriplantpro.com/manual-tecnico/',
       socio: false,

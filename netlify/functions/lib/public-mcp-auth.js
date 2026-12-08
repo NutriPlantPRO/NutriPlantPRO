@@ -4,6 +4,11 @@ const crypto = require('crypto');
 const { createClient } = require('@supabase/supabase-js');
 
 const SCOPE = 'nutriplant.subscriber.read';
+const AUD = 'mcp-public';
+/** Access bridge: 8 h. Refresh bridge: 30 d. ChatGPT renueva en silencio; no pide login a cada rato. */
+const ACCESS_TTL_MS = 8 * 60 * 60 * 1000;
+const REFRESH_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+const ACCESS_EXPIRES_IN = Math.floor(ACCESS_TTL_MS / 1000);
 
 function publicOrigin(event) {
   const env = String(process.env.NUTRIPLANT_PUBLIC_ORIGIN || '').replace(/\/+$/, '');
@@ -103,19 +108,78 @@ function supabaseAuthClient() {
   return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
 }
 
+function issueBridgeTokens(secret, opts) {
+  const now = Date.now();
+  const uid = String((opts && opts.uid) || '');
+  const email = String((opts && opts.email) || '');
+  const sbrt = String((opts && opts.sbrt) || '');
+  const access = signCode(
+    { v: 1, aud: AUD, typ: 'at', uid: uid, email: email, exp: now + ACCESS_TTL_MS },
+    secret
+  );
+  const refresh = signCode(
+    { v: 1, aud: AUD, typ: 'rt', uid: uid, email: email, sbrt: sbrt, exp: now + REFRESH_TTL_MS },
+    secret
+  );
+  return { access: access, refresh: refresh };
+}
+
+function bridgeTokenResponse(tokens, origin) {
+  return {
+    access_token: tokens.access,
+    refresh_token: tokens.refresh,
+    token_type: 'bearer',
+    expires_in: ACCESS_EXPIRES_IN,
+    scope: SCOPE,
+    iss: origin
+  };
+}
+
 async function verifySubscriber(accessToken) {
-  if (!accessToken) return { ok: false, status: 401, error: 'Sin sesión de suscriptor.' };
+  if (!accessToken) {
+    return { ok: false, status: 401, error: 'Sin sesión de suscriptor.', reason: 'missing' };
+  }
+
+  const secret = oauthSecret();
+  if (secret) {
+    const packed = verifyCode(accessToken, secret);
+    if (packed && packed.aud === AUD && packed.typ === 'at' && packed.uid) {
+      if (packed.exp < Date.now()) {
+        return {
+          ok: false,
+          status: 401,
+          error: 'Sesión caducada. Se renovará en silencio si ChatGPT tiene refresh.',
+          reason: 'expired'
+        };
+      }
+      return {
+        ok: true,
+        userId: String(packed.uid),
+        email: packed.email || '',
+        accessToken: accessToken,
+        via: 'bridge'
+      };
+    }
+  }
+
+  // Compat: sesiones ya conectadas con JWT de Supabase (antes del token puente).
   const supabase = supabaseAuthClient();
   if (!supabase) return { ok: false, status: 503, error: 'Auth de suscriptor no configurada.' };
   const { data, error } = await supabase.auth.getUser(accessToken);
   if (error || !data || !data.user || !data.user.id) {
-    return { ok: false, status: 401, error: 'Sesión inválida o caducada. Vuelve a conectar NutriPlant PRO.' };
+    return {
+      ok: false,
+      status: 401,
+      error: 'Sesión inválida o caducada. Vuelve a conectar NutriPlant PRO.',
+      reason: 'invalid'
+    };
   }
   return {
     ok: true,
     userId: data.user.id,
     email: data.user.email || '',
-    accessToken
+    accessToken: accessToken,
+    via: 'supabase'
   };
 }
 
@@ -318,10 +382,41 @@ async function handleTokenPost(event, origin) {
   const supabase = supabaseAuthClient();
 
   if (grant === 'refresh_token') {
+    const rawRt = String(body.refresh_token || '');
+    const bridgeRt = verifyCode(rawRt, secret);
+    if (
+      bridgeRt &&
+      bridgeRt.aud === AUD &&
+      bridgeRt.typ === 'rt' &&
+      bridgeRt.uid &&
+      bridgeRt.exp >= Date.now()
+    ) {
+      let uid = String(bridgeRt.uid);
+      let email = String(bridgeRt.email || '');
+      let sbrt = String(bridgeRt.sbrt || '');
+      if (sbrt && supabase) {
+        const { data, error } = await supabase.auth.refreshSession({ refresh_token: sbrt });
+        if (error || !data || !data.session) {
+          return jsonRes(400, { error: 'invalid_grant' });
+        }
+        if (data.user && data.user.id) uid = data.user.id;
+        if (data.user && data.user.email) email = data.user.email;
+        sbrt = data.session.refresh_token || sbrt;
+      }
+      const tokens = issueBridgeTokens(secret, { uid: uid, email: email, sbrt: sbrt });
+      return jsonRes(200, bridgeTokenResponse(tokens, origin));
+    }
+
+    // Compat: refresh JWT crudo de Supabase → subir a token puente.
     if (!supabase) return jsonRes(503, { error: 'temporarily_unavailable' });
-    const { data, error } = await supabase.auth.refreshSession({ refresh_token: String(body.refresh_token || '') });
-    if (error || !data || !data.session) return jsonRes(400, { error: 'invalid_grant' });
-    return jsonRes(200, tokenPayload(data.session, origin));
+    const { data, error } = await supabase.auth.refreshSession({ refresh_token: rawRt });
+    if (error || !data || !data.session || !data.user) return jsonRes(400, { error: 'invalid_grant' });
+    const tokens = issueBridgeTokens(secret, {
+      uid: data.user.id,
+      email: data.user.email || '',
+      sbrt: data.session.refresh_token || ''
+    });
+    return jsonRes(200, bridgeTokenResponse(tokens, origin));
   }
 
   if (grant !== 'authorization_code') {
@@ -336,25 +431,13 @@ async function handleTokenPost(event, origin) {
     const calc = pkceS256(body.code_verifier || '');
     if (calc !== packed.cc) return jsonRes(400, { error: 'invalid_grant' });
   }
-  return jsonRes(200, {
-    access_token: packed.at,
-    refresh_token: packed.rt || undefined,
-    token_type: 'bearer',
-    expires_in: 3600,
-    scope: SCOPE,
-    iss: origin
+  if (!packed.uid) return jsonRes(400, { error: 'invalid_grant' });
+  const tokens = issueBridgeTokens(secret, {
+    uid: packed.uid,
+    email: packed.email || '',
+    sbrt: packed.rt || ''
   });
-}
-
-function tokenPayload(session, origin) {
-  return {
-    access_token: session.access_token,
-    refresh_token: session.refresh_token || undefined,
-    token_type: 'bearer',
-    expires_in: session.expires_in || 3600,
-    scope: SCOPE,
-    iss: origin
-  };
+  return jsonRes(200, bridgeTokenResponse(tokens, origin));
 }
 
 function handleRegister() {
@@ -380,9 +463,13 @@ async function handleUserInfo(event) {
 
 module.exports = {
   SCOPE,
+  AUD,
+  ACCESS_EXPIRES_IN,
   publicOrigin,
   parseBearer,
   verifySubscriber,
+  issueBridgeTokens,
+  bridgeTokenResponse,
   supabaseAuthClient,
   protectedResourceMeta,
   authorizationServerMeta,

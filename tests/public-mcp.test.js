@@ -932,13 +932,69 @@ module.exports = [
     }
   },
   {
+    name: 'Público: Bearer caducado → invalid_token (refresh, no re-login)',
+    run: async function () {
+      var secret = mcpAuth.oauthSecret() || 'test-oauth-secret-for-public-mcp';
+      var prev = process.env.NUTRIPLANT_PUBLIC_MCP_OAUTH_SECRET;
+      process.env.NUTRIPLANT_PUBLIC_MCP_OAUTH_SECRET = secret;
+      var expired = mcpAuth.signCode(
+        {
+          v: 1,
+          aud: 'mcp-public',
+          typ: 'at',
+          uid: '00000000-0000-4000-8000-000000000001',
+          email: 'x@test.com',
+          exp: Date.now() - 1000
+        },
+        secret
+      );
+      var res = await handler(
+        mcpEvent(
+          'POST',
+          {
+            jsonrpc: '2.0',
+            id: 31,
+            method: 'tools/call',
+            params: { name: 'list_my_projects', arguments: {} }
+          },
+          { Authorization: 'Bearer ' + expired }
+        )
+      );
+      assert.equal(res.statusCode, 200);
+      assert.match(String(res.headers['WWW-Authenticate'] || ''), /invalid_token/);
+      assert.doesNotMatch(String(res.headers['WWW-Authenticate'] || ''), /insufficient_scope/);
+      if (prev == null) delete process.env.NUTRIPLANT_PUBLIC_MCP_OAUTH_SECRET;
+      else process.env.NUTRIPLANT_PUBLIC_MCP_OAUTH_SECRET = prev;
+    }
+  },
+  {
+    name: 'Público: token puente vigente autentica sin JWT Supabase',
+    run: async function () {
+      var secret = 'test-bridge-secret-public-mcp';
+      var prev = process.env.NUTRIPLANT_PUBLIC_MCP_OAUTH_SECRET;
+      process.env.NUTRIPLANT_PUBLIC_MCP_OAUTH_SECRET = secret;
+      var tokens = mcpAuth.issueBridgeTokens(secret, {
+        uid: '11111111-1111-4111-8111-111111111111',
+        email: 'bridge@test.com',
+        sbrt: ''
+      });
+      var verified = await mcpAuth.verifySubscriber(tokens.access);
+      assert.equal(verified.ok, true);
+      assert.equal(verified.via, 'bridge');
+      assert.equal(verified.userId, '11111111-1111-4111-8111-111111111111');
+      assert.ok(mcpAuth.ACCESS_EXPIRES_IN >= 8 * 3600);
+      if (prev == null) delete process.env.NUTRIPLANT_PUBLIC_MCP_OAUTH_SECRET;
+      else process.env.NUTRIPLANT_PUBLIC_MCP_OAUTH_SECRET = prev;
+    }
+  },
+  {
     name: 'Público: initialize declara modos en instructions + v0.7',
     run: async function () {
       var res = await handler(
         mcpEvent('POST', { jsonrpc: '2.0', id: 9, method: 'initialize', params: {} })
       );
       var body = JSON.parse(res.body);
-      assert.equal(body.result.serverInfo.version, '0.7.0');
+      assert.equal(body.result.serverInfo.version, '0.7.1');
       assert.match(body.result.instructions, /DOS MODOS|Sin cuenta/i);
       assert.ok(body.result.capabilities.prompts);
     }
