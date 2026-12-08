@@ -2,7 +2,7 @@
  * Netlify Function: extrae texto de archivos Nutri PRO tras subida.
  *
  * Variables: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY,
- *   OPENAI_API_KEY, OPENAI_ADMIN_MODEL (OCR/IA admin; default gpt-5.6-sol),
+ *   OPENAI_API_KEY, OPENAI_ADMIN_MODEL (OCR/IA admin; default gpt-6.1-terra),
  *   OPENAI_OCR_MODEL (override legacy solo OCR; si no hay ADMIN, se usa este)
  *
  * POST { file_id, force?: boolean }
@@ -16,18 +16,30 @@ const { extractNutriProText } = require('./lib/nutri-pro-text-extract');
 
 const NUTRI_BUCKET = 'plan-pro-nutri-pro';
 const OCR_IMAGE_EXT = new Set(['png', 'jpg', 'jpeg', 'webp', 'gif']);
-const DEFAULT_ADMIN_MODEL = 'gpt-5.6-terra';
+const DEFAULT_ADMIN_MODEL = 'gpt-6.1-terra';
+const ADMIN_MODEL_ALIASES = {
+  'gpt-5.6-luna': 'gpt-6-luna',
+  'gpt-5.6-terra': 'gpt-6.1-terra',
+  'gpt-5.6-sol': 'gpt-6.1-sol',
+  'gpt-5.6': 'gpt-6.1-sol',
+  'gpt-6-terra': 'gpt-6.1-terra',
+  'gpt-6-sol': 'gpt-6.1-sol'
+};
 
 function resolveAdminOcrModel() {
-  return (
+  const raw =
     (process.env.OPENAI_ADMIN_MODEL || '').trim() ||
     (process.env.OPENAI_OCR_MODEL || '').trim() ||
-    DEFAULT_ADMIN_MODEL
-  );
+    DEFAULT_ADMIN_MODEL;
+  return ADMIN_MODEL_ALIASES[raw] || raw;
 }
 
 function isGpt56Family(model) {
   return /^gpt-5\.6/i.test(String(model || ''));
+}
+
+function isGpt6Family(model) {
+  return /^gpt-6(\.|-)/i.test(String(model || ''));
 }
 
 function corsHeaders() {
@@ -210,7 +222,7 @@ async function extractImageTextWithOpenAI(buffer, fileRec) {
       }
     ]
   };
-  if (isGpt56Family(model)) {
+  if (isGpt56Family(model) || isGpt6Family(model)) {
     payload.max_completion_tokens = 4000;
   } else {
     payload.temperature = 0;

@@ -4,7 +4,7 @@
  *
  * Variables de entorno en Netlify:
  *   OPENAI_API_KEY      - Clave de OpenAI (obligatoria)
- *   OPENAI_ADMIN_MODEL  - Modelo solo para chat admin / Plan PRO (default: gpt-5.6-sol)
+ *   OPENAI_ADMIN_MODEL  - Modelo solo para chat admin / Plan PRO (default: gpt-6.1-terra)
  *   SUPABASE_URL        - URL del proyecto Supabase (para cuota por usuario)
  *   SUPABASE_SERVICE_ROLE_KEY - Service role key (para leer/actualizar profiles)
  *
@@ -15,12 +15,26 @@
  * en Netlify, el modelo puede usar la herramienta search_web; cuando la use, se cobran 2 créditos.
  * Sin SERPER_API_KEY la herramienta no se ofrece. Obtener API key en https://serper.dev
  *
- * Público (suscriptores): gpt-4o-mini. Admin (scope=admin): elige Luna/Terra/Sol (default Terra).
+ * Público (suscriptores): gpt-4o-mini. Admin (scope=admin): elige Luna/Terra/Sol → GPT-6 (default Terra).
  */
 
 const DEFAULT_PUBLIC_MODEL = 'gpt-4o-mini';
-const DEFAULT_ADMIN_MODEL = 'gpt-5.6-terra';
+const DEFAULT_ADMIN_MODEL = 'gpt-6.1-terra';
+/** Alias UI / legacy → ID API actual. */
+const ADMIN_MODEL_ALIASES = {
+  'gpt-5.6-luna': 'gpt-6-luna',
+  'gpt-5.6-terra': 'gpt-6.1-terra',
+  'gpt-5.6-sol': 'gpt-6.1-sol',
+  'gpt-5.6': 'gpt-6.1-sol',
+  'gpt-6-terra': 'gpt-6.1-terra',
+  'gpt-6-sol': 'gpt-6.1-sol'
+};
 const ALLOWED_ADMIN_MODELS = new Set([
+  'gpt-6-luna',
+  'gpt-6.1-terra',
+  'gpt-6.1-sol',
+  'gpt-6-sol',
+  'gpt-6-terra',
   'gpt-5.6-luna',
   'gpt-5.6-terra',
   'gpt-5.6-sol',
@@ -29,19 +43,30 @@ const ALLOWED_ADMIN_MODELS = new Set([
 ]);
 
 const MODEL_PRICING_USD_PER_1M = {
-  'gpt-4o-mini': { input: 0.15, output: 0.60 },
+  'gpt-4o-mini': { input: 0.15, output: 0.6 },
   'gpt-4o': { input: 5.0, output: 15.0 },
+  'gpt-6-luna': { input: 0.1, output: 0.5 },
+  'gpt-6.1-terra': { input: 1.0, output: 5.0 },
+  'gpt-6.1-sol': { input: 2.0, output: 10.0 },
+  'gpt-6-sol': { input: 2.0, output: 10.0 },
+  'gpt-6-terra': { input: 1.0, output: 5.0 },
   'gpt-5.6-sol': { input: 5.0, output: 30.0 },
   'gpt-5.6-terra': { input: 2.5, output: 15.0 },
   'gpt-5.6-luna': { input: 1.0, output: 6.0 },
   'gpt-5.6': { input: 5.0, output: 30.0 }
 };
 
+function normalizeAdminModelId(raw) {
+  const req = String(raw || '').trim();
+  if (!req) return '';
+  return ADMIN_MODEL_ALIASES[req] || req;
+}
+
 function resolveAdminModel(requested) {
-  const req = String(requested || '').trim();
-  if (req && ALLOWED_ADMIN_MODELS.has(req)) return req;
-  const fromEnv = (process.env.OPENAI_ADMIN_MODEL || '').trim();
-  if (fromEnv && ALLOWED_ADMIN_MODELS.has(fromEnv)) return fromEnv;
+  const req = normalizeAdminModelId(requested);
+  if (req && ALLOWED_ADMIN_MODELS.has(req)) return normalizeAdminModelId(req);
+  const fromEnv = normalizeAdminModelId(process.env.OPENAI_ADMIN_MODEL || '');
+  if (fromEnv && ALLOWED_ADMIN_MODELS.has(fromEnv)) return normalizeAdminModelId(fromEnv);
   return DEFAULT_ADMIN_MODEL;
 }
 
@@ -49,11 +74,16 @@ function isGpt56Family(model) {
   return /^gpt-5\.6/i.test(String(model || ''));
 }
 
-/** Chat Completions payload: GPT-5.6 usa max_completion_tokens y no fuerza temperature. */
+function isGpt6Family(model) {
+  return /^gpt-6(\.|-)/i.test(String(model || ''));
+}
+
+/** Chat Completions: GPT-5.6 / GPT-6 usan max_completion_tokens; tools en GPT-6 → reasoning_effort none. */
 function buildChatCompletionsPayload({ model, messages, maxTokens, temperature, tools, toolChoice }) {
   const payload = { model, messages };
-  if (isGpt56Family(model)) {
+  if (isGpt56Family(model) || isGpt6Family(model)) {
     payload.max_completion_tokens = maxTokens;
+    if (tools && isGpt6Family(model)) payload.reasoning_effort = 'none';
   } else {
     payload.max_tokens = maxTokens;
     if (typeof temperature === 'number') payload.temperature = temperature;
@@ -76,6 +106,7 @@ function tokenCostUsd(model, promptTokens, completionTokens) {
   const key = String(model || '');
   const pricing =
     MODEL_PRICING_USD_PER_1M[key] ||
+    (isGpt6Family(key) ? MODEL_PRICING_USD_PER_1M['gpt-6.1-sol'] : null) ||
     (isGpt56Family(key) ? MODEL_PRICING_USD_PER_1M['gpt-5.6-sol'] : null) ||
     MODEL_PRICING_USD_PER_1M[DEFAULT_PUBLIC_MODEL];
   const inCost = (Math.max(promptTokens, 0) / 1e6) * pricing.input;

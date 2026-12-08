@@ -274,8 +274,39 @@
     }
     .np-planpro-chat-input-row {
       display: flex;
-      gap: 8px;
+      gap: 6px;
       align-items: center;
+    }
+    .np-planpro-chat-model-select {
+      flex: 0 0 auto;
+      width: auto;
+      max-width: 5.6rem;
+      padding: 6px 4px 6px 8px;
+      border: 1px solid #e2e8f0;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 650;
+      font-family: inherit;
+      line-height: 1.2;
+      background: #f8fafc;
+      color: #64748b;
+      cursor: pointer;
+    }
+    .np-planpro-chat-model-select:focus {
+      outline: none;
+      border-color: rgba(37, 99, 235, 0.45);
+      color: #1e40af;
+    }
+    .np-sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
     }
     .np-planpro-chat-field {
       flex: 1;
@@ -12210,19 +12241,17 @@
       </div>
       <div id="planProChatMessages" class="np-planpro-chat-messages"></div>
       <div id="planProChatInputArea" class="np-planpro-chat-input-area">
-        <div class="np-planpro-chat-model-row" style="display:flex;align-items:center;gap:8px;margin-bottom:6px;">
-          <label for="planProChatModelSelect" style="font-size:11px;color:#64748b;white-space:nowrap;">Modelo</label>
-          <select id="planProChatModelSelect" title="Luna barato · Terra equilibrado (default) · Sol más capaz" style="flex:1;padding:6px 8px;border:1px solid #e2e8f0;border-radius:8px;font-size:12px;background:#f8fafc;color:#0f172a;">
-            <option value="gpt-5.6-luna">Luna · más barato</option>
-            <option value="gpt-5.6-terra" selected>Terra · equilibrado</option>
-            <option value="gpt-5.6-sol">Sol · más capaz</option>
-          </select>
-        </div>
         <div id="planProChatImagePreviewWrap" class="np-planpro-chat-img-preview-wrap" style="display: none;">
           <div id="planProChatImagePreview" class="np-planpro-chat-img-preview"></div>
           <button type="button" id="planProChatImageRemove" class="np-planpro-chat-img-remove" title="Quitar imagen">×</button>
         </div>
         <div class="np-planpro-chat-input-row">
+          <label for="planProChatModelSelect" class="np-sr-only">Modelo</label>
+          <select id="planProChatModelSelect" class="np-planpro-chat-model-select" title="GPT-6 · Luna barato · Terra equilibrado · Sol más capaz" aria-label="Modelo de IA">
+            <option value="gpt-6-luna">Luna</option>
+            <option value="gpt-6.1-terra" selected>Terra</option>
+            <option value="gpt-6.1-sol">Sol</option>
+          </select>
           <input type="file" id="planProChatFileInput" accept="image/jpeg,image/png,image/webp,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.rtf,.odt,.ods,.odp" style="display: none;" />
           <input type="text" id="planProChatInput" class="np-planpro-chat-field" placeholder="Pregunta o «guárdalo en Nutri PRO › carpeta»…" autocomplete="off" />
           <button type="button" id="planProChatAttachBtn" class="np-planpro-chat-attach" title="Adjuntar imagen o archivo (Nutri PRO)">📎</button>
@@ -27394,21 +27423,30 @@
 
   var PLAN_PRO_CHAT_STORAGE_KEY = 'nutriplant_planpro_chat_history_v1';
   var PLAN_PRO_CHAT_MODEL_KEY = 'nutriplant_admin_chat_model';
-  var PLAN_PRO_CHAT_DEFAULT_MODEL = 'gpt-5.6-terra';
+  var PLAN_PRO_CHAT_DEFAULT_MODEL = 'gpt-6.1-terra';
+  var PLAN_PRO_CHAT_MODEL_ALIASES = {
+    'gpt-5.6-luna': 'gpt-6-luna',
+    'gpt-5.6-terra': 'gpt-6.1-terra',
+    'gpt-5.6-sol': 'gpt-6.1-sol',
+    'gpt-6-terra': 'gpt-6.1-terra',
+    'gpt-6-sol': 'gpt-6.1-sol'
+  };
   var PLAN_PRO_CHAT_ALLOWED_MODELS = {
-    'gpt-5.6-luna': true,
-    'gpt-5.6-terra': true,
-    'gpt-5.6-sol': true
+    'gpt-6-luna': true,
+    'gpt-6.1-terra': true,
+    'gpt-6.1-sol': true
   };
   function getPlanProChatModel() {
     try {
       var m = localStorage.getItem(PLAN_PRO_CHAT_MODEL_KEY) || '';
+      if (PLAN_PRO_CHAT_MODEL_ALIASES[m]) m = PLAN_PRO_CHAT_MODEL_ALIASES[m];
       if (PLAN_PRO_CHAT_ALLOWED_MODELS[m]) return m;
     } catch (e) {}
     return PLAN_PRO_CHAT_DEFAULT_MODEL;
   }
   function setPlanProChatModel(model) {
-    var m = PLAN_PRO_CHAT_ALLOWED_MODELS[model] ? model : PLAN_PRO_CHAT_DEFAULT_MODEL;
+    var m = PLAN_PRO_CHAT_MODEL_ALIASES[model] || model;
+    m = PLAN_PRO_CHAT_ALLOWED_MODELS[m] ? m : PLAN_PRO_CHAT_DEFAULT_MODEL;
     try {
       localStorage.setItem(PLAN_PRO_CHAT_MODEL_KEY, m);
     } catch (e) {}
