@@ -67,6 +67,7 @@ Prohibido: peinar color (ExG/suelo) como verdad; soldar con buffers grandes; emp
 
 ## Bitácora corta
 
+- **2026-12-07** — **PAUSA / RETOMAR AQUÍ:** oficial Campo 1 congelada ~35.6 %. Hechos: scrub/re-SAM/row-prior en preview (ninguno promote). **Siguiente al volver:** paso 2 — etiquetas de bordes difíciles (sombra/calle/copa corta) → fine-tune corto → preview QA → solo entonces importar. Frase para el chat: «retoma AirCI cobertura: etiquetas».
 - **2026-12-07** — **Prior de calle/hilera v2** (`union_crowns_row_prior`: enlaces solo a lo largo del azimut). Preview ~33.0 % en `preview-row-prior/`. Menos soldadura entre surcos; borde/sombra siguen del SAM. **No promote.** Oficial ~35.6 %.
 - **2026-12-07** — Re-SAM desde copas (`refine_sam_from_crowns.py`, pad+anti-sombra en máscara). Preview ~38.9 % en `preview-resam-v2/`. QA visual **aún no gana** (borde/calle/sombra). Oficial intacta. Quién hace el trabajo técnico: el agente; Jesús solo importa cuando diga “oficial listo”.
 - **2026-12-07** — Ajuste método v2 (`scrub_crown_leaf_v2` + merge 0.45 + `preview_coverage_qa.py`). Preview ~34.4 %; QA visual **no gana** vs oficial (sombra/calle/borde). Sin promote. Siguiente: afinar paso 3 en detección/SAM (caja/borde), no otro morph.
