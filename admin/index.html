@@ -13,6 +13,7 @@
     <link rel="apple-touch-icon" href="../assets/pwa-icon-512.png?v=20260815r">
     <link rel="manifest" href="/admin.webmanifest">
     <link rel="stylesheet" href="../dashboard.css?v=20260924meqSum">
+    <link rel="stylesheet" href="../assets/np-community-pro.css?v=20261207fabDock">
     <script src="../subscription-config.js"></script>
     <script src="../assets/np-foliar-ratios-core.js?v=20260923ratios"></script>
     <script src="../assets/np-ionometro-core.js?v=20261002p"></script>
@@ -1894,6 +1895,8 @@
                         <a class="admin-link-namecheap" href="https://www.namecheap.com/" target="_blank" rel="noopener noreferrer" title="Namecheap">Namecheap</a>
                         <a class="admin-link-gcp" href="https://console.cloud.google.com/welcome/new?project=cryptic-episode-472320-h7" target="_blank" rel="noopener noreferrer" title="Google Cloud Console">Google Cloud</a>
                         <a class="admin-link-openai" href="https://platform.openai.com/login?next=%2Fapi-keys" target="_blank" rel="noopener noreferrer" title="OpenAI API keys">OpenAI</a>
+                        <a class="admin-link-openai" href="https://platform.openai.com/settings/organization/billing/overview" target="_blank" rel="noopener noreferrer" title="Saldo y facturación OpenAI">Saldo OpenAI</a>
+                        <a class="admin-link-openai" href="https://platform.openai.com/plugins" target="_blank" rel="noopener noreferrer" title="Plugins / complementos ChatGPT">Plugins OpenAI</a>
                         <a class="admin-link-microsoft" href="https://myaccount.microsoft.com/?ref=amc" target="_blank" rel="noopener noreferrer" title="Cuenta Microsoft">Microsoft</a>
                     </div>
                 </div>
@@ -2179,24 +2182,65 @@
                 left: auto !important;
                 right: calc(12px + env(safe-area-inset-right, 0px)) !important;
                 width: min(340px, calc(100vw - 40px)) !important;
-                bottom: 88px !important;
-                height: calc(100vh - 112px) !important;
-                max-height: calc(100vh - 112px) !important;
+                bottom: var(--np-fab-panel-bottom, 76px) !important;
+                height: calc(100vh - var(--np-fab-panel-bottom, 76px) - 12px) !important;
+                max-height: calc(100vh - var(--np-fab-panel-bottom, 76px) - 12px) !important;
               }
-              #adminChatBubble { right: calc(12px + env(safe-area-inset-right, 0px)) !important; }
+              #npFabDock.np-admin-fab-dock { right: calc(12px + env(safe-area-inset-right, 0px)) !important; }
             }
             @supports (height: 100dvh) {
               @media (orientation: landscape) and (min-width: 768px) and (max-height: 820px) {
                 #adminChatPanel {
-                  height: calc(100dvh - 112px) !important;
-                  max-height: calc(100dvh - 112px) !important;
+                  height: calc(100dvh - var(--np-fab-panel-bottom, 76px) - 12px) !important;
+                  max-height: calc(100dvh - var(--np-fab-panel-bottom, 76px) - 12px) !important;
                 }
               }
             }
+            #npFabDock.np-admin-fab-dock {
+              display: none;
+              pointer-events: auto;
+              z-index: 10000;
+              right: max(16px, env(safe-area-inset-right, 0px));
+              bottom: max(10px, env(safe-area-inset-bottom, 0px));
+            }
+            #npFabDock.np-admin-fab-dock.is-ready { display: flex; }
+            .np-community-panel { z-index: 10001; }
+            .np-fab-dock #adminChatBubble {
+              pointer-events: auto;
+              position: relative !important;
+              right: auto !important;
+              bottom: auto !important;
+              width: var(--np-fab-btn, 46px) !important;
+              height: var(--np-fab-btn, 46px) !important;
+              border-radius: 999px !important;
+              border: 2px solid transparent !important;
+              box-shadow: none !important;
+              display: flex !important;
+              flex-direction: row !important;
+              align-items: center;
+              justify-content: center;
+              padding: 0 !important;
+              margin: 0;
+              opacity: 0.88;
+              background: linear-gradient(135deg, #2563eb 0%, #1e40af 100%);
+              color: #fff;
+              cursor: pointer;
+            }
+            .np-fab-dock #adminChatBubble .admin-chat-bubble-ia { display: none; }
+            .np-fab-dock #adminChatBubble .chat-logo {
+              width: 22px !important;
+              height: 22px !important;
+              margin-top: 0 !important;
+              filter: brightness(0) invert(1);
+            }
+            #adminChatPanel {
+              bottom: var(--np-fab-panel-bottom, 76px) !important;
+              max-height: min(550px, calc(100vh - var(--np-fab-panel-bottom, 76px) - 12px)) !important;
+            }
             </style>
-            <!-- Chat Admin Assistant: mismo azul que chat usuario (NutriPlant PRO); datos relevantes resaltados en verde/amarillo. -->
+            <!-- Chat Admin Assistant + Community: mismo dock pill que el dashboard del usuario -->
             <div id="adminChatWrap" style="position: fixed; bottom: 0; right: 0; width: 0; height: 0; z-index: 9999; pointer-events: none;">
-                <div id="adminChatPanel" style="pointer-events: auto; display: none; position: fixed; right: 20px; bottom: 90px; width: 350px; flex-direction: column; max-width: calc(100vw - 40px); height: 550px; background: #fff; border-radius: 16px; box-shadow: 0 12px 32px rgba(37,99,235,0.2), 0 4px 12px rgba(0,0,0,0.08); border: 1px solid #e5e7eb; overflow: hidden;">
+                <div id="adminChatPanel" style="pointer-events: auto; display: none; position: fixed; right: 20px; bottom: 90px; width: 350px; flex-direction: column; max-width: calc(100vw - 40px); height: 550px; background: #fff; border-radius: 16px; box-shadow: 0 12px 32px rgba(37,99,235,0.2), 0 4px 12px rgba(0,0,0,0.08); border: 1px solid #e5e7eb; overflow: hidden; z-index: 9999;">
                     <div style="padding: 16px; background: linear-gradient(135deg, #2563eb 0%, #1e40af 100%); color: #fff; border-radius: 16px 16px 0 0; display: flex; justify-content: space-between; align-items: center;">
                         <div style="display: flex; align-items: center; gap: 8px;">
                             <div style="width: 28px; height: 28px; border-radius: 50%; background: rgba(255,255,255,0.2); display: flex; align-items: center; justify-content: center;">
@@ -2228,9 +2272,17 @@
                         </div>
                     </div>
                 </div>
-                <button type="button" id="adminChatBubble" style="pointer-events: auto; display: none; position: fixed; right: 20px; bottom: 24px; width: 60px; height: 60px; border-radius: 50%; background: linear-gradient(135deg, #2563eb 0%, #1e40af 100%); color: #fff; border: 3px solid #ffffff; cursor: pointer; box-shadow: 0 4px 20px rgba(37,99,235,0.35); padding: 0; flex-direction: column; align-items: center; justify-content: center;" title="Admin Assistant – revisar datos del panel">
-                    <span style="font-size: 10px; font-weight: 700; line-height: 1; color: #fff;">AI</span>
-                    <img src="../assets/N_Hoja_Blanca.png" alt="Admin Assistant" style="width: 28px; height: 28px; object-fit: contain; filter: brightness(0) invert(1); margin-top: 2px;">
+            </div>
+            <div id="npFabDock" class="np-fab-dock np-admin-fab-dock" aria-label="Chat IA y Community PRO">
+                <button type="button" id="adminChatBubble" class="chat-bubble np-fab-ai" title="Admin Assistant – revisar datos del panel" aria-label="Chat IA" style="display:none;">
+                    <span class="admin-chat-bubble-ia">AI</span>
+                    <span class="chat-icon">
+                        <img src="../assets/N_Hoja_Blanca.png" alt="" class="chat-logo" width="22" height="22">
+                    </span>
+                </button>
+                <button type="button" class="np-fab-community" id="npCommunityFab" aria-label="Community PRO" title="Community PRO">
+                    <span class="np-fab-community-dot" id="npCommunityFabDot" hidden></span>
+                    <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
                 </button>
             </div>
         </div>
@@ -4854,7 +4906,13 @@
                 });
             }
             if (!bubble || !panel || !messagesEl || !input) return;
-            bubble.style.display = 'flex';
+            var fabDock = document.getElementById('npFabDock');
+            function showAdminFabDock() {
+                if (fabDock) fabDock.classList.add('is-ready');
+                bubble.style.display = 'flex';
+                if (typeof window.syncNpFabDockActive === 'function') window.syncNpFabDockActive();
+            }
+            showAdminFabDock();
             var adminPendingImage = null;
             var MAX_IMAGE_BYTES = 5 * 1024 * 1024;
             var ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
@@ -5343,16 +5401,30 @@
             renderAdminChat();
             bubble.addEventListener('click', function() {
                 panel.style.display = panel.style.display === 'none' ? 'flex' : 'none';
-                if (panel.style.display === 'flex') input.focus();
+                if (panel.style.display === 'flex') {
+                    try {
+                        if (window.NpCommunityPro && typeof window.NpCommunityPro.close === 'function') {
+                            window.NpCommunityPro.close();
+                        }
+                    } catch (eCloseComm) {}
+                    input.focus();
+                }
+                if (typeof window.syncNpFabDockActive === 'function') window.syncNpFabDockActive();
             });
-            closeBtn.addEventListener('click', function() { panel.style.display = 'none'; });
+            closeBtn.addEventListener('click', function() {
+                panel.style.display = 'none';
+                if (typeof window.syncNpFabDockActive === 'function') window.syncNpFabDockActive();
+            });
             sendBtn.addEventListener('click', sendAdminChat);
             input.addEventListener('keydown', function(e) { if (e.key === 'Enter') { e.preventDefault(); sendAdminChat(); } });
         };
         // Si la página cargó con sesión ya iniciada, el dashboard se mostró antes de que initAdminChat existiera; inicializar el chat ahora.
         setTimeout(function() {
             var shell = document.getElementById('adminAppShell');
-            if (shell && shell.style.display !== 'none' && document.getElementById('adminChatBubble') && document.getElementById('adminChatBubble').style.display !== 'flex') {
+            var dockEl = document.getElementById('npFabDock');
+            var bubbleEl = document.getElementById('adminChatBubble');
+            var dockReady = dockEl && dockEl.classList.contains('is-ready');
+            if (shell && shell.style.display !== 'none' && bubbleEl && !dockReady) {
                 window.initAdminChat();
             }
         }, 0);
@@ -21820,5 +21892,6 @@
         
     </script>
     <script src="../apply-no-traducir.js"></script>
+    <script src="../assets/np-community-pro.js?v=20261207fabDock"></script>
 </body>
 </html>

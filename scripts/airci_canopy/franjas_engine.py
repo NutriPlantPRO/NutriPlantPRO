@@ -107,6 +107,194 @@ def _estimate_nn_m(centers_xy: list[tuple[float, float]]) -> float:
     return float(np.median(nn))
 
 
+def _angle_mod180(deg: float) -> float:
+    a = deg % 180.0
+    if a < 0:
+        a += 180.0
+    return a
+
+
+def estimate_row_azimuth_deg(centers_xy: list[tuple[float, float]]) -> float:
+    """Azimut de hilera (°): vecinos cercanos (mod 180)."""
+    arr = np.asarray(centers_xy, dtype=np.float64)
+    if len(arr) < 6:
+        return 0.0
+    pair_angles: list[float] = []
+    step = max(1, len(arr) // 1200)
+    for i in range(0, len(arr), step):
+        d = np.sqrt(np.sum((arr - arr[i]) ** 2, axis=1))
+        d[i] = np.inf
+        j = int(np.argmin(d))
+        if not (0.8 < float(d[j]) < 22):
+            continue
+        delta = arr[j] - arr[i]
+        pair_angles.append(
+            _angle_mod180(math.degrees(math.atan2(float(delta[1]), float(delta[0]))))
+        )
+    if len(pair_angles) < 8:
+        centered = arr - arr.mean(axis=0)
+        cov = centered.T @ centered / max(1, len(centered) - 1)
+        eigvals, eigvecs = np.linalg.eigh(cov)
+        axis = eigvecs[:, int(np.argmax(eigvals))]
+        return _angle_mod180(math.degrees(math.atan2(float(axis[1]), float(axis[0]))))
+    doubled = [math.radians(a * 2.0) for a in pair_angles]
+    mean_sin = float(np.mean([math.sin(a) for a in doubled]))
+    mean_cos = float(np.mean([math.cos(a) for a in doubled]))
+    return _angle_mod180(math.degrees(math.atan2(mean_sin, mean_cos)) / 2.0)
+
+
+def _explode_polys(geom) -> list[Polygon]:
+    """Todas las piezas Polygon (no solo la más grande)."""
+    if geom is None or geom.is_empty:
+        return []
+    if not geom.is_valid:
+        geom = make_valid(geom)
+    if geom.is_empty:
+        return []
+    if geom.geom_type == "Polygon":
+        return [geom] if geom.area >= 1.5 else []
+    out: list[Polygon] = []
+    if geom.geom_type == "MultiPolygon":
+        for g in geom.geoms:
+            out.extend(_explode_polys(g))
+    elif geom.geom_type == "GeometryCollection":
+        for g in geom.geoms:
+            out.extend(_explode_polys(g))
+    return out
+
+
+def cluster_crowns_into_rows(
+    crown_polys: list[Polygon],
+    centers_xy: list[tuple[float, float]],
+    *,
+    row_azimuth_deg: float | None = None,
+    link_max_m: float | None = None,
+    angle_tol_deg: float = 28.0,
+) -> tuple[list[list[int]], float, float]:
+    """Agrupa copas por hilera: enlaza vecinos cercanos SOLO a lo largo del azimut.
+
+    Evita el fallo de proyectar todo el predio (filas escalonadas se mezclan).
+    Returns: (grupos de índices, azimut°, link_max m).
+    """
+    n = len(crown_polys)
+    if n == 0:
+        return [], 0.0, 0.0
+    if n != len(centers_xy):
+        centers_xy = [(float(p.centroid.x), float(p.centroid.y)) for p in crown_polys]
+    az = float(row_azimuth_deg) if row_azimuth_deg is not None else estimate_row_azimuth_deg(centers_xy)
+    arr = np.asarray(centers_xy, dtype=np.float64)
+    nn = _estimate_nn_m(centers_xy)
+    link = float(link_max_m) if link_max_m is not None else float(np.clip(nn * 1.28, 2.4, 5.2))
+    theta = math.radians(az)
+    along = np.array([math.cos(theta), math.sin(theta)], dtype=np.float64)
+
+    parent = list(range(n))
+
+    def find(a: int) -> int:
+        while parent[a] != a:
+            parent[a] = parent[parent[a]]
+            a = parent[a]
+        return a
+
+    def unite(a: int, b: int) -> None:
+        ra, rb = find(a), find(b)
+        if ra != rb:
+            parent[rb] = ra
+
+    # Enlaces espaciales: grid hash para no O(n²) completo
+    cell = max(1.0, link)
+    buckets: dict[tuple[int, int], list[int]] = {}
+    for i, (x, y) in enumerate(centers_xy):
+        key = (int(math.floor(x / cell)), int(math.floor(y / cell)))
+        buckets.setdefault(key, []).append(i)
+
+    for i, (x, y) in enumerate(centers_xy):
+        cx0, cy0 = int(math.floor(x / cell)), int(math.floor(y / cell))
+        pi = crown_polys[i]
+        for dx in (-1, 0, 1):
+            for dy in (-1, 0, 1):
+                for j in buckets.get((cx0 + dx, cy0 + dy), []):
+                    if j <= i:
+                        continue
+                    delta = arr[j] - arr[i]
+                    dist = float(math.hypot(float(delta[0]), float(delta[1])))
+                    if dist <= 0.35:
+                        unite(i, j)
+                        continue
+                    # Contornos que casi se tocan
+                    try:
+                        if pi.distance(crown_polys[j]) <= 0.20:
+                            unite(i, j)
+                            continue
+                    except Exception:
+                        pass
+                    if dist > link:
+                        continue
+                    # Solo enlazar si el vector centro-centro va a lo largo de la hilera
+                    u = delta / max(dist, 1e-9)
+                    c = abs(float(u[0] * along[0] + u[1] * along[1]))
+                    ang = math.degrees(math.acos(min(1.0, max(0.0, c))))
+                    if ang <= float(angle_tol_deg):
+                        unite(i, j)
+
+    groups: dict[int, list[int]] = {}
+    for i in range(n):
+        groups.setdefault(find(i), []).append(i)
+    rows = list(groups.values())
+    return rows, az, link
+
+
+def union_crowns_row_prior(
+    crown_polys: list[Polygon],
+    *,
+    merge_gap_m: float = 0.55,
+    row_azimuth_deg: float | None = None,
+) -> tuple[Any, dict]:
+    """Une copas SOLO a lo largo de hilera. No suelda calle entre filas."""
+    if not crown_polys:
+        return None, {"rows": 0}
+    centers_xy = [(float(p.centroid.x), float(p.centroid.y)) for p in crown_polys]
+    rows, az, link_m = cluster_crowns_into_rows(
+        crown_polys, centers_xy, row_azimuth_deg=row_azimuth_deg
+    )
+    gap = float(merge_gap_m)
+    in_row_gap = min(gap, max(0.30, link_m * 0.16))
+
+    parts: list[Polygon] = []
+    for idxs in rows:
+        group = [crown_polys[i] for i in idxs]
+        if not group:
+            continue
+        u = unary_union(group)
+        if in_row_gap > 0 and len(group) > 1:
+            closed = u.buffer(in_row_gap * 0.40).buffer(-in_row_gap * 0.28)
+            if not closed.is_empty:
+                core = u.buffer(0.18)
+                u2 = closed.intersection(core)
+                if not u2.is_empty:
+                    u = u2
+        parts.extend(_explode_polys(u))
+
+    if not parts:
+        return unary_union(crown_polys), {
+            "rows": len(rows),
+            "rowAzimuthDeg": round(az, 2),
+            "linkMaxM": round(link_m, 3),
+            "inRowGapM": round(in_row_gap, 3),
+            "method": "row_prior_v2_angle",
+        }
+    merged = unary_union(parts)
+    meta = {
+        "rows": len(rows),
+        "rowAzimuthDeg": round(az, 2),
+        "linkMaxM": round(link_m, 3),
+        "inRowGapM": round(in_row_gap, 3),
+        "method": "row_prior_v2_angle",
+        "meanRowSize": round(float(np.mean([len(r) for r in rows])), 2) if rows else 0,
+    }
+    return merged, meta
+
+
 def _poly_to_latlng_dict(part: Polygon, lat0: float, lng0: float, pid: str) -> dict | None:
     if part.is_empty or part.exterior is None:
         return None
@@ -845,8 +1033,13 @@ def build_franjas_from_crowns(
     mean_canopy_height_m: float = 4.0,
     simplify_m: float = 0.30,
     ortho_path: str | None = None,
+    row_prior: bool = True,
+    row_azimuth_deg: float | None = None,
 ) -> dict[str, Any]:
-    """Une contornos (sin traslape, sin suelo) en franjas y calcula cobertura."""
+    """Une contornos (sin traslape, sin suelo) en franjas y calcula cobertura.
+
+    row_prior=True: une solo dentro de cada hilera (no suelda calle).
+    """
     rings: list = []
     centers: list[tuple[float, float]] = []
     scores: list[float] = []
@@ -907,21 +1100,36 @@ def build_franjas_from_crowns(
     # Puente mínimo: la franja DEBE seguir el contorno de las copas
     gap = float(merge_gap_m) if merge_gap_m is not None else float(np.clip(nn * 0.18, 0.45, 0.95))
 
-    crown_union = unary_union(crown_polys)
-    # Cierre muy corto entre copas vecinas; no inventar masa sobre calle/sombra
-    closed = crown_union.buffer(gap * 0.45).buffer(-gap * 0.30)
-    if closed.is_empty:
-        closed = crown_union
-    # Ancla dura: no salirse del dosel delineado
-    canopy_core = crown_union.buffer(0.25)
-    franjas_geom = closed.intersection(canopy_core)
-    if franjas_geom.is_empty:
-        franjas_geom = crown_union
-    if simplify_m > 0:
+    row_meta: dict[str, Any] = {"enabled": False}
+    if row_prior and len(crown_polys) >= 12:
+        franjas_geom, row_meta = union_crowns_row_prior(
+            crown_polys,
+            merge_gap_m=gap,
+            row_azimuth_deg=row_azimuth_deg,
+        )
+        row_meta = dict(row_meta or {})
+        row_meta["enabled"] = True
+        if franjas_geom is None or getattr(franjas_geom, "is_empty", True):
+            franjas_geom = unary_union(crown_polys)
+            row_meta["fallback"] = "unary_union"
+    else:
+        crown_union = unary_union(crown_polys)
+        # Cierre muy corto entre copas vecinas; no inventar masa sobre calle/sombra
+        closed = crown_union.buffer(gap * 0.45).buffer(-gap * 0.30)
+        if closed.is_empty:
+            closed = crown_union
+        # Ancla dura: no salirse del dosel delineado
+        canopy_core = crown_union.buffer(0.25)
+        franjas_geom = closed.intersection(canopy_core)
+        if franjas_geom.is_empty:
+            franjas_geom = crown_union
+    if simplify_m > 0 and franjas_geom is not None and not franjas_geom.is_empty:
         franjas_geom = franjas_geom.simplify(min(simplify_m, 0.18), preserve_topology=True)
 
     parts: list[Polygon] = []
-    if franjas_geom.geom_type == "Polygon":
+    if franjas_geom is None or franjas_geom.is_empty:
+        parts = []
+    elif franjas_geom.geom_type == "Polygon":
         parts = [franjas_geom]
     elif franjas_geom.geom_type == "MultiPolygon":
         parts = [g for g in franjas_geom.geoms if g.area > 2.0]
@@ -1010,7 +1218,9 @@ def build_franjas_from_crowns(
 
     return {
         "ok": True,
-        "method": "franjas_from_tree_contours_v4",
+        "method": "franjas_from_tree_contours_v5_row_prior"
+        if row_meta.get("enabled")
+        else "franjas_from_tree_contours_v4",
         "mergeGapM": round(gap, 3),
         "franjaCount": len(polygons),
         "polygons": polygons,
@@ -1021,6 +1231,7 @@ def build_franjas_from_crowns(
         "meanCanopyHeightM": height,
         "predioAreaHa": round(predio_ha, 4) if predio_ha is not None else None,
         "crownCountUsed": len(crown_polys),
+        "rowPrior": row_meta,
         "crownsDroppedSoil": dropped_soil,
         "treesClean": trees_clean,
     }

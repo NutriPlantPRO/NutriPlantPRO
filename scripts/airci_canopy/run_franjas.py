@@ -27,6 +27,11 @@ def main() -> int:
     parser.add_argument("--merge-gap-m", type=float, default=None)
     parser.add_argument("--ortho", type=Path, default=None, help="GeoTIFF para rechazar suelo")
     parser.add_argument(
+        "--no-row-prior",
+        action="store_true",
+        help="Desactiva unión por hilera (vuelve al merge global)",
+    )
+    parser.add_argument(
         "--keep-original-trees",
         action="store_true",
         help="No reescribir trees con copas sin traslape",
@@ -82,6 +87,7 @@ def main() -> int:
         merge_gap_m=args.merge_gap_m,
         mean_canopy_height_m=args.height_m,
         ortho_path=str(ortho_path) if ortho_path else None,
+        row_prior=not args.no_row_prior,
     )
     if not result.get("ok"):
         print(result.get("error") or "falló franjas", file=sys.stderr)

@@ -18,7 +18,7 @@ Sin teoría larga. Esto es el **cómo**.
 1. DF propone árbol
 2. SAM pinta máscara de ESA copa
 3. scrub_crown_leaf_v2: quita sombra de piso; borde solo a follaje claro
-4. Unir (puente ≤ 0.45–0.55 m; union=buffer estable; street=experimental)
+4. Unir con **prior de hilera** (enlaces solo a lo largo del surco; no soldar calle) · merge ~0.55 m
 5. ∩ predio; fuera pino/cortina
 6. preview_coverage_qa.py → 3 PNG; yo los leo
 7. Si pasan → --promote. Si no → umbrales del paso 3/4, NO mil scripts

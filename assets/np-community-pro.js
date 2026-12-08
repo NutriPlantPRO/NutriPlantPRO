@@ -283,9 +283,33 @@
     );
   }
 
+  function findChatBubble() {
+    return (
+      document.getElementById('chatBubble') ||
+      document.getElementById('planProChatBubble') ||
+      document.getElementById('adminChatBubble')
+    );
+  }
+
+  function isChatPanelOpen() {
+    var chatPanel = document.getElementById('chatPanel');
+    if (chatPanel && chatPanel.classList.contains('open')) return true;
+    var planPanel = document.getElementById('planProChatPanel');
+    if (planPanel) {
+      var pd = String(planPanel.style.display || '').toLowerCase();
+      if (pd === 'flex' || planPanel.classList.contains('open')) return true;
+    }
+    var adminPanel = document.getElementById('adminChatPanel');
+    if (adminPanel) {
+      var ad = String(adminPanel.style.display || '').toLowerCase();
+      if (ad === 'flex' || adminPanel.classList.contains('open')) return true;
+    }
+    return false;
+  }
+
   function ensureDom() {
     var dock = document.getElementById('npFabDock');
-    var bubble = document.getElementById('chatBubble');
+    var bubble = findChatBubble();
     if (bubble && !dock) {
       dock = document.createElement('div');
       dock.className = 'np-fab-dock';
@@ -293,7 +317,12 @@
       bubble.parentNode.insertBefore(dock, bubble);
       dock.appendChild(bubble);
       bubble.classList.add('np-fab-ai');
+      if (!bubble.classList.contains('chat-bubble')) bubble.classList.add('chat-bubble');
       bubble.removeAttribute('onclick');
+    } else if (bubble && dock && bubble.parentNode !== dock) {
+      dock.insertBefore(bubble, dock.firstChild);
+      bubble.classList.add('np-fab-ai');
+      if (!bubble.classList.contains('chat-bubble')) bubble.classList.add('chat-bubble');
     }
 
     var fab = document.getElementById('npCommunityFab');
@@ -490,16 +519,25 @@
         var chatPanel = document.getElementById('chatPanel');
         if (chatPanel) chatPanel.classList.remove('open');
       }
+      var planPanel = document.getElementById('planProChatPanel');
+      if (planPanel && String(planPanel.style.display || '').toLowerCase() === 'flex') {
+        planPanel.style.display = 'none';
+        planPanel.setAttribute('aria-hidden', 'true');
+      }
+      var adminPanel = document.getElementById('adminChatPanel');
+      if (adminPanel && String(adminPanel.style.display || '').toLowerCase() === 'flex') {
+        adminPanel.style.display = 'none';
+        adminPanel.setAttribute('aria-hidden', 'true');
+      }
     } catch (e) {}
   }
 
   function syncFabDockActive() {
     var dock = document.getElementById('npFabDock');
-    var chatBtn = document.getElementById('chatBubble');
+    var chatBtn = findChatBubble();
     var commBtn = document.getElementById('npCommunityFab');
-    var chatPanel = document.getElementById('chatPanel');
     var commPanel = document.getElementById('npCommunityPanel') || els.panel;
-    var chatOpen = !!(chatPanel && chatPanel.classList.contains('open'));
+    var chatOpen = isChatPanelOpen();
     var commOpen = !!(commPanel && commPanel.classList.contains('open'));
     if (chatBtn) {
       chatBtn.classList.toggle('is-active', chatOpen);
@@ -1387,13 +1425,14 @@
       if (e.key === 'Escape' && state.open) closeCommunity();
     });
 
-    // Si abren el chat, cerrar community
-    var bubble = document.getElementById('chatBubble');
+    // Si abren el chat (dashboard / Plan PRO / Admin), cerrar community
+    var bubble = findChatBubble();
     if (bubble) {
       bubble.addEventListener(
         'click',
         function () {
           if (state.open) closeCommunity();
+          setTimeout(syncFabDockActive, 0);
         },
         true
       );
