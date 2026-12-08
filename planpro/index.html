@@ -9288,6 +9288,19 @@
       background: color-mix(in srgb, var(--np-sheet-accent) 12%, #fff);
       border-color: color-mix(in srgb, var(--np-sheet-accent) 48%, rgba(148, 163, 184, 0.45));
     }
+    .np-plant-list-more-wrap {
+      margin-top: 10px;
+      margin-bottom: 4px;
+    }
+    #npPlantListMoreMount button.np-sheet-items-more-btn {
+      border-color: color-mix(in srgb, var(--np-plant-accent, #2563eb) 38%, rgba(148, 163, 184, 0.42));
+      color: color-mix(in srgb, var(--np-plant-accent, #2563eb) 58%, #334155);
+      background: color-mix(in srgb, var(--np-plant-accent, #2563eb) 7%, #fff);
+    }
+    #npPlantListMoreMount button.np-sheet-items-more-btn:hover {
+      background: color-mix(in srgb, var(--np-plant-accent, #2563eb) 12%, #fff);
+      border-color: color-mix(in srgb, var(--np-plant-accent, #2563eb) 48%, rgba(148, 163, 184, 0.45));
+    }
     button.np-sheet-item-card {
       display: block;
       width: 100%;
@@ -11586,6 +11599,7 @@
                 <tbody id="npTableBody"></tbody>
               </table>
             </div>
+            <div id="npPlantListMoreMount" class="np-sheet-items-more-wrap np-plant-list-more-wrap"></div>
             <p id="npEmpty" class="np-muted np-hide">Sin ítems.</p>
             <div id="npPlantListBottomAnchor" class="np-plant-list-bottom-anchor" aria-hidden="true"></div>
           </section>
@@ -19529,8 +19543,11 @@
     lastPlanProDndEndedAt: 0,
     planProItemSortMode: 'date',
     planProItemsRows: [],
-    /** Lista Apuntes en la hoja: false = solo primeros N; true = todos visibles. */
-    sheetItemsListExpanded: false,
+    /** Filas completas de «Lista de la planta» (para paginar sin refetch). */
+    planProPlantListRows: [],
+    /** Cuántos apuntes mostrar en la hoja / lista (crece de 10 en 10 con Ver más). */
+    sheetItemsListVisible: 10,
+    plantListVisible: 10,
     flowSearchTimer: null,
     flowSearchGen: 0,
     /** Nutri PRO: carpetas/archivos técnicos en Storage. */
@@ -19845,6 +19862,7 @@
     var changed = state.selectedAreaId !== areaId;
     if (changed) {
       resetCreateFormPendingBlocks();
+      resetPlanItemsListPaging();
       state.selectedAreaId = areaId;
       state.selectedCategoryId = null;
       renderPillarTabs();
@@ -25826,8 +25844,66 @@
     }, npLayoutIsPortraitPhone() ? 300 : 100);
   }
 
-  var PLAN_SHEET_ITEMS_PREVIEW_LIMIT = 10;
+  var PLAN_ITEMS_PAGE_SIZE = 10;
+  var PLAN_SHEET_ITEMS_PREVIEW_LIMIT = PLAN_ITEMS_PAGE_SIZE;
   var PLAN_NUTRI_FILES_PREVIEW_LIMIT = 12;
+
+  function resetPlanItemsListPaging() {
+    state.sheetItemsListVisible = PLAN_ITEMS_PAGE_SIZE;
+    state.plantListVisible = PLAN_ITEMS_PAGE_SIZE;
+  }
+
+  function planItemsVisibleLimit(current, total) {
+    var n = Number(current);
+    if (!isFinite(n) || n < PLAN_ITEMS_PAGE_SIZE) n = PLAN_ITEMS_PAGE_SIZE;
+    if (total > 0 && n > total) n = total;
+    return n;
+  }
+
+  /** Botón Ver más de N en N (o Ver menos al llegar al final). */
+  function appendPlanItemsMoreButton(fragOrParent, opts) {
+    var total = opts.total || 0;
+    var visible = opts.visible || 0;
+    var pageSize = opts.pageSize || PLAN_ITEMS_PAGE_SIZE;
+    var noun = opts.noun || 'apunte';
+    var nounPlural = opts.nounPlural || 'apuntes';
+    var onMore = opts.onMore;
+    var onLess = opts.onLess;
+    if (total <= pageSize) return;
+    var remaining = Math.max(0, total - visible);
+    var moreWrap = document.createElement('div');
+    moreWrap.className = opts.wrapClass || 'np-sheet-items-more-wrap';
+    var moreBtn = document.createElement('button');
+    moreBtn.type = 'button';
+    moreBtn.className = 'np-sheet-items-more-btn';
+    if (remaining > 0) {
+      var nextBatch = Math.min(pageSize, remaining);
+      moreBtn.setAttribute('aria-expanded', 'false');
+      moreBtn.textContent =
+        'Ver ' +
+        nextBatch +
+        ' ' +
+        (nextBatch === 1 ? noun : nounPlural) +
+        ' más (' +
+        total +
+        ' en total)';
+      moreBtn.addEventListener('click', function () {
+        if (typeof onMore === 'function') onMore(nextBatch);
+      });
+    } else {
+      moreBtn.setAttribute('aria-expanded', 'true');
+      moreBtn.textContent = 'Ver menos ' + nounPlural;
+      moreBtn.addEventListener('click', function () {
+        if (typeof onLess === 'function') onLess();
+      });
+    }
+    if (opts.direct) {
+      fragOrParent.appendChild(moreBtn);
+    } else {
+      moreWrap.appendChild(moreBtn);
+      if (fragOrParent.appendChild) fragOrParent.appendChild(moreWrap);
+    }
+  }
 
   function planProInitItemSortPrefs() {
     try {
@@ -26644,7 +26720,7 @@
     if (isCreateApunteModalOpen()) closeCreateApunteModal();
     if (catId !== state.selectedCategoryId) {
       resetCreateFormPendingBlocks();
-      state.sheetItemsListExpanded = false;
+      resetPlanItemsListPaging();
     }
     state.selectedCategoryId = catId;
     syncTreeActiveHighlight();
@@ -28250,7 +28326,10 @@
     if (!state.selectedAreaId && getActivePlanAreas().length) state.selectedAreaId = getActivePlanAreas()[0].id;
     if (!state.selectedAreaId) {
       state.planProItemsRows = [];
+      state.planProPlantListRows = [];
       $('npTableBody').innerHTML = '';
+      var moreEarly = $('npPlantListMoreMount');
+      if (moreEarly) moreEarly.replaceChildren();
       $('npEmpty').classList.remove('np-hide');
       var plc = $('npPlantListCount');
       if (plc) plc.textContent = '—';
@@ -28343,6 +28422,7 @@
     }
 
     state.planProItemsRows = rowsBranch;
+    state.planProPlantListRows = rowsPlantAll || [];
     state.planProItemsSnapshot = (rowsPlantAll || []).slice(0, 100).map(function (r) {
       var itemRefs = extractPlanProRefsFromItem(r);
       return {
@@ -28359,12 +28439,9 @@
         apunte_refs: itemRefs.apunte
       };
     });
-    var rows = rowsPlantAll;
-    var tb = $('npTableBody');
-    $('npEmpty').classList.toggle('np-hide', rows.length > 0);
     var countEl = $('npPlantListCount');
     if (countEl) {
-      var totalN = rows.length;
+      var totalN = (rowsPlantAll || []).length;
       countEl.textContent =
         totalN +
         ' apunte' +
@@ -28374,9 +28451,79 @@
           ? ' · rama «' + getCategoryPath(state.selectedCategoryId) + '»: ' + rowsBranch.length
           : '');
     }
+    syncPlantListTable();
+    syncSheetItemsList(rowsBranch);
+    renderSidebarPrioSummary(rowsForSidebar);
+    renderSidebarCalendar(rowsForSidebar);
+    applyCategoryItemCountsFromRows(rowsForSidebar);
+    requestAnimationFrame(function () {
+      if (gen !== npLoadItemsGen) return;
+      patchTreeMetaBadges();
+    });
+    syncTreeActiveHighlight();
+    applyPlanProPlantAccent();
+    syncPlanProAreaColorBar();
+    var spReload = $('npSheetPanel');
+    if (spReload && state.selectedCategoryId && !spReload.classList.contains('np-hide')) {
+      applySheetCategoryAccent(spReload);
+    }
+    prefetchCalOverlayEntries();
+  }
 
+  function buildSheetItemRow(r) {
+    var row = document.createElement('div');
+    row.className = 'np-sheet-item-row';
+    var card = document.createElement('button');
+    card.type = 'button';
+    card.className = 'np-sheet-item-card' + (r.closed_at ? ' np-sheet-item-card--closed' : '');
+    var t = document.createElement('div');
+    t.className = 'np-sheet-item-card-title';
+    t.textContent = r.title || '(Sin título)';
+    var n = document.createElement('div');
+    n.className = 'np-sheet-item-card-note';
+    var prev = notePreviewText(r);
+    n.textContent = prev || 'Sin texto en la libreta · revisa tablas en el detalle';
+    var meta = document.createElement('div');
+    meta.className = 'np-sheet-item-card-meta';
+    var metaDue = document.createElement('div');
+    metaDue.className = 'np-sheet-item-card-meta-due';
+    metaDue.textContent = 'Objetivo: ' + fmtObjectiveDueDisplay(r.due_at);
+    var metaRest = document.createElement('div');
+    metaRest.className = 'np-sheet-item-card-meta-rest';
+    metaRest.textContent =
+      (r.category_id ? getCategoryPath(r.category_id) : '—') + ' · Act. ' + fmtUpdatedShort(r.updated_at);
+    meta.appendChild(metaDue);
+    meta.appendChild(metaRest);
+    card.appendChild(t);
+    card.appendChild(n);
+    card.appendChild(meta);
+    card.addEventListener('click', function () {
+      if (Date.now() - state.lastPlanProDndEndedAt < 250) return;
+      openItemDetail(r);
+    });
+    row.appendChild(card);
+    wirePlanSheetItemCardDnd(row, card, r);
+    return row;
+  }
+
+  function syncPlantListTable() {
+    var rows = state.planProPlantListRows || [];
+    var tb = $('npTableBody');
+    var moreMount = $('npPlantListMoreMount');
+    var emptyEl = $('npEmpty');
+    if (!tb) return;
+    if (emptyEl) emptyEl.classList.toggle('np-hide', rows.length > 0);
+    if (!rows.length) {
+      tb.replaceChildren();
+      if (moreMount) moreMount.replaceChildren();
+      return;
+    }
+    var total = rows.length;
+    var visibleLimit = planItemsVisibleLimit(state.plantListVisible, total);
+    state.plantListVisible = visibleLimit;
+    var visibleRows = rows.slice(0, visibleLimit);
     var frag = document.createDocumentFragment();
-    rows.forEach(function (r) {
+    visibleRows.forEach(function (r) {
       var tr = document.createElement('tr');
       tr.className = 'np-items-row' + (r.closed_at ? ' np-items-row--closed' : '');
 
@@ -28447,59 +28594,23 @@
         deleteItem(id);
       });
     });
-
-    syncSheetItemsList(rowsBranch);
-    renderSidebarPrioSummary(rowsForSidebar);
-    renderSidebarCalendar(rowsForSidebar);
-    applyCategoryItemCountsFromRows(rowsForSidebar);
-    requestAnimationFrame(function () {
-      if (gen !== npLoadItemsGen) return;
-      patchTreeMetaBadges();
-    });
-    syncTreeActiveHighlight();
-    applyPlanProPlantAccent();
-    syncPlanProAreaColorBar();
-    var spReload = $('npSheetPanel');
-    if (spReload && state.selectedCategoryId && !spReload.classList.contains('np-hide')) {
-      applySheetCategoryAccent(spReload);
+    if (moreMount) {
+      moreMount.replaceChildren();
+      appendPlanItemsMoreButton(moreMount, {
+        total: total,
+        visible: visibleRows.length,
+        pageSize: PLAN_ITEMS_PAGE_SIZE,
+        direct: true,
+        onMore: function () {
+          state.plantListVisible = visibleLimit + PLAN_ITEMS_PAGE_SIZE;
+          syncPlantListTable();
+        },
+        onLess: function () {
+          state.plantListVisible = PLAN_ITEMS_PAGE_SIZE;
+          syncPlantListTable();
+        }
+      });
     }
-    prefetchCalOverlayEntries();
-  }
-
-  function buildSheetItemRow(r) {
-    var row = document.createElement('div');
-    row.className = 'np-sheet-item-row';
-    var card = document.createElement('button');
-    card.type = 'button';
-    card.className = 'np-sheet-item-card' + (r.closed_at ? ' np-sheet-item-card--closed' : '');
-    var t = document.createElement('div');
-    t.className = 'np-sheet-item-card-title';
-    t.textContent = r.title || '(Sin título)';
-    var n = document.createElement('div');
-    n.className = 'np-sheet-item-card-note';
-    var prev = notePreviewText(r);
-    n.textContent = prev || 'Sin texto en la libreta · revisa tablas en el detalle';
-    var meta = document.createElement('div');
-    meta.className = 'np-sheet-item-card-meta';
-    var metaDue = document.createElement('div');
-    metaDue.className = 'np-sheet-item-card-meta-due';
-    metaDue.textContent = 'Objetivo: ' + fmtObjectiveDueDisplay(r.due_at);
-    var metaRest = document.createElement('div');
-    metaRest.className = 'np-sheet-item-card-meta-rest';
-    metaRest.textContent =
-      (r.category_id ? getCategoryPath(r.category_id) : '—') + ' · Act. ' + fmtUpdatedShort(r.updated_at);
-    meta.appendChild(metaDue);
-    meta.appendChild(metaRest);
-    card.appendChild(t);
-    card.appendChild(n);
-    card.appendChild(meta);
-    card.addEventListener('click', function () {
-      if (Date.now() - state.lastPlanProDndEndedAt < 250) return;
-      openItemDetail(r);
-    });
-    row.appendChild(card);
-    wirePlanSheetItemCardDnd(row, card, r);
-    return row;
   }
 
   function syncSheetItemsList(rows) {
@@ -28521,12 +28632,10 @@
       return;
     }
     emptyEl.classList.add('np-hide');
-    var expanded = !!state.sheetItemsListExpanded;
     var total = displayRows.length;
-    var overLimit = total > PLAN_SHEET_ITEMS_PREVIEW_LIMIT;
-    var visibleRows =
-      !overLimit || expanded ? displayRows : displayRows.slice(0, PLAN_SHEET_ITEMS_PREVIEW_LIMIT);
-    var hiddenCount = overLimit ? total - PLAN_SHEET_ITEMS_PREVIEW_LIMIT : 0;
+    var visibleLimit = planItemsVisibleLimit(state.sheetItemsListVisible, total);
+    state.sheetItemsListVisible = visibleLimit;
+    var visibleRows = displayRows.slice(0, visibleLimit);
     var fragM = document.createDocumentFragment();
     var selId = state.selectedCategoryId;
     var inclDesc = $('npFilterDesc') && $('npFilterDesc').checked;
@@ -28562,32 +28671,19 @@
         fragM.appendChild(buildSheetItemRow(r));
       });
     }
-    if (overLimit) {
-      var moreWrap = document.createElement('div');
-      moreWrap.className = 'np-sheet-items-more-wrap';
-      var moreBtn = document.createElement('button');
-      moreBtn.type = 'button';
-      moreBtn.className = 'np-sheet-items-more-btn';
-      moreBtn.setAttribute('aria-expanded', expanded ? 'true' : 'false');
-      if (expanded) {
-        moreBtn.textContent = 'Ver menos apuntes';
-      } else {
-        moreBtn.textContent =
-          'Ver ' +
-          hiddenCount +
-          ' apunte' +
-          (hiddenCount === 1 ? '' : 's') +
-          ' más (' +
-          total +
-          ' en total)';
-      }
-      moreBtn.addEventListener('click', function () {
-        state.sheetItemsListExpanded = !state.sheetItemsListExpanded;
+    appendPlanItemsMoreButton(fragM, {
+      total: total,
+      visible: visibleRows.length,
+      pageSize: PLAN_ITEMS_PAGE_SIZE,
+      onMore: function () {
+        state.sheetItemsListVisible = visibleLimit + PLAN_ITEMS_PAGE_SIZE;
         syncSheetItemsList(state.planProItemsRows);
-      });
-      moreWrap.appendChild(moreBtn);
-      fragM.appendChild(moreWrap);
-    }
+      },
+      onLess: function () {
+        state.sheetItemsListVisible = PLAN_ITEMS_PAGE_SIZE;
+        syncSheetItemsList(state.planProItemsRows);
+      }
+    });
     mount.replaceChildren(fragM);
   }
 
@@ -28619,6 +28715,7 @@
     closeCatColorFlyout();
     if (id === state.selectedAreaId) return;
     resetCreateFormPendingBlocks();
+    resetPlanItemsListPaging();
     state.selectedAreaId = id;
     state.selectedCategoryId = null;
     renderPillarTabs();
