@@ -176,6 +176,62 @@ function npGetSafeLoginNextUrl() {
 }
 window.npGetSafeLoginNextUrl = npGetSafeLoginNextUrl;
 
+/** Intent Community PRO: misma cuenta, no embudo dashboard/PayPal. */
+function npHasCommunityAuthIntent() {
+  try {
+    if (sessionStorage.getItem('np_community_auth_intent') === '1') return true;
+    var p = new URLSearchParams(window.location.search);
+    var from = String(p.get('from') || '').trim().toLowerCase();
+    if (from === 'community' || from === 'community_pro') return true;
+    var next = String(p.get('next') || '').trim().toLowerCase();
+    if (next === 'community' || next === 'community_pro') return true;
+  } catch (e) {}
+  return false;
+}
+window.npHasCommunityAuthIntent = npHasCommunityAuthIntent;
+
+function npClearCommunityAuthIntent() {
+  try {
+    sessionStorage.removeItem('np_community_auth_intent');
+  } catch (e) {}
+  try {
+    var u = new URL(window.location.href);
+    if (u.searchParams.has('from') || u.searchParams.get('next') === 'community' || u.searchParams.get('next') === 'community_pro') {
+      u.searchParams.delete('from');
+      if (u.searchParams.get('next') === 'community' || u.searchParams.get('next') === 'community_pro') {
+        u.searchParams.delete('next');
+      }
+      window.history.replaceState({}, '', u.pathname + (u.search || '') + (u.hash || ''));
+    }
+  } catch (e2) {}
+}
+window.npClearCommunityAuthIntent = npClearCommunityAuthIntent;
+
+/** Tras login con intent Community: quedar en login + abrir muro (PayPal no bloquea). */
+function npFinishCommunityLogin(opts) {
+  opts = opts || {};
+  npClearCommunityAuthIntent();
+  var block = document.getElementById('subscription-inactive-block');
+  if (block) block.style.display = 'none';
+  var name = opts.name || '';
+  var msg = name
+    ? authT('auth.welcome_community_named', '¡Listo, {name}! Abriendo Community PRO…', { name: name })
+    : authT('auth.welcome_community', '¡Listo! Abriendo Community PRO…');
+  if (typeof showSuccess === 'function') showSuccess(msg);
+  if (typeof window.refreshLoginSessionActiveUI === 'function') {
+    try {
+      window.refreshLoginSessionActiveUI();
+    } catch (e) {}
+  }
+  setTimeout(function () {
+    if (window.NpCommunityPro && typeof window.NpCommunityPro.open === 'function') {
+      window.NpCommunityPro.open();
+    }
+  }, 350);
+  return true;
+}
+window.npFinishCommunityLogin = npFinishCommunityLogin;
+
 /** Solo tu correo dueño: tras contraseña válida, elegir NutriPlant PRO / Admin / Plan PRO / AirCI. */
 var NP_OWNER_ADMIN_EMAIL = 'admin@nutriplantpro.com';
 var NP_ADMIN_PANEL_URL = 'admin/index.html?k=np_admin_key_8f4a2b9c1e7d';
@@ -487,13 +543,19 @@ if (form) {
           try { if (userRaw) profile = JSON.parse(userRaw); } catch (e) {}
           const isAdmin = !!(profile && (profile.isAdmin === true || (profile.email || '').toLowerCase() === 'admin@nutriplantpro.com'));
           if (!hasSubscriptionAccess(profile || {})) {
-            // No cerrar sesión: dejar userId para que pueda usar "Activar con PayPal"
+            // No cerrar sesión: Community puede usarse sin PayPal; dashboard sí lo pide.
+            clearLoginFailures();
+            resetButton(submitBtn, originalText);
+            if (npHasCommunityAuthIntent()) {
+              const namePending = (profile && profile.name) || result.user?.name || email.split('@')[0];
+              npFinishCommunityLogin({ name: namePending });
+              return;
+            }
             if (typeof window.showSubscriptionInactiveWithPayPalOption === 'function') {
               window.showSubscriptionInactiveWithPayPalOption('Tu suscripción está inactiva. Para volver a usar NutriPlant PRO, activa aquí con PayPal:');
             } else {
               showError(authT("auth.err_sub_inactive", "❌ Tu suscripción no está activa. Contacta al administrador para activar tu cuenta."));
             }
-            resetButton(submitBtn, originalText);
             return;
           }
           localStorage.removeItem('nutriplant-current-project');
@@ -501,6 +563,11 @@ if (form) {
           if (npAfterOwnerAdminAuthenticated(email.toLowerCase(), submitBtn, originalText)) return;
           const name = result.user?.name || email.split('@')[0];
           clearLoginFailures();
+          if (npHasCommunityAuthIntent()) {
+            resetButton(submitBtn, originalText);
+            npFinishCommunityLogin({ name: name });
+            return;
+          }
           showSuccess(authT("auth.welcome_user", "¡Bienvenido, {name}! Ingresando...", { name: name }));
           setTimeout(() => { location.replace(npGetSafeLoginNextUrl()); }, 1000);
           return;
@@ -586,7 +653,7 @@ if (form) {
     
     // 🔒 VALIDAR SUSCRIPCIÓN: activos, admin, o cancelados por PayPal hasta fin de ciclo
     if (!hasSubscriptionAccess(userFound)) {
-      // Dejar sesión guardada para que "Activar con PayPal" tenga userId
+      // Dejar sesión guardada: Community sin PayPal; dashboard pide activar.
       const userKey = `nutriplant_user_${userId}`;
       const okProfile = npSafeSetItem(userKey, JSON.stringify(userFound));
       const okUserId = npSafeSetItem('nutriplant_user_id', userId);
@@ -598,12 +665,17 @@ if (form) {
         resetButton(submitBtn, originalText);
         return;
       }
+      clearLoginFailures();
+      resetButton(submitBtn, originalText);
+      if (npHasCommunityAuthIntent()) {
+        npFinishCommunityLogin({ name: userFound.name || email.split('@')[0] });
+        return;
+      }
       if (typeof window.showSubscriptionInactiveWithPayPalOption === 'function') {
         window.showSubscriptionInactiveWithPayPalOption('Tu suscripción está inactiva. Para volver a usar NutriPlant PRO, activa aquí con PayPal:');
       } else {
         showError(authT("auth.err_sub_inactive", "❌ Tu suscripción no está activa. Contacta al administrador para activar tu cuenta."));
       }
-      resetButton(submitBtn, originalText);
       return;
     }
     
@@ -653,6 +725,11 @@ if (form) {
     // Mostrar mensaje de éxito antes de redirigir
     const userName = userFound.name || email.split('@')[0];
     clearLoginFailures();
+    if (npHasCommunityAuthIntent()) {
+      resetButton(submitBtn, originalText);
+      npFinishCommunityLogin({ name: userName });
+      return;
+    }
     showSuccess(authT("auth.welcome_user", "¡Bienvenido, {name}! Ingresando...", { name: userName }));
     
     // Redirigir después de un breve delay

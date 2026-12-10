@@ -59,7 +59,7 @@
   text-decoration: none;
 }
 
-/* Invitado: texto + CTA a la derecha del logo (misma fila del header) */
+/* Invitado: un solo texto + CTA a la derecha (logo solo a la izquierda) */
 .np-community-guest-banner {
   display: flex;
   flex-wrap: nowrap;
@@ -451,7 +451,7 @@
 .np-community-header-left {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 0;
   align-items: flex-start;
   min-width: 0;
   flex: 0 1 auto;
@@ -472,14 +472,15 @@
 
 .np-community-logo {
   display: block;
-  height: 42px;
+  height: 48px;
   width: auto;
-  max-width: min(248px, 100%);
+  max-width: min(280px, 100%);
   object-fit: contain;
   object-position: left center;
 }
 
 .np-community-subtitle {
+  display: none;
   margin: 0;
   font-size: 12px;
   color: var(--np-community-muted);

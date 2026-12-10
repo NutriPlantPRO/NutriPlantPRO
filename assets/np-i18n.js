@@ -157,6 +157,13 @@
           "Llegaste desde Community PRO. Al terminar el registro ya tienes tu cuenta y puedes participar en el muro. PayPal no es obligatorio para Community: sí lo necesitas para el dashboard PRO.",
         community_skip_paypal:
           "Puedes desmarcar PayPal y continuar solo con Community PRO (dashboard después).",
+        community_login_title: "Community PRO — iniciar sesión",
+        community_login_tagline:
+          "Entra para publicar y comentar. No es el acceso al dashboard.",
+        community_login_hint:
+          "Misma cuenta NutriPlant · Community no pide PayPal; el dashboard sí.",
+        welcome_community: "¡Listo! Abriendo Community PRO…",
+        welcome_community_named: "¡Listo, {name}! Abriendo Community PRO…",
         session_active_title: "Ya iniciaste sesión",
         session_active_pro:
           "Tu suscripción está activa. Puedes ir al dashboard o abrir Community PRO.",
@@ -1441,9 +1448,9 @@
         gate_body: "Activa tu suscripción para ver y participar en el muro de conocimiento agronómico.",
         guest_banner:
           "Estás mirando Community PRO. Regístrate o inicia sesión para publicar, comentar y reaccionar.",
-        guest_banner_short: "Regístrate para publicar.",
+        guest_banner_short: "Publicaciones técnicas · regístrate.",
         auth_needed:
-          "Para publicar, comentar o reaccionar inicia sesión o regístrate. Es la misma cuenta NutriPlant PRO.",
+          "Para publicar, comentar o reaccionar en Community PRO inicia sesión o regístrate. Misma cuenta NutriPlant; el dashboard es aparte (PayPal).",
         auth_login: "Iniciar sesión",
         auth_register: "Registrarte",
         auth_whatsapp: "¿No recuerdas tu correo o contraseña? Escríbenos por WhatsApp.",
@@ -1627,6 +1634,13 @@
           "You came from Community PRO. After registering you already have an account and can take part in the wall. PayPal is not required for Community; it is required for the PRO dashboard.",
         community_skip_paypal:
           "You can uncheck PayPal and continue with Community PRO only (dashboard later).",
+        community_login_title: "Community PRO — sign in",
+        community_login_tagline:
+          "Sign in to post and comment. This is not dashboard access.",
+        community_login_hint:
+          "Same NutriPlant account · Community does not require PayPal; the dashboard does.",
+        welcome_community: "You're in! Opening Community PRO…",
+        welcome_community_named: "You're in, {name}! Opening Community PRO…",
         session_active_title: "You're already signed in",
         session_active_pro: "Your subscription is active. Go to the dashboard or open Community PRO.",
         session_active_community:
@@ -2911,9 +2925,9 @@
         gate_body: "Activate your subscription to view and join the agronomic knowledge wall.",
         guest_banner:
           "You're browsing Community PRO. Sign in or register to post, comment, and react.",
-        guest_banner_short: "Sign in to post.",
+        guest_banner_short: "Technical posts · sign in.",
         auth_needed:
-          "To post, comment, or react, sign in or register. It's the same NutriPlant PRO account.",
+          "To post, comment, or react in Community PRO, sign in or register. Same NutriPlant account; the dashboard is separate (PayPal).",
         auth_login: "Sign in",
         auth_register: "Register",
         auth_whatsapp: "Forgot your email or password? Message us on WhatsApp.",

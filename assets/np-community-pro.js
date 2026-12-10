@@ -174,6 +174,39 @@
     );
   }
 
+  var COMMUNITY_AUTH_INTENT_KEY = 'np_community_auth_intent';
+
+  function markCommunityAuthIntent() {
+    try {
+      sessionStorage.setItem(COMMUNITY_AUTH_INTENT_KEY, '1');
+    } catch (e) {}
+  }
+
+  function communityLoginUrl() {
+    return 'login.html?from=community';
+  }
+
+  /** Lleva al login con contexto Community (no embudo dashboard/PayPal). */
+  function goToCommunityLogin() {
+    markCommunityAuthIntent();
+    if (isLoginSurface()) {
+      if (typeof window.applyCommunityLoginChrome === 'function') {
+        window.applyCommunityLoginChrome(true);
+      }
+      closeCommunity();
+      var form = document.getElementById('loginForm');
+      if (form) {
+        try {
+          form.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          var email = document.getElementById('email');
+          if (email) email.focus();
+        } catch (err) {}
+      }
+      return;
+    }
+    location.href = communityLoginUrl();
+  }
+
   function communityPublicPostUrl(postId) {
     try {
       var origin = location.origin || '';
@@ -201,7 +234,7 @@
         reason ||
           t(
             'community.auth_needed',
-            'Para publicar, comentar o reaccionar inicia sesión o regístrate. Es la misma cuenta NutriPlant PRO.'
+            'Para publicar, comentar o reaccionar en Community PRO inicia sesión o regístrate. Misma cuenta NutriPlant; el dashboard es aparte (PayPal).'
           )
       ) +
       '</p>' +
@@ -233,27 +266,17 @@
       }
       if (action === 'register') {
         if (gate.parentNode) gate.parentNode.removeChild(gate);
+        markCommunityAuthIntent();
         if (typeof window.showRegistrationModal === 'function') {
           window.showRegistrationModal({ source: 'community_pro' });
         } else {
-          location.href = 'login.html';
+          location.href = communityLoginUrl();
         }
         return;
       }
       if (action === 'login') {
         if (gate.parentNode) gate.parentNode.removeChild(gate);
-        if (isLoginSurface()) {
-          var form = document.getElementById('loginForm');
-          if (form) {
-            try {
-              form.scrollIntoView({ behavior: 'smooth', block: 'center' });
-              var email = document.getElementById('email');
-              if (email) email.focus();
-            } catch (err) {}
-          }
-        } else {
-          location.href = 'login.html';
-        }
+        goToCommunityLogin();
       }
     });
   }
@@ -265,10 +288,31 @@
     return null;
   }
 
+  function guestBannerHtml() {
+    return (
+      '<span class="np-community-guest-text">' +
+      esc(
+        t(
+          'community.guest_banner_short',
+          'Publicaciones técnicas · regístrate.'
+        )
+      ) +
+      '</span>' +
+      '<button type="button" class="np-community-guest-cta" data-np-community-auth-open="1">' +
+      esc(t('community.auth_register', 'Registrarte')) +
+      '</button>'
+    );
+  }
+
   function applyWriteUi(user) {
     var canWrite = canWriteCommunity(user);
     if (els.composer) els.composer.style.display = canWrite ? '' : 'none';
     if (els.bell) els.bell.style.display = canWrite ? '' : 'none';
+    // Subtítulo junto al CTA (no debajo del logo) para que destaque Community PRO.
+    if (els.subtitle) {
+      els.subtitle.hidden = true;
+      els.subtitle.setAttribute('aria-hidden', 'true');
+    }
     var banner = document.getElementById('npCommunityGuestBanner');
     var header = els.panel && els.panel.querySelector('.np-community-header');
     var actions = els.panel && els.panel.querySelector('.np-community-header-actions');
@@ -277,29 +321,18 @@
         banner = document.createElement('div');
         banner.id = 'npCommunityGuestBanner';
         banner.className = 'np-community-guest-banner';
-        banner.innerHTML =
-          '<span class="np-community-guest-text">' +
-          esc(
-            t(
-              'community.guest_banner_short',
-              'Regístrate para publicar.'
-            )
-          ) +
-          '</span>' +
-          '<button type="button" class="np-community-guest-cta" data-np-community-auth-open="1">' +
-          esc(t('community.auth_register', 'Registrarte')) +
-          '</button>';
+        banner.innerHTML = guestBannerHtml();
         if (actions) header.insertBefore(banner, actions);
         else header.appendChild(banner);
         banner.addEventListener('click', function (ev) {
           if (ev.target.closest('[data-np-community-auth-open]')) promptCommunityAuth();
         });
       } else if (banner) {
-        // Si quedó debajo del header (versión vieja), súbelo al lado del logo.
         if (header && banner.parentNode !== header) {
           if (actions) header.insertBefore(banner, actions);
           else header.appendChild(banner);
         }
+        banner.innerHTML = guestBannerHtml();
         banner.hidden = false;
       }
     } else if (banner) {
@@ -649,10 +682,13 @@
 
   function applyLabels() {
     if (els.subtitle) {
-      els.subtitle.textContent = t(
-        'community.subtitle',
-        'Espacio exclusivo para suscriptores'
-      );
+      els.subtitle.textContent = t('community.subtitle', 'Publicaciones técnicas');
+      els.subtitle.hidden = true;
+      els.subtitle.setAttribute('aria-hidden', 'true');
+    }
+    var guestBanner = document.getElementById('npCommunityGuestBanner');
+    if (guestBanner && !guestBanner.hidden) {
+      guestBanner.innerHTML = guestBannerHtml();
     }
     if (els.search) {
       els.search.placeholder = t('community.search', 'Buscar publicaciones…');
@@ -1819,6 +1855,27 @@
 
     refreshUnreadDot();
     setInterval(refreshUnreadDot, 60000);
+    hookI18nRefresh();
+  }
+
+  function refreshCommunityI18n() {
+    try {
+      applyLabels();
+      applyWriteUi(getUser());
+      if (typeof renderFilters === 'function' && els.filters) renderFilters();
+    } catch (e) {}
+  }
+
+  function hookI18nRefresh() {
+    if (!window.NpI18n || window.NpI18n.__npCommunityHooked) return;
+    if (typeof window.NpI18n.setLanguage !== 'function') return;
+    window.NpI18n.__npCommunityHooked = true;
+    var orig = window.NpI18n.setLanguage.bind(window.NpI18n);
+    window.NpI18n.setLanguage = function () {
+      var result = orig.apply(window.NpI18n, arguments);
+      refreshCommunityI18n();
+      return result;
+    };
   }
 
   function init() {
@@ -1832,7 +1889,10 @@
       toggle: toggleCommunity,
       refreshDot: refreshUnreadDot,
       syncFab: syncFabDockActive,
-      syncBackdrop: syncPanelBackdrop
+      syncBackdrop: syncPanelBackdrop,
+      refreshI18n: refreshCommunityI18n,
+      markAuthIntent: markCommunityAuthIntent,
+      goToLogin: goToCommunityLogin
     };
   }
 

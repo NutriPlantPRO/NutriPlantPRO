@@ -6,17 +6,6 @@
   'use strict';
 
   var PAGE = 20;
-  var CAT_LABELS = {
-    'aportes-tecnicos': 'Aportes técnicos',
-    'preguntas-tecnicas': 'Preguntas técnicas',
-    'nutricion-vegetal': 'Nutrición vegetal',
-    fertirriego: 'Fertirriego',
-    'fisiologia-vegetal': 'Fisiología vegetal',
-    'suelos-calidad-agua': 'Suelos y calidad de agua',
-    'experiencias-campo': 'Experiencias de campo',
-    investigacion: 'Investigación',
-    otros: 'Otros temas'
-  };
 
   var state = {
     posts: [],
@@ -47,7 +36,9 @@
     try {
       var d = new Date(iso);
       if (isNaN(d.getTime())) return '';
-      return d.toLocaleDateString(undefined, {
+      var loc =
+        window.CpPublicI18n && window.CpPublicI18n.getLanguage() === 'en' ? 'en-US' : 'es-MX';
+      return d.toLocaleDateString(loc, {
         year: 'numeric',
         month: 'short',
         day: 'numeric'
@@ -68,8 +59,18 @@
     return '/community/p/' + encodeURIComponent(id);
   }
 
+  function tx(key, fallback) {
+    if (window.CpPublicI18n && typeof window.CpPublicI18n.t === 'function') {
+      return window.CpPublicI18n.t(key);
+    }
+    return fallback != null ? fallback : key;
+  }
+
   function categoryLabel(slug) {
-    return CAT_LABELS[slug] || slug || '';
+    if (window.CpPublicI18n && typeof window.CpPublicI18n.categoryLabel === 'function') {
+      return window.CpPublicI18n.categoryLabel(slug);
+    }
+    return slug || '';
   }
 
   function catById(id) {
@@ -85,7 +86,9 @@
     var html =
       '<button type="button" class="cp-chip' +
       (!state.categoryId ? ' is-active' : '') +
-      '" data-cat="">Todas</button>';
+      '" data-cat="">' +
+      esc(tx('filter_all', 'Todas')) +
+      '</button>';
     state.categories.forEach(function (c) {
       html +=
         '<button type="button" class="cp-chip' +
@@ -110,8 +113,8 @@
       if (status) {
         status.hidden = false;
         status.textContent = state.categoryId
-          ? 'No hay publicaciones en esta categoría.'
-          : 'Aún no hay publicaciones públicas.';
+          ? tx('empty_cat', 'No hay publicaciones en esta categoría.')
+          : tx('empty', 'Aún no hay publicaciones públicas.');
       }
       if (more) more.hidden = true;
       return;
@@ -120,7 +123,7 @@
     if (status) status.hidden = true;
     list.innerHTML = state.posts
       .map(function (p) {
-        var who = esc(p.author_display_name || 'Usuario');
+        var who = esc(p.author_display_name || tx('user', 'Usuario'));
         var when = esc(formatDate(p.created_at));
         var official = p.is_official
           ? '<span class="cp-official notranslate" translate="no">NutriPlant PRO</span> · '
@@ -146,12 +149,14 @@
             ? '<div class="cp-list-tags">' + catHtml + cropHtml + '</div>'
             : '') +
           '<h2>' +
-          esc(p.title || 'Sin título') +
+          esc(p.title || tx('untitled', 'Sin título')) +
           '</h2>' +
           '<p class="cp-list-excerpt">' +
           esc(excerpt(p.body, 200)) +
           '</p>' +
-          '<span class="cp-list-go">Leer →</span>' +
+          '<span class="cp-list-go">' +
+          esc(tx('read', 'Leer →')) +
+          '</span>' +
           '</a></li>'
         );
       })
@@ -185,7 +190,7 @@
     if (!client) {
       if (status) {
         status.hidden = false;
-        status.textContent = 'No hay conexión con la nube.';
+        status.textContent = tx('no_cloud', 'No hay conexión con la nube.');
       }
       return;
     }
@@ -224,7 +229,7 @@
       console.error(e);
       if (status) {
         status.hidden = false;
-        status.textContent = 'No se pudieron cargar las publicaciones.';
+        status.textContent = tx('load_error', 'No se pudieron cargar las publicaciones.');
       }
     } finally {
       state.loading = false;

@@ -6,7 +6,7 @@
   <title data-i18n="auth.document_title">NutriPlant PRO — Iniciar sesión</title>
   <script src="assets/np-prefs-bootstrap.js"></script>
   <script defer src="assets/np-prefs.js"></script>
-  <script defer src="assets/np-i18n.js?v=20261210backdropAll"></script>
+  <script defer src="assets/np-i18n.js?v=20261210commAuth"></script>
   <script defer src="assets/np-units-core.js?v=20260914u2"></script>
   
   <!-- Iconos: escritorio + iOS / acceso directo -->
@@ -38,7 +38,7 @@
   <!-- Cel apilado; Fold abierto / tablet / laptop en 2 columnas -->
   <link rel="stylesheet" href="dashboard.css?v=4" />
   <link rel="stylesheet" href="auth.css?v=81" />
-  <link rel="stylesheet" href="assets/np-community-pro.css?v=20261210backdropAll" />
+  <link rel="stylesheet" href="assets/np-community-pro.css?v=20261210guestOne" />
   <script src="app-config.js"></script>
   <script src="subscription-config.js"></script>
   <!-- Google Analytics 4: se activa si en app-config.js pones googleAnalyticsMeasurementId (ej. G-XXXXXXXXXX) -->
@@ -196,8 +196,9 @@
           <div class="auth-logo-container">
             <img src="assets/NutriPlant_PRO_blue.png" alt="NutriPlant Pro" class="auth-card-logo" />
           </div>
-          <h1 class="auth-title" data-i18n="auth.login_title">Iniciar sesión</h1>
-          <p style="margin: 8px 0 0; font-size: 15px; color: #475569; font-weight: 500; text-align: center;" data-i18n="auth.tagline">Diseña, ajusta y nutre con criterio técnico</p>
+          <h1 class="auth-title" id="loginAuthTitle" data-i18n="auth.login_title">Iniciar sesión</h1>
+          <p id="loginAuthTagline" style="margin: 8px 0 0; font-size: 15px; color: #475569; font-weight: 500; text-align: center;" data-i18n="auth.tagline">Diseña, ajusta y nutre con criterio técnico</p>
+          <p id="loginCommunityHint" hidden style="margin: 10px 0 0; font-size: 13px; color: #1d4ed8; font-weight: 600; text-align: center; line-height: 1.4;" data-i18n="auth.community_login_hint">Misma cuenta NutriPlant · Community no pide PayPal; el dashboard sí.</p>
         </div>
 
         <div class="login-split__rule" style="margin: 20px 0; height: 1px; background: #e5e7eb;"></div>
@@ -666,8 +667,8 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="supabase-config.js"></script>
   <script src="auth-supabase.js?v=1762793900"></script>
-  <script src="auth.js?v=20260914sameWin"></script>
-  <script src="assets/np-community-pro.js?v=20261210backdropAll"></script>
+  <script src="auth.js?v=20261210commAuth"></script>
+  <script src="assets/np-community-pro.js?v=20261210commAuth"></script>
   
   <!-- Modal de Calculadora de Conversión -->
   <div id="conversionCalculatorModal" class="modal-overlay">
@@ -4194,6 +4195,82 @@
     }
     window.closeRegistrationModal = closeRegistrationModal;
     applyRegistrationClosedUI();
+
+    // Embudo Community PRO: misma cuenta, copy distinto al login del dashboard/PayPal
+    (function initCommunityLoginChrome() {
+      var DEFAULT_TITLE = 'Iniciar sesión';
+      var DEFAULT_TAGLINE = 'Diseña, ajusta y nutre con criterio técnico';
+
+      function applyCommunityLoginChrome(on) {
+        var root = document.documentElement;
+        var title = document.getElementById('loginAuthTitle');
+        var tagline = document.getElementById('loginAuthTagline');
+        var hint = document.getElementById('loginCommunityHint');
+        var footer = document.getElementById('loginFormFooter');
+        var subNote = footer && footer.querySelector('[data-i18n="auth.login_subscription"]');
+        var trialNote = footer && footer.querySelector('[data-i18n="auth.login_trial"]');
+        if (on) {
+          try {
+            sessionStorage.setItem('np_community_auth_intent', '1');
+          } catch (e) {}
+          if (root) root.setAttribute('data-np-community-auth', '1');
+          if (title) {
+            title.removeAttribute('data-i18n');
+            title.textContent =
+              authText('community_login_title') || 'Community PRO — iniciar sesión';
+          }
+          if (tagline) {
+            tagline.removeAttribute('data-i18n');
+            tagline.textContent =
+              authText('community_login_tagline') ||
+              'Entra para publicar y comentar. No es el acceso al dashboard.';
+          }
+          if (hint) {
+            hint.hidden = false;
+            hint.textContent =
+              authText('community_login_hint') ||
+              'Misma cuenta NutriPlant · Community no pide PayPal; el dashboard sí.';
+          }
+          if (subNote) subNote.style.display = 'none';
+          if (trialNote) trialNote.style.display = 'none';
+        } else {
+          if (root) root.removeAttribute('data-np-community-auth');
+          if (title) {
+            title.setAttribute('data-i18n', 'auth.login_title');
+            title.textContent = authText('login_title') || DEFAULT_TITLE;
+          }
+          if (tagline) {
+            tagline.setAttribute('data-i18n', 'auth.tagline');
+            tagline.textContent = authText('tagline') || DEFAULT_TAGLINE;
+          }
+          if (hint) hint.hidden = true;
+          if (subNote) subNote.style.display = '';
+          if (trialNote) trialNote.style.display = '';
+        }
+      }
+      window.applyCommunityLoginChrome = applyCommunityLoginChrome;
+
+      function boot() {
+        var fromCommunity = false;
+        try {
+          var p = new URLSearchParams(window.location.search);
+          var from = String(p.get('from') || '').toLowerCase();
+          var next = String(p.get('next') || '').toLowerCase();
+          fromCommunity =
+            from === 'community' ||
+            from === 'community_pro' ||
+            next === 'community' ||
+            next === 'community_pro' ||
+            sessionStorage.getItem('np_community_auth_intent') === '1';
+        } catch (e) {}
+        if (fromCommunity) applyCommunityLoginChrome(true);
+      }
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', boot);
+      } else {
+        boot();
+      }
+    })();
 
     // C6: si ya hay sesión (Community u otro login), mostrar panel en lugar del form vacío
     (function initLoginSessionActiveUI() {

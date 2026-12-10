@@ -372,20 +372,69 @@
   line-height: 1.75;
   color: #1e293b;
   background: var(--cp-paper);
-  padding: 26px 26px 30px;
+  padding: 26px 26px 18px;
   border-radius: 18px;
   border: 1px solid rgba(255, 255, 255, 0.75);
   box-shadow: 0 16px 40px rgba(15, 39, 68, 0.08);
   backdrop-filter: blur(10px);
 }
 
-.cp-comments {
-  margin-top: 26px;
-  padding: 22px 22px 20px;
+.cp-post-stack {
+  margin-top: 4px;
   border-radius: 18px;
-  background: rgba(255, 255, 255, 0.88);
-  border: 1px solid rgba(22, 58, 95, 0.1);
-  box-shadow: 0 12px 28px rgba(15, 39, 68, 0.06);
+  background: var(--cp-paper);
+  border: 1px solid rgba(255, 255, 255, 0.75);
+  box-shadow: 0 16px 40px rgba(15, 39, 68, 0.08);
+  overflow: hidden;
+  backdrop-filter: blur(10px);
+}
+
+.cp-post-stack .cp-body-text {
+  margin: 0;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+  backdrop-filter: none;
+}
+
+.cp-post-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+  padding: 0 22px 14px;
+  border-bottom: 1px solid rgba(22, 58, 95, 0.08);
+}
+
+.cp-post-tools .cp-translate {
+  margin: 0;
+}
+
+.cp-back-all {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--cp-accent);
+  text-decoration: none;
+}
+
+.cp-back-all:hover {
+  text-decoration: underline;
+}
+
+.cp-nav-all {
+  font-weight: 800 !important;
+}
+
+.cp-comments {
+  margin: 0;
+  padding: 18px 22px 20px;
+  border-radius: 0;
+  background: rgba(248, 250, 252, 0.92);
+  border: none;
+  border-top: 1px solid rgba(22, 58, 95, 0.08);
+  box-shadow: none;
 }
 
 .cp-comments-title {
