@@ -42,6 +42,104 @@ function formatDate(iso) {
   }
 }
 
+function formatDateTime(iso) {
+  try {
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return '';
+    return d.toLocaleString('es-MX', {
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      timeZone: 'America/Mexico_City'
+    });
+  } catch (e) {
+    return '';
+  }
+}
+
+/** Escape + saltos de línea; soporta **negrita** simple del muro. */
+function bodyToHtml(text) {
+  var safe = escapeHtml(text).replace(/\n/g, '<br>\n');
+  return safe.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+}
+
+async function fetchJson(url, key) {
+  var res = await fetch(url, {
+    headers: {
+      apikey: key,
+      Authorization: 'Bearer ' + key,
+      Accept: 'application/json'
+    }
+  });
+  if (!res.ok) return null;
+  try {
+    return await res.json();
+  } catch (e) {
+    return null;
+  }
+}
+
+function renderCommentsSection(comments) {
+  var list = Array.isArray(comments) ? comments : [];
+  var count = list.length;
+  var heading =
+    count === 0
+      ? 'Comentarios'
+      : count === 1
+        ? '1 comentario'
+        : count + ' comentarios';
+
+  var items = '';
+  if (count === 0) {
+    items =
+      '<p class="cp-comments-empty">Aún no hay comentarios. Sé el primero en participar desde Community PRO.</p>';
+  } else {
+    items = list
+      .map(function (c) {
+        var name = escapeHtml(String(c.author_display_name || 'Usuario').trim());
+        var when = formatDateTime(c.created_at);
+        var body = bodyToHtml(String(c.body || ''));
+        var replyClass = c.parent_id ? ' cp-comment--reply' : '';
+        return (
+          '<li class="cp-comment' +
+          replyClass +
+          '">' +
+          '<div class="cp-comment-meta">' +
+          '<span class="cp-comment-author">' +
+          name +
+          '</span>' +
+          (when
+            ? '<time datetime="' +
+              escapeHtml(c.created_at) +
+              '">' +
+              escapeHtml(when) +
+              '</time>'
+            : '') +
+          '</div>' +
+          '<div class="cp-comment-body">' +
+          body +
+          '</div>' +
+          '</li>'
+        );
+      })
+      .join('\n');
+    items = '<ul class="cp-comments-list">' + items + '</ul>';
+  }
+
+  return (
+    '<section class="cp-comments" aria-label="Comentarios">' +
+    '<h2 class="cp-comments-title">' +
+    escapeHtml(heading) +
+    '</h2>' +
+    items +
+    '<p class="cp-comments-cta">Para responder, entra con tu cuenta NutriPlant PRO.</p>' +
+    '<a class="cp-btn cp-btn--ghost" href="/login.html">Comentar en Community PRO</a>' +
+    '</section>'
+  );
+}
+
 function htmlPage(opts) {
   var status = opts.status || 200;
   var robots = opts.robots || 'index, follow';
@@ -65,7 +163,7 @@ function notFoundPage() {
       '<meta name="viewport" content="width=device-width, initial-scale=1">' +
       '<title>Publicación no encontrada — Community PRO</title>' +
       '<meta name="robots" content="noindex">' +
-      '<link rel="stylesheet" href="/community/assets/community-public.css?v=20261210pro">' +
+      '<link rel="stylesheet" href="/community/assets/community-public.css?v=20261210comments">' +
       '</head><body class="cp-body"><div class="cp-shell">' +
       '<header class="cp-header"><a class="cp-brand" href="/community/">' +
       '<img src="' +
@@ -110,21 +208,24 @@ exports.handler = async function (event) {
     });
   }
 
-  var url =
+  var postUrl =
     supabaseUrl +
     '/rest/v1/community_posts?select=id,title,body,author_display_name,author_location,crop_tag,is_official,created_at,deleted_at&id=eq.' +
     encodeURIComponent(id) +
     '&deleted_at=is.null&limit=1';
 
-  var res;
+  var commentsUrl =
+    supabaseUrl +
+    '/rest/v1/community_comments?select=id,author_display_name,parent_id,body,created_at&post_id=eq.' +
+    encodeURIComponent(id) +
+    '&deleted_at=is.null&order=created_at.asc&limit=80';
+
+  var rows;
+  var comments;
   try {
-    res = await fetch(url, {
-      headers: {
-        apikey: key,
-        Authorization: 'Bearer ' + key,
-        Accept: 'application/json'
-      }
-    });
+    var packed = await Promise.all([fetchJson(postUrl, key), fetchJson(commentsUrl, key)]);
+    rows = packed[0];
+    comments = packed[1];
   } catch (e) {
     return htmlPage({
       status: 502,
@@ -133,14 +234,7 @@ exports.handler = async function (event) {
     });
   }
 
-  if (!res.ok) {
-    return notFoundPage();
-  }
-
-  var rows;
-  try {
-    rows = await res.json();
-  } catch (e) {
+  if (!rows) {
     return notFoundPage();
   }
 
@@ -153,7 +247,7 @@ exports.handler = async function (event) {
   var when = formatDate(post.created_at);
   var pageUrl = SITE + '/community/p/' + id;
   var description = plainExcerpt(bodyText, 160);
-  var bodyHtml = escapeHtml(bodyText).replace(/\n/g, '<br>\n');
+  var bodyHtml = bodyToHtml(bodyText);
   var official = post.is_official
     ? '<span class="cp-badge notranslate" translate="no">NutriPlant PRO</span>'
     : '';
@@ -163,6 +257,7 @@ exports.handler = async function (event) {
   var loc = post.author_location
     ? '<span class="cp-meta-loc">' + escapeHtml(post.author_location) + '</span>'
     : '';
+  var commentsHtml = renderCommentsSection(Array.isArray(comments) ? comments : []);
 
   var jsonLd = {
     '@context': 'https://schema.org',
@@ -178,7 +273,8 @@ exports.handler = async function (event) {
       logo: SITE + '/assets/pwa-icon-512.png'
     },
     mainEntityOfPage: pageUrl,
-    inLanguage: 'es'
+    inLanguage: 'es',
+    commentCount: Array.isArray(comments) ? comments.length : 0
   };
 
   var html =
@@ -219,7 +315,7 @@ exports.handler = async function (event) {
     '<link rel="icon" type="image/png" href="' +
     OG_IMAGE +
     '">\n' +
-    '<link rel="stylesheet" href="/community/assets/community-public.css?v=20261210pro">\n' +
+    '<link rel="stylesheet" href="/community/assets/community-public.css?v=20261210comments">\n' +
     '<script type="application/ld+json">' +
     JSON.stringify(jsonLd).replace(/</g, '\\u003c') +
     '</script>\n' +
@@ -254,8 +350,9 @@ exports.handler = async function (event) {
     '<article class="cp-body-text">' +
     bodyHtml +
     '</article>\n' +
+    commentsHtml +
     '<aside class="cp-cta">' +
-    '<p>¿Quieres comentar o publicar? Entra a Community PRO con tu cuenta NutriPlant.</p>' +
+    '<p>¿Quieres comentar o publicar? Entra a Community PRO con tu cuenta NutriPlant PRO.</p>' +
     '<a class="cp-btn" href="/login.html">Abrir NutriPlant / Community PRO</a>' +
     '</aside>\n' +
     '</main>\n' +

@@ -166,6 +166,13 @@
   status = 200
   force = true
 
+# Traducir post/comentario bajo demanda (GOOGLE_TRANSLATE_API_KEY)
+[[redirects]]
+  from = "/api/community-translate"
+  to = "/.netlify/functions/community-translate"
+  status = 200
+  force = true
+
 [[redirects]]
   from = "/community-sitemap.xml"
   to = "/.netlify/functions/community-sitemap"

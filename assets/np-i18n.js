@@ -1441,7 +1441,7 @@
         gate_body: "Activa tu suscripción para ver y participar en el muro de conocimiento agronómico.",
         guest_banner:
           "Estás mirando Community PRO. Regístrate o inicia sesión para publicar, comentar y reaccionar.",
-        guest_banner_short: "Para publicar o reaccionar, regístrate o inicia sesión.",
+        guest_banner_short: "Regístrate para publicar.",
         auth_needed:
           "Para publicar, comentar o reaccionar inicia sesión o regístrate. Es la misma cuenta NutriPlant PRO.",
         auth_login: "Iniciar sesión",
@@ -1449,6 +1449,10 @@
         auth_whatsapp: "¿No recuerdas tu correo o contraseña? Escríbenos por WhatsApp.",
         auth_dismiss: "Seguir mirando",
         view_on_web: "Ver en la web",
+        translate: "Traducir",
+        translate_show_original: "Ver original",
+        translate_loading: "Traduciendo…",
+        translate_error: "No se pudo traducir. Intenta de nuevo.",
         time_just_now: "Justo ahora",
         time_minutes: "Hace {n} min",
         time_hours: "Hace {n} h",
@@ -2907,7 +2911,7 @@
         gate_body: "Activate your subscription to view and join the agronomic knowledge wall.",
         guest_banner:
           "You're browsing Community PRO. Sign in or register to post, comment, and react.",
-        guest_banner_short: "To post or react, sign in or register.",
+        guest_banner_short: "Sign in to post.",
         auth_needed:
           "To post, comment, or react, sign in or register. It's the same NutriPlant PRO account.",
         auth_login: "Sign in",
@@ -2915,6 +2919,10 @@
         auth_whatsapp: "Forgot your email or password? Message us on WhatsApp.",
         auth_dismiss: "Keep browsing",
         view_on_web: "View on the web",
+        translate: "Translate",
+        translate_show_original: "Show original",
+        translate_loading: "Translating…",
+        translate_error: "Could not translate. Try again.",
         time_just_now: "Just now",
         time_minutes: "{n} min ago",
         time_hours: "{n} h ago",

@@ -48,6 +48,9 @@
     commentHasMore: {},
     notifications: [],
     showNotifications: false,
+    translateCache: {},
+    translatedBodies: {},
+    translatedComments: {},
     lastPostAt: 0,
     lastCommentAt: 0
   };
@@ -279,7 +282,7 @@
           esc(
             t(
               'community.guest_banner_short',
-              'Para publicar o reaccionar, regístrate o inicia sesión.'
+              'Regístrate para publicar.'
             )
           ) +
           '</span>' +
