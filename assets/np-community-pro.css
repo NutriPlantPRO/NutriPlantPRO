@@ -95,7 +95,7 @@
   text-decoration: none;
 }
 
-/* Invitado: un solo texto + CTA a la derecha (logo solo a la izquierda) */
+/* Invitado: CTAs a la derecha (logo solo a la izquierda) */
 .np-community-guest-banner {
   display: flex;
   flex-direction: column;
@@ -113,6 +113,11 @@
   background: transparent;
   border: none;
   text-align: right;
+}
+
+/* display:flex del banner gana al [hidden] nativo → forzar ocultar con sesión */
+.np-community-guest-banner[hidden] {
+  display: none !important;
 }
 
 .np-community-guest-text {

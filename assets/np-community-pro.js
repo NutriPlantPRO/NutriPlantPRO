@@ -363,9 +363,13 @@
         }
         banner.innerHTML = guestBannerHtml();
         banner.hidden = false;
+        banner.removeAttribute('hidden');
+        banner.style.display = '';
       }
     } else if (banner) {
       banner.hidden = true;
+      banner.setAttribute('hidden', '');
+      banner.style.display = 'none';
     }
   }
 

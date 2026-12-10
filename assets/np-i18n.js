@@ -166,10 +166,10 @@
         welcome_community_named: "¡Listo, {name}! Abriendo Community PRO…",
         session_active_title: "Ya iniciaste sesión",
         session_active_pro:
-          "Tu suscripción está activa. Puedes ir al dashboard o abrir Community PRO.",
+          "Tu suscripción está activa. Puedes ir a nuestro NutriPlant PRO o abrir Community PRO.",
         session_active_community:
           "Puedes usar Community PRO. Para el dashboard PRO activa la suscripción con PayPal.",
-        go_dashboard: "Ir al dashboard",
+        go_dashboard: "Ir a nuestro NutriPlant PRO",
         activate_paypal_short: "Activar con PayPal",
         logout_switch: "Cerrar sesión / usar otra cuenta",
         already_registered: "Este correo ya está registrado. Inicia sesión con tu contraseña y, si quieres volver a suscribirte, pulsa “Activar con PayPal”.",
@@ -1643,10 +1643,10 @@
         welcome_community: "You're in! Opening Community PRO…",
         welcome_community_named: "You're in, {name}! Opening Community PRO…",
         session_active_title: "You're already signed in",
-        session_active_pro: "Your subscription is active. Go to the dashboard or open Community PRO.",
+        session_active_pro: "Your subscription is active. Go to our NutriPlant PRO or open Community PRO.",
         session_active_community:
           "You can use Community PRO. Activate PayPal to access the PRO dashboard.",
-        go_dashboard: "Go to dashboard",
+        go_dashboard: "Go to our NutriPlant PRO",
         activate_paypal_short: "Activate with PayPal",
         logout_switch: "Sign out / use another account",
         already_registered: "This email is already registered. Sign in with your password and, if you want to resubscribe, select “Activate with PayPal”.",
