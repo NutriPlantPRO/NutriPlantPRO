@@ -1448,7 +1448,7 @@
         gate_body: "Activa tu suscripción para ver y participar en el muro de conocimiento agronómico.",
         guest_banner:
           "Estás mirando Community PRO. Regístrate o inicia sesión para publicar, comentar y reaccionar.",
-        guest_banner_short: "Publicaciones técnicas · regístrate.",
+        guest_banner_short: "Publicaciones técnicas · entra o regístrate.",
         auth_needed:
           "Para publicar, comentar o reaccionar en Community PRO inicia sesión o regístrate. Misma cuenta NutriPlant; el dashboard es aparte (PayPal).",
         auth_login: "Iniciar sesión",
@@ -2926,7 +2926,7 @@
         gate_body: "Activate your subscription to view and join the agronomic knowledge wall.",
         guest_banner:
           "You're browsing Community PRO. Sign in or register to post, comment, and react.",
-        guest_banner_short: "Technical posts · sign in.",
+        guest_banner_short: "Technical posts · sign in or register.",
         auth_needed:
           "To post, comment, or react in Community PRO, sign in or register. Same NutriPlant account; the dashboard is separate (PayPal).",
         auth_login: "Sign in",

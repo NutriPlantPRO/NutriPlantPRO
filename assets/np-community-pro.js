@@ -308,14 +308,19 @@
 
   function guestBannerHtml() {
     return (
-      '<button type="button" class="np-community-guest-cta" data-np-community-auth-open="1">' +
+      '<div class="np-community-guest-actions">' +
+      '<button type="button" class="np-community-guest-cta np-community-guest-cta--login" data-np-community-auth-login="1">' +
+      esc(t('community.auth_login', 'Iniciar sesión')) +
+      '</button>' +
+      '<button type="button" class="np-community-guest-cta" data-np-community-auth-register="1">' +
       esc(t('community.auth_register', 'Registrarte')) +
       '</button>' +
+      '</div>' +
       '<span class="np-community-guest-text">' +
       esc(
         t(
           'community.guest_banner_short',
-          'Publicaciones técnicas · regístrate.'
+          'Publicaciones técnicas · entra o regístrate.'
         )
       ) +
       '</span>'
@@ -343,7 +348,13 @@
         if (actions) header.insertBefore(banner, actions);
         else header.appendChild(banner);
         banner.addEventListener('click', function (ev) {
-          if (ev.target.closest('[data-np-community-auth-open]')) goToCommunityRegister();
+          if (ev.target.closest('[data-np-community-auth-register]')) {
+            goToCommunityRegister();
+            return;
+          }
+          if (ev.target.closest('[data-np-community-auth-login]')) {
+            goToCommunityLogin();
+          }
         });
       } else if (banner) {
         if (header && banner.parentNode !== header) {

@@ -126,6 +126,14 @@
   text-overflow: ellipsis;
 }
 
+.np-community-guest-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
 .np-community-guest-cta {
   border: none;
   background: #2563eb;
@@ -141,6 +149,18 @@
 
 .np-community-guest-cta:hover {
   background: #1d4ed8;
+}
+
+.np-community-guest-cta--login {
+  background: #fff;
+  color: #1e3a5f;
+  border: 1px solid #cbd5e1;
+}
+
+.np-community-guest-cta--login:hover {
+  background: #f8fafc;
+  border-color: #94a3b8;
+  color: #0f172a;
 }
 
 @media (max-width: 640px) {
