@@ -207,10 +207,36 @@ function npClearCommunityAuthIntent() {
 }
 window.npClearCommunityAuthIntent = npClearCommunityAuthIntent;
 
-/** Tras login con intent Community: quedar en login + abrir muro (PayPal no bloquea). */
+/** Solo rutas internas /community… (sin open redirect). */
+function npGetSafeCommunityReturnUrl() {
+  try {
+    var p = new URLSearchParams(window.location.search);
+    var ret = String(p.get('return') || '').trim();
+    if (!ret) {
+      try {
+        ret = String(sessionStorage.getItem('np_community_return') || '').trim();
+      } catch (e0) {}
+    }
+    if (!ret) return '';
+    if (ret.charAt(0) !== '/') return '';
+    if (ret.indexOf('//') === 0) return '';
+    if (ret.indexOf('/community') !== 0) return '';
+    if (/[\s<>"']/.test(ret)) return '';
+    return ret;
+  } catch (e) {
+    return '';
+  }
+}
+window.npGetSafeCommunityReturnUrl = npGetSafeCommunityReturnUrl;
+
+/** Tras login con intent Community: volver al post web o abrir muro (PayPal no bloquea). */
 function npFinishCommunityLogin(opts) {
   opts = opts || {};
+  var returnUrl = npGetSafeCommunityReturnUrl();
   npClearCommunityAuthIntent();
+  try {
+    sessionStorage.removeItem('np_community_return');
+  } catch (eClear) {}
   var block = document.getElementById('subscription-inactive-block');
   if (block) block.style.display = 'none';
   var name = opts.name || '';
@@ -224,6 +250,10 @@ function npFinishCommunityLogin(opts) {
     } catch (e) {}
   }
   setTimeout(function () {
+    if (returnUrl) {
+      location.href = returnUrl;
+      return;
+    }
     if (window.NpCommunityPro && typeof window.NpCommunityPro.open === 'function') {
       window.NpCommunityPro.open();
     }

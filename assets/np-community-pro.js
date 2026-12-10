@@ -52,7 +52,8 @@
     translatedBodies: {},
     translatedComments: {},
     lastPostAt: 0,
-    lastCommentAt: 0
+    lastCommentAt: 0,
+    editingPostId: null
   };
 
   var els = {};
@@ -131,6 +132,16 @@
 
   function isAdmin(user) {
     return !!(user && (user.isAdmin === true || user.is_admin === true));
+  }
+
+  function sameUserId(a, b) {
+    if (!a || !b) return false;
+    return String(a).toLowerCase() === String(b).toLowerCase();
+  }
+
+  function canManageContent(user, authorId) {
+    if (!user || !user.id) return false;
+    return sameUserId(user.id, authorId) || isAdmin(user);
   }
 
   /** Suscriptor activo (legacy / notificaciones puntito). Ya no es candado del muro. */
@@ -679,7 +690,9 @@
       els.composerToggle.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
     }
     if (els.composerToggleLabel) {
-      els.composerToggleLabel.textContent = t('community.composer_new', 'Nueva publicación');
+      els.composerToggleLabel.textContent = state.editingPostId
+        ? t('community.composer_editing', 'Editando publicación')
+        : t('community.composer_new', 'Nueva publicación');
     }
     if (els.composerToggle) {
       els.composerToggle.title = collapsed
@@ -739,7 +752,9 @@
       els.crop.placeholder = t('community.crop_ph', 'Cultivo (opcional)');
     }
     if (els.publish) {
-      els.publish.textContent = t('community.publish', 'Publicar');
+      els.publish.textContent = state.editingPostId
+        ? t('community.save_edit', 'Guardar cambios')
+        : t('community.publish', 'Publicar');
     }
     applyComposerCollapsed();
     if (els.fab) {
@@ -1077,7 +1092,7 @@
     var counts = state.reactions[p.id] || {};
     var mine = state.myReactions[p.id];
     var ccount = state.commentCounts[p.id] || 0;
-    var canEdit = user && (user.id === p.author_id || isAdmin(user));
+    var canEdit = canManageContent(user, p.author_id);
     var slug = catSlugById(p.category_id);
 
     var reactHtml = REACTIONS.map(function (r) {
@@ -1103,7 +1118,7 @@
       commentsBlock = '<div class="np-community-comments" data-comments-for="' + esc(p.id) + '">';
       var list = state.comments[p.id] || [];
       list.forEach(function (c) {
-        commentsBlock += renderComment(c);
+        commentsBlock += renderComment(c, user);
       });
       if (state.commentHasMore[p.id]) {
         commentsBlock +=
@@ -1346,12 +1361,13 @@
     }
   }
 
-  function renderComment(c) {
+  function renderComment(c, user) {
     var name = c.author_display_name || 'Usuario';
     var shown = state.translatedComments[c.id] || c.body;
     var isTranslated = !!state.translatedComments[c.id];
     var long = String(shown || '').length > 180;
     var collapsed = long && !state.expandedComments[c.id];
+    var canManage = canManageContent(user, c.author_id);
     return (
       '<div class="np-community-comment" data-comment-id="' +
       esc(c.id) +
@@ -1362,11 +1378,31 @@
       esc(initials(name)) +
       '</div>' +
       '<div class="np-community-comment-body">' +
+      '<div class="np-community-comment-head">' +
       '<div class="np-community-author">' +
       esc(name) +
       ' · <span style="font-weight:400;color:#64748b">' +
       esc(relativeTime(c.created_at)) +
       '</span></div>' +
+      (canManage
+        ? '<div class="np-community-comment-actions">' +
+          '<button type="button" class="np-community-comment-action" data-edit-comment="' +
+          esc(c.id) +
+          '" data-edit-comment-post="' +
+          esc(c.post_id || '') +
+          '">' +
+          esc(t('community.edit', 'Editar')) +
+          '</button>' +
+          '<button type="button" class="np-community-comment-action" data-delete-comment="' +
+          esc(c.id) +
+          '" data-delete-comment-post="' +
+          esc(c.post_id || '') +
+          '">' +
+          esc(t('community.delete', 'Eliminar')) +
+          '</button>' +
+          '</div>'
+        : '') +
+      '</div>' +
       '<div class="np-community-comment-text' +
       (collapsed ? ' is-collapsed' : '') +
       '">' +
@@ -1464,11 +1500,42 @@
     renderFeed();
   }
 
+  function clearComposerFields() {
+    if (els.title) els.title.value = '';
+    if (els.body) els.body.value = '';
+    if (els.crop) els.crop.value = '';
+    if (els.catSelect) els.catSelect.value = '';
+  }
+
+  function cancelEditPost() {
+    state.editingPostId = null;
+    clearComposerFields();
+    applyLabels();
+    setComposerCollapsed(true);
+  }
+
+  function startEditPost(post) {
+    var user = requireWriteAccess();
+    if (!user || !post || !canManageContent(user, post.author_id)) return;
+    state.editingPostId = post.id;
+    if (els.title) els.title.value = post.title || '';
+    if (els.body) els.body.value = post.body || '';
+    if (els.crop) els.crop.value = post.crop_tag || '';
+    if (els.catSelect) els.catSelect.value = post.category_id || '';
+    applyLabels();
+    setComposerCollapsed(false);
+    try {
+      if (els.title) els.title.focus();
+      if (els.composer) els.composer.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    } catch (e) {}
+  }
+
   async function publishPost() {
     var client = getClient();
     var user = requireWriteAccess();
     if (!client || !user) return;
-    if (Date.now() - state.lastPostAt < 20000) {
+    var editingId = state.editingPostId;
+    if (!editingId && Date.now() - state.lastPostAt < 20000) {
       alert(t('community.rate_post', 'Espera unos segundos antes de publicar otra vez.'));
       return;
     }
@@ -1490,6 +1557,43 @@
       return;
     }
     els.publish.disabled = true;
+    var res;
+    if (editingId) {
+      var existing = null;
+      for (var i = 0; i < state.posts.length; i++) {
+        if (state.posts[i].id === editingId) {
+          existing = state.posts[i];
+          break;
+        }
+      }
+      if (!existing || !canManageContent(user, existing.author_id)) {
+        els.publish.disabled = false;
+        alert(t('community.edit_forbidden', 'No puedes editar esta publicación.'));
+        return;
+      }
+      res = await client
+        .from('community_posts')
+        .update({
+          title: title,
+          body: body,
+          category_id: categoryId,
+          crop_tag: crop,
+          updated_at: new Date().toISOString()
+        })
+        .eq('id', editingId);
+      els.publish.disabled = false;
+      if (res.error) {
+        alert(res.error.message || t('community.edit_error', 'No se pudo guardar.'));
+        return;
+      }
+      delete state.translatedBodies[editingId];
+      state.editingPostId = null;
+      clearComposerFields();
+      applyLabels();
+      setComposerCollapsed(true);
+      await loadPosts(false);
+      return;
+    }
     var payload = {
       author_id: user.id,
       author_display_name: user.name || user.email || 'Usuario',
@@ -1500,16 +1604,13 @@
       crop_tag: crop,
       is_official: isAdmin(user)
     };
-    var res = await client.from('community_posts').insert(payload).select('id').single();
+    res = await client.from('community_posts').insert(payload).select('id').single();
     els.publish.disabled = false;
     if (res.error) {
       alert(res.error.message || t('community.publish_error', 'No se pudo publicar.'));
       return;
     }
-    els.title.value = '';
-    els.body.value = '';
-    els.crop.value = '';
-    els.catSelect.value = '';
+    clearComposerFields();
     state.lastPostAt = Date.now();
     setComposerCollapsed(true);
     await loadPosts(false);
@@ -1547,6 +1648,14 @@
     var client = getClient();
     var user = getUser();
     if (!client || !user) return;
+    var post = null;
+    for (var i = 0; i < state.posts.length; i++) {
+      if (state.posts[i].id === postId) {
+        post = state.posts[i];
+        break;
+      }
+    }
+    if (!post || !canManageContent(user, post.author_id)) return;
     if (!confirm(t('community.confirm_delete', '¿Eliminar esta publicación?'))) return;
     var res = await client
       .from('community_posts')
@@ -1556,9 +1665,76 @@
       alert(res.error.message);
       return;
     }
+    if (state.editingPostId === postId) cancelEditPost();
     state.posts = state.posts.filter(function (p) {
       return p.id !== postId;
     });
+    renderFeed();
+  }
+
+  async function editComment(commentId, postId) {
+    var client = getClient();
+    var user = requireWriteAccess();
+    if (!client || !user || !commentId) return;
+    var list = state.comments[postId] || [];
+    var comment = null;
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].id === commentId) {
+        comment = list[i];
+        break;
+      }
+    }
+    if (!comment || !canManageContent(user, comment.author_id)) return;
+    var next = prompt(
+      t('community.edit_comment_prompt', 'Edita tu comentario:'),
+      comment.body || ''
+    );
+    if (next == null) return;
+    next = String(next).trim();
+    if (!next) {
+      alert(t('community.comment_empty', 'El comentario no puede quedar vacío.'));
+      return;
+    }
+    if (next === comment.body) return;
+    var res = await client
+      .from('community_comments')
+      .update({
+        body: next,
+        updated_at: new Date().toISOString()
+      })
+      .eq('id', commentId);
+    if (res.error) {
+      alert(res.error.message || t('community.edit_error', 'No se pudo guardar.'));
+      return;
+    }
+    delete state.translatedComments[commentId];
+    await loadComments(postId, false);
+  }
+
+  async function deleteComment(commentId, postId) {
+    var client = getClient();
+    var user = requireWriteAccess();
+    if (!client || !user || !commentId) return;
+    var list = state.comments[postId] || [];
+    var comment = null;
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].id === commentId) {
+        comment = list[i];
+        break;
+      }
+    }
+    if (!comment || !canManageContent(user, comment.author_id)) return;
+    if (!confirm(t('community.confirm_delete_comment', '¿Eliminar este comentario?'))) return;
+    var res = await client
+      .from('community_comments')
+      .update({ deleted_at: new Date().toISOString() })
+      .eq('id', commentId);
+    if (res.error) {
+      alert(res.error.message || t('community.edit_error', 'No se pudo guardar.'));
+      return;
+    }
+    state.commentCounts[postId] = Math.max(0, (state.commentCounts[postId] || 1) - 1);
+    await loadComments(postId, false);
     renderFeed();
   }
 
@@ -1652,40 +1828,69 @@
         break;
       }
     }
-    if (!post || !user) return;
+    if (!post || !user || !canManageContent(user, post.author_id)) return;
     var admin = isAdmin(user);
-    var owner = user.id === post.author_id;
     var options = [];
+    var map = {};
+    var n = 1;
+    options.push(n + ') ' + t('community.edit', 'Editar'));
+    map[String(n)] = 'edit';
+    n += 1;
     if (admin) {
-      options.push(post.pinned ? '1) Desfijar' : '1) Fijar arriba');
-      options.push(post.is_official ? '2) Quitar oficial' : '2) Marcar oficial');
+      options.push(n + ') ' + (post.pinned ? t('community.unpin', 'Desfijar') : t('community.pin', 'Fijar arriba')));
+      map[String(n)] = 'pin';
+      n += 1;
+      options.push(
+        n +
+          ') ' +
+          (post.is_official
+            ? t('community.unofficial', 'Quitar oficial')
+            : t('community.official', 'Marcar oficial'))
+      );
+      map[String(n)] = 'official';
+      n += 1;
     }
-    if (owner || admin) options.push((admin ? '3) ' : '1) ') + 'Eliminar');
-    options.push(t('community.menu_cancel', 'Cancelar'));
+    options.push(n + ') ' + t('community.delete', 'Eliminar'));
+    map[String(n)] = 'delete';
+    n += 1;
+    options.push(n + ') ' + t('community.menu_cancel', 'Cancelar'));
+    map[String(n)] = 'cancel';
     var msg =
       t('community.menu_title', 'Opciones de la publicación') +
       '\n' +
       options.join('\n') +
       '\n\n' +
       t('community.menu_choose', 'Escribe el número de la opción:');
-    var choice = prompt(msg, '');
+    var choice = prompt(msg, '1');
     if (!choice) return;
-    var n = String(choice).trim();
-    if (admin && (n === '1' || n.toLowerCase().indexOf('fij') === 0 || n.toLowerCase().indexOf('pin') === 0 || n.toLowerCase().indexOf('desfij') === 0)) {
+    var raw = String(choice).trim().toLowerCase();
+    var action = map[raw];
+    if (!action) {
+      if (raw.indexOf('edit') === 0 || raw.indexOf('editar') === 0) action = 'edit';
+      else if (raw.indexOf('fij') === 0 || raw.indexOf('pin') === 0 || raw.indexOf('desfij') === 0)
+        action = 'pin';
+      else if (raw.indexOf('oficial') === 0 || raw.indexOf('official') === 0) action = 'official';
+      else if (
+        raw.indexOf('elimin') === 0 ||
+        raw.indexOf('delete') === 0 ||
+        raw === 'borrar'
+      )
+        action = 'delete';
+      else if (raw.indexOf('cancel') === 0) action = 'cancel';
+    }
+    if (action === 'edit') {
+      startEditPost(post);
+      return;
+    }
+    if (action === 'pin' && admin) {
       togglePin(postId, !post.pinned);
       return;
     }
-    if (admin && (n === '2' || n.toLowerCase().indexOf('oficial') === 0 || n.toLowerCase().indexOf('official') === 0)) {
+    if (action === 'official' && admin) {
       toggleOfficial(postId, !post.is_official);
       return;
     }
-    if (
-      n === '3' ||
-      (!admin && n === '1') ||
-      n.toLowerCase().indexOf('elimin') === 0 ||
-      n.toLowerCase().indexOf('delete') === 0 ||
-      n.toLowerCase() === 'borrar'
-    ) {
+    if (action === 'delete') {
       deletePost(postId);
     }
   }
@@ -1816,6 +2021,22 @@
     tEl = e.target.closest('[data-post-menu]');
     if (tEl) {
       openPostMenu(tEl.getAttribute('data-post-menu'));
+      return;
+    }
+    tEl = e.target.closest('[data-edit-comment]');
+    if (tEl) {
+      editComment(
+        tEl.getAttribute('data-edit-comment'),
+        tEl.getAttribute('data-edit-comment-post')
+      );
+      return;
+    }
+    tEl = e.target.closest('[data-delete-comment]');
+    if (tEl) {
+      deleteComment(
+        tEl.getAttribute('data-delete-comment'),
+        tEl.getAttribute('data-delete-comment-post')
+      );
       return;
     }
     if (e.target.id === 'npCommunityLoadMore' || e.target.closest('#npCommunityLoadMore')) {

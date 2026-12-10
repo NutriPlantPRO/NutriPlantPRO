@@ -6,7 +6,7 @@
   <title data-i18n="auth.document_title">NutriPlant PRO — Iniciar sesión</title>
   <script src="assets/np-prefs-bootstrap.js"></script>
   <script defer src="assets/np-prefs.js"></script>
-  <script defer src="assets/np-i18n.js?v=20261210sessNPen"></script>
+  <script defer src="assets/np-i18n.js?v=20261210editOwn"></script>
   <script defer src="assets/np-units-core.js?v=20260914u2"></script>
   
   <!-- Iconos: escritorio + iOS / acceso directo -->
@@ -38,7 +38,7 @@
   <!-- Cel apilado; Fold abierto / tablet / laptop en 2 columnas -->
   <link rel="stylesheet" href="dashboard.css?v=4" />
   <link rel="stylesheet" href="auth.css?v=81" />
-  <link rel="stylesheet" href="assets/np-community-pro.css?v=20261210sessPlan" />
+  <link rel="stylesheet" href="assets/np-community-pro.css?v=20261210editOwn" />
   <script src="app-config.js"></script>
   <script src="subscription-config.js"></script>
   <!-- Google Analytics 4: se activa si en app-config.js pones googleAnalyticsMeasurementId (ej. G-XXXXXXXXXX) -->
@@ -667,8 +667,8 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="supabase-config.js"></script>
   <script src="auth-supabase.js?v=1762793900"></script>
-  <script src="auth.js?v=20261210commAuth"></script>
-  <script src="assets/np-community-pro.js?v=20261210sessPlan"></script>
+  <script src="auth.js?v=20261210webComment"></script>
+  <script src="assets/np-community-pro.js?v=20261210editOwn"></script>
   
   <!-- Modal de Calculadora de Conversión -->
   <div id="conversionCalculatorModal" class="modal-overlay">
@@ -4271,7 +4271,13 @@
           var p = new URLSearchParams(window.location.search);
           var from = String(p.get('from') || '').toLowerCase();
           var next = String(p.get('next') || '').toLowerCase();
+          var ret = String(p.get('return') || '').trim();
+          if (ret && ret.charAt(0) === '/' && ret.indexOf('/community') === 0 && ret.indexOf('//') !== 0) {
+            sessionStorage.setItem('np_community_return', ret);
+            fromCommunity = true;
+          }
           fromCommunity =
+            fromCommunity ||
             from === 'community' ||
             from === 'community_pro' ||
             next === 'community' ||

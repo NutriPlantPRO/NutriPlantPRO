@@ -81,8 +81,11 @@ async function fetchJson(url, key) {
   }
 }
 
-function renderCommentsSection(comments) {
+function renderCommentsSection(comments, postId) {
   var list = Array.isArray(comments) ? comments : [];
+  var pid = String(postId || (list[0] && list[0].post_id) || '');
+  var loginHref =
+    '/login.html?from=community&return=' + encodeURIComponent('/community/p/' + pid);
   var count = list.length;
   var headingKey = count === 0 ? 'comments_0' : count === 1 ? 'comments_1' : 'comments_n';
   var headingFallback =
@@ -157,8 +160,14 @@ function renderCommentsSection(comments) {
     escapeHtml(headingFallback) +
     '</h2>' +
     items +
+    '<div class="cp-comment-compose" id="cpCommentCompose" data-post-id="' +
+    escapeHtml(pid) +
+    '">' +
     '<p class="cp-comments-cta" data-cp-i18n="comments_cta">Para responder a esta publicación, entra con tu cuenta NutriPlant PRO.</p>' +
-    '<a class="cp-btn cp-btn--ghost" href="/login.html?from=community" data-cp-i18n="comments_btn">Comentar en Community PRO</a>' +
+    '<a class="cp-btn" href="' +
+    escapeHtml(loginHref) +
+    '" data-cp-i18n="comments_btn">Comentar en Community PRO</a>' +
+    '</div>' +
     '</section>'
   );
 }
@@ -186,7 +195,7 @@ function notFoundPage() {
       '<meta name="viewport" content="width=device-width, initial-scale=1">' +
       '<title>Publicación no encontrada — Community PRO</title>' +
       '<meta name="robots" content="noindex">' +
-      '<link rel="stylesheet" href="/community/assets/community-public.css?v=20261210bubbles">' +
+      '<link rel="stylesheet" href="/community/assets/community-public.css?v=20261210webComment">' +
       '</head><body class="cp-body"><div class="cp-shell">' +
       '<header class="cp-header"><a class="cp-brand" href="/community/">' +
       '<img src="' +
@@ -280,7 +289,7 @@ exports.handler = async function (event) {
   var loc = post.author_location
     ? '<span class="cp-meta-loc">' + escapeHtml(post.author_location) + '</span>'
     : '';
-  var commentsHtml = renderCommentsSection(Array.isArray(comments) ? comments : []);
+  var commentsHtml = renderCommentsSection(Array.isArray(comments) ? comments : [], id);
 
   var jsonLd = {
     '@context': 'https://schema.org',
@@ -338,7 +347,7 @@ exports.handler = async function (event) {
     '<link rel="icon" type="image/png" href="' +
     OG_IMAGE +
     '">\n' +
-    '<link rel="stylesheet" href="/community/assets/community-public.css?v=20261210backAll">\n' +
+    '<link rel="stylesheet" href="/community/assets/community-public.css?v=20261210webComment">\n' +
     '<script type="application/ld+json">' +
     JSON.stringify(jsonLd).replace(/</g, '\\u003c') +
     '</script>\n' +
@@ -391,19 +400,26 @@ exports.handler = async function (event) {
     '</div>\n' +
     '<aside class="cp-cta">' +
     '<p data-cp-i18n="cta_body">¿Quieres comentar o publicar? Entra a Community PRO con tu cuenta NutriPlant PRO.</p>' +
-    '<a class="cp-btn" href="/login.html?from=community" data-cp-i18n="cta_btn">Abrir NutriPlant / Community PRO</a>' +
+    '<a class="cp-btn" href="/login.html?from=community&return=' +
+    encodeURIComponent('/community/p/' + id) +
+    '" data-cp-i18n="cta_btn">Abrir NutriPlant / Community PRO</a>' +
     '</aside>\n' +
     '</main>\n' +
     '<footer class="cp-footer">' +
-    '<a class="cp-footer-home" href="/login.html?from=community" data-cp-i18n="footer_home">← Ir a NutriPlant PRO</a>' +
+    '<a class="cp-footer-home" href="/login.html?from=community&return=' +
+    encodeURIComponent('/community/p/' + id) +
+    '" data-cp-i18n="footer_home">← Ir a NutriPlant PRO</a>' +
     '<span class="cp-footer-sep">·</span>' +
     '<a href="/community/" data-cp-i18n="nav_all">Todas las publicaciones</a>' +
     '<span class="cp-footer-sep">·</span>' +
     '<a href="/manual-tecnico/index.html" data-cp-i18n="nav_manual">Manual técnico</a>' +
     '</footer>\n' +
     '</div>\n' +
-    '<script src="/community/assets/community-public-i18n.js?v=20261210backAll"></script>\n' +
+    '<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>\n' +
+    '<script src="/supabase-config.js"></script>\n' +
+    '<script src="/community/assets/community-public-i18n.js?v=20261210webComment"></script>\n' +
     '<script src="/community/assets/community-translate-ui.js?v=20261210pubI18n"></script>\n' +
+    '<script src="/community/assets/community-public-comment.js?v=20261210webComment"></script>\n' +
     '</body>\n</html>';
 
   return htmlPage({ status: 200, body: html });
