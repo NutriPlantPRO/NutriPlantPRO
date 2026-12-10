@@ -207,6 +207,17 @@
     location.href = communityLoginUrl();
   }
 
+  /** Registro Community: cierra el muro para que el modal quede arriba (no detrás). */
+  function goToCommunityRegister() {
+    markCommunityAuthIntent();
+    closeCommunity();
+    if (typeof window.showRegistrationModal === 'function') {
+      window.showRegistrationModal({ source: 'community_pro' });
+      return;
+    }
+    location.href = communityLoginUrl();
+  }
+
   function communityPublicPostUrl(postId) {
     try {
       var origin = location.origin || '';
@@ -266,12 +277,7 @@
       }
       if (action === 'register') {
         if (gate.parentNode) gate.parentNode.removeChild(gate);
-        markCommunityAuthIntent();
-        if (typeof window.showRegistrationModal === 'function') {
-          window.showRegistrationModal({ source: 'community_pro' });
-        } else {
-          location.href = communityLoginUrl();
-        }
+        goToCommunityRegister();
         return;
       }
       if (action === 'login') {
@@ -325,7 +331,7 @@
         if (actions) header.insertBefore(banner, actions);
         else header.appendChild(banner);
         banner.addEventListener('click', function (ev) {
-          if (ev.target.closest('[data-np-community-auth-open]')) promptCommunityAuth();
+          if (ev.target.closest('[data-np-community-auth-open]')) goToCommunityRegister();
         });
       } else if (banner) {
         if (header && banner.parentNode !== header) {
@@ -1892,7 +1898,8 @@
       syncBackdrop: syncPanelBackdrop,
       refreshI18n: refreshCommunityI18n,
       markAuthIntent: markCommunityAuthIntent,
-      goToLogin: goToCommunityLogin
+      goToLogin: goToCommunityLogin,
+      goToRegister: goToCommunityRegister
     };
   }
 

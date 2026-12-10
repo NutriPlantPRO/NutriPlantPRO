@@ -668,7 +668,7 @@
   <script src="supabase-config.js"></script>
   <script src="auth-supabase.js?v=1762793900"></script>
   <script src="auth.js?v=20261210commAuth"></script>
-  <script src="assets/np-community-pro.js?v=20261210commAuth"></script>
+  <script src="assets/np-community-pro.js?v=20261210regTop"></script>
   
   <!-- Modal de Calculadora de Conversión -->
   <div id="conversionCalculatorModal" class="modal-overlay">
@@ -1107,6 +1107,12 @@
       justify-content: center;
       align-items: center;
       z-index: 1000;
+    }
+
+    /* Por encima de Community PRO (panel ~1400) para que registro/recuperación no queden detrás */
+    #registrationModal.modal-overlay,
+    #forgotPasswordModal.modal-overlay {
+      z-index: 1600;
     }
 
     .modal {
