@@ -21,9 +21,18 @@
   --np-fab-panel-bottom: calc(var(--np-fab-bottom) + var(--np-fab-dock-h) + var(--np-fab-panel-gap));
 }
 
+.np-community-public-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  margin: 0 0 8px;
+}
+
 .np-community-public-link {
   display: inline-block;
-  margin: 0 0 8px;
+  margin: 0;
   font-size: 11px;
   font-weight: 750;
   letter-spacing: 0.01em;
@@ -35,18 +44,45 @@
   text-decoration: underline;
 }
 
+.np-community-public-link--feed {
+  color: #64748b;
+  font-weight: 700;
+  margin-left: auto;
+}
+
+.np-community-public-link--feed:hover {
+  color: #1d4ed8;
+}
+
+.np-community-body-tools {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 4px;
+  width: 100%;
+}
+
+.np-community-body-tools-left {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
 .np-community-translate {
   display: inline-block;
-  margin: 6px 0 0;
+  margin: 0;
+  margin-left: auto;
   border: none;
   background: transparent;
   color: #64748b;
   font-size: 11px;
   font-weight: 700;
-  padding: 0;
+  padding: 4px 0 0;
   cursor: pointer;
   text-decoration: underline;
   text-underline-offset: 2px;
+  flex-shrink: 0;
+  text-align: right;
 }
 
 .np-community-translate:hover:not(:disabled) {
@@ -62,10 +98,11 @@
 /* Invitado: un solo texto + CTA a la derecha (logo solo a la izquierda) */
 .np-community-guest-banner {
   display: flex;
+  flex-direction: column;
   flex-wrap: nowrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 6px 8px;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 3px;
   flex: 1 1 auto;
   min-width: 0;
   margin: 0;
@@ -79,11 +116,12 @@
 }
 
 .np-community-guest-text {
-  max-width: none;
+  max-width: min(220px, 100%);
   color: #64748b;
   font-weight: 600;
   font-size: 10px;
-  white-space: nowrap;
+  line-height: 1.25;
+  white-space: normal;
   overflow: hidden;
   text-overflow: ellipsis;
 }
@@ -472,9 +510,9 @@
 
 .np-community-logo {
   display: block;
-  height: 48px;
+  height: 54px;
   width: auto;
-  max-width: min(280px, 100%);
+  max-width: min(300px, 100%);
   object-fit: contain;
   object-position: left center;
 }
@@ -1180,8 +1218,8 @@
     border-radius: 14px;
   }
   .np-community-logo {
-    height: 34px;
-    max-width: min(200px, calc(100vw - 120px));
+    height: 40px;
+    max-width: min(220px, calc(100vw - 120px));
   }
   .chat-panel {
     left: 8px;

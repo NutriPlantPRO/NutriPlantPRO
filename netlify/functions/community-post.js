@@ -112,6 +112,7 @@ function renderCommentsSection(comments) {
           '<li class="cp-comment' +
           replyClass +
           '">' +
+          '<div class="cp-comment-bubble">' +
           '<div class="cp-comment-meta">' +
           '<span class="cp-comment-author">' +
           name +
@@ -129,6 +130,7 @@ function renderCommentsSection(comments) {
           '">' +
           body +
           '</div>' +
+          '<div class="cp-comment-tools">' +
           '<button type="button" class="cp-translate" data-np-translate' +
           ' data-translate-target="#' +
           escapeHtml(targetId) +
@@ -136,6 +138,8 @@ function renderCommentsSection(comments) {
           escapeHtml(rawBody) +
           '" data-label-translate="Traducir" data-label-original="Ver original"' +
           ' data-label-loading="Traduciendo…" data-label-error="No se pudo traducir.">Traducir</button>' +
+          '</div>' +
+          '</div>' +
           '</li>'
         );
       })
@@ -182,7 +186,7 @@ function notFoundPage() {
       '<meta name="viewport" content="width=device-width, initial-scale=1">' +
       '<title>Publicación no encontrada — Community PRO</title>' +
       '<meta name="robots" content="noindex">' +
-      '<link rel="stylesheet" href="/community/assets/community-public.css?v=20261210npHome">' +
+      '<link rel="stylesheet" href="/community/assets/community-public.css?v=20261210bubbles">' +
       '</head><body class="cp-body"><div class="cp-shell">' +
       '<header class="cp-header"><a class="cp-brand" href="/community/">' +
       '<img src="' +
@@ -334,22 +338,26 @@ exports.handler = async function (event) {
     '<link rel="icon" type="image/png" href="' +
     OG_IMAGE +
     '">\n' +
-    '<link rel="stylesheet" href="/community/assets/community-public.css?v=20261210pubI18n">\n' +
+    '<link rel="stylesheet" href="/community/assets/community-public.css?v=20261210bubbles">\n' +
     '<script type="application/ld+json">' +
     JSON.stringify(jsonLd).replace(/</g, '\\u003c') +
     '</script>\n' +
     '</head>\n<body class="cp-body">\n' +
     '<div class="cp-shell">\n' +
     '<header class="cp-header">\n' +
+    '<div class="cp-header-top">' +
     '<a class="cp-brand notranslate" translate="no" href="/community/">' +
     '<img src="' +
     LOGO +
     '" alt="Community PRO by NutriPlant PRO" height="56" width="220">' +
     '</a>\n' +
-    '<nav class="cp-nav" data-cp-i18n-aria="nav_all">' +
-    '<a class="cp-nav-all" href="/community/" data-cp-i18n="nav_all" title="Todas las publicaciones">Todas las publicaciones</a>' +
+    '<nav class="cp-nav cp-nav--top" aria-label="Enlaces principales">' +
     '<a href="/manual-tecnico/index.html" data-cp-i18n="nav_manual">Manual técnico</a>' +
     '<a class="cp-nav-home notranslate" translate="no" href="/login.html">NutriPlant PRO</a>' +
+    '</nav>' +
+    '</div>\n' +
+    '<nav class="cp-nav cp-nav--bottom" data-cp-i18n-aria="nav_all">' +
+    '<a class="cp-nav-all" href="/community/" data-cp-i18n="nav_all" title="Todas las publicaciones">Todas las publicaciones</a>' +
     '<a class="cp-nav-cta" href="/login.html?from=community" data-cp-i18n="nav_join">Participar</a>' +
     '</nav>\n' +
     '</header>\n' +
@@ -372,12 +380,12 @@ exports.handler = async function (event) {
     bodyHtml +
     '</article>\n' +
     '<div class="cp-post-tools">' +
+    '<a class="cp-back-all" href="/community/" data-cp-i18n="nav_all">Todas las publicaciones</a>' +
     '<button type="button" class="cp-translate" data-np-translate' +
     ' data-translate-target="#cpPostBody" data-original="' +
     escapeHtml(bodyText) +
     '" data-label-translate="Traducir" data-label-original="Ver original"' +
     ' data-label-loading="Traduciendo…" data-label-error="No se pudo traducir.">Traducir</button>' +
-    '<a class="cp-back-all" href="/community/" data-cp-i18n="nav_all">Todas las publicaciones</a>' +
     '</div>\n' +
     commentsHtml +
     '</div>\n' +

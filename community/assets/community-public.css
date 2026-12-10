@@ -53,11 +53,23 @@
 
 .cp-header {
   display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+  padding: 22px 0 8px;
+}
+
+.cp-header-top {
+  display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 14px 24px;
-  padding: 22px 0 8px;
+  gap: 12px 20px;
+}
+
+.cp-brand {
+  flex: 0 1 auto;
+  min-width: 0;
 }
 
 .cp-brand img {
@@ -76,6 +88,18 @@
   gap: 8px 10px;
   font-size: 13px;
   font-weight: 700;
+}
+
+.cp-nav--top {
+  flex: 0 1 auto;
+  justify-content: flex-end;
+}
+
+.cp-nav--bottom {
+  width: 100%;
+  justify-content: flex-end;
+  padding-top: 2px;
+  border-top: 1px solid rgba(22, 58, 95, 0.08);
 }
 
 .cp-nav a {
@@ -450,22 +474,56 @@
   list-style: none;
   margin: 0;
   padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
 }
 
 .cp-comment {
-  padding: 12px 0;
-  border-top: 1px solid rgba(22, 58, 95, 0.08);
+  padding: 0;
+  border: none;
+  position: relative;
 }
 
-.cp-comment:first-child {
-  border-top: none;
-  padding-top: 2px;
+.cp-comment-bubble {
+  position: relative;
+  padding: 12px 14px 10px;
+  border-radius: 18px 18px 18px 8px;
+  background: #ffffff;
+  border: 1px solid rgba(22, 58, 95, 0.1);
+  box-shadow: 0 6px 18px rgba(15, 39, 68, 0.06);
+}
+
+.cp-comment-bubble::before {
+  content: '';
+  position: absolute;
+  left: 14px;
+  top: -6px;
+  width: 12px;
+  height: 12px;
+  background: #ffffff;
+  border-left: 1px solid rgba(22, 58, 95, 0.1);
+  border-top: 1px solid rgba(22, 58, 95, 0.1);
+  transform: rotate(45deg);
+  border-radius: 2px;
 }
 
 .cp-comment--reply {
-  margin-left: 18px;
-  padding-left: 12px;
-  border-left: 2px solid rgba(29, 78, 216, 0.22);
+  margin-left: 22px;
+  padding-left: 0;
+  border-left: none;
+}
+
+.cp-comment--reply .cp-comment-bubble {
+  border-radius: 18px 18px 8px 18px;
+  background: #f8fafc;
+  box-shadow: 0 4px 14px rgba(15, 39, 68, 0.05);
+}
+
+.cp-comment--reply .cp-comment-bubble::before {
+  left: auto;
+  right: 16px;
+  background: #f8fafc;
 }
 
 .cp-comment-meta {
@@ -473,7 +531,7 @@
   flex-wrap: wrap;
   gap: 6px 10px;
   align-items: baseline;
-  margin-bottom: 4px;
+  margin-bottom: 6px;
   font-size: 12px;
   color: var(--cp-muted);
 }
@@ -489,6 +547,12 @@
   font-size: 0.98rem;
   line-height: 1.55;
   color: #334155;
+}
+
+.cp-comment-tools {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 6px;
 }
 
 .cp-comments-empty {
@@ -531,7 +595,7 @@
 }
 
 .cp-comment .cp-translate {
-  margin-top: 6px;
+  margin-top: 0;
 }
 
 .cp-btn--ghost {

@@ -230,6 +230,18 @@
     }
   }
 
+  function communityPublicFeedUrl() {
+    try {
+      var origin = location.origin || '';
+      if (!origin || origin.indexOf('file:') === 0) {
+        return 'https://nutriplantpro.com/community/';
+      }
+      return origin.replace(/\/$/, '') + '/community/';
+    } catch (e) {
+      return '/community/';
+    }
+  }
+
   function promptCommunityAuth(reason) {
     ensureDom();
     var existing = document.getElementById('npCommunityAuthGate');
@@ -296,6 +308,9 @@
 
   function guestBannerHtml() {
     return (
+      '<button type="button" class="np-community-guest-cta" data-np-community-auth-open="1">' +
+      esc(t('community.auth_register', 'Registrarte')) +
+      '</button>' +
       '<span class="np-community-guest-text">' +
       esc(
         t(
@@ -303,10 +318,7 @@
           'Publicaciones técnicas · regístrate.'
         )
       ) +
-      '</span>' +
-      '<button type="button" class="np-community-guest-cta" data-np-community-auth-open="1">' +
-      esc(t('community.auth_register', 'Registrarte')) +
-      '</button>'
+      '</span>'
     );
   }
 
@@ -1140,11 +1152,18 @@
       '<h3 class="np-community-post-title">' +
       esc(p.title) +
       '</h3>' +
+      '<div class="np-community-public-links">' +
       '<a class="np-community-public-link" href="' +
       esc(communityPublicPostUrl(p.id)) +
       '" target="_blank" rel="noopener noreferrer">' +
       esc(t('community.view_on_web', 'Ver en la web')) +
       '</a>' +
+      '<a class="np-community-public-link np-community-public-link--feed" href="' +
+      esc(communityPublicFeedUrl()) +
+      '" target="_blank" rel="noopener noreferrer">' +
+      esc(t('community.view_all_web', 'Community PRO')) +
+      '</a>' +
+      '</div>' +
       '<div class="' +
       bodyClass +
       '" data-body="' +
@@ -1152,6 +1171,8 @@
       '">' +
       esc(state.translatedBodies[p.id] || p.body) +
       '</div>' +
+      '<div class="np-community-body-tools">' +
+      '<div class="np-community-body-tools-left">' +
       (collapsed
         ? '<button type="button" class="np-community-more" data-expand-post="' +
           esc(p.id) +
@@ -1165,6 +1186,7 @@
             esc(t('community.read_less', 'Ver menos')) +
             '</button>'
           : '') +
+      '</div>' +
       '<button type="button" class="np-community-translate" data-translate-post="' +
       esc(p.id) +
       '">' +
@@ -1174,6 +1196,7 @@
           : t('community.translate', 'Traducir')
       ) +
       '</button>' +
+      '</div>' +
       '<div class="np-community-actions">' +
       '<div class="np-community-reactions">' +
       reactHtml +
@@ -1334,6 +1357,8 @@
       '">' +
       esc(shown) +
       '</div>' +
+      '<div class="np-community-body-tools">' +
+      '<div class="np-community-body-tools-left">' +
       (collapsed
         ? '<button type="button" class="np-community-more" data-expand-comment="' +
           esc(c.id) +
@@ -1341,6 +1366,7 @@
           esc(t('community.read_more', 'Leer más')) +
           '</button>'
         : '') +
+      '</div>' +
       '<button type="button" class="np-community-translate" data-translate-comment="' +
       esc(c.id) +
       '" data-translate-comment-post="' +
@@ -1352,6 +1378,7 @@
           : t('community.translate', 'Traducir')
       ) +
       '</button>' +
+      '</div>' +
       '</div></div>'
     );
   }
