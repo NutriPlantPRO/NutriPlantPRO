@@ -166,7 +166,7 @@
   status = 200
   force = true
 
-# Traducir post/comentario bajo demanda (GOOGLE_TRANSLATE_API_KEY)
+# Traducir post/comentario bajo demanda (usa OPENAI_API_KEY ya existente; sin env nueva)
 [[redirects]]
   from = "/api/community-translate"
   to = "/.netlify/functions/community-translate"

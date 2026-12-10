@@ -97,11 +97,14 @@ function renderCommentsSection(comments) {
       '<p class="cp-comments-empty">Aún no hay comentarios. Sé el primero en participar desde Community PRO.</p>';
   } else {
     items = list
-      .map(function (c) {
+      .map(function (c, idx) {
+        var cid = String(c.id || 'c' + idx);
         var name = escapeHtml(String(c.author_display_name || 'Usuario').trim());
         var when = formatDateTime(c.created_at);
-        var body = bodyToHtml(String(c.body || ''));
+        var rawBody = String(c.body || '');
+        var body = bodyToHtml(rawBody);
         var replyClass = c.parent_id ? ' cp-comment--reply' : '';
+        var targetId = 'cpCommentBody-' + cid.replace(/[^a-zA-Z0-9_-]/g, '');
         return (
           '<li class="cp-comment' +
           replyClass +
@@ -118,9 +121,18 @@ function renderCommentsSection(comments) {
               '</time>'
             : '') +
           '</div>' +
-          '<div class="cp-comment-body">' +
+          '<div class="cp-comment-body" id="' +
+          escapeHtml(targetId) +
+          '">' +
           body +
           '</div>' +
+          '<button type="button" class="cp-translate" data-np-translate' +
+          ' data-translate-target="#' +
+          escapeHtml(targetId) +
+          '" data-original="' +
+          escapeHtml(rawBody) +
+          '" data-label-translate="Traducir" data-label-original="Ver original"' +
+          ' data-label-loading="Traduciendo…" data-label-error="No se pudo traducir.">Traducir</button>' +
           '</li>'
         );
       })
@@ -163,7 +175,7 @@ function notFoundPage() {
       '<meta name="viewport" content="width=device-width, initial-scale=1">' +
       '<title>Publicación no encontrada — Community PRO</title>' +
       '<meta name="robots" content="noindex">' +
-      '<link rel="stylesheet" href="/community/assets/community-public.css?v=20261210comments">' +
+      '<link rel="stylesheet" href="/community/assets/community-public.css?v=20261210npHome">' +
       '</head><body class="cp-body"><div class="cp-shell">' +
       '<header class="cp-header"><a class="cp-brand" href="/community/">' +
       '<img src="' +
@@ -315,7 +327,7 @@ exports.handler = async function (event) {
     '<link rel="icon" type="image/png" href="' +
     OG_IMAGE +
     '">\n' +
-    '<link rel="stylesheet" href="/community/assets/community-public.css?v=20261210comments">\n' +
+    '<link rel="stylesheet" href="/community/assets/community-public.css?v=20261210npHome">\n' +
     '<script type="application/ld+json">' +
     JSON.stringify(jsonLd).replace(/</g, '\\u003c') +
     '</script>\n' +
@@ -330,6 +342,7 @@ exports.handler = async function (event) {
     '<nav class="cp-nav">' +
     '<a href="/community/">Todas</a>' +
     '<a href="/manual-tecnico/index.html">Manual técnico</a>' +
+    '<a class="cp-nav-home notranslate" translate="no" href="/login.html">NutriPlant PRO</a>' +
     '<a class="cp-nav-cta" href="/login.html">Participar</a>' +
     '</nav>\n' +
     '</header>\n' +
@@ -347,9 +360,14 @@ exports.handler = async function (event) {
     loc +
     crop +
     '</div>\n' +
-    '<article class="cp-body-text">' +
+    '<article class="cp-body-text" id="cpPostBody">' +
     bodyHtml +
     '</article>\n' +
+    '<button type="button" class="cp-translate" data-np-translate' +
+    ' data-translate-target="#cpPostBody" data-original="' +
+    escapeHtml(bodyText) +
+    '" data-label-translate="Traducir" data-label-original="Ver original"' +
+    ' data-label-loading="Traduciendo…" data-label-error="No se pudo traducir.">Traducir</button>\n' +
     commentsHtml +
     '<aside class="cp-cta">' +
     '<p>¿Quieres comentar o publicar? Entra a Community PRO con tu cuenta NutriPlant PRO.</p>' +
@@ -357,11 +375,14 @@ exports.handler = async function (event) {
     '</aside>\n' +
     '</main>\n' +
     '<footer class="cp-footer">' +
-    '<a href="/community/">← Community PRO</a> · ' +
-    '<a href="/manual-tecnico/index.html">Manual técnico</a> · ' +
-    '<span class="notranslate" translate="no">NutriPlant PRO</span>' +
+    '<a class="cp-footer-home notranslate" translate="no" href="/login.html">← Ir a NutriPlant PRO</a>' +
+    '<span class="cp-footer-sep">·</span>' +
+    '<a href="/community/">Community PRO</a>' +
+    '<span class="cp-footer-sep">·</span>' +
+    '<a href="/manual-tecnico/index.html">Manual técnico</a>' +
     '</footer>\n' +
     '</div>\n' +
+    '<script src="/community/assets/community-translate-ui.js?v=20261210translate"></script>\n' +
     '</body>\n</html>';
 
   return htmlPage({ status: 200, body: html });

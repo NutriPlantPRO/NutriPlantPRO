@@ -513,6 +513,8 @@
       dock.appendChild(fab);
     }
 
+    ensureSharedBackdrop();
+
     var panel = document.getElementById('npCommunityPanel');
     if (panel && panel.getAttribute('data-np-community-ui') !== '6') {
       panel.parentNode.removeChild(panel);
@@ -574,6 +576,7 @@
     els.dock = document.getElementById('npFabDock');
     els.fab = document.getElementById('npCommunityFab');
     els.dot = document.getElementById('npCommunityFabDot');
+    els.backdrop = document.getElementById('npCommunityBackdrop');
     els.panel = document.getElementById('npCommunityPanel');
     els.close = document.getElementById('npCommunityClose');
     els.bell = document.getElementById('npCommunityBell');
@@ -684,13 +687,59 @@
     }
   }
 
+  function ensureSharedBackdrop() {
+    var backdrop = document.getElementById('npCommunityBackdrop');
+    if (!backdrop) {
+      backdrop = document.createElement('button');
+      backdrop.type = 'button';
+      backdrop.id = 'npCommunityBackdrop';
+      backdrop.className = 'np-community-backdrop np-fab-panel-backdrop';
+      backdrop.setAttribute('aria-label', 'Cerrar panel');
+      backdrop.setAttribute('aria-hidden', 'true');
+      document.body.appendChild(backdrop);
+    } else if (!backdrop.classList.contains('np-fab-panel-backdrop')) {
+      backdrop.classList.add('np-fab-panel-backdrop');
+    }
+    if (!backdrop.__npSharedBound) {
+      backdrop.__npSharedBound = true;
+      backdrop.addEventListener('click', function () {
+        var commPanel = document.getElementById('npCommunityPanel');
+        if (commPanel && commPanel.classList.contains('open')) {
+          closeCommunity();
+          return;
+        }
+        closeChatIfOpen();
+        syncFabDockActive();
+      });
+    }
+    els.backdrop = backdrop;
+    return backdrop;
+  }
+
+  function syncPanelBackdrop() {
+    var backdrop = ensureSharedBackdrop();
+    var commPanel = document.getElementById('npCommunityPanel') || els.panel;
+    var commOpen = !!(commPanel && commPanel.classList.contains('open'));
+    var chatOpen = isChatPanelOpen();
+    var show = commOpen || chatOpen;
+    backdrop.classList.toggle('open', show);
+    backdrop.setAttribute('aria-hidden', show ? 'false' : 'true');
+    backdrop.setAttribute(
+      'aria-label',
+      commOpen ? 'Cerrar Community PRO' : chatOpen ? 'Cerrar Chat IA' : 'Cerrar panel'
+    );
+  }
+
   function closeChatIfOpen() {
     try {
       if (window.nutriPlantChat && window.nutriPlantChat.isOpen && typeof window.nutriPlantChat.minimizeChat === 'function') {
         window.nutriPlantChat.minimizeChat();
       } else {
         var chatPanel = document.getElementById('chatPanel');
-        if (chatPanel) chatPanel.classList.remove('open');
+        if (chatPanel) {
+          chatPanel.classList.remove('open');
+          chatPanel.style.display = 'none';
+        }
       }
       var planPanel = document.getElementById('planProChatPanel');
       if (planPanel && String(planPanel.style.display || '').toLowerCase() === 'flex') {
@@ -700,7 +749,6 @@
       var adminPanel = document.getElementById('adminChatPanel');
       if (adminPanel && String(adminPanel.style.display || '').toLowerCase() === 'flex') {
         adminPanel.style.display = 'none';
-        adminPanel.setAttribute('aria-hidden', 'true');
       }
     } catch (e) {}
   }
@@ -724,6 +772,7 @@
       dock.classList.toggle('np-fab-dock--chat-open', chatOpen);
       dock.classList.toggle('np-fab-dock--community-open', commOpen);
     }
+    syncPanelBackdrop();
   }
 
   function setOpen(open) {
@@ -997,11 +1046,11 @@
       }
       commentsBlock +=
         '<div class="np-community-comment-form">' +
-        '<input type="text" maxlength="5000" placeholder="' +
+        '<textarea rows="2" maxlength="5000" placeholder="' +
         esc(t('community.comment_ph', 'Escribe un comentario…')) +
         '" data-comment-input="' +
         esc(p.id) +
-        '" />' +
+        '"></textarea>' +
         '<button type="button" data-comment-send="' +
         esc(p.id) +
         '" title="' +
@@ -1059,7 +1108,7 @@
       '" data-body="' +
       esc(p.id) +
       '">' +
-      esc(p.body) +
+      esc(state.translatedBodies[p.id] || p.body) +
       '</div>' +
       (collapsed
         ? '<button type="button" class="np-community-more" data-expand-post="' +
@@ -1074,6 +1123,15 @@
             esc(t('community.read_less', 'Ver menos')) +
             '</button>'
           : '') +
+      '<button type="button" class="np-community-translate" data-translate-post="' +
+      esc(p.id) +
+      '">' +
+      esc(
+        state.translatedBodies[p.id]
+          ? t('community.translate_show_original', 'Ver original')
+          : t('community.translate', 'Traducir')
+      ) +
+      '</button>' +
       '<div class="np-community-actions">' +
       '<div class="np-community-reactions">' +
       reactHtml +
@@ -1101,9 +1159,118 @@
     );
   }
 
+  function preferredTranslateTarget() {
+    try {
+      if (window.NpI18n && typeof window.NpI18n.getLanguage === 'function') {
+        var lang = window.NpI18n.getLanguage();
+        if (lang === 'es' || lang === 'en') return lang;
+      }
+    } catch (e) {}
+    var htmlLang = String((document.documentElement && document.documentElement.lang) || 'es')
+      .toLowerCase()
+      .slice(0, 2);
+    return htmlLang === 'en' ? 'en' : 'es';
+  }
+
+  function translateCacheKey(text, target) {
+    return target + ':' + String(text || '').slice(0, 120) + ':' + String(text || '').length;
+  }
+
+  async function requestTranslate(text) {
+    var target = preferredTranslateTarget();
+    var key = translateCacheKey(text, target);
+    if (state.translateCache[key]) {
+      return { ok: true, translatedText: state.translateCache[key], target: target };
+    }
+    var res = await fetch('/api/community-translate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: text, target: target })
+    });
+    var data = {};
+    try {
+      data = await res.json();
+    } catch (e) {
+      data = {};
+    }
+    if (!res.ok || !data.ok || !data.translatedText) {
+      throw new Error((data && data.error) || 'translate_failed');
+    }
+    state.translateCache[key] = data.translatedText;
+    return data;
+  }
+
+  async function toggleTranslatePost(postId) {
+    if (state.translatedBodies[postId]) {
+      delete state.translatedBodies[postId];
+      renderFeed();
+      return;
+    }
+    var post = null;
+    for (var i = 0; i < state.posts.length; i++) {
+      if (state.posts[i].id === postId) {
+        post = state.posts[i];
+        break;
+      }
+    }
+    if (!post) return;
+    var btn = els.feed && els.feed.querySelector('[data-translate-post="' + postId + '"]');
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = t('community.translate_loading', 'Traduciendo…');
+    }
+    try {
+      var out = await requestTranslate(String(post.body || ''));
+      state.translatedBodies[postId] = out.translatedText;
+      renderFeed();
+    } catch (err) {
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = t('community.translate', 'Traducir');
+      }
+      alert(t('community.translate_error', 'No se pudo traducir. Intenta de nuevo.'));
+    }
+  }
+
+  async function toggleTranslateComment(commentId, postId) {
+    if (state.translatedComments[commentId]) {
+      delete state.translatedComments[commentId];
+      renderFeed();
+      return;
+    }
+    var list = state.comments[postId] || [];
+    var comment = null;
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].id === commentId) {
+        comment = list[i];
+        break;
+      }
+    }
+    if (!comment) return;
+    var btn =
+      els.feed && els.feed.querySelector('[data-translate-comment="' + commentId + '"]');
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = t('community.translate_loading', 'Traduciendo…');
+    }
+    try {
+      var out = await requestTranslate(String(comment.body || ''));
+      state.translatedComments[commentId] = out.translatedText;
+      renderFeed();
+    } catch (err) {
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = t('community.translate', 'Traducir');
+      }
+      alert(t('community.translate_error', 'No se pudo traducir. Intenta de nuevo.'));
+    }
+  }
+
   function renderComment(c) {
     var name = c.author_display_name || 'Usuario';
-    var long = String(c.body || '').length > 180;
+    var shown = state.translatedComments[c.id] || c.body;
+    var isTranslated = !!state.translatedComments[c.id];
+    var long = String(shown || '').length > 180;
     var collapsed = long && !state.expandedComments[c.id];
     return (
       '<div class="np-community-comment" data-comment-id="' +
@@ -1123,7 +1290,7 @@
       '<div class="np-community-comment-text' +
       (collapsed ? ' is-collapsed' : '') +
       '">' +
-      esc(c.body) +
+      esc(shown) +
       '</div>' +
       (collapsed
         ? '<button type="button" class="np-community-more" data-expand-comment="' +
@@ -1132,6 +1299,17 @@
           esc(t('community.read_more', 'Leer más')) +
           '</button>'
         : '') +
+      '<button type="button" class="np-community-translate" data-translate-comment="' +
+      esc(c.id) +
+      '" data-translate-comment-post="' +
+      esc(c.post_id || '') +
+      '">' +
+      esc(
+        isTranslated
+          ? t('community.translate_show_original', 'Ver original')
+          : t('community.translate', 'Traducir')
+      ) +
+      '</button>' +
       '</div></div>'
     );
   }
@@ -1537,6 +1715,20 @@
       sendComment(tEl.getAttribute('data-comment-send'));
       return;
     }
+    tEl = e.target.closest('[data-translate-post]');
+    if (tEl) {
+      toggleTranslatePost(tEl.getAttribute('data-translate-post'));
+      return;
+    }
+    tEl = e.target.closest('[data-translate-comment]');
+    if (tEl) {
+      var cPost =
+        tEl.getAttribute('data-translate-comment-post') ||
+        (tEl.closest('[data-post-id]') &&
+          tEl.closest('[data-post-id]').getAttribute('data-post-id'));
+      toggleTranslateComment(tEl.getAttribute('data-translate-comment'), cPost);
+      return;
+    }
     tEl = e.target.closest('[data-post-menu]');
     if (tEl) {
       openPostMenu(tEl.getAttribute('data-post-menu'));
@@ -1563,6 +1755,7 @@
       });
     }
     if (els.close) els.close.addEventListener('click', closeCommunity);
+    ensureSharedBackdrop();
     if (els.bell) {
       els.bell.addEventListener('click', function () {
         state.showNotifications = !state.showNotifications;
@@ -1601,6 +1794,14 @@
     }
     document.addEventListener('keydown', function (e) {
       if (e.key === 'Escape' && state.open) closeCommunity();
+      // Enter = nuevo renglón; Ctrl/Cmd+Enter = enviar comentario
+      if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+        var ta = e.target && e.target.closest && e.target.closest('[data-comment-input]');
+        if (ta) {
+          e.preventDefault();
+          sendComment(ta.getAttribute('data-comment-input'));
+        }
+      }
     });
 
     // Si abren el chat (dashboard / Plan PRO / Admin), cerrar community
@@ -1624,12 +1825,14 @@
     bind();
     syncFabDockActive();
     window.syncNpFabDockActive = syncFabDockActive;
+    window.syncNpPanelBackdrop = syncPanelBackdrop;
     window.NpCommunityPro = {
       open: openCommunity,
       close: closeCommunity,
       toggle: toggleCommunity,
       refreshDot: refreshUnreadDot,
-      syncFab: syncFabDockActive
+      syncFab: syncFabDockActive,
+      syncBackdrop: syncPanelBackdrop
     };
   }
 

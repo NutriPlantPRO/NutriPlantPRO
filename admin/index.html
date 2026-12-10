@@ -13,7 +13,7 @@
     <link rel="apple-touch-icon" href="../assets/pwa-icon-512.png?v=20260815r">
     <link rel="manifest" href="/admin.webmanifest">
     <link rel="stylesheet" href="../dashboard.css?v=20260924meqSum">
-    <link rel="stylesheet" href="../assets/np-community-pro.css?v=20261210guestShort">
+    <link rel="stylesheet" href="../assets/np-community-pro.css?v=20261210backdropAll">
     <script src="../subscription-config.js"></script>
     <script src="../assets/np-foliar-ratios-core.js?v=20260923ratios"></script>
     <script src="../assets/np-ionometro-core.js?v=20261002p"></script>
@@ -2024,6 +2024,17 @@
                     <div class="stat-label" style="margin-bottom: 4px;">🤖 Tu uso (chat admin)</div>
                     <div style="font-size: 14px; color: #1e40af;">Total: <span id="adminChatCostTotal">—</span> USD · Este mes: <span id="adminChatCostMonth">—</span> USD</div>
                 </div>
+                <div class="stat-card" style="grid-column: 1 / -1; max-width: 100%; background: #f5f3ff; border-left: 4px solid #7c3aed;">
+                    <div class="stat-label" style="margin-bottom: 4px;">🌐 Community PRO · traducciones (OpenAI)</div>
+                    <div style="font-size: 14px; color: #5b21b6; line-height: 1.55;">
+                        <div>Este mes: <strong id="communityTranslateMonthReq">—</strong> traducciones · <strong id="communityTranslateMonthUsd">—</strong> USD</div>
+                        <div>Últimos 30 días: <strong id="communityTranslate30Req">—</strong> · <strong id="communityTranslate30Usd">—</strong> USD</div>
+                        <div>Acumulado: <strong id="communityTranslateTotalReq">—</strong> · <strong id="communityTranslateTotalUsd">—</strong> USD</div>
+                        <span style="display:block;margin-top:4px;font-size:11px;color:#64748b;">
+                            Solo al pulsar Traducir (gpt-4o-mini). Caché no suma. Requiere <code>supabase-community-translate-usage.sql</code>.
+                        </span>
+                    </div>
+                </div>
                 <div class="stat-card" style="grid-column: 1 / -1; max-width: 100%; background: #ecfeff; border-left: 4px solid #0891b2;">
                     <div class="stat-label" style="margin-bottom: 4px;">🛸 AirCI · uso IA (Luna / Terra / Sol)</div>
                     <div style="font-size: 14px; color: #155e75; line-height: 1.5;">
@@ -3295,6 +3306,47 @@
                 return { rows: legacy.data || [], kindReady: false };
             }
             return { error: withKind.error };
+        }
+
+        function loadCommunityTranslateUsage(supabaseClient) {
+            if (!supabaseClient) return;
+            var monthKey = new Date().getFullYear() + '-' + String(new Date().getMonth() + 1).padStart(2, '0');
+            var since30 = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
+            function setTxt(id, v) {
+                var el = document.getElementById(id);
+                if (el) el.textContent = v;
+            }
+            supabaseClient.from('community_translate_usage').select(
+                'total_requests, total_usd_est, month_key, month_requests, month_usd_est'
+            ).eq('id', 'default').maybeSingle().then(function (r) {
+                if (r.error) {
+                    setTxt('communityTranslateMonthReq', '—');
+                    setTxt('communityTranslateMonthUsd', '—');
+                    setTxt('communityTranslateTotalReq', '—');
+                    setTxt('communityTranslateTotalUsd', '—');
+                    return;
+                }
+                var d = r.data || {};
+                var same = d.month_key === monthKey;
+                setTxt('communityTranslateMonthReq', same ? String(d.month_requests || 0) : '0');
+                setTxt('communityTranslateMonthUsd', same ? Number(d.month_usd_est || 0).toFixed(4) : '0.0000');
+                setTxt('communityTranslateTotalReq', String(d.total_requests || 0));
+                setTxt('communityTranslateTotalUsd', Number(d.total_usd_est || 0).toFixed(4));
+            }).catch(function () {});
+            supabaseClient.from('community_translate_usage_events').select('usd_est')
+                .gte('created_at', since30)
+                .then(function (r) {
+                    if (r.error) {
+                        setTxt('communityTranslate30Req', '—');
+                        setTxt('communityTranslate30Usd', '—');
+                        return;
+                    }
+                    var rows = r.data || [];
+                    var sum = 0;
+                    rows.forEach(function (row) { sum += Number(row.usd_est) || 0; });
+                    setTxt('communityTranslate30Req', String(rows.length));
+                    setTxt('communityTranslate30Usd', sum.toFixed(4));
+                }).catch(function () {});
         }
 
         function loadChatgptPluginUsage(supabaseClient) {
@@ -4779,6 +4831,7 @@
                         }
                     }).catch(function() {});
                     loadChatgptPluginUsage(supabaseClient);
+                    loadCommunityTranslateUsage(supabaseClient);
                 }
             }
             // Si el backend de chat está disponible, actualizar con datos reales (USD/tokens por backend)
@@ -21899,6 +21952,6 @@
         
     </script>
     <script src="../apply-no-traducir.js"></script>
-    <script src="../assets/np-community-pro.js?v=20261210guestShort"></script>
+    <script src="../assets/np-community-pro.js?v=20261210backdropAll"></script>
 </body>
 </html>

@@ -15,7 +15,7 @@
   <meta property="og:image" content="https://nutriplantpro.com/assets/pwa-icon-512.png?v=20260815r">
   <meta name="twitter:card" content="summary">
   <link rel="icon" type="image/png" href="../assets/pwa-icon-512.png?v=20260815r">
-  <link rel="stylesheet" href="assets/community-public.css?v=20261210comments">
+  <link rel="stylesheet" href="assets/community-public.css?v=20261210npHome">
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -39,6 +39,7 @@
       </a>
       <nav class="cp-nav" aria-label="Enlaces">
         <a href="../manual-tecnico/index.html">Manual técnico</a>
+        <a class="cp-nav-home notranslate" translate="no" href="../login.html">NutriPlant PRO</a>
         <a class="cp-nav-cta" href="../login.html">Participar</a>
       </nav>
     </header>
@@ -57,20 +58,22 @@
         <span>Publicaciones</span>
       </div>
 
+      <div class="cp-filters" id="cpFilters" role="toolbar" aria-label="Filtrar por categoría"></div>
+
       <p id="cpStatus" class="cp-status" hidden>Cargando…</p>
       <ul class="cp-list" id="cpList" aria-live="polite"></ul>
       <button type="button" class="cp-load-more" id="cpLoadMore" hidden>Cargar más</button>
     </main>
 
     <footer class="cp-footer">
-      <a href="../manual-tecnico/index.html">Manual técnico</a> ·
-      <a href="../login.html">Login / Community</a> ·
-      <span class="notranslate" translate="no">NutriPlant PRO</span>
+      <a class="cp-footer-home notranslate" translate="no" href="../login.html">← Ir a NutriPlant PRO</a>
+      <span class="cp-footer-sep">·</span>
+      <a href="../manual-tecnico/index.html">Manual técnico</a>
     </footer>
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="../supabase-config.js"></script>
-  <script src="assets/community-public.js?v=20261210pro"></script>
+  <script src="assets/community-public.js?v=20261210catFilter"></script>
 </body>
 </html>

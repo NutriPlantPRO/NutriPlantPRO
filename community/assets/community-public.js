@@ -1,12 +1,31 @@
 /**
- * Community PRO — listado público (lectura).
+ * Community PRO — listado público (lectura) + filtros por categoría.
  * Usa Supabase anon (misma config que el resto del sitio).
  */
 (function () {
   'use strict';
 
   var PAGE = 20;
-  var state = { posts: [], oldest: null, hasMore: false, loading: false };
+  var CAT_LABELS = {
+    'aportes-tecnicos': 'Aportes técnicos',
+    'preguntas-tecnicas': 'Preguntas técnicas',
+    'nutricion-vegetal': 'Nutrición vegetal',
+    fertirriego: 'Fertirriego',
+    'fisiologia-vegetal': 'Fisiología vegetal',
+    'suelos-calidad-agua': 'Suelos y calidad de agua',
+    'experiencias-campo': 'Experiencias de campo',
+    investigacion: 'Investigación',
+    otros: 'Otros temas'
+  };
+
+  var state = {
+    posts: [],
+    categories: [],
+    categoryId: null,
+    oldest: null,
+    hasMore: false,
+    loading: false
+  };
 
   function esc(s) {
     return String(s == null ? '' : s)
@@ -49,6 +68,37 @@
     return '/community/p/' + encodeURIComponent(id);
   }
 
+  function categoryLabel(slug) {
+    return CAT_LABELS[slug] || slug || '';
+  }
+
+  function catById(id) {
+    for (var i = 0; i < state.categories.length; i++) {
+      if (state.categories[i].id === id) return state.categories[i];
+    }
+    return null;
+  }
+
+  function renderFilters() {
+    var el = document.getElementById('cpFilters');
+    if (!el) return;
+    var html =
+      '<button type="button" class="cp-chip' +
+      (!state.categoryId ? ' is-active' : '') +
+      '" data-cat="">Todas</button>';
+    state.categories.forEach(function (c) {
+      html +=
+        '<button type="button" class="cp-chip' +
+        (state.categoryId === c.id ? ' is-active' : '') +
+        '" data-cat="' +
+        esc(c.id) +
+        '">' +
+        esc(categoryLabel(c.slug)) +
+        '</button>';
+    });
+    el.innerHTML = html;
+  }
+
   function render() {
     var list = document.getElementById('cpList');
     var status = document.getElementById('cpStatus');
@@ -59,7 +109,9 @@
       list.innerHTML = '';
       if (status) {
         status.hidden = false;
-        status.textContent = 'Aún no hay publicaciones públicas.';
+        status.textContent = state.categoryId
+          ? 'No hay publicaciones en esta categoría.'
+          : 'Aún no hay publicaciones públicas.';
       }
       if (more) more.hidden = true;
       return;
@@ -73,6 +125,13 @@
         var official = p.is_official
           ? '<span class="cp-official notranslate" translate="no">NutriPlant PRO</span> · '
           : '';
+        var cat = catById(p.category_id);
+        var catHtml = cat
+          ? '<span class="cp-list-cat">' + esc(categoryLabel(cat.slug)) + '</span>'
+          : '';
+        var cropHtml = p.crop_tag
+          ? '<span class="cp-list-cat cp-list-cat--crop">' + esc(p.crop_tag) + '</span>'
+          : '';
         return (
           '<li class="cp-list-item">' +
           '<a href="' +
@@ -83,6 +142,9 @@
           who +
           (when ? ' · ' + when : '') +
           '</div>' +
+          (catHtml || cropHtml
+            ? '<div class="cp-list-tags">' + catHtml + cropHtml + '</div>'
+            : '') +
           '<h2>' +
           esc(p.title || 'Sin título') +
           '</h2>' +
@@ -101,6 +163,22 @@
     }
   }
 
+  async function loadCategories() {
+    var client = getClient();
+    if (!client) return;
+    var res = await client
+      .from('community_categories')
+      .select('id, slug, sort_order')
+      .eq('active', true)
+      .order('sort_order', { ascending: true });
+    if (res.error) {
+      console.error(res.error);
+      return;
+    }
+    state.categories = res.data || [];
+    renderFilters();
+  }
+
   async function loadMore(reset) {
     var client = getClient();
     var status = document.getElementById('cpStatus');
@@ -113,15 +191,23 @@
     }
     if (state.loading) return;
     state.loading = true;
+    if (reset) {
+      state.posts = [];
+      state.oldest = null;
+      state.hasMore = false;
+    }
     render();
 
     try {
       var q = client
         .from('community_posts')
-        .select('id, title, body, author_display_name, is_official, created_at')
+        .select(
+          'id, title, body, author_display_name, category_id, crop_tag, is_official, created_at'
+        )
         .is('deleted_at', null)
         .order('created_at', { ascending: false })
         .limit(PAGE);
+      if (state.categoryId) q = q.eq('category_id', state.categoryId);
       if (!reset && state.oldest) {
         q = q.lt('created_at', state.oldest);
       }
@@ -153,7 +239,22 @@
         loadMore(false);
       });
     }
-    loadMore(true);
+    var filters = document.getElementById('cpFilters');
+    if (filters) {
+      filters.addEventListener('click', function (e) {
+        var chip = e.target.closest('[data-cat]');
+        if (!chip) return;
+        var next = chip.getAttribute('data-cat') || null;
+        if (next === '') next = null;
+        if (state.categoryId === next) return;
+        state.categoryId = next;
+        renderFilters();
+        loadMore(true);
+      });
+    }
+    loadCategories().then(function () {
+      loadMore(true);
+    });
   }
 
   if (document.readyState === 'loading') {

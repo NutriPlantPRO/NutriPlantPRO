@@ -1,40 +1,39 @@
-# Pasos: Google Translate (Community PRO)
+# Traducir en Community PRO (bajo demanda)
 
-Traducción **bajo demanda**: el usuario pulsa «Traducir» en un post o comentario.  
-No se autotraduce el muro. No pegues la llave en el chat ni en el repo.
+Botón **Traducir** en posts/comentarios. No autotraduce el muro.
 
-## 1) Google Cloud
+## Netlify saturado → sin llave nueva
 
-1. Entra a [Google Cloud Console](https://console.cloud.google.com/).
-2. Elige el proyecto donde ya tienes facturación (puede ser el de Maps).
-3. **APIs y servicios → Biblioteca** → busca **Cloud Translation API** → **Habilitar**.
-4. **APIs y servicios → Credenciales** → **Crear credenciales → Clave de API**.
-5. (Recomendado) Edita la clave → **Restringir clave**:
-   - Restricción de API: solo **Cloud Translation API**.
-   - No hace falta restricción HTTP referrer (la llama Netlify Functions, no el navegador).
-6. Copia la clave. **No la compartas en WhatsApp/chat del agente.**
+El paquete de env de Netlify ya está cerca del tope (~4 KB).  
+**No hace falta** añadir `GOOGLE_TRANSLATE_API_KEY`.
 
-## 2) Netlify (variable de entorno)
+La función `/api/community-translate` usa **`OPENAI_API_KEY`**, que **ya está** en Netlify (Chat / admin / OCR).
 
-1. Netlify → tu sitio → **Site configuration → Environment variables**.
-2. Añade:
-   - **Key:** `GOOGLE_TRANSLATE_API_KEY`
-   - **Value:** la clave que copiaste
-3. Scope: Production (y Preview si pruebas deploys de rama).
-4. **Trigger deploy** (o redeploy) para que la función la vea.
+### Qué tienes que hacer tú
 
-## 3) Comprobar
+1. **Deploy** del sitio (para subir la función nueva).
+2. Nada más de variables, si `OPENAI_API_KEY` ya existe en Production.
+3. Probar: abrir un post → **Traducir**.
 
-1. Abre Community PRO (overlay o `/community/p/…`).
-2. Pulsa **Traducir** en un post o comentario.
-3. Debe aparecer el texto en el idioma de la app (`es` / `en`).
-4. Si sale “Traducción no configurada”, falta la variable o el redeploy.
+## Opcional (si algún día cabe otra variable)
 
-## Coste (orden de magnitud)
+- `GOOGLE_TRANSLATE_API_KEY` — solo si hay espacio y quieres Google NMT.
+- La función prioriza **OpenAI**; Google queda de respaldo si OpenAI no está.
 
-- ~500 000 caracteres/mes gratis; luego ~US$20 / millón (NMT).
-- Solo se cobra lo que el usuario pide traducir (y lo que Google procesa en esa llamada).
+## Maps ≠ Translate
 
-## Nota Maps vs Translate
+La llave de **Google Maps** del front **no** se mete en Netlify para esto (y no hace falta): evitaríamos otra variable y no conviene mezclar Maps con Translate en el servidor.
 
-La API key de **Maps** no sirve sola: hay que **habilitar Cloud Translation API** (y preferible una clave restringida solo a Translate).
+## Coste
+
+- Se cobra solo lo que el usuario pide traducir (llamada a OpenAI `gpt-4o-mini`).
+- Muy barato frente a traducir todo el muro en automático.
+
+## Contador en Admin
+
+1. Ejecuta en Supabase SQL Editor: `supabase-community-translate-usage.sql`
+2. En el panel admin verás el recuadro **Community PRO · traducciones**:
+   - **Este mes** (calendario)
+   - **Últimos 30 días**
+   - **Acumulado**
+3. Solo cuentan llamadas reales a la API (no la caché del botón).
