@@ -9,6 +9,7 @@
   var STRINGS = {
     es: {
       nav_all: 'Todas las publicaciones',
+      nav_all_back: '← Ir a todas las publicaciones',
       nav_manual: 'Manual técnico',
       nav_join: 'Participar',
       footer_home: '← Ir a NutriPlant PRO',
@@ -43,6 +44,7 @@
     },
     en: {
       nav_all: 'All posts',
+      nav_all_back: '← Back to all posts',
       nav_manual: 'Technical manual',
       nav_join: 'Join',
       footer_home: '← Go to NutriPlant PRO',

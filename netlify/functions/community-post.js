@@ -338,7 +338,7 @@ exports.handler = async function (event) {
     '<link rel="icon" type="image/png" href="' +
     OG_IMAGE +
     '">\n' +
-    '<link rel="stylesheet" href="/community/assets/community-public.css?v=20261210bubbles">\n' +
+    '<link rel="stylesheet" href="/community/assets/community-public.css?v=20261210backAll">\n' +
     '<script type="application/ld+json">' +
     JSON.stringify(jsonLd).replace(/</g, '\\u003c') +
     '</script>\n' +
@@ -380,7 +380,7 @@ exports.handler = async function (event) {
     bodyHtml +
     '</article>\n' +
     '<div class="cp-post-tools">' +
-    '<a class="cp-back-all" href="/community/" data-cp-i18n="nav_all">Todas las publicaciones</a>' +
+    '<a class="cp-back-all" href="/community/" data-cp-i18n="nav_all_back">← Ir a todas las publicaciones</a>' +
     '<button type="button" class="cp-translate" data-np-translate' +
     ' data-translate-target="#cpPostBody" data-original="' +
     escapeHtml(bodyText) +
@@ -402,7 +402,7 @@ exports.handler = async function (event) {
     '<a href="/manual-tecnico/index.html" data-cp-i18n="nav_manual">Manual técnico</a>' +
     '</footer>\n' +
     '</div>\n' +
-    '<script src="/community/assets/community-public-i18n.js?v=20261210pubI18n"></script>\n' +
+    '<script src="/community/assets/community-public-i18n.js?v=20261210backAll"></script>\n' +
     '<script src="/community/assets/community-translate-ui.js?v=20261210pubI18n"></script>\n' +
     '</body>\n</html>';
 
