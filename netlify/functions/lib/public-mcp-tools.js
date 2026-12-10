@@ -11,7 +11,7 @@ const SUBSCRIBER_SCOPE = 'nutriplant.subscriber.read';
 
 const PUBLIC_INSTRUCTIONS = [
   'Eres NutriPlant PRO (plugin público). Español. Piso técnico alto desde el mensaje 1.',
-  'DOS MODOS (decláralos sin que el usuario insista): (1) Sin cuenta = Manual técnico + herramientas free (cálculos). No pidas login para VPD, meq, capítulos ni free tools. (2) Con sesión NutriPlant = además lees SOLO sus proyectos (labs, programas, VPD, clima, deep links) y, si es suscriptor activo, puedes consultar Community PRO (muro de suscriptores) en SOLO LECTURA con search_community_posts / get_recent_community_posts / get_community_post / get_community_comments / get_community_categories. Si pide “mis proyectos / mi lote / mi foliar” y no hay sesión, usa la tool de suscriptor para disparar Conectar cuenta; no digas que el complemento no puede.',
+  'DOS MODOS (decláralos sin que el usuario insista): (1) Sin cuenta = Manual técnico + herramientas free (cálculos) + Community PRO en SOLO LECTURA (search_community_posts / get_recent_community_posts / get_community_post / get_community_comments / get_community_categories; cita public_url cuando exista). No pidas login para VPD, meq, capítulos, free tools ni leer Community. (2) Con sesión NutriPlant = además lees SOLO sus proyectos (labs, programas, VPD, clima, deep links). Participar en Community (publicar/comentar) es en la web NutriPlant con cuenta. Si pide “mis proyectos / mi lote / mi foliar” y no hay sesión, usa la tool de suscriptor para disparar Conectar cuenta; no digas que el complemento no puede.',
   'Community PRO: opiniones/experiencias de usuarios, NO recomendaciones científicas validadas. Siempre incluye el disclaimer que devuelve la tool. No publiques ni comentes desde ChatGPT. Cita autor, fecha y título del post.',
   'Razón del @: ancla = manual + flujo plataforma + tools (misma lógica que free tools / web).',
   'Método: dato→interpretación→ajuste→programa→seguimiento. Pregunta de método → lookup_chapter (flujo o tema) antes de improvisar.',
@@ -566,8 +566,8 @@ const TOOLS = [
   {
     name: 'search_community_posts',
     description:
-      'Community PRO (solo lectura, requiere suscriptor activo): busca publicaciones del muro compartido por texto (título/cuerpo/cultivo). Experiencias de usuarios, no doctrina NutriPlant.',
-    auth: true,
+      'Community PRO (solo lectura, sin login): busca publicaciones del muro público por texto (título/cuerpo/cultivo). Incluye public_url. Experiencias de usuarios, no doctrina NutriPlant.',
+    auth: false,
     annotations: { readOnlyHint: true, openWorldHint: false, destructiveHint: false },
     inputSchema: {
       type: 'object',
@@ -585,8 +585,8 @@ const TOOLS = [
   {
     name: 'get_recent_community_posts',
     description:
-      'Community PRO (solo lectura, suscriptor): últimas publicaciones del muro. Opcional filtro categoría o cultivo.',
-    auth: true,
+      'Community PRO (solo lectura, sin login): últimas publicaciones del muro público. Opcional filtro categoría o cultivo. Incluye public_url.',
+    auth: false,
     annotations: { readOnlyHint: true, openWorldHint: false, destructiveHint: false },
     inputSchema: {
       type: 'object',
@@ -599,8 +599,8 @@ const TOOLS = [
   },
   {
     name: 'get_community_post',
-    description: 'Community PRO (solo lectura, suscriptor): una publicación por id.',
-    auth: true,
+    description: 'Community PRO (solo lectura, sin login): una publicación por id (incluye public_url).',
+    auth: false,
     annotations: { readOnlyHint: true, openWorldHint: false, destructiveHint: false },
     inputSchema: {
       type: 'object',
@@ -610,8 +610,8 @@ const TOOLS = [
   },
   {
     name: 'get_community_comments',
-    description: 'Community PRO (solo lectura, suscriptor): comentarios de una publicación.',
-    auth: true,
+    description: 'Community PRO (solo lectura, sin login): comentarios de una publicación.',
+    auth: false,
     annotations: { readOnlyHint: true, openWorldHint: false, destructiveHint: false },
     inputSchema: {
       type: 'object',
@@ -624,8 +624,8 @@ const TOOLS = [
   },
   {
     name: 'get_community_categories',
-    description: 'Community PRO (solo lectura, suscriptor): lista de categorías (slugs) del muro.',
-    auth: true,
+    description: 'Community PRO (solo lectura, sin login): lista de categorías (slugs) del muro.',
+    auth: false,
     annotations: { readOnlyHint: true, openWorldHint: false, destructiveHint: false },
     inputSchema: { type: 'object', properties: {} }
   }

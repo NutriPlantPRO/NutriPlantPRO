@@ -151,6 +151,20 @@
         paypal_launch_failed_admin: "⚠️ Tu cuenta se creó, pero PayPal no se abrió o completó. Vuelve a intentar la activación desde el login. Si no puedes entrar, contacta al administrador.",
         paypal_launch_failed: "⚠️ Tu cuenta se creó, pero PayPal no se abrió o completó. Vuelve a intentar la activación desde el login.",
         account_pending: "✅ Cuenta creada en estado pendiente. No tendrás acceso hasta activar PayPal o ser activado por el administrador.",
+        account_community_ready:
+          "✅ Cuenta creada. Ya puedes participar en Community PRO. El dashboard PRO se activa con PayPal cuando quieras.",
+        community_reg_notice:
+          "Llegaste desde Community PRO. Al terminar el registro ya tienes tu cuenta y puedes participar en el muro. PayPal no es obligatorio para Community: sí lo necesitas para el dashboard PRO.",
+        community_skip_paypal:
+          "Puedes desmarcar PayPal y continuar solo con Community PRO (dashboard después).",
+        session_active_title: "Ya iniciaste sesión",
+        session_active_pro:
+          "Tu suscripción está activa. Puedes ir al dashboard o abrir Community PRO.",
+        session_active_community:
+          "Puedes usar Community PRO. Para el dashboard PRO activa la suscripción con PayPal.",
+        go_dashboard: "Ir al dashboard",
+        activate_paypal_short: "Activar con PayPal",
+        logout_switch: "Cerrar sesión / usar otra cuenta",
         already_registered: "Este correo ya está registrado. Inicia sesión con tu contraseña y, si quieres volver a suscribirte, pulsa “Activar con PayPal”.",
         signup_failed: "Error al registrar. Intenta de nuevo.",
         subscription_activated: "✅ ¡Suscripción activada exitosamente!",
@@ -1425,6 +1439,15 @@
         no_client: "No hay conexión con la nube.",
         gate_title: "Community PRO es exclusivo para suscriptores",
         gate_body: "Activa tu suscripción para ver y participar en el muro de conocimiento agronómico.",
+        guest_banner:
+          "Estás mirando Community PRO. Regístrate o inicia sesión para publicar, comentar y reaccionar.",
+        auth_needed:
+          "Para publicar, comentar o reaccionar inicia sesión o regístrate. Es la misma cuenta NutriPlant.",
+        auth_login: "Iniciar sesión",
+        auth_register: "Registrarte",
+        auth_whatsapp: "¿No recuerdas tu correo o contraseña? Escríbenos por WhatsApp.",
+        auth_dismiss: "Seguir mirando",
+        view_on_web: "Ver en la web",
         time_just_now: "Justo ahora",
         time_minutes: "Hace {n} min",
         time_hours: "Hace {n} h",
@@ -1593,6 +1616,19 @@
         paypal_launch_failed_admin: "⚠️ Your account was created, but PayPal did not open or complete. Try activating again from the sign-in page. If you cannot sign in, contact the administrator.",
         paypal_launch_failed: "⚠️ Your account was created, but PayPal did not open or complete. Try activating again from the sign-in page.",
         account_pending: "✅ Account created with pending status. You will not have access until PayPal is activated or an administrator activates your account.",
+        account_community_ready:
+          "✅ Account created. You can already join Community PRO. Activate PayPal anytime for the PRO dashboard.",
+        community_reg_notice:
+          "You came from Community PRO. After registering you already have an account and can take part in the wall. PayPal is not required for Community; it is required for the PRO dashboard.",
+        community_skip_paypal:
+          "You can uncheck PayPal and continue with Community PRO only (dashboard later).",
+        session_active_title: "You're already signed in",
+        session_active_pro: "Your subscription is active. Go to the dashboard or open Community PRO.",
+        session_active_community:
+          "You can use Community PRO. Activate PayPal to access the PRO dashboard.",
+        go_dashboard: "Go to dashboard",
+        activate_paypal_short: "Activate with PayPal",
+        logout_switch: "Sign out / use another account",
         already_registered: "This email is already registered. Sign in with your password and, if you want to resubscribe, select “Activate with PayPal”.",
         signup_failed: "Registration failed. Please try again.",
         subscription_activated: "✅ Subscription activated successfully!",
@@ -2868,6 +2904,15 @@
         no_client: "No cloud connection.",
         gate_title: "Community PRO is for subscribers only",
         gate_body: "Activate your subscription to view and join the agronomic knowledge wall.",
+        guest_banner:
+          "You're browsing Community PRO. Sign in or register to post, comment, and react.",
+        auth_needed:
+          "To post, comment, or react, sign in or register. It's the same NutriPlant account.",
+        auth_login: "Sign in",
+        auth_register: "Register",
+        auth_whatsapp: "Forgot your email or password? Message us on WhatsApp.",
+        auth_dismiss: "Keep browsing",
+        view_on_web: "View on the web",
         time_just_now: "Just now",
         time_minutes: "{n} min ago",
         time_hours: "{n} h ago",

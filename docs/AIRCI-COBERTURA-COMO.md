@@ -7,10 +7,10 @@ Sin teoría larga. Esto es el **cómo**.
 ## Lo que ya tenemos (no tirar)
 
 1. Orto GeoTIFF + predio  
-2. DeepForest FT (`airci-campo1.pt`) → caja “hay árbol”  
-3. SAM por caja → contorno de copa  
-4. Unión corta (~0.85 m) → `% / m² / m³`  
-5. Script `finish_coverage.py` → scrub intra-copa + unión (preview hasta que gane QA)
+2. DeepForest FT (`airci-campo1.pt`) → caja “hay árbol” (**HECHO; no repetir cajas en Campo 1**)  
+3. SAM por caja → contorno de copa ← **aquí está el faltante: afinar el LÍMITE**  
+4. Unión corta / prior hilera → `% / m² / m³`  
+5. `finish_coverage` / scrub = herramientas de preview; no sustituyen un buen borde SAM
 
 ## Cómo se termina (método fijo — investigación + lo construido)
 

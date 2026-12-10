@@ -1,6 +1,8 @@
-# NutriPlant PRO — acceso público a manual técnico y sitio
+# NutriPlant PRO — acceso público a manual técnico, Community PRO y sitio
 User-agent: *
 Allow: /
 Allow: /manual-tecnico/
+Allow: /community/
 
 Sitemap: https://nutriplantpro.com/sitemap.xml
+Sitemap: https://nutriplantpro.com/community-sitemap.xml

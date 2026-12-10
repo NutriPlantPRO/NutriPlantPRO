@@ -1,0 +1,254 @@
+/**
+ * Vista pública SEO de un post de Community PRO.
+ * URL: /community/p/:id  →  /.netlify/functions/community-post?id=:id
+ *
+ * Env: SUPABASE_URL + SUPABASE_ANON_KEY (o SERVICE_ROLE_KEY).
+ * Solo lectura; sin email de autor.
+ */
+
+const SITE = 'https://nutriplantpro.com';
+const OG_IMAGE = SITE + '/assets/pwa-icon-512.png?v=20260815r';
+const LOGO = SITE + '/assets/community-pro-logo.png';
+
+function escapeHtml(value) {
+  return String(value == null ? '' : value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function plainExcerpt(body, max) {
+  var t = String(body || '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (t.length <= max) return t;
+  return t.slice(0, max - 1).trim() + '…';
+}
+
+function formatDate(iso) {
+  try {
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return '';
+    return d.toLocaleDateString('es-MX', {
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric',
+      timeZone: 'America/Mexico_City'
+    });
+  } catch (e) {
+    return '';
+  }
+}
+
+function htmlPage(opts) {
+  var status = opts.status || 200;
+  var robots = opts.robots || 'index, follow';
+  return {
+    statusCode: status,
+    headers: {
+      'Content-Type': 'text/html; charset=utf-8',
+      'Cache-Control': status === 200 ? 'public, max-age=300' : 'public, max-age=60',
+      'X-Robots-Tag': robots
+    },
+    body: opts.body
+  };
+}
+
+function notFoundPage() {
+  return htmlPage({
+    status: 404,
+    robots: 'noindex',
+    body:
+      '<!DOCTYPE html><html lang="es"><head><meta charset="utf-8">' +
+      '<meta name="viewport" content="width=device-width, initial-scale=1">' +
+      '<title>Publicación no encontrada — Community PRO</title>' +
+      '<meta name="robots" content="noindex">' +
+      '<link rel="stylesheet" href="/community/assets/community-public.css?v=1">' +
+      '</head><body class="cp-body">' +
+      '<header class="cp-header"><a class="cp-brand" href="/community/">' +
+      '<img src="' +
+      LOGO +
+      '" alt="Community PRO" height="40"></a></header>' +
+      '<main class="cp-main"><p class="cp-empty">Esta publicación no existe o ya no está disponible.</p>' +
+      '<p><a href="/community/">← Volver a Community PRO</a></p></main></body></html>'
+  });
+}
+
+exports.handler = async function (event) {
+  var params = event.queryStringParameters || {};
+  var id = String(params.id || '').trim();
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) {
+    return notFoundPage();
+  }
+
+  var supabaseUrl = (process.env.SUPABASE_URL || '').trim().replace(/\/$/, '');
+  var key =
+    (process.env.SUPABASE_ANON_KEY || '').trim() ||
+    (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+  if (!supabaseUrl || !key) {
+    return htmlPage({
+      status: 503,
+      robots: 'noindex',
+      body: '<!DOCTYPE html><html lang="es"><body><p>Community PRO temporalmente no disponible.</p></body></html>'
+    });
+  }
+
+  var url =
+    supabaseUrl +
+    '/rest/v1/community_posts?select=id,title,body,author_display_name,author_location,crop_tag,is_official,created_at,deleted_at&id=eq.' +
+    encodeURIComponent(id) +
+    '&deleted_at=is.null&limit=1';
+
+  var res;
+  try {
+    res = await fetch(url, {
+      headers: {
+        apikey: key,
+        Authorization: 'Bearer ' + key,
+        Accept: 'application/json'
+      }
+    });
+  } catch (e) {
+    return htmlPage({
+      status: 502,
+      robots: 'noindex',
+      body: '<!DOCTYPE html><html lang="es"><body><p>No se pudo cargar la publicación.</p></body></html>'
+    });
+  }
+
+  if (!res.ok) {
+    return notFoundPage();
+  }
+
+  var rows;
+  try {
+    rows = await res.json();
+  } catch (e) {
+    return notFoundPage();
+  }
+
+  var post = Array.isArray(rows) && rows[0] ? rows[0] : null;
+  if (!post || post.deleted_at) return notFoundPage();
+
+  var title = String(post.title || 'Community PRO').trim();
+  var bodyText = String(post.body || '');
+  var author = String(post.author_display_name || 'Usuario').trim();
+  var when = formatDate(post.created_at);
+  var pageUrl = SITE + '/community/p/' + id;
+  var description = plainExcerpt(bodyText, 160);
+  var bodyHtml = escapeHtml(bodyText).replace(/\n/g, '<br>\n');
+  var official = post.is_official
+    ? '<span class="cp-badge notranslate" translate="no">NutriPlant PRO</span>'
+    : '';
+  var crop = post.crop_tag
+    ? '<span class="cp-chip">' + escapeHtml(post.crop_tag) + '</span>'
+    : '';
+  var loc = post.author_location
+    ? '<span class="cp-meta-loc">' + escapeHtml(post.author_location) + '</span>'
+    : '';
+
+  var jsonLd = {
+    '@context': 'https://schema.org',
+    '@type': 'Article',
+    headline: title,
+    description: description,
+    datePublished: post.created_at,
+    author: { '@type': 'Person', name: author },
+    publisher: {
+      '@type': 'Organization',
+      name: 'NutriPlant PRO',
+      url: SITE,
+      logo: SITE + '/assets/pwa-icon-512.png'
+    },
+    mainEntityOfPage: pageUrl,
+    inLanguage: 'es'
+  };
+
+  var html =
+    '<!DOCTYPE html>\n<html lang="es">\n<head>\n' +
+    '<meta charset="utf-8">\n' +
+    '<meta name="viewport" content="width=device-width, initial-scale=1">\n' +
+    '<title>' +
+    escapeHtml(title) +
+    ' — Community PRO</title>\n' +
+    '<meta name="description" content="' +
+    escapeHtml(description) +
+    '">\n' +
+    '<link rel="canonical" href="' +
+    escapeHtml(pageUrl) +
+    '">\n' +
+    '<meta name="robots" content="index, follow">\n' +
+    '<meta property="og:type" content="article">\n' +
+    '<meta property="og:site_name" content="Community PRO by NutriPlant PRO">\n' +
+    '<meta property="og:title" content="' +
+    escapeHtml(title) +
+    '">\n' +
+    '<meta property="og:description" content="' +
+    escapeHtml(description) +
+    '">\n' +
+    '<meta property="og:url" content="' +
+    escapeHtml(pageUrl) +
+    '">\n' +
+    '<meta property="og:image" content="' +
+    OG_IMAGE +
+    '">\n' +
+    '<meta name="twitter:card" content="summary">\n' +
+    '<meta name="twitter:title" content="' +
+    escapeHtml(title) +
+    '">\n' +
+    '<meta name="twitter:description" content="' +
+    escapeHtml(description) +
+    '">\n' +
+    '<link rel="icon" type="image/png" href="' +
+    OG_IMAGE +
+    '">\n' +
+    '<link rel="stylesheet" href="/community/assets/community-public.css?v=20261210a">\n' +
+    '<script type="application/ld+json">' +
+    JSON.stringify(jsonLd).replace(/</g, '\\u003c') +
+    '</script>\n' +
+    '</head>\n<body class="cp-body">\n' +
+    '<header class="cp-header">\n' +
+    '<a class="cp-brand notranslate" translate="no" href="/community/">' +
+    '<img src="' +
+    LOGO +
+    '" alt="Community PRO by NutriPlant PRO" height="40" width="200">' +
+    '</a>\n' +
+    '<nav class="cp-nav">' +
+    '<a href="/community/">Todas</a>' +
+    '<a href="/manual-tecnico/index.html">Manual técnico</a>' +
+    '<a href="/login.html">Participar</a>' +
+    '</nav>\n' +
+    '</header>\n' +
+    '<main class="cp-main cp-article">\n' +
+    '<p class="cp-kicker notranslate" translate="no">Community PRO</p>\n' +
+    '<h1>' +
+    escapeHtml(title) +
+    '</h1>\n' +
+    '<div class="cp-byline">' +
+    official +
+    '<span>' +
+    escapeHtml(author) +
+    '</span>' +
+    (when ? '<time datetime="' + escapeHtml(post.created_at) + '">' + escapeHtml(when) + '</time>' : '') +
+    loc +
+    crop +
+    '</div>\n' +
+    '<article class="cp-body-text">' +
+    bodyHtml +
+    '</article>\n' +
+    '<aside class="cp-cta">' +
+    '<p>¿Quieres comentar o publicar? Entra a Community PRO con tu cuenta NutriPlant.</p>' +
+    '<a class="cp-btn" href="/login.html">Abrir NutriPlant / Community PRO</a>' +
+    '</aside>\n' +
+    '</main>\n' +
+    '<footer class="cp-footer">' +
+    '<a href="/community/">← Community PRO</a> · ' +
+    '<a href="/manual-tecnico/index.html">Manual técnico</a> · ' +
+    '<span class="notranslate" translate="no">NutriPlant PRO</span>' +
+    '</footer>\n' +
+    '</body>\n</html>';
+
+  return htmlPage({ status: 200, body: html });
+};

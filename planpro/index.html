@@ -14,7 +14,7 @@
   <link rel="apple-touch-icon" href="../assets/pwa-icon-512.png?v=20260815r" />
   <link rel="manifest" href="/planpro.webmanifest" />
   <link rel="stylesheet" href="../assets/planpro-invest.css?v=20260810tip1" />
-  <link rel="stylesheet" href="../assets/np-community-pro.css?v=20261207fabDock" />
+  <link rel="stylesheet" href="../assets/np-community-pro.css?v=20261210web" />
   <script src="../config-no-traducir-terminos.js"></script>
   <script>
     (function () {
@@ -4286,16 +4286,25 @@
       }
     }
     @media (max-width: 900px) {
-      #npDetailModal.np-modal-overlay {
-        padding: max(8px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
-      }
+      /* iPhone: anclar arriba + dvh para que título/ruta no queden cortados bajo Cerrar/PDF */
+      #npDetailModal.np-modal-overlay,
       #npCreateModal.np-modal-overlay {
-        padding: max(8px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+        align-items: flex-start;
+        justify-content: flex-start;
+        overflow-y: auto;
+        -webkit-overflow-scrolling: touch;
+        padding: max(12px, env(safe-area-inset-top, 0px)) max(10px, env(safe-area-inset-right, 0px)) max(10px, env(safe-area-inset-bottom, 0px)) max(10px, env(safe-area-inset-left, 0px));
       }
       #npDetailModal .np-modal-head,
       #npCreateModal .np-modal-head {
+        flex-shrink: 0;
+        overflow: visible;
         padding: 10px 12px 10px;
-        gap: 8px;
+        gap: 10px;
+      }
+      #npDetailModal .np-detail-head-main,
+      #npCreateModal .np-detail-head-main {
+        flex-shrink: 0;
       }
       #npDetailModal .np-detail-head-actions .btn,
       #npCreateModal .np-create-head-actions .btn {
@@ -4303,15 +4312,11 @@
         padding: 6px 9px;
         min-height: 32px;
       }
-      #npDetailModal .np-modal-panel {
-        max-width: 100%;
-        width: 100%;
-        max-height: min(96vh, 1180px);
-      }
+      #npDetailModal .np-modal-panel,
       #npCreateModal .np-modal-panel {
         max-width: 100%;
         width: 100%;
-        max-height: min(96vh, 1180px);
+        max-height: calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 16px);
       }
     }
     .np-modal-head {
@@ -37631,6 +37636,6 @@
 })();
   </script>
   <script src="../apply-no-traducir.js"></script>
-  <script src="../assets/np-community-pro.js?v=20261207fabDock"></script>
+  <script src="../assets/np-community-pro.js?v=20261210web"></script>
 </body>
 </html>

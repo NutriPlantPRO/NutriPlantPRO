@@ -130,6 +130,7 @@
     return !!(user && (user.isAdmin === true || user.is_admin === true));
   }
 
+  /** Suscriptor activo (legacy / notificaciones puntito). Ya no es candado del muro. */
   function hasCommunityAccess(user) {
     if (!user) return false;
     if (isAdmin(user)) return true;
@@ -143,6 +144,160 @@
       }
     }
     return false;
+  }
+
+  function isLoginSurface() {
+    try {
+      if (document.documentElement && document.documentElement.getAttribute('data-np-community-login') === '1') {
+        return true;
+      }
+      var path = String(location.pathname || '');
+      return /login\.html$/i.test(path) || path === '/' || path === '';
+    } catch (e) {
+      return false;
+    }
+  }
+
+  /** Interactuar = tener cuenta NutriPlant (PayPal no requerido). */
+  function canWriteCommunity(user) {
+    return !!(user && user.id);
+  }
+
+  function communityWhatsAppUrl() {
+    return (
+      (window.NUTRIPLANT_APP && window.NUTRIPLANT_APP.communityWhatsAppUrl) ||
+      'https://wa.me/13868044542?text=' +
+        encodeURIComponent('Hola, necesito ayuda con mi cuenta NutriPlant PRO / Community PRO')
+    );
+  }
+
+  function communityPublicPostUrl(postId) {
+    try {
+      var origin = location.origin || '';
+      if (!origin || origin.indexOf('file:') === 0) {
+        return 'https://nutriplantpro.com/community/p/' + encodeURIComponent(postId);
+      }
+      return origin.replace(/\/$/, '') + '/community/p/' + encodeURIComponent(postId);
+    } catch (e) {
+      return '/community/p/' + encodeURIComponent(postId);
+    }
+  }
+
+  function promptCommunityAuth(reason) {
+    ensureDom();
+    var existing = document.getElementById('npCommunityAuthGate');
+    if (existing) existing.parentNode.removeChild(existing);
+    var gate = document.createElement('div');
+    gate.id = 'npCommunityAuthGate';
+    gate.className = 'np-community-auth-gate';
+    gate.innerHTML =
+      '<div class="np-community-auth-gate-card">' +
+      '<strong class="notranslate" translate="no">Community PRO</strong>' +
+      '<p>' +
+      esc(
+        reason ||
+          t(
+            'community.auth_needed',
+            'Para publicar, comentar o reaccionar inicia sesión o regístrate. Es la misma cuenta NutriPlant.'
+          )
+      ) +
+      '</p>' +
+      '<div class="np-community-auth-gate-actions">' +
+      '<button type="button" class="np-community-auth-btn np-community-auth-btn--primary" data-np-community-auth="login">' +
+      esc(t('community.auth_login', 'Iniciar sesión')) +
+      '</button>' +
+      '<button type="button" class="np-community-auth-btn" data-np-community-auth="register">' +
+      esc(t('community.auth_register', 'Registrarte')) +
+      '</button>' +
+      '</div>' +
+      '<a class="np-community-auth-wa" href="' +
+      esc(communityWhatsAppUrl()) +
+      '" target="_blank" rel="noopener noreferrer">' +
+      esc(t('community.auth_whatsapp', '¿No recuerdas tu correo o contraseña? Escríbenos por WhatsApp.')) +
+      '</a>' +
+      '<button type="button" class="np-community-auth-dismiss" data-np-community-auth="dismiss">' +
+      esc(t('community.auth_dismiss', 'Seguir mirando')) +
+      '</button>' +
+      '</div>';
+    (els.panel || document.body).appendChild(gate);
+    gate.addEventListener('click', function (ev) {
+      var btn = ev.target.closest('[data-np-community-auth]');
+      if (!btn) return;
+      var action = btn.getAttribute('data-np-community-auth');
+      if (action === 'dismiss') {
+        if (gate.parentNode) gate.parentNode.removeChild(gate);
+        return;
+      }
+      if (action === 'register') {
+        if (gate.parentNode) gate.parentNode.removeChild(gate);
+        if (typeof window.showRegistrationModal === 'function') {
+          window.showRegistrationModal({ source: 'community_pro' });
+        } else {
+          location.href = 'login.html';
+        }
+        return;
+      }
+      if (action === 'login') {
+        if (gate.parentNode) gate.parentNode.removeChild(gate);
+        if (isLoginSurface()) {
+          var form = document.getElementById('loginForm');
+          if (form) {
+            try {
+              form.scrollIntoView({ behavior: 'smooth', block: 'center' });
+              var email = document.getElementById('email');
+              if (email) email.focus();
+            } catch (err) {}
+          }
+        } else {
+          location.href = 'login.html';
+        }
+      }
+    });
+  }
+
+  function requireWriteAccess() {
+    var user = getUser();
+    if (canWriteCommunity(user)) return user;
+    promptCommunityAuth();
+    return null;
+  }
+
+  function applyWriteUi(user) {
+    var canWrite = canWriteCommunity(user);
+    if (els.composer) els.composer.style.display = canWrite ? '' : 'none';
+    if (els.bell) els.bell.style.display = canWrite ? '' : 'none';
+    var banner = document.getElementById('npCommunityGuestBanner');
+    if (!canWrite) {
+      if (!banner && els.panel) {
+        banner = document.createElement('div');
+        banner.id = 'npCommunityGuestBanner';
+        banner.className = 'np-community-guest-banner';
+        banner.innerHTML =
+          '<span>' +
+          esc(
+            t(
+              'community.guest_banner',
+              'Estás mirando Community PRO. Regístrate o inicia sesión para publicar, comentar y reaccionar.'
+            )
+          ) +
+          '</span> <button type="button" class="np-community-guest-cta" data-np-community-auth-open="1">' +
+          esc(t('community.auth_register', 'Registrarte')) +
+          '</button>';
+        var toolbar = els.toolbar;
+        if (toolbar && toolbar.parentNode) {
+          toolbar.parentNode.insertBefore(banner, toolbar.nextSibling);
+        } else {
+          els.panel.insertBefore(banner, els.panel.firstChild.nextSibling);
+        }
+        banner.addEventListener('click', function (ev) {
+          if (ev.target.closest('[data-np-community-auth-open]')) promptCommunityAuth();
+        });
+      } else if (banner) {
+        banner.hidden = false;
+      }
+    } else if (banner) {
+      banner.hidden = true;
+    }
   }
 
   async function refreshUserSubscriptionFromCloud() {
@@ -283,6 +438,19 @@
     );
   }
 
+  function communityAssetUrl(fileName) {
+    try {
+      var scripts = document.getElementsByTagName('script');
+      for (var i = scripts.length - 1; i >= 0; i--) {
+        var src = scripts[i].src || '';
+        if (src.indexOf('np-community-pro.js') !== -1) {
+          return src.replace(/np-community-pro\.js(\?.*)?$/i, fileName);
+        }
+      }
+    } catch (e) {}
+    return 'assets/' + fileName;
+  }
+
   function findChatBubble() {
     return (
       document.getElementById('chatBubble') ||
@@ -339,7 +507,7 @@
     }
 
     var panel = document.getElementById('npCommunityPanel');
-    if (panel && panel.getAttribute('data-np-community-ui') !== '5') {
+    if (panel && panel.getAttribute('data-np-community-ui') !== '6') {
       panel.parentNode.removeChild(panel);
       panel = null;
     }
@@ -347,23 +515,21 @@
       panel = document.createElement('div');
       panel.id = 'npCommunityPanel';
       panel.className = 'np-community-panel';
-      panel.setAttribute('data-np-community-ui', '5');
+      panel.setAttribute('data-np-community-ui', '6');
       panel.setAttribute('role', 'dialog');
       panel.setAttribute('aria-modal', 'true');
       panel.setAttribute('aria-hidden', 'true');
+      var logoSrc = communityAssetUrl('community-pro-logo.png');
       panel.innerHTML =
         '<div class="np-community-header">' +
         '<div class="np-community-header-left">' +
-        '<div class="np-community-header-icon">' +
-        peopleSvg(20) +
-        '</div>' +
-        '<div>' +
         '<div class="np-community-brand notranslate" translate="no" aria-label="Community PRO">' +
-        '<span class="np-community-brand-name">Community</span>' +
-        '<span class="np-community-brand-pro">PRO</span>' +
+        '<img class="np-community-logo" src="' +
+        logoSrc +
+        '" alt="Community PRO by NutriPlant PRO" width="220" height="48" decoding="async" />' +
         '</div>' +
         '<p class="np-community-subtitle" id="npCommunitySubtitle"></p>' +
-        '</div></div>' +
+        '</div>' +
         '<div class="np-community-header-actions">' +
         '<button type="button" class="np-community-bell" id="npCommunityBell" title="Avisos" aria-label="Avisos">🔔</button>' +
         '<button type="button" class="np-community-close" id="npCommunityClose" aria-label="Close">×</button>' +
@@ -571,7 +737,7 @@
     if (!els.dot) return;
     var user = getUser();
     var client = getClient();
-    if (!user || !client || !hasCommunityAccess(user)) {
+    if (!user || !client || !canWriteCommunity(user) || isLoginSurface()) {
       els.dot.hidden = true;
       return;
     }
@@ -876,6 +1042,11 @@
       '<h3 class="np-community-post-title">' +
       esc(p.title) +
       '</h3>' +
+      '<a class="np-community-public-link" href="' +
+      esc(communityPublicPostUrl(p.id)) +
+      '" target="_blank" rel="noopener noreferrer">' +
+      esc(t('community.view_on_web', 'Ver en la web')) +
+      '</a>' +
       '<div class="' +
       bodyClass +
       '" data-body="' +
@@ -987,7 +1158,7 @@
 
   async function toggleReaction(postId, type) {
     var client = getClient();
-    var user = getUser();
+    var user = requireWriteAccess();
     if (!client || !user) return;
     var current = state.myReactions[postId];
     if (current === type) {
@@ -1026,7 +1197,7 @@
 
   async function publishPost() {
     var client = getClient();
-    var user = getUser();
+    var user = requireWriteAccess();
     if (!client || !user) return;
     if (Date.now() - state.lastPostAt < 20000) {
       alert(t('community.rate_post', 'Espera unos segundos antes de publicar otra vez.'));
@@ -1077,7 +1248,7 @@
 
   async function sendComment(postId) {
     var client = getClient();
-    var user = getUser();
+    var user = requireWriteAccess();
     if (!client || !user) return;
     if (Date.now() - state.lastCommentAt < 5000) {
       alert(t('community.rate_comment', 'Espera un momento antes de comentar otra vez.'));
@@ -1266,9 +1437,9 @@
       '</div>';
   }
 
-  function showAccessUi() {
+  function showAccessUi(user) {
     if (els.toolbar) els.toolbar.style.display = '';
-    if (els.composer) els.composer.style.display = '';
+    applyWriteUi(user || getUser());
   }
 
   async function openCommunity() {
@@ -1278,16 +1449,11 @@
     setOpen(true);
     var user = await refreshUserSubscriptionFromCloud();
     if (!user) user = getUser();
-    if (!user) {
-      showGate();
-      return;
+    // M2: todo el mundo puede leer; escribir requiere cuenta.
+    showAccessUi(user);
+    if (canWriteCommunity(user)) {
+      markNotificationsRead();
     }
-    if (!hasCommunityAccess(user)) {
-      showGate();
-      return;
-    }
-    showAccessUi();
-    markNotificationsRead();
     try {
       await loadCategories();
       await loadPosts(false);
@@ -1371,7 +1537,12 @@
     }
     if (e.target.id === 'npCommunityLoadMore' || e.target.closest('#npCommunityLoadMore')) {
       loadPosts(true);
+      return;
     }
+    if (e.target.closest('[data-react]') || e.target.closest('[data-comment-send]')) {
+      return;
+    }
+    // Teaser / abrir comentarios sin cuenta: ok leer; al enviar se pide auth.
   }
 
   function bind() {

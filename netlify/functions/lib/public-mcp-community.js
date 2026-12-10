@@ -1,14 +1,18 @@
 'use strict';
 
 /**
- * Community PRO — tools MCP de solo lectura para suscriptores.
- * Spec: docs/COMUNIDAD-PRO-PLAN.md §12
+ * Community PRO — tools MCP de solo lectura (públicas).
+ * Lectura alineada con el muro web: no exige suscriptor.
+ * Spec: docs/COMUNIDAD-PRO-PLAN.md + docs/COMMUNITY-PRO-LOGIN-FAB.md §12
  */
 
 const { createClient } = require('@supabase/supabase-js');
 
+const SITE = 'https://nutriplantpro.com';
 const DISCLAIMER =
-  'Contenido de Community PRO: experiencias y opiniones de suscriptores. No son recomendaciones científicas validadas por NutriPlant PRO. Contrasta con tu criterio agronómico y con el Manual técnico.';
+  'Contenido de Community PRO: experiencias y opiniones de la comunidad. No son recomendaciones científicas validadas por NutriPlant PRO. Contrasta con tu criterio agronómico y con el Manual técnico. Fuente web: ' +
+  SITE +
+  '/community/';
 
 function serviceClient() {
   const url = (process.env.SUPABASE_URL || '').trim();
@@ -17,41 +21,11 @@ function serviceClient() {
   return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
 }
 
-function isActiveSubscriberProfile(p) {
-  if (!p) return false;
-  if (p.is_admin === true) return true;
-  const status = String(p.subscription_status || '').toLowerCase();
-  if (status === 'active') return true;
-  if (status === 'cancelled' && p.cancelled_by_admin !== true && p.next_payment_date) {
-    const end = new Date(
-      String(p.next_payment_date).length <= 10
-        ? p.next_payment_date + 'T23:59:59'
-        : p.next_payment_date
-    );
-    if (!isNaN(end.getTime()) && new Date() <= end) return true;
-  }
-  return false;
-}
-
-async function assertCommunityAccess(user) {
-  const userId = user && (user.userId || user.id);
-  if (!userId) return { ok: false, error: 'Se requiere sesión NutriPlant PRO (Conectar cuenta).' };
+/** Lectura pública del muro (anon OK). */
+async function assertCommunityRead() {
   const supabase = serviceClient();
   if (!supabase) return { ok: false, error: 'Supabase no configurado.' };
-  const { data, error } = await supabase
-    .from('profiles')
-    .select('id, is_admin, subscription_status, cancelled_by_admin, next_payment_date')
-    .eq('id', userId)
-    .maybeSingle();
-  if (error) return { ok: false, error: 'profiles: ' + error.message };
-  if (!isActiveSubscriberProfile(data)) {
-    return {
-      ok: false,
-      error: 'Community PRO es exclusivo para suscriptores activos.',
-      code: 'subscription_required'
-    };
-  }
-  return { ok: true, supabase, userId, profile: data };
+  return { ok: true, supabase };
 }
 
 function mapPost(row, categorySlug) {
@@ -67,8 +41,9 @@ function mapPost(row, categorySlug) {
     pinned: !!row.pinned,
     created_at: row.created_at,
     updated_at: row.updated_at || null,
-    dashboard_hint:
-      'Abre el dashboard NutriPlant PRO → Community PRO (ícono de comunidad) para ver el hilo completo.'
+    public_url: SITE + '/community/p/' + row.id,
+    participate_hint:
+      'Para comentar o publicar: nutriplantpro.com/login.html → Community PRO (misma cuenta NutriPlant).'
   };
 }
 
@@ -84,8 +59,8 @@ async function categoryMap(supabase) {
   return map;
 }
 
-async function getCommunityCategories(user) {
-  const gate = await assertCommunityAccess(user);
+async function getCommunityCategories(_user) {
+  const gate = await assertCommunityRead();
   if (!gate.ok) return gate;
   const { data, error } = await gate.supabase
     .from('community_categories')
@@ -100,8 +75,8 @@ async function getCommunityCategories(user) {
   };
 }
 
-async function getRecentCommunityPosts(user, params) {
-  const gate = await assertCommunityAccess(user);
+async function getRecentCommunityPosts(_user, params) {
+  const gate = await assertCommunityRead();
   if (!gate.ok) return gate;
   const limit = Math.min(Math.max(Number(params && params.limit) || 10, 1), 25);
   const cats = await categoryMap(gate.supabase);
@@ -135,8 +110,8 @@ async function getRecentCommunityPosts(user, params) {
   };
 }
 
-async function searchCommunityPosts(user, params) {
-  const gate = await assertCommunityAccess(user);
+async function searchCommunityPosts(_user, params) {
+  const gate = await assertCommunityRead();
   if (!gate.ok) return gate;
   const qText = String((params && params.q) || '').trim();
   if (!qText) return { ok: false, error: 'Falta q (texto de búsqueda).' };
@@ -171,8 +146,8 @@ async function searchCommunityPosts(user, params) {
   };
 }
 
-async function getCommunityPost(user, params) {
-  const gate = await assertCommunityAccess(user);
+async function getCommunityPost(_user, params) {
+  const gate = await assertCommunityRead();
   if (!gate.ok) return gate;
   const id = String((params && params.post_id) || '').trim();
   if (!id) return { ok: false, error: 'Falta post_id.' };
@@ -194,8 +169,8 @@ async function getCommunityPost(user, params) {
   };
 }
 
-async function getCommunityComments(user, params) {
-  const gate = await assertCommunityAccess(user);
+async function getCommunityComments(_user, params) {
+  const gate = await assertCommunityRead();
   if (!gate.ok) return gate;
   const postId = String((params && params.post_id) || '').trim();
   if (!postId) return { ok: false, error: 'Falta post_id.' };

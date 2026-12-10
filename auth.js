@@ -371,28 +371,9 @@ if (location.pathname.endsWith("dashboard.html")) {
 }
 
 // En login NO auto-redirigimos a dashboard.
-// Si hay sesión pendiente (no activa), la mantenemos cuando viene showActivate=1 para mostrar "Activar con PayPal".
-if (location.pathname.endsWith("login.html") && localStorage.getItem(AUTH_KEY)) {
-  try {
-    const sessionRaw = localStorage.getItem(AUTH_KEY);
-    const session = sessionRaw ? JSON.parse(sessionRaw) : null;
-    const userId = session && session.userId ? session.userId : localStorage.getItem('nutriplant_user_id');
-    const userKey = userId ? `nutriplant_user_${userId}` : null;
-    const userRaw = userKey ? localStorage.getItem(userKey) : null;
-    const userProfile = userRaw ? JSON.parse(userRaw) : null;
-    const isAdmin = !!(session && session.isAdmin) || !!(userProfile && (userProfile.isAdmin === true || (userProfile.email || '').toLowerCase() === 'admin@nutriplantpro.com'));
-    const showActivate = typeof URLSearchParams !== 'undefined' && new URLSearchParams(location.search).get('showActivate') === '1';
-    if (!hasSubscriptionAccess(userProfile || {})) {
-      if (!showActivate) {
-        localStorage.removeItem(AUTH_KEY);
-        localStorage.removeItem('nutriplant_user_id');
-      }
-    }
-  } catch (e) {
-    localStorage.removeItem(AUTH_KEY);
-    localStorage.removeItem('nutriplant_user_id');
-  }
-}
+// Sesión pending se MANTIENE: Community PRO permite participar con cuenta sin PayPal;
+// el dashboard sigue bloqueado hasta suscripción (hasSubscriptionAccess en el submit).
+// Antes se borraba np_user al cargar login.html (salvo ?showActivate=1); eso rompía Community.
 
 // Manejo del formulario de login (demo: valida que no estén vacíos)
 const form = document.getElementById("loginForm");

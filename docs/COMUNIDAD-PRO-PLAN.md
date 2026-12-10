@@ -8,6 +8,7 @@
 - SQL: `supabase-community-pro.sql`
 - Pasos: `docs/PASOS-SUPABASE-COMMUNITY-PRO.md`
 - Origen: conversación ChatGPT + capturas de propuesta UI; capturado y estructurado en chat Mac.
+- **Post-v1 (2026-12-10):** FAB Community PRO en `login.html` + lectura pública / escritura con cuenta — `docs/COMMUNITY-PRO-LOGIN-FAB.md`. SQL: `supabase-community-pro-public-read.sql` (correr en Supabase). Actualiza el § Modelo de visibilidad (ya no “solo suscriptores leen”).
 - Mockups de referencia (ChatGPT → refinados aquí):
   - `docs/assets/comunidad-pro-fab-mock.png` — barra flotante vertical (IA + Comunidad).
   - `docs/assets/comunidad-pro-feed-mock.png` — ventana / muro Comunidad PRO.
@@ -36,13 +37,15 @@ Con esta pieza, NutriPlant PRO queda en tres pilares:
 
 | Qué | Cómo |
 |-----|------|
-| ¿Quién ve el muro? | Cualquier usuario con suscripción activa (+ admin). |
-| ¿Límite de usuarios en la comunidad? | **No** en v1. Son todos los suscriptores; crece con la base. Más adelante se mide uso y, si hace falta, se ponen topes o rate limits. |
+| ¿Quién ve el muro? | **Cualquiera** (panel login/dashboard; lectura pública). Interactuar = cuenta NutriPlant. |
+| ¿Límite de usuarios en la comunidad? | **No** en v1. Crece con la base. Más adelante se mide uso y, si hace falta, se ponen topes o rate limits. |
 | ¿Es privada por usuario? | **No.** No es como los proyectos (eso sí es de cada quien). El muro es colectivo. |
-| ¿Dónde vive? | En la nube: tablas nuevas en **Supabase**, no en `localStorage` ni en el proyecto del usuario. |
+| ¿Dónde vive? | En la nube: tablas en **Supabase**, no en `localStorage` ni en el proyecto del usuario. |
 | ¿Cuánto pesa? | v1 = **solo texto** + reacciones/comentarios. Ocupa poco frente a imágenes o proyectos. Se revisa consumo cuando haya volumen real. |
-| ¿Un suscriptor nuevo ve el historial? | **Sí.** Entra y puede bajar / cargar más hacia atrás y ver lo que ya se publicó (como unirse a un grupo que ya existía). |
-| ¿Sin suscripción? | No lee ni escribe. Si cancela, pierde acceso; el historial colectivo puede permanecer para los que sí están activos. |
+| ¿Un usuario nuevo ve el historial? | **Sí.** |
+| ¿Sin cuenta? | **Lee**; no publica/comenta/reacciona. |
+| ¿Cuenta sin PayPal? | **Participa** en Community. **No** entra al dashboard hasta suscribirse. |
+| ¿Canceló suscripción? | Puede seguir con cuenta en Community; dashboard según reglas de gracia/PayPal. |
 
 Eso es distinto al Chat IA o a un proyecto: ahí cada quien ve lo suyo. Aquí todos los PRO miran el **mismo** muro.
 

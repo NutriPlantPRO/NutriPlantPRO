@@ -31,15 +31,19 @@ Fecha: 2026-12-07
 - Solo si el método nuevo gana vs oficial → `--promote`
 - **Estado:** v2preview corrido; **no gana** aún → oficial intacta
 
-### 4. Generalizar (cuando haya 2º vuelo)
-- Correr el mismo comando
-- Si falla: etiquetas/fine-tune DF en esa huerta — **no** jalón manual de Campo 1
+### 4. Campo 1 — afinar LÍMITE de copa (lo que falta)
+- Cajas DF Campo 1 = **ya hechas** (`airci-campo1.pt`). No repetir.
+- Trabajo: contorno SAM (borde hoja / anti-sombra / no calle) → preview QA → promote solo si gana a ~35.6 %
 
-### 5. Producto
-- Deploy UI solo cuando haya cambio de producto (no para “probar un parche”)
+### 5. Generalizar (cuando haya 2º vuelo)
+- Mismo pipeline
+- FT de cajas DF solo si esa huerta **nueva** lo necesita — no re-etiquetar Campo 1
+
+### 6. Producto
+- Deploy UI solo cuando haya cambio de producto
 - Tú importas cuando yo diga: “oficial listo para mirar”
 
 ## Éxito
 
-- Campo 1: capa oficial estable, usable
+- Campo 1: capa oficial estable + límite de copa aceptable en QA
 - Huerta N: mismo pipeline, días no un mes de vueltas

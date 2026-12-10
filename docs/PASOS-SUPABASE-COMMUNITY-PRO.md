@@ -32,6 +32,15 @@ SELECT public.is_admin_user();
 
 El script es idempotente (se puede volver a correr).
 
+### 3b. Lectura pública + escritura con cuenta (2026-12-10)
+
+Para el FAB en login (ver sin cuenta; participar con cuenta, sin exigir PayPal):
+
+1. **SQL** → **New query**.  
+2. Abre **`supabase-community-pro-public-read.sql`**.  
+3. Copia **todo**, pega, **Run**.  
+4. Success.
+
 ---
 
 ## 4. Verificar tablas

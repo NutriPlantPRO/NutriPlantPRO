@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="es">
+<html lang="es" data-np-community-login="1">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -38,6 +38,7 @@
   <!-- Cel apilado; Fold abierto / tablet / laptop en 2 columnas -->
   <link rel="stylesheet" href="dashboard.css?v=4" />
   <link rel="stylesheet" href="auth.css?v=81" />
+  <link rel="stylesheet" href="assets/np-community-pro.css?v=20261210web" />
   <script src="app-config.js"></script>
   <script src="subscription-config.js"></script>
   <!-- Google Analytics 4: se activa si en app-config.js pones googleAnalyticsMeasurementId (ej. G-XXXXXXXXXX) -->
@@ -207,6 +208,27 @@
           <p style="margin: 0 0 12px 0; font-size: 15px; color: #047857;" data-i18n="auth.welcome_active">Tu cuenta y suscripción están activas. Inicia sesión con tu correo y contraseña.</p>
           <p style="margin: 0 0 12px 0; font-size: 14px; color: #047857;" data-i18n="auth.welcome_subscription">Tu suscripción es de $49 USD cada 5 meses. Puedes cancelarla cuando quieras desde PayPal.</p>
           <p style="margin: 0; font-size: 13px; color: #059669;" data-i18n="auth.welcome_redirect">Redirigiendo al panel en unos segundos… Si no eres redirigido, usa el formulario de abajo.</p>
+        </div>
+
+        <!-- C6: sesión ya abierta (p. ej. vía Community) — evita confusión con el form vacío -->
+        <div id="loginSessionActive" style="display: none; background: linear-gradient(135deg, #eff6ff 0%, #f8fafc 100%); border: 1px solid #bfdbfe; border-radius: 12px; padding: 18px 16px; margin-bottom: 18px; text-align: center;">
+          <p style="margin: 0 0 6px; font-size: 15px; font-weight: 700; color: #1e3a5f;" data-i18n="auth.session_active_title">Ya iniciaste sesión</p>
+          <p id="loginSessionActiveEmail" style="margin: 0 0 12px; font-size: 13px; color: #475569;"></p>
+          <p id="loginSessionActiveHint" style="margin: 0 0 14px; font-size: 12px; color: #64748b; line-height: 1.45;"></p>
+          <div style="display: flex; flex-direction: column; gap: 8px;">
+            <button type="button" class="auth-button" id="loginSessionOpenCommunity" style="margin: 0;">
+              <span class="button-text notranslate" translate="no">Community PRO</span>
+            </button>
+            <button type="button" class="auth-button" id="loginSessionGoDashboard" style="display: none; margin: 0; background: #0f766e;">
+              <span class="button-text" data-i18n="auth.go_dashboard">Ir al dashboard</span>
+            </button>
+            <button type="button" class="auth-button" id="loginSessionActivatePayPal" style="display: none; margin: 0; background: #003087;">
+              <span class="button-text" data-i18n="auth.activate_paypal_short">Activar con PayPal</span>
+            </button>
+            <button type="button" id="loginSessionLogout" style="border: none; background: transparent; color: #64748b; font-size: 13px; cursor: pointer; padding: 8px;">
+              <span data-i18n="auth.logout_switch">Cerrar sesión / usar otra cuenta</span>
+            </button>
+          </div>
         </div>
 
         <!-- Inicio de sesión: correo, contraseña y registro -->
@@ -622,6 +644,7 @@
             <span data-i18n="auth.footer_disclaimer_2">Los cálculos son una guía y deben validarse en campo; la decisión final es responsabilidad del técnico o usuario.</span>
           </p>
           <nav class="login-public-footer-links" aria-label="Enlaces públicos" data-i18n-aria-label="auth.public_links_aria">
+            <a href="community/" target="_blank" rel="noopener noreferrer" class="notranslate" translate="no">Community PRO</a>
             <a href="manual-tecnico/index.html" target="_blank" rel="noopener noreferrer" data-i18n="dashboard.manual">Manual técnico</a>
             <a href="politicas-privacidad.html" target="_blank" rel="noopener" data-i18n="dashboard.privacy">Privacidad</a>
             <a href="terminos-condiciones.html" target="_blank" rel="noopener" data-i18n="dashboard.terms">Términos</a>
@@ -631,11 +654,20 @@
     </div>
   </main>
 
+  <!-- FAB solo Community PRO (sin Chat IA) — spec docs/COMMUNITY-PRO-LOGIN-FAB.md -->
+  <div class="np-fab-dock np-login-fab-dock" id="npFabDock" aria-label="Community PRO">
+    <button type="button" class="np-fab-community" id="npCommunityFab" aria-label="Community PRO" title="Community PRO">
+      <span class="np-fab-community-dot" id="npCommunityFabDot" hidden></span>
+      <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+    </button>
+  </div>
+
   <!-- Supabase (nube) - debe cargar antes de auth -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="supabase-config.js"></script>
   <script src="auth-supabase.js?v=1762793900"></script>
   <script src="auth.js?v=20260914sameWin"></script>
+  <script src="assets/np-community-pro.js?v=20261210web"></script>
   
   <!-- Modal de Calculadora de Conversión -->
   <div id="conversionCalculatorModal" class="modal-overlay">
@@ -3880,13 +3912,17 @@
               </p>
             </div>
 
+            <div id="registrationCommunityNotice" style="display: none; margin-bottom: 16px; font-size: 13px; color: #1e3a5f; background: #eff6ff; padding: 12px 14px; border-radius: 8px; border-left: 4px solid #2563eb; line-height: 1.45;" data-i18n="auth.community_reg_notice">
+              Llegaste desde Community PRO. Al terminar el registro ya tienes tu cuenta y puedes participar en el muro. PayPal no es obligatorio para Community: sí lo necesitas para el dashboard PRO.
+            </div>
+
             <div style="margin-bottom: 20px;">
-              <label style="display: flex; align-items: center; gap: 12px; cursor: pointer; padding: 16px; background: #f8fafc; border: 2px solid #e5e7eb; border-radius: 8px; transition: all 0.2s;" 
+              <label id="regActivateSubscriptionLabel" style="display: flex; align-items: center; gap: 12px; cursor: pointer; padding: 16px; background: #f8fafc; border: 2px solid #e5e7eb; border-radius: 8px; transition: all 0.2s;" 
                      onmouseover="this.style.borderColor='#3b82f6'; this.style.background='#eff6ff'" 
                      onmouseout="this.style.borderColor='#e5e7eb'; this.style.background='#f8fafc'">
                 <input type="checkbox" id="reg-activate-subscription" name="activate_subscription" value="yes" checked
-                       onchange="if(!this.checked){this.checked=true;}"
-                       style="width: 20px; height: 20px; cursor: default;" title="La suscripción con PayPal es obligatoria para crear cuenta."
+                       onchange="if(window.__npRegSource!=='community_pro' && !this.checked){this.checked=true;}"
+                       style="width: 20px; height: 20px; cursor: pointer;" title="La suscripción con PayPal es obligatoria para crear cuenta."
                        aria-label="La suscripción con PayPal es obligatoria para crear cuenta." data-i18n-aria-label="auth.paypal_required"
                        data-i18n-title="auth.paypal_required">
                 <div>
@@ -3894,6 +3930,9 @@
                   <div style="font-size: 13px; color: #64748b;" data-i18n="auth.paypal_redirect">Serás redirigido a PayPal para completar el pago seguro</div>
                 </div>
               </label>
+              <p id="regSkipPayPalHint" style="display: none; margin: 8px 0 0 0; font-size: 12px; color: #475569;" data-i18n="auth.community_skip_paypal">
+                Puedes desmarcar PayPal y continuar solo con Community PRO (dashboard después).
+              </p>
               <p style="margin: 8px 0 0 0; font-size: 12px; color: #0369a1; background: #e0f2fe; padding: 8px 12px; border-radius: 6px; border-left: 4px solid #0284c7;" data-i18n="auth.subscription_summary">
                 Resumen: $49 USD cada 5 meses · 10 días de prueba gratis · Cancela cuando quieras desde PayPal → Suscripciones.
               </p>
@@ -4064,7 +4103,32 @@
     const totalRegistrationSteps = 4;
 
     // Funciones para el modal de registro
-    function showRegistrationModal() {
+    window.__npRegSource = '';
+
+    function applyRegistrationSourceUI(source) {
+      var fromCommunity = source === 'community_pro';
+      window.__npRegSource = fromCommunity ? 'community_pro' : '';
+      var notice = document.getElementById('registrationCommunityNotice');
+      var skipHint = document.getElementById('regSkipPayPalHint');
+      var cb = document.getElementById('reg-activate-subscription');
+      if (notice) notice.style.display = fromCommunity ? 'block' : 'none';
+      if (skipHint) skipHint.style.display = fromCommunity ? 'block' : 'none';
+      if (cb) {
+        if (fromCommunity) {
+          cb.checked = false;
+          cb.style.cursor = 'pointer';
+          cb.title = 'Opcional si solo quieres Community PRO';
+        } else {
+          cb.checked = true;
+          cb.style.cursor = 'default';
+          cb.title = 'La suscripción con PayPal es obligatoria para crear cuenta.';
+        }
+      }
+    }
+
+    function showRegistrationModal(opts) {
+      var source = (opts && opts.source) || '';
+      applyRegistrationSourceUI(source);
       if (!window.NUTRIPLANT_REGISTRATION_OPEN) {
         const modal = document.getElementById('registrationModal');
         if (modal) {
@@ -4108,6 +4172,7 @@
     }
 
     function closeRegistrationModal() {
+      applyRegistrationSourceUI('');
       const modal = document.getElementById('registrationModal');
       if (modal) {
         modal.style.display = 'none';
@@ -4129,6 +4194,135 @@
     }
     window.closeRegistrationModal = closeRegistrationModal;
     applyRegistrationClosedUI();
+
+    // C6: si ya hay sesión (Community u otro login), mostrar panel en lugar del form vacío
+    (function initLoginSessionActiveUI() {
+      function readSession() {
+        try {
+          var raw = localStorage.getItem('np_user');
+          if (!raw) return null;
+          var session = JSON.parse(raw);
+          var userId = (session && (session.userId || session.id)) || localStorage.getItem('nutriplant_user_id');
+          var profile = null;
+          if (userId) {
+            var pr = localStorage.getItem('nutriplant_user_' + userId);
+            if (pr) profile = JSON.parse(pr);
+          }
+          return { session: session, profile: profile || {}, userId: userId };
+        } catch (e) {
+          return null;
+        }
+      }
+
+      function apply() {
+        var box = document.getElementById('loginSessionActive');
+        var form = document.getElementById('loginForm');
+        var footer = document.getElementById('loginFormFooter');
+        if (!box) return;
+        var info = readSession();
+        if (!info || !info.session) {
+          box.style.display = 'none';
+          if (form) form.style.display = '';
+          if (footer) footer.style.display = '';
+          return;
+        }
+        var profile = info.profile || {};
+        var email =
+          profile.email ||
+          (info.session && info.session.email) ||
+          '';
+        var name = profile.name || '';
+        var emailEl = document.getElementById('loginSessionActiveEmail');
+        var hintEl = document.getElementById('loginSessionActiveHint');
+        if (emailEl) {
+          emailEl.textContent = name ? name + (email ? ' · ' + email : '') : email || 'Cuenta NutriPlant';
+        }
+        var canDash =
+          typeof hasSubscriptionAccess === 'function'
+            ? hasSubscriptionAccess(profile)
+            : String(profile.subscription_status || '').toLowerCase() === 'active';
+        if (hintEl) {
+          hintEl.textContent = canDash
+            ? (authText('session_active_pro') ||
+                'Tu suscripción está activa. Puedes ir al dashboard o abrir Community PRO.')
+            : (authText('session_active_community') ||
+                'Puedes usar Community PRO. Para el dashboard PRO activa la suscripción con PayPal.');
+        }
+        var btnDash = document.getElementById('loginSessionGoDashboard');
+        var btnPay = document.getElementById('loginSessionActivatePayPal');
+        if (btnDash) btnDash.style.display = canDash ? 'block' : 'none';
+        if (btnPay) btnPay.style.display = canDash ? 'none' : 'block';
+        box.style.display = 'block';
+        if (form) form.style.display = 'none';
+        if (footer) footer.style.display = 'none';
+
+        var emailInput = document.getElementById('email');
+        if (emailInput && email) emailInput.value = email;
+      }
+
+      function bind() {
+        var openC = document.getElementById('loginSessionOpenCommunity');
+        if (openC) {
+          openC.addEventListener('click', function () {
+            if (window.NpCommunityPro && typeof window.NpCommunityPro.open === 'function') {
+              window.NpCommunityPro.open();
+            }
+          });
+        }
+        var goDash = document.getElementById('loginSessionGoDashboard');
+        if (goDash) {
+          goDash.addEventListener('click', function () {
+            location.href = 'dashboard.html';
+          });
+        }
+        var pay = document.getElementById('loginSessionActivatePayPal');
+        if (pay) {
+          pay.addEventListener('click', function () {
+            var info = readSession();
+            var emailEl = document.getElementById('email');
+            var email = (emailEl && emailEl.value) || (info && info.profile && info.profile.email) || '';
+            var userId = (info && info.userId) || localStorage.getItem('nutriplant_user_id');
+            if (!userId || !email) {
+              alert(authText('session_not_found') || 'Sesión incompleta. Inicia sesión otra vez.');
+              return;
+            }
+            if (typeof activatePayPalSubscription === 'function') {
+              pay.disabled = true;
+              activatePayPalSubscription(email, userId).catch(function () {
+                pay.disabled = false;
+              });
+            }
+          });
+        }
+        var logout = document.getElementById('loginSessionLogout');
+        if (logout) {
+          logout.addEventListener('click', function () {
+            try {
+              localStorage.removeItem('np_user');
+              localStorage.removeItem('nutriplant_user_id');
+            } catch (e) {}
+            if (window.nutriplantSupabaseAuth && typeof window.nutriplantSupabaseAuth.signOut === 'function') {
+              window.nutriplantSupabaseAuth.signOut().finally(function () {
+                location.reload();
+              });
+            } else {
+              location.reload();
+            }
+          });
+        }
+      }
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', function () {
+          bind();
+          apply();
+        });
+      } else {
+        bind();
+        apply();
+      }
+      window.refreshLoginSessionActiveUI = apply;
+    })();
 
     function showForgotPasswordModal() {
       const modal = document.getElementById('forgotPasswordModal');
@@ -4557,8 +4751,18 @@
                 }
               }, 500);
             } else {
-              alert(authText('account_pending'));
+              alert(
+                window.__npRegSource === 'community_pro'
+                  ? (authText('account_community_ready') ||
+                      'Cuenta creada. Ya puedes participar en Community PRO. El dashboard PRO se activa con PayPal cuando quieras.')
+                  : authText('account_pending')
+              );
               closeRegistrationModal();
+              if (window.NpCommunityPro && typeof window.NpCommunityPro.open === 'function') {
+                setTimeout(function () {
+                  window.NpCommunityPro.open();
+                }, 400);
+              }
             }
             return;
           }
@@ -4645,9 +4849,19 @@
           }
         }, 500);
       } else {
-        // Si no quiere activar ahora, solo crear la cuenta
-        alert(authText('account_pending'));
+        // Si no quiere activar ahora, solo crear la cuenta (vía Community o desmarcado)
+        alert(
+          window.__npRegSource === 'community_pro'
+            ? (authText('account_community_ready') ||
+                'Cuenta creada. Ya puedes participar en Community PRO. El dashboard PRO se activa con PayPal cuando quieras.')
+            : authText('account_pending')
+        );
         closeRegistrationModal();
+        if (window.NpCommunityPro && typeof window.NpCommunityPro.open === 'function') {
+          setTimeout(function () {
+            window.NpCommunityPro.open();
+          }, 400);
+        }
       }
     });
 

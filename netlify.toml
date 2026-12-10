@@ -141,6 +141,34 @@
   to = "/manual-tecnico/autoria.html"
   status = 301
 
+# Community PRO público (SEO): listado + post SSR
+[[redirects]]
+  from = "/community"
+  to = "/community/index.html"
+  status = 301
+
+[[redirects]]
+  from = "/community/p/:id"
+  to = "/.netlify/functions/community-post?id=:id"
+  status = 200
+
+[[redirects]]
+  from = "/api/community-post"
+  to = "/.netlify/functions/community-post"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/api/community-sitemap"
+  to = "/.netlify/functions/community-sitemap"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/community-sitemap.xml"
+  to = "/.netlify/functions/community-sitemap"
+  status = 200
+
 [[redirects]]
   from = "/api/openai-assistant"
   to = "/.netlify/functions/openai-assistant"

@@ -32,6 +32,16 @@ https://github.com/NutriPlantPRO/NutriPlantPRO/pulls
 
 <!-- El agente inserta cada idea DEBAJO de este heading, más reciente primero. -->
 
+### 2026-12-10 09:59 — Community PRO: FAB en login + ver sin cuenta / participar con cuenta
+
+- **Estado:** en código (2026-12-10) — falta SQL Supabase `supabase-community-pro-public-read.sql` + deploy
+- **Fuente:** Mac
+- **Tema:** NutriPlant / Community PRO
+
+FAB Community PRO en login (sin Chat). Ver muro sin cuenta; interactuar con cuenta; PayPal solo dashboard. Registro desde Community puede omitir PayPal. Fase web/SEO después.
+
+**Documento:** `docs/COMMUNITY-PRO-LOGIN-FAB.md`
+
 ### 2026-12-01 13:39 — Radar Edáfico (SoilGrids) junto al Radar Satelital
 
 - **Estado:** en curso (v1 en código 2026-12-01) — falta deploy Netlify + prueba real en dashboard
