@@ -105,7 +105,7 @@ Cuando intenta participar (o toca un CTA “Únete para publicar”):
 
 | Elemento | Contenido |
 |----------|-----------|
-| Mensaje | *“Para publicar, comentar o reaccionar crea tu cuenta o inicia sesión. Es la misma cuenta NutriPlant.”* |
+| Mensaje | *“Para publicar, comentar o reaccionar crea tu cuenta o inicia sesión. Es la misma cuenta NutriPlant PRO.”* |
 | Formulario mini | Correo + contraseña + **Iniciar sesión** |
 | CTA | **Registrarte** → mismo modal del login, variante Community |
 | Ayuda | WhatsApp si no recuerda correo/contraseña |
@@ -250,7 +250,7 @@ Para que el usuario no mezcle “cuenta”, “suscripción” y “Community”
 
 | # | Riesgo de confusión | Idea / regla |
 |---|---------------------|--------------|
-| C1 | Creen que Community = otra app / otra contraseña | Copy fijo: *“Usa tu misma cuenta NutriPlant.”* En mini-auth, no inventar marca paralela. |
+| C1 | Creen que Community = otra app / otra contraseña | Copy fijo: *“Usa tu misma cuenta NutriPlant PRO.”* En mini-auth, no inventar marca paralela. |
 | C2 | Tras registrarse sin PayPal intentan el dashboard | Volver a Community **ya pudiendo interactuar**; no mandar al dashboard. Login principal si `pending`: mensaje “falta suscribirte para el dashboard”. |
 | C3 | Dos “Crear cuenta” con reglas distintas | Misma pantalla; aviso visible si viene de Community. Footer = PayPal obligatorio. |
 | C4 | Visitante no sabe por qué no puede publicar | Composer oculto o bloqueado; al tocar → auth. No errores crípticos. |

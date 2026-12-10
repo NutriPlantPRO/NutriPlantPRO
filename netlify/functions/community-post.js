@@ -65,21 +65,36 @@ function notFoundPage() {
       '<meta name="viewport" content="width=device-width, initial-scale=1">' +
       '<title>Publicación no encontrada — Community PRO</title>' +
       '<meta name="robots" content="noindex">' +
-      '<link rel="stylesheet" href="/community/assets/community-public.css?v=1">' +
-      '</head><body class="cp-body">' +
+      '<link rel="stylesheet" href="/community/assets/community-public.css?v=20261210pro">' +
+      '</head><body class="cp-body"><div class="cp-shell">' +
       '<header class="cp-header"><a class="cp-brand" href="/community/">' +
       '<img src="' +
       LOGO +
-      '" alt="Community PRO" height="40"></a></header>' +
+      '" alt="Community PRO" height="56"></a></header>' +
       '<main class="cp-main"><p class="cp-empty">Esta publicación no existe o ya no está disponible.</p>' +
-      '<p><a href="/community/">← Volver a Community PRO</a></p></main></body></html>'
+      '<p><a href="/community/">← Volver a Community PRO</a></p></main></div></body></html>'
   });
 }
 
+function extractPostId(event) {
+  var params = (event && event.queryStringParameters) || {};
+  var id = String(params.id || params.splat || '').trim();
+  if (id.indexOf('/') !== -1) id = id.split('/').pop();
+  if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) {
+    return id;
+  }
+  var path = String((event && (event.path || event.rawPath)) || '');
+  var m = path.match(
+    /\/community\/p\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/i
+  );
+  if (m) return m[1];
+  m = path.match(/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/i);
+  return m ? m[1] : '';
+}
+
 exports.handler = async function (event) {
-  var params = event.queryStringParameters || {};
-  var id = String(params.id || '').trim();
-  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) {
+  var id = extractPostId(event);
+  if (!id) {
     return notFoundPage();
   }
 
@@ -204,21 +219,22 @@ exports.handler = async function (event) {
     '<link rel="icon" type="image/png" href="' +
     OG_IMAGE +
     '">\n' +
-    '<link rel="stylesheet" href="/community/assets/community-public.css?v=20261210a">\n' +
+    '<link rel="stylesheet" href="/community/assets/community-public.css?v=20261210pro">\n' +
     '<script type="application/ld+json">' +
     JSON.stringify(jsonLd).replace(/</g, '\\u003c') +
     '</script>\n' +
     '</head>\n<body class="cp-body">\n' +
+    '<div class="cp-shell">\n' +
     '<header class="cp-header">\n' +
     '<a class="cp-brand notranslate" translate="no" href="/community/">' +
     '<img src="' +
     LOGO +
-    '" alt="Community PRO by NutriPlant PRO" height="40" width="200">' +
+    '" alt="Community PRO by NutriPlant PRO" height="56" width="220">' +
     '</a>\n' +
     '<nav class="cp-nav">' +
     '<a href="/community/">Todas</a>' +
     '<a href="/manual-tecnico/index.html">Manual técnico</a>' +
-    '<a href="/login.html">Participar</a>' +
+    '<a class="cp-nav-cta" href="/login.html">Participar</a>' +
     '</nav>\n' +
     '</header>\n' +
     '<main class="cp-main cp-article">\n' +
@@ -248,6 +264,7 @@ exports.handler = async function (event) {
     '<a href="/manual-tecnico/index.html">Manual técnico</a> · ' +
     '<span class="notranslate" translate="no">NutriPlant PRO</span>' +
     '</footer>\n' +
+    '</div>\n' +
     '</body>\n</html>';
 
   return htmlPage({ status: 200, body: html });

@@ -68,24 +68,28 @@
     if (status) status.hidden = true;
     list.innerHTML = state.posts
       .map(function (p) {
-        var meta = [p.author_display_name || 'Usuario', formatDate(p.created_at)]
-          .filter(Boolean)
-          .join(' · ');
-        if (p.is_official) meta = 'NutriPlant PRO · ' + meta;
+        var who = esc(p.author_display_name || 'Usuario');
+        var when = esc(formatDate(p.created_at));
+        var official = p.is_official
+          ? '<span class="cp-official notranslate" translate="no">NutriPlant PRO</span> · '
+          : '';
         return (
           '<li class="cp-list-item">' +
           '<a href="' +
           esc(postUrl(p.id)) +
           '">' +
           '<div class="cp-list-meta">' +
-          esc(meta) +
+          official +
+          who +
+          (when ? ' · ' + when : '') +
           '</div>' +
           '<h2>' +
           esc(p.title || 'Sin título') +
           '</h2>' +
           '<p class="cp-list-excerpt">' +
-          esc(excerpt(p.body, 180)) +
+          esc(excerpt(p.body, 200)) +
           '</p>' +
+          '<span class="cp-list-go">Leer →</span>' +
           '</a></li>'
         );
       })

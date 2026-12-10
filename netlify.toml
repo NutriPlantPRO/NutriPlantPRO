@@ -147,10 +147,12 @@
   to = "/community/index.html"
   status = 301
 
+# :splat pasa el UUID; :id en query a veces no llega en Netlify
 [[redirects]]
-  from = "/community/p/:id"
-  to = "/.netlify/functions/community-post?id=:id"
+  from = "/community/p/*"
+  to = "/.netlify/functions/community-post?id=:splat"
   status = 200
+  force = true
 
 [[redirects]]
   from = "/api/community-post"

@@ -43,7 +43,7 @@ function mapPost(row, categorySlug) {
     updated_at: row.updated_at || null,
     public_url: SITE + '/community/p/' + row.id,
     participate_hint:
-      'Para comentar o publicar: nutriplantpro.com/login.html → Community PRO (misma cuenta NutriPlant).'
+      'Para comentar o publicar: nutriplantpro.com/login.html → Community PRO (misma cuenta NutriPlant PRO).'
   };
 }
 

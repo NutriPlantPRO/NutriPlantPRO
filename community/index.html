@@ -15,7 +15,7 @@
   <meta property="og:image" content="https://nutriplantpro.com/assets/pwa-icon-512.png?v=20260815r">
   <meta name="twitter:card" content="summary">
   <link rel="icon" type="image/png" href="../assets/pwa-icon-512.png?v=20260815r">
-  <link rel="stylesheet" href="assets/community-public.css?v=20261210a">
+  <link rel="stylesheet" href="assets/community-public.css?v=20261210pro">
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -32,38 +32,45 @@
   </script>
 </head>
 <body class="cp-body">
-  <header class="cp-header">
-    <a class="cp-brand notranslate" translate="no" href="./">
-      <img src="../assets/community-pro-logo.png" alt="Community PRO by NutriPlant PRO" height="40" width="200">
-    </a>
-    <nav class="cp-nav" aria-label="Enlaces">
-      <a href="../manual-tecnico/index.html">Manual técnico</a>
-      <a href="../login.html">Participar</a>
-    </nav>
-  </header>
+  <div class="cp-shell">
+    <header class="cp-header">
+      <a class="cp-brand notranslate" translate="no" href="./">
+        <img src="../assets/community-pro-logo.png" alt="Community PRO by NutriPlant PRO" height="56" width="220">
+      </a>
+      <nav class="cp-nav" aria-label="Enlaces">
+        <a href="../manual-tecnico/index.html">Manual técnico</a>
+        <a class="cp-nav-cta" href="../login.html">Participar</a>
+      </nav>
+    </header>
 
-  <main class="cp-main">
-    <div class="cp-hero">
-      <h1 class="notranslate" translate="no">Community PRO</h1>
-      <p>
-        Notas y experiencias de la comunidad NutriPlant. Puedes leer todo aquí.
-        Para publicar, comentar o reaccionar, usa tu cuenta en NutriPlant PRO.
-      </p>
-    </div>
+    <main class="cp-main">
+      <div class="cp-hero">
+        <p class="cp-hero-eyebrow notranslate" translate="no">by NutriPlant PRO</p>
+        <h1>Conocimiento de campo, en abierto</h1>
+        <p>
+          Notas técnicas y experiencias de la comunidad. Léelas aquí.
+          Para publicar, comentar o reaccionar, entra con tu cuenta NutriPlant PRO.
+        </p>
+      </div>
 
-    <p id="cpStatus" class="cp-status" hidden>Cargando…</p>
-    <ul class="cp-list" id="cpList" aria-live="polite"></ul>
-    <button type="button" class="cp-load-more" id="cpLoadMore" hidden>Cargar más</button>
-  </main>
+      <div class="cp-feed-label">
+        <span>Publicaciones</span>
+      </div>
 
-  <footer class="cp-footer">
-    <a href="../manual-tecnico/index.html">Manual técnico</a> ·
-    <a href="../login.html">Login / Community</a> ·
-    <span class="notranslate" translate="no">NutriPlant PRO</span>
-  </footer>
+      <p id="cpStatus" class="cp-status" hidden>Cargando…</p>
+      <ul class="cp-list" id="cpList" aria-live="polite"></ul>
+      <button type="button" class="cp-load-more" id="cpLoadMore" hidden>Cargar más</button>
+    </main>
+
+    <footer class="cp-footer">
+      <a href="../manual-tecnico/index.html">Manual técnico</a> ·
+      <a href="../login.html">Login / Community</a> ·
+      <span class="notranslate" translate="no">NutriPlant PRO</span>
+    </footer>
+  </div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="../supabase-config.js"></script>
-  <script src="assets/community-public.js?v=20261210a"></script>
+  <script src="assets/community-public.js?v=20261210pro"></script>
 </body>
 </html>

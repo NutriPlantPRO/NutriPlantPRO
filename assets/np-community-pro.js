@@ -198,7 +198,7 @@
         reason ||
           t(
             'community.auth_needed',
-            'Para publicar, comentar o reaccionar inicia sesión o regístrate. Es la misma cuenta NutriPlant.'
+            'Para publicar, comentar o reaccionar inicia sesión o regístrate. Es la misma cuenta NutriPlant PRO.'
           )
       ) +
       '</p>' +
@@ -267,32 +267,36 @@
     if (els.composer) els.composer.style.display = canWrite ? '' : 'none';
     if (els.bell) els.bell.style.display = canWrite ? '' : 'none';
     var banner = document.getElementById('npCommunityGuestBanner');
+    var header = els.panel && els.panel.querySelector('.np-community-header');
+    var actions = els.panel && els.panel.querySelector('.np-community-header-actions');
     if (!canWrite) {
-      if (!banner && els.panel) {
+      if (!banner && els.panel && header) {
         banner = document.createElement('div');
         banner.id = 'npCommunityGuestBanner';
         banner.className = 'np-community-guest-banner';
         banner.innerHTML =
-          '<span>' +
+          '<span class="np-community-guest-text">' +
           esc(
             t(
-              'community.guest_banner',
-              'Estás mirando Community PRO. Regístrate o inicia sesión para publicar, comentar y reaccionar.'
+              'community.guest_banner_short',
+              'Para publicar o reaccionar, regístrate o inicia sesión.'
             )
           ) +
-          '</span> <button type="button" class="np-community-guest-cta" data-np-community-auth-open="1">' +
+          '</span>' +
+          '<button type="button" class="np-community-guest-cta" data-np-community-auth-open="1">' +
           esc(t('community.auth_register', 'Registrarte')) +
           '</button>';
-        var toolbar = els.toolbar;
-        if (toolbar && toolbar.parentNode) {
-          toolbar.parentNode.insertBefore(banner, toolbar.nextSibling);
-        } else {
-          els.panel.insertBefore(banner, els.panel.firstChild.nextSibling);
-        }
+        if (actions) header.insertBefore(banner, actions);
+        else header.appendChild(banner);
         banner.addEventListener('click', function (ev) {
           if (ev.target.closest('[data-np-community-auth-open]')) promptCommunityAuth();
         });
       } else if (banner) {
+        // Si quedó debajo del header (versión vieja), súbelo al lado del logo.
+        if (header && banner.parentNode !== header) {
+          if (actions) header.insertBefore(banner, actions);
+          else header.appendChild(banner);
+        }
         banner.hidden = false;
       }
     } else if (banner) {
