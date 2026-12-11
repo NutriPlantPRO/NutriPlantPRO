@@ -158,10 +158,9 @@
         community_skip_paypal:
           "Puedes desmarcar PayPal y continuar solo con Community PRO (dashboard después).",
         community_login_title: "Community PRO — iniciar sesión",
-        community_login_tagline:
-          "Entra para publicar y comentar. No es el acceso al dashboard.",
+        community_login_tagline: "Entra para publicar y comentar.",
         community_login_hint:
-          "Misma cuenta NutriPlant · Community no pide PayPal; el dashboard sí.",
+          "Misma cuenta NutriPlant PRO · Community no pide PayPal.",
         welcome_community: "¡Listo! Abriendo Community PRO…",
         welcome_community_named: "¡Listo, {name}! Abriendo Community PRO…",
         session_active_title: "Ya iniciaste sesión",
@@ -1443,6 +1442,7 @@
         save_edit: "Guardar cambios",
         composer_editing: "Editando publicación",
         edit_comment_prompt: "Edita tu comentario:",
+        edit_comment_hint: "Enter = salto de renglón. Guarda con el botón.",
         comment_empty: "El comentario no puede quedar vacío.",
         edit_forbidden: "No puedes editar esta publicación.",
         edit_error: "No se pudo guardar.",
@@ -1649,10 +1649,9 @@
         community_skip_paypal:
           "You can uncheck PayPal and continue with Community PRO only (dashboard later).",
         community_login_title: "Community PRO — sign in",
-        community_login_tagline:
-          "Sign in to post and comment. This is not dashboard access.",
+        community_login_tagline: "Sign in to post and comment.",
         community_login_hint:
-          "Same NutriPlant account · Community does not require PayPal; the dashboard does.",
+          "Same NutriPlant PRO account · Community does not require PayPal.",
         welcome_community: "You're in! Opening Community PRO…",
         welcome_community_named: "You're in, {name}! Opening Community PRO…",
         session_active_title: "You're already signed in",
@@ -2934,6 +2933,7 @@
         save_edit: "Save changes",
         composer_editing: "Editing post",
         edit_comment_prompt: "Edit your comment:",
+        edit_comment_hint: "Enter = new line. Save with the button.",
         comment_empty: "Comment cannot be empty.",
         edit_forbidden: "You cannot edit this post.",
         edit_error: "Could not save.",

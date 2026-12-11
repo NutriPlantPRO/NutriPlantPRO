@@ -531,6 +531,7 @@
 }
 
 .cp-comment-meta {
+  position: relative;
   display: flex;
   flex-wrap: wrap;
   gap: 6px 10px;
@@ -669,6 +670,111 @@
   margin: 8px 0 0;
   font-size: 12px;
   color: #64748b;
+}
+
+.cp-manage-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.cp-manage-actions--post {
+  width: 100%;
+  margin: 0;
+  justify-content: flex-end;
+}
+
+.cp-manage-btn {
+  border: none;
+  background: transparent;
+  color: #64748b;
+  font-size: 12px;
+  font-weight: 700;
+  font-family: Manrope, 'Avenir Next', sans-serif;
+  padding: 0;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.cp-manage-btn:hover {
+  color: var(--cp-accent);
+}
+
+.cp-inline-edit {
+  margin: 8px 0 12px;
+  padding: 12px;
+  border-radius: 14px;
+  background: #fff;
+  border: 1px solid rgba(22, 58, 95, 0.12);
+}
+
+.cp-inline-edit--post {
+  margin: 0 0 14px;
+}
+
+.cp-inline-edit-label {
+  display: block;
+  margin: 0 0 6px;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--cp-blue-deep);
+}
+
+.cp-inline-edit-title {
+  width: 100%;
+  box-sizing: border-box;
+  margin-bottom: 12px;
+  border: 1px solid rgba(22, 58, 95, 0.16);
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: 1rem;
+  font-weight: 700;
+  font-family: Manrope, 'Avenir Next', sans-serif;
+}
+
+.cp-inline-edit-ta {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 120px;
+  resize: vertical;
+  border: 1px solid rgba(22, 58, 95, 0.16);
+  border-radius: 12px;
+  padding: 10px 12px;
+  font-family: 'Source Serif 4', Georgia, serif;
+  font-size: 0.98rem;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  background: #f8fafc;
+}
+
+.cp-inline-edit-ta:focus,
+.cp-inline-edit-title:focus {
+  outline: none;
+  border-color: #93c5fd;
+  background: #fff;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+}
+
+.cp-inline-edit-actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 12px;
+  margin-top: 10px;
+}
+
+.cp-inline-edit-hint {
+  margin: 8px 0 0;
+  font-size: 11px;
+  color: #94a3b8;
+}
+
+.cp-btn--small {
+  padding: 8px 14px !important;
+  font-size: 13px !important;
 }
 
 .cp-cta {

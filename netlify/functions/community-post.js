@@ -114,6 +114,12 @@ function renderCommentsSection(comments, postId) {
         return (
           '<li class="cp-comment' +
           replyClass +
+          '" data-comment-id="' +
+          escapeHtml(cid) +
+          '" data-author-id="' +
+          escapeHtml(String(c.author_id || '')) +
+          '" data-post-id="' +
+          escapeHtml(pid) +
           '">' +
           '<div class="cp-comment-bubble">' +
           '<div class="cp-comment-meta">' +
@@ -130,6 +136,8 @@ function renderCommentsSection(comments, postId) {
           '</div>' +
           '<div class="cp-comment-body" id="' +
           escapeHtml(targetId) +
+          '" data-original="' +
+          escapeHtml(rawBody) +
           '">' +
           body +
           '</div>' +
@@ -242,13 +250,13 @@ exports.handler = async function (event) {
 
   var postUrl =
     supabaseUrl +
-    '/rest/v1/community_posts?select=id,title,body,author_display_name,author_location,crop_tag,is_official,created_at,deleted_at&id=eq.' +
+    '/rest/v1/community_posts?select=id,author_id,title,body,author_display_name,author_location,crop_tag,category_id,is_official,created_at,deleted_at&id=eq.' +
     encodeURIComponent(id) +
     '&deleted_at=is.null&limit=1';
 
   var commentsUrl =
     supabaseUrl +
-    '/rest/v1/community_comments?select=id,author_display_name,parent_id,body,created_at&post_id=eq.' +
+    '/rest/v1/community_comments?select=id,post_id,author_id,author_display_name,parent_id,body,created_at&post_id=eq.' +
     encodeURIComponent(id) +
     '&deleted_at=is.null&order=created_at.asc&limit=80';
 
@@ -347,7 +355,7 @@ exports.handler = async function (event) {
     '<link rel="icon" type="image/png" href="' +
     OG_IMAGE +
     '">\n' +
-    '<link rel="stylesheet" href="/community/assets/community-public.css?v=20261210webComment">\n' +
+    '<link rel="stylesheet" href="/community/assets/community-public.css?v=20261210webEdit">\n' +
     '<script type="application/ld+json">' +
     JSON.stringify(jsonLd).replace(/</g, '\\u003c') +
     '</script>\n' +
@@ -384,7 +392,19 @@ exports.handler = async function (event) {
     loc +
     crop +
     '</div>\n' +
-    '<div class="cp-post-stack">' +
+    '<div class="cp-post-stack" id="cpPostStack" data-post-id="' +
+    escapeHtml(id) +
+    '" data-author-id="' +
+    escapeHtml(String(post.author_id || '')) +
+    '" data-title="' +
+    escapeHtml(title) +
+    '" data-body="' +
+    escapeHtml(bodyText) +
+    '" data-category-id="' +
+    escapeHtml(String(post.category_id || '')) +
+    '" data-crop="' +
+    escapeHtml(String(post.crop_tag || '')) +
+    '">' +
     '<article class="cp-body-text" id="cpPostBody">' +
     bodyHtml +
     '</article>\n' +
@@ -417,9 +437,9 @@ exports.handler = async function (event) {
     '</div>\n' +
     '<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>\n' +
     '<script src="/supabase-config.js"></script>\n' +
-    '<script src="/community/assets/community-public-i18n.js?v=20261210webComment"></script>\n' +
+    '<script src="/community/assets/community-public-i18n.js?v=20261210webEdit"></script>\n' +
     '<script src="/community/assets/community-translate-ui.js?v=20261210pubI18n"></script>\n' +
-    '<script src="/community/assets/community-public-comment.js?v=20261210webComment"></script>\n' +
+    '<script src="/community/assets/community-public-comment.js?v=20261210webEdit"></script>\n' +
     '</body>\n</html>';
 
   return htmlPage({ status: 200, body: html });

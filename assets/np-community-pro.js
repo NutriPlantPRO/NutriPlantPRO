@@ -53,7 +53,8 @@
     translatedComments: {},
     lastPostAt: 0,
     lastCommentAt: 0,
-    editingPostId: null
+    editingPostId: null,
+    editingCommentId: null
   };
 
   var els = {};
@@ -1368,6 +1369,7 @@
     var long = String(shown || '').length > 180;
     var collapsed = long && !state.expandedComments[c.id];
     var canManage = canManageContent(user, c.author_id);
+    var isEditing = state.editingCommentId === c.id;
     return (
       '<div class="np-community-comment" data-comment-id="' +
       esc(c.id) +
@@ -1384,7 +1386,7 @@
       ' · <span style="font-weight:400;color:#64748b">' +
       esc(relativeTime(c.created_at)) +
       '</span></div>' +
-      (canManage
+      (canManage && !isEditing
         ? '<div class="np-community-comment-actions">' +
           '<button type="button" class="np-community-comment-action" data-edit-comment="' +
           esc(c.id) +
@@ -1403,33 +1405,63 @@
           '</div>'
         : '') +
       '</div>' +
-      '<div class="np-community-comment-text' +
-      (collapsed ? ' is-collapsed' : '') +
-      '">' +
-      esc(shown) +
-      '</div>' +
-      '<div class="np-community-body-tools">' +
-      '<div class="np-community-body-tools-left">' +
-      (collapsed
-        ? '<button type="button" class="np-community-more" data-expand-comment="' +
+      (isEditing
+        ? '<div class="np-community-comment-edit">' +
+          '<textarea class="np-community-comment-edit-ta" rows="4" maxlength="5000" data-edit-comment-body="' +
           esc(c.id) +
           '">' +
-          esc(t('community.read_more', 'Leer más')) +
-          '</button>'
-        : '') +
-      '</div>' +
-      '<button type="button" class="np-community-translate" data-translate-comment="' +
-      esc(c.id) +
-      '" data-translate-comment-post="' +
-      esc(c.post_id || '') +
-      '">' +
-      esc(
-        isTranslated
-          ? t('community.translate_show_original', 'Ver original')
-          : t('community.translate', 'Traducir')
-      ) +
-      '</button>' +
-      '</div>' +
+          esc(c.body || '') +
+          '</textarea>' +
+          '<div class="np-community-comment-edit-actions">' +
+          '<button type="button" class="np-community-comment-action" data-cancel-edit-comment="' +
+          esc(c.id) +
+          '">' +
+          esc(t('community.menu_cancel', 'Cancelar')) +
+          '</button>' +
+          '<button type="button" class="np-community-comment-save" data-save-edit-comment="' +
+          esc(c.id) +
+          '" data-save-edit-comment-post="' +
+          esc(c.post_id || '') +
+          '">' +
+          esc(t('community.save_edit', 'Guardar cambios')) +
+          '</button>' +
+          '</div>' +
+          '<p class="np-community-comment-edit-hint">' +
+          esc(
+            t(
+              'community.edit_comment_hint',
+              'Enter = salto de renglón. Guarda con el botón.'
+            )
+          ) +
+          '</p>' +
+          '</div>'
+        : '<div class="np-community-comment-text' +
+          (collapsed ? ' is-collapsed' : '') +
+          '">' +
+          esc(shown) +
+          '</div>' +
+          '<div class="np-community-body-tools">' +
+          '<div class="np-community-body-tools-left">' +
+          (collapsed
+            ? '<button type="button" class="np-community-more" data-expand-comment="' +
+              esc(c.id) +
+              '">' +
+              esc(t('community.read_more', 'Leer más')) +
+              '</button>'
+            : '') +
+          '</div>' +
+          '<button type="button" class="np-community-translate" data-translate-comment="' +
+          esc(c.id) +
+          '" data-translate-comment-post="' +
+          esc(c.post_id || '') +
+          '">' +
+          esc(
+            isTranslated
+              ? t('community.translate_show_original', 'Ver original')
+              : t('community.translate', 'Traducir')
+          ) +
+          '</button>' +
+          '</div>') +
       '</div></div>'
     );
   }
@@ -1672,7 +1704,40 @@
     renderFeed();
   }
 
-  async function editComment(commentId, postId) {
+  function startEditComment(commentId, postId) {
+    var user = requireWriteAccess();
+    if (!user || !commentId) return;
+    var list = state.comments[postId] || [];
+    var comment = null;
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].id === commentId) {
+        comment = list[i];
+        break;
+      }
+    }
+    if (!comment || !canManageContent(user, comment.author_id)) return;
+    state.editingCommentId = commentId;
+    state.commentsOpen[postId] = true;
+    renderFeed();
+    setTimeout(function () {
+      var ta =
+        els.feed &&
+        els.feed.querySelector('[data-edit-comment-body="' + commentId + '"]');
+      if (ta) {
+        try {
+          ta.focus();
+          ta.setSelectionRange(ta.value.length, ta.value.length);
+        } catch (e) {}
+      }
+    }, 30);
+  }
+
+  function cancelEditComment() {
+    state.editingCommentId = null;
+    renderFeed();
+  }
+
+  async function saveEditComment(commentId, postId) {
     var client = getClient();
     var user = requireWriteAccess();
     if (!client || !user || !commentId) return;
@@ -1685,17 +1750,20 @@
       }
     }
     if (!comment || !canManageContent(user, comment.author_id)) return;
-    var next = prompt(
-      t('community.edit_comment_prompt', 'Edita tu comentario:'),
-      comment.body || ''
-    );
-    if (next == null) return;
-    next = String(next).trim();
+    var ta =
+      els.feed &&
+      els.feed.querySelector('[data-edit-comment-body="' + commentId + '"]');
+    var next = ta ? String(ta.value || '') : '';
+    next = next.replace(/^\s+|\s+$/g, '');
     if (!next) {
       alert(t('community.comment_empty', 'El comentario no puede quedar vacío.'));
       return;
     }
-    if (next === comment.body) return;
+    if (next === comment.body) {
+      state.editingCommentId = null;
+      renderFeed();
+      return;
+    }
     var res = await client
       .from('community_comments')
       .update({
@@ -1708,6 +1776,7 @@
       return;
     }
     delete state.translatedComments[commentId];
+    state.editingCommentId = null;
     await loadComments(postId, false);
   }
 
@@ -2025,10 +2094,23 @@
     }
     tEl = e.target.closest('[data-edit-comment]');
     if (tEl) {
-      editComment(
+      startEditComment(
         tEl.getAttribute('data-edit-comment'),
         tEl.getAttribute('data-edit-comment-post')
       );
+      return;
+    }
+    tEl = e.target.closest('[data-save-edit-comment]');
+    if (tEl) {
+      saveEditComment(
+        tEl.getAttribute('data-save-edit-comment'),
+        tEl.getAttribute('data-save-edit-comment-post')
+      );
+      return;
+    }
+    tEl = e.target.closest('[data-cancel-edit-comment]');
+    if (tEl) {
+      cancelEditComment();
       return;
     }
     tEl = e.target.closest('[data-delete-comment]');
