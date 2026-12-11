@@ -20,7 +20,7 @@ Este archivo es la fuente de la idea. El producto se construye cuando estas deci
 | Botón en el login | **No.** Cuando se ponga, va debajo del acceso de Applicate, con el mismo tipo de tarjeta: logotipo + frase corta. |
 | Página `/fieldlink` | **No.** |
 | Registro y empresas | **No.** |
-| Suscripción PayPal | **No.** El precio no está definido. |
+| Suscripción PayPal | **No.** Montos base ya definidos (§25); plan aún no creado. |
 | Tablas, permisos, Live, mapa | **No.** |
 
 NutriPlant PRO, Applicate y sus cobros actuales se quedan como están.
@@ -30,8 +30,8 @@ NutriPlant PRO, Applicate y sus cobros actuales se quedan como están.
 ## 0.1 Decisiones por cerrar antes de construir
 
 1. **Nombre visible.** El producto se llama **FieldLink by NutriPlant PRO**. La categoría, por si hace falta decirla, es *Customer Relationship Management* (CRM = gestión de la relación con el cliente). En pantalla manda FieldLink. La definición comercial es más precisa que la sigla: plataforma de gestión e inteligencia técnico-comercial agrícola.
-2. **Quién paga.** El documento piensa en una empresa con equipos. La idea hablada también abre un registro con suscripción, al estilo de un acceso propio. Hay que decir si el primer cliente es la empresa, el asesor independiente, o los dos con planes distintos.
-3. **Cuándo se cobra.** Hay dos caminos y solo uno puede ser el de la primera versión: activar empresas a mano desde superadmin, o cobrar una suscripción PayPal desde el registro. El precio y el periodo siguen abiertos.
+2. **Quién paga — cerrado (2026-12-10).** Paga **quien registra la empresa** (administrador pagador). Ese registro abre la organización y la suscripción. Los ingenieros **no pagan** por su cuenta: el administrador los invita hasta el cupo de asientos comprados. Un asesor independiente también puede registrarse: él es la empresa y compra 1 asiento (o los que quiera). Ver §25.
+3. **Cómo se cobra — base cerrada (2026-12-10).** Todo por **PayPal**, misma app que NutriPlant PRO, con **plan(es) nuevos** de FieldLink. Modelo: **Pago de alta** (una sola vez) + **suscripción anual por asiento**. Montos base: **USD 399** de alta + **USD 59 / asiento / año**. Al registrar elige cuántos asientos. Después, desde FieldLink, puede **agregar asientos** y pagar el incremento sin salir del producto. Detalles menores (mínimo de asientos, prorrateo al ampliar, caso de 1 asiento) se afinan al final. Ver §25.
 4. **Primer corte de código.** La fase 1 de este documento (identidad, acceso, empresas, roles, licencias, equipos) es el techo inicial. Live, mapa, oportunidades, demostrativas, cobranza e inteligencia artificial quedan para fases posteriores.
 
 Cuando una decisión se cierre, se anota en esta sección y no se reabre sin motivo.
@@ -545,16 +545,79 @@ Producto comercial independiente. Mercado: organizaciones agrícolas con equipos
 
 Fabricantes de fertilizantes, distribuidores de agroinsumos, protección vegetal, bioestimulantes, semillas, consultorías, asesores independientes y organizaciones de productores.
 
-Modalidades a considerar:
+## 25.1 Modelo comercial (base cerrada)
 
-- Licencia individual.
-- Licencia de equipo.
-- Licencia empresarial.
-- Licencia empresarial con inteligencia artificial.
+Un solo camino comercial para la primera versión: **empresa + asientos**, cobrado entero por PayPal.
 
-Cada licencia puede limitar usuarios, vigencia, módulos, almacenamiento y funciones avanzadas. Cabe un pago inicial de implementación y una renovación por número de usuarios. **Esos montos no están definidos.**
+Nombre comercial del cobro único: **Pago de alta**.
 
-Hasta cerrar el modelo, la activación prevista es manual, desde el superadministrador. El plan de PayPal se crea cuando existan precio y periodo, en la misma app, como suscripción nueva.
+| Pieza | Qué es | Quién la paga | Monto base |
+|--------|--------|----------------|------------|
+| **Pago de alta** | Cobro **único** al abrir la empresa (implementación / activación) | Quien registra | **USD 399** una vez |
+| **Asiento anual** | Derecho de un usuario activo durante 12 meses | La misma suscripción | **USD 59 / asiento / año** |
+| Cupo | Número de personas que pueden entrar a esa empresa | Lo elige el administrador | Ej. empieza con 5; luego puede subir a 7 |
+
+**Quién crea usuarios.** Tú (superadmin de FieldLink) **no** creas a mano a los ingenieros de cada cliente. Quien registra queda como **administrador de su empresa**. Desde FieldLink invita por correo (o genera accesos) hasta el cupo pagado. Si quiere más gente, compra más asientos y después invita.
+
+**Asesor solo.** También cabe: se registra, paga el **Pago de alta** + 1 asiento, y trabaja solo. Si después contrata a alguien, agrega asientos.
+
+## 25.2 Cómo cobra PayPal en este esquema
+
+Misma app Live de NutriPlant. **No** se reutiliza `PAYPAL_PLAN_ID` de PRO. FieldLink lleva su propio plan (o planes) de suscripción.
+
+Flujo de alta (ejemplo con 5 usuarios):
+
+1. En el registro elige **5 asientos**.
+2. PayPal cobra en el mismo checkout:
+   - **Setup fee** = **Pago de alta** = **399 USD**, una sola vez.
+   - **Primer ciclo anual** = 5 × 59 = **295 USD**.
+3. Total del primer cobro: **694 USD**.
+4. Al año siguiente PayPal cobra solo la renovación: **5 × 59 = 295 USD** (sin volver a cobrar el Pago de alta).
+
+Eso es lo que PayPal permite de forma natural: **cargo de configuración (setup fee) + suscripción recurrente**, con **cantidad (quantity)** = número de asientos.
+
+## 25.3 Agregar asientos después
+
+Desde FieldLink → Equipo / Facturación, el administrador pide, por ejemplo, **pasar de 5 a 7**.
+
+Comportamiento deseado:
+
+1. FieldLink pide a PayPal **revisar la suscripción** y subir la cantidad a 7.
+2. PayPal cobra el tramo de los **2 asientos nuevos** (prorrateo del año en curso, o cobro inmediato del año completo de esos 2 — detalle menor, se fija al implementar).
+3. Cuando el cobro confirma (webhook), FieldLink sube el cupo a 7.
+4. El administrador invita a las dos personas nuevas.
+5. En la siguiente renovación anual PayPal cobra ya **7 × 59**.
+
+Bajar asientos: se puede permitir solo hacia la siguiente renovación (no reembolso automático del año pagado), para no pelear con PayPal ni con la contabilidad del cliente.
+
+## 25.4 Qué administra el cliente desde FieldLink
+
+Sin pedirte a ti un alta manual por cada ingeniero:
+
+- Ver cupo comprado vs usuarios activos.
+- Invitar / desactivar integrantes.
+- Asignar roles (admin, coordinador, ingeniero).
+- Comprar más asientos (PayPal).
+- Ver estado de suscripción, próximo cobro y recibos que PayPal exponga.
+
+Tú conservas el superadmin: ver empresas, suspender, soporte, y activación manual solo como excepción (cortesía, piloto, falla de webhook).
+
+## 25.5 Montos base (cerrados)
+
+| Concepto | Nombre en producto | Monto |
+|----------|--------------------|-------|
+| Cobro único al abrir | **Pago de alta** | **USD 399** |
+| Renovación / derecho de usuario | **Asiento anual** | **USD 59 / usuario / año** |
+
+Detalles menores para afinar al final (antes de crear el plan en PayPal Live):
+
+- Mínimo de asientos al registrar (1, 3, 5…).
+- Regla exacta de prorrateo al agregar asientos a mitad de año.
+- Si el asesor de 1 asiento paga el mismo **Pago de alta** de 399 (por defecto: sí).
+
+## 25.6 Fuera de la primera versión
+
+Planes con inteligencia artificial, packs fijos (10 / 25 / 50) sin cantidad variable, o cobro mensual pueden existir después. La primera versión apunta a: **Pago de alta + anual por asiento + ampliar cupo desde la app**.
 
 ---
 
