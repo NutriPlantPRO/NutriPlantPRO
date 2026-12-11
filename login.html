@@ -6,7 +6,7 @@
   <title data-i18n="auth.document_title">NutriPlant PRO — Iniciar sesión</title>
   <script src="assets/np-prefs-bootstrap.js"></script>
   <script defer src="assets/np-prefs.js"></script>
-  <script defer src="assets/np-i18n.js?v=20261210commCopy"></script>
+  <script defer src="assets/np-i18n.js?v=20261210commTitle"></script>
   <script defer src="assets/np-units-core.js?v=20260914u2"></script>
   
   <!-- Iconos: escritorio + iOS / acceso directo -->
@@ -37,7 +37,7 @@
   
   <!-- Cel apilado; Fold abierto / tablet / laptop en 2 columnas -->
   <link rel="stylesheet" href="dashboard.css?v=4" />
-  <link rel="stylesheet" href="auth.css?v=81" />
+  <link rel="stylesheet" href="auth.css?v=20261210commTitle" />
   <link rel="stylesheet" href="assets/np-community-pro.css?v=20261210editTA" />
   <script src="app-config.js"></script>
   <script src="subscription-config.js"></script>
@@ -4231,8 +4231,14 @@
           if (root) root.setAttribute('data-np-community-auth', '1');
           if (title) {
             title.removeAttribute('data-i18n');
-            title.textContent =
-              authText('community_login_title') || 'Community PRO — iniciar sesión';
+            title.classList.add('auth-title--community');
+            title.innerHTML =
+              '<span class="auth-title-brand notranslate" translate="no">' +
+              (authText('community_login_title') || 'Community PRO') +
+              '</span>' +
+              '<span class="auth-title-action">' +
+              (authText('community_login_action') || 'Iniciar sesión') +
+              '</span>';
           }
           if (tagline) {
             tagline.removeAttribute('data-i18n');
@@ -4251,6 +4257,7 @@
         } else {
           if (root) root.removeAttribute('data-np-community-auth');
           if (title) {
+            title.classList.remove('auth-title--community');
             title.setAttribute('data-i18n', 'auth.login_title');
             title.textContent = authText('login_title') || DEFAULT_TITLE;
           }

@@ -157,7 +157,8 @@
           "Llegaste desde Community PRO. Al terminar el registro ya tienes tu cuenta y puedes participar en el muro. PayPal no es obligatorio para Community: sí lo necesitas para el dashboard PRO.",
         community_skip_paypal:
           "Puedes desmarcar PayPal y continuar solo con Community PRO (dashboard después).",
-        community_login_title: "Community PRO — iniciar sesión",
+        community_login_title: "Community PRO",
+        community_login_action: "Iniciar sesión",
         community_login_tagline: "Entra para publicar y comentar.",
         community_login_hint:
           "Misma cuenta NutriPlant PRO · Community no pide PayPal.",
@@ -1648,7 +1649,8 @@
           "You came from Community PRO. After registering you already have an account and can take part in the wall. PayPal is not required for Community; it is required for the PRO dashboard.",
         community_skip_paypal:
           "You can uncheck PayPal and continue with Community PRO only (dashboard later).",
-        community_login_title: "Community PRO — sign in",
+        community_login_title: "Community PRO",
+        community_login_action: "Sign in",
         community_login_tagline: "Sign in to post and comment.",
         community_login_hint:
           "Same NutriPlant PRO account · Community does not require PayPal.",

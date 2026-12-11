@@ -1640,6 +1640,39 @@
   background-clip: text;
 }
 
+/* Community: marca arriba + acción abajo, centrado (sin “—” en una sola línea) */
+.auth-title.auth-title--community {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  text-align: center;
+  background: none;
+  -webkit-background-clip: unset;
+  background-clip: unset;
+  -webkit-text-fill-color: unset;
+  color: inherit;
+  margin-bottom: 8px;
+}
+
+.auth-title.auth-title--community .auth-title-brand {
+  display: block;
+  font-size: 1.05em;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: #2563eb;
+  line-height: 1.15;
+}
+
+.auth-title.auth-title--community .auth-title-action {
+  display: block;
+  font-size: 0.72em;
+  font-weight: 700;
+  color: #166534;
+  line-height: 1.2;
+}
+
 .auth-subtitle {
   font-size: 16px;
   color: var(--muted);
