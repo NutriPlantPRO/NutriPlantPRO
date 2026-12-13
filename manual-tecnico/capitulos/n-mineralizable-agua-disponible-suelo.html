@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>N mineralizable y agua disponible en suelo — Manual NutriPlant PRO</title>
-  <meta name="description" content="Estimación de N mineralizable desde materia orgánica y agua útil CC−PMP con textura USDA en NutriPlant PRO.">
+  <meta name="description" content="N mineralizable, agua útil CC−PMP, textura USDA y simulador de humedecimiento (goteo/micro) en NutriPlant PRO.">
   <link rel="canonical" href="https://nutriplantpro.com/manual-tecnico/capitulos/n-mineralizable-agua-disponible-suelo.html">
   <link rel="icon" type="image/png" href="../../assets/N_Hoja_Azul.png">
   <link rel="stylesheet" href="../assets/manual.css?v=20260802a">
@@ -13,11 +13,11 @@
   "@context": "https://schema.org",
   "@type": "Article",
   "headline": "N mineralizable y agua disponible en suelo",
-  "description": "Estimación de N mineralizable desde materia orgánica y agua útil CC−PMP con textura USDA en NutriPlant PRO.",
+  "description": "N mineralizable, agua útil CC−PMP, textura USDA y simulador de humedecimiento (goteo/micro) en NutriPlant PRO.",
   "url": "https://nutriplantpro.com/manual-tecnico/capitulos/n-mineralizable-agua-disponible-suelo.html",
   "inLanguage": "es",
   "datePublished": "2026-05-01",
-  "dateModified": "2026-05-21",
+  "dateModified": "2026-12-12",
   "author": {
     "@type": "Person",
     "name": "Jesús Avila Mendoza",
@@ -50,20 +50,20 @@
     <p class="mt-toolbar"><button type="button" class="mt-back-btn" data-mt-back data-mt-back-fallback="../index.html" aria-label="Volver a la página anterior">← Volver</button></p>
     
     <div data-mt-lang="es">
-<span class="mt-badge">Metodología NutriPlant PRO · 2026-05</span>
+<span class="mt-badge">Metodología NutriPlant PRO · 2026-12</span>
     <h1>N mineralizable y agua disponible en suelo</h1>
     <h2>Resumen</h2>
-    <p>Dos estimaciones de apoyo en suelo: <strong>aportes anuales de N desde la materia orgánica mineralizable</strong> y <strong>capacidad de almacenamiento hídrico</strong> (CC − PMP) con opción de lámina hasta capacidad de campo según humedad actual. Complementan <a href="analisis-suelo-fertilidad-kgha.html">fertilidad en kg/ha</a> y el manejo de riego, pero no reemplazan laboratorio ni sensores.</p>
+    <p>Estimaciones de apoyo en suelo: <strong>aportes anuales de N desde la materia orgánica mineralizable</strong>, <strong>capacidad de almacenamiento hídrico</strong> (CC − PMP) con lámina hasta capacidad de campo según humedad actual, y el <strong>simulador de humedecimiento</strong> (cómo se distribuye el agua con goteo o microaspersión). Complementan <a href="analisis-suelo-fertilidad-kgha.html">fertilidad en kg/ha</a> y el manejo de riego, pero no reemplazan laboratorio ni sensores.</p>
 
     <h2>Herramientas gratuitas (login)</h2>
     <table class="mt-table">
       <thead><tr><th>Herramienta</th><th>Archivo</th><th>Uso</th></tr></thead>
       <tbody>
         <tr><td>Estimación de N mineralizable</td><td><code>n-mineralizable-mo-free.html</code></td><td>MO, profundidad, DA, zona radical</td></tr>
-        <tr><td>Agua en suelo y textura</td><td><code>agua-disponible-textura-suelo-free.html</code></td><td>CC, PMP, % superficie/franja, zona objetivo 40–60% AU, lámina m³·mm, puente balance; triángulo USDA</td></tr>
+        <tr><td>🫧 Agua en suelo y textura</td><td><code>agua-disponible-textura-suelo-free.html</code></td><td>3 pestañas: Agua (CC−PMP, franja, puente balance); Textura USDA; <strong>Simulador de humedecimiento</strong> (goteo/micro)</td></tr>
       </tbody>
     </table>
-    <p>Persistencia: <code>nutriplant_free_n_mineralizable_mo_v1</code>, <code>nutriplant_free_agua_disponible_textura_v1</code>.</p>
+    <p>Persistencia: <code>nutriplant_free_n_mineralizable_mo_v1</code>, <code>nutriplant_free_agua_disponible_textura_v1</code> (incluye estado del simulador).</p>
 
     <h2>1. N mineralizable (kg N/ha/año)</h2>
     <p>Estima el N que podría liberarse por <strong>mineralización</strong> de la materia orgánica en la capa explorada por raíces, con un factor anual <strong>T_min</strong> (1–3 %, slider en la app).</p>
@@ -202,29 +202,73 @@
     <p>Con % arena, limo y arcilla (suma ideal 100 %), el triángulo arrastrable clasifica la textura (USDA / soiltexture). La app muestra <strong>rangos típicos ilustrativos de CC y PMP</strong> por clase — útiles para cargar una vez valores de referencia en la pestaña Agua; luego puedes editarlos a mano.</p>
     <p>Los rangos varían con estructura, materia orgánica y método de medición de humedad. Combine siempre con análisis de suelo y criterio local.</p>
 
+    <h2>4. Simulador de humedecimiento (pestaña 3)</h2>
+    <p>
+      Misma herramienta gratuita 🫧 <strong>Agua en suelo y textura</strong>. Responde <strong>cómo</strong> aplicar el agua
+      (profundidad, diámetro, tiempo, caudal) además de <strong>cuánta</strong> agua falta (pestaña Agua / balance).
+      Cores: <code>assets/np-wetting-sim-core.js</code>, <code>assets/np-wetting-sim-ui.js</code>.
+    </p>
+    <h3>Goteo (modelo empírico)</h3>
+    <p>
+      Estimación del bulbo tipo Schwartzman y Zur (1986). Con volumen aplicado por emisor \(V\) (m³),
+      conductividad hidráulica saturada \(Ks\) (m/s) y caudal \(Q\) (m³/s):
+    </p>
+    <div class="mt-formula">
+      W = 1.82 × V<sup>0.22</sup> × (Ks/Q)<sup>−0.17</sup> &nbsp;(diámetro, m)<br>
+      Z = 2.54 × V<sup>0.63</sup> × (Ks/Q)<sup>0.45</sup> &nbsp;(profundidad, m)
+    </div>
+    <p>
+      \(V\) (m³) = litros/1000; \(Q\) (m³/s) = (L/h)/3&nbsp;600&nbsp;000; \(Ks\) (m/s) = (cm/h)/360&nbsp;000.
+      La humedad inicial mueve el <strong>balance de reposición</strong>; esta formulación geométrica <strong>no</strong> usa θ inicial como predictor.
+      Caudales ultrabajos pueden quedar fuera del rango de calibración → aviso experimental. <strong>No es el frente húmedo medido.</strong>
+    </p>
+    <h3>Microaspersión (profundidad equivalente)</h3>
+    <div class="mt-formula">
+      A = π × (D/2)² × (ángulo/360)<br>
+      Intensidad media (mm/h) = q (L/h) / A (m²)<br>
+      Z<sub>eq</sub> (cm) = V (L) / (A × Δθ × 10)
+    </div>
+    <p>
+      \(Z_{eq}\) es una <strong>profundidad equivalente de reposición</strong> bajo supuestos simplificados (distribución uniforme, suelo homogéneo, déficit uniforme).
+      <strong>No afirmar</strong> que el frente húmedo real alcanzó esa profundidad sin medición.
+    </p>
+    <h3>Uso en la app</h3>
+    <ul>
+      <li>Línea de <strong>profundidad objetivo</strong> siempre visible; barra de avance; «Simular tiempo objetivo».</li>
+      <li>Importar CC/PMP/θ/profundidad/textura desde las pestañas 1–2; importar requerimiento desde Lámina / puente suelo.</li>
+      <li>Comparar caudales; <strong>Evaluar caudales compatibles</strong> (clasifica, no fuerza un ganador).</li>
+      <li>Ks: tabla de referencia por textura + banda orientativa (<strong>no ROSETTA</strong> hasta integrar una implementación auténtica).</li>
+      <li>Vista lateral / superior (micro); 1 o 3 goteros; escenarios locales en el navegador.</li>
+    </ul>
+    <p>
+      Pie fijo de la herramienta: simulación agronómica de referencia; validar con mediciones de campo.
+      Ver también <a href="balance-hidrico-riego-clima.html">Balance hídrico</a> (cuánta agua en el periodo) vs este simulador (geometría / equivalencia de aplicación).
+    </p>
+
     <h2>Relación con otros capítulos</h2>
     <ul>
       <li><a href="analisis-suelo-fertilidad-kgha.html">Análisis de suelo (kg/ha)</a> — ajuste por nutriente vs ideal en proyecto PRO.</li>
       <li><a href="balance-hidrico-riego-clima.html">Balance hídrico</a> — déficit climático y puente m³ desde esta herramienta.</li>
+      <li><a href="radar-edafico.html">Radar Edáfico</a> — textura/retención global orientativa (PRO); distinto del simulador free.</li>
       <li><a href="vpd-deficit-presion-vapor.html">VPD</a> — demanda atmosférica del cultivo (complementa, no sustituye, agua en suelo).</li>
       <li><a href="interacciones-mulder-compatibilidad.html">Interacciones y compatibilidad</a> — fertilización cuando el suelo ya tiene agua y N disponibles limitados.</li>
     </ul>
     </div>
     <div data-mt-lang="en" hidden>
-<span class="mt-badge">NutriPlant PRO methodology · 2026-05</span>
+<span class="mt-badge">NutriPlant PRO methodology · 2026-12</span>
     <h1>Mineralizable N and available soil water</h1>
     <h2>Summary</h2>
-    <p>Two supporting soil estimates: <strong>annual N supply from mineralizable organic matter</strong> and <strong>water-storage capacity</strong> (FC − PWP) with an option for depth to field capacity from current moisture. They complement <a href="analisis-suelo-fertilidad-kgha.html">fertility in kg/ha</a> and irrigation management, but do not replace the laboratory or sensors.</p>
+    <p>Supporting soil estimates: <strong>annual N supply from mineralizable organic matter</strong>, <strong>water-storage capacity</strong> (FC − PWP) with depth to field capacity from current moisture, and the <strong>soil wetting simulator</strong> (how water spreads under drip or microsprinkler). They complement <a href="analisis-suelo-fertilidad-kgha.html">fertility in kg/ha</a> and irrigation management, but do not replace the laboratory or sensors.</p>
 
     <h2>Free tools (login)</h2>
     <table class="mt-table">
       <thead><tr><th>Tool</th><th>File</th><th>Use</th></tr></thead>
       <tbody>
         <tr><td>Mineralizable N estimate</td><td><code>n-mineralizable-mo-free.html</code></td><td>OM, depth, BD, root zone</td></tr>
-        <tr><td>Soil water and texture</td><td><code>agua-disponible-textura-suelo-free.html</code></td><td>FC, PWP, % surface/strip, target zone 40–60% AW, depth m³·mm, balance bridge; USDA triangle</td></tr>
+        <tr><td>🫧 Soil water and texture</td><td><code>agua-disponible-textura-suelo-free.html</code></td><td>3 tabs: Water (FC−PWP, strip, balance bridge); USDA texture; <strong>Wetting simulator</strong> (drip/micro)</td></tr>
       </tbody>
     </table>
-    <p>Persistence: <code>nutriplant_free_n_mineralizable_mo_v1</code>, <code>nutriplant_free_agua_disponible_textura_v1</code>.</p>
+    <p>Persistence: <code>nutriplant_free_n_mineralizable_mo_v1</code>, <code>nutriplant_free_agua_disponible_textura_v1</code> (includes simulator state).</p>
 
     <h2>1. Mineralizable N (kg N/ha/year)</h2>
     <p>Estimates the N that could be released by <strong>mineralization</strong> of organic matter in the root-explored layer, with an annual factor <strong>T_min</strong> (1–3 %, slider in the app).</p>
@@ -363,10 +407,49 @@
     <p>With % sand, silt, and clay (ideal sum 100 %), the draggable triangle classifies texture (USDA / soiltexture). The app shows <strong>illustrative typical FC and PWP ranges</strong> by class — useful for loading reference values once on the Water tab; you can then edit them by hand.</p>
     <p>Ranges vary with structure, organic matter, and the moisture-measurement method. Always combine with soil analysis and local judgment.</p>
 
+    <h2>4. Soil wetting simulator (tab 3)</h2>
+    <p>
+      Same free 🫧 <strong>Soil water and texture</strong> tool. It answers <strong>how</strong> to apply water
+      (depth, diameter, time, emitter flow) in addition to <strong>how much</strong> water is missing (Water tab / balance).
+      Cores: <code>assets/np-wetting-sim-core.js</code>, <code>assets/np-wetting-sim-ui.js</code>.
+    </p>
+    <h3>Drip (empirical model)</h3>
+    <p>Bulb estimate after Schwartzman and Zur (1986), with applied volume \(V\) (m³), saturated hydraulic conductivity \(Ks\) (m/s) and emitter discharge \(Q\) (m³/s):</p>
+    <div class="mt-formula">
+      W = 1.82 × V<sup>0.22</sup> × (Ks/Q)<sup>−0.17</sup> &nbsp;(width, m)<br>
+      Z = 2.54 × V<sup>0.63</sup> × (Ks/Q)<sup>0.45</sup> &nbsp;(depth, m)
+    </div>
+    <p>
+      Initial moisture drives the <strong>refill balance</strong>; this geometric form does <strong>not</strong> use θ as a geometric predictor.
+      Ultra-low flows may be outside the original calibration range → experimental warning. <strong>Not a measured wetting front.</strong>
+    </p>
+    <h3>Microsprinkler (equivalent depth)</h3>
+    <div class="mt-formula">
+      A = π × (D/2)² × (angle/360)<br>
+      Mean application rate (mm/h) = q (L/h) / A (m²)<br>
+      Z<sub>eq</sub> (cm) = V (L) / (A × Δθ × 10)
+    </div>
+    <p>
+      \(Z_{eq}\) is an <strong>equivalent refill depth</strong> under simplified assumptions. Do <strong>not</strong> claim the real wetting front reached that depth without measurement.
+    </p>
+    <h3>In the app</h3>
+    <ul>
+      <li>Permanent <strong>target-depth</strong> line; progress bar; “Simulate target time”.</li>
+      <li>Import FC/PWP/θ/depth/texture from tabs 1–2; import requirement from Irrigation depth / soil bridge.</li>
+      <li>Compare flows; <strong>Evaluate compatible flows</strong> (classifies; does not force a winner).</li>
+      <li>Ks: documented texture reference table + band (<strong>not ROSETTA</strong> until a real implementation is wired).</li>
+      <li>Side / top view (micro); 1 or 3 emitters; local browser scenarios.</li>
+    </ul>
+    <p>
+      Tool footer: agronomic reference simulation; validate with field measurements.
+      See also <a href="balance-hidrico-riego-clima.html">Water balance</a> (how much water in the period) vs this simulator (geometry / application equivalence).
+    </p>
+
     <h2>Relationship to other chapters</h2>
     <ul>
       <li><a href="analisis-suelo-fertilidad-kgha.html">Soil analysis (kg/ha)</a> — nutrient adjustment vs ideal in the PRO project.</li>
       <li><a href="balance-hidrico-riego-clima.html">Water balance</a> — climatic deficit and m³ bridge from this tool.</li>
+      <li><a href="radar-edafico.html">Soil Radar</a> — global orientative texture/retention (PRO); distinct from the free simulator.</li>
       <li><a href="vpd-deficit-presion-vapor.html">VPD</a> — atmospheric crop demand (complements, does not replace, soil water).</li>
       <li><a href="interacciones-mulder-compatibilidad.html">Interactions and compatibility</a> — fertilization when soil already has limited available water and N.</li>
     </ul>

@@ -4,7 +4,7 @@
 **Versión manual web:** v2026.12.01 · **31 capítulos** publicados (pilar **1** + pilares A–G).
 **Fuente web:** https://nutriplantpro.com/manual-tecnico/index.html  
 **API:** `manual_tecnico_catalog` · OpenAPI v2.2.0  
-**Versión Knowledge:** 2026-12-01 · **v2026.12.01b** (Radar Edáfico WCS + derivados MO/C/N/hídricos/triángulo; 31 capítulos)
+**Versión Knowledge:** 2026-12-12 · **v2026.12.12** (🫧 Agua en suelo: 3ª pestaña Simulador de humedecimiento; Radar Edáfico intacto; 31 capítulos)
 
 ---
 
@@ -394,8 +394,9 @@ Los % por etapa son decisión del técnico; la app no impone curva universal fij
 
 **URL:** …/n-mineralizable-agua-disponible-suelo.html  
 - **N_min (kg N/ha/año):** 10000×(P/100)×DA×1000×(R/100)×(MO/100)×(N_MO/100)×(T_min/100); P cm, DA g/cm³, T_min 1–3 %/año. Orden magnitud, no ensayo lab.  
-- **Agua:** vol m³ = ha×10000×(prof_cm/100); útil % = CC−PMP; vol útil = vol×(CC−PMP)/100×(% superficie/100). **Zona objetivo 40–60% AU** (entre PMP y CC): objetivo alto = PMP + 0,6×(CC−PMP); franja violeta en gráfica. **Gráfica:** título «Proporción de agua por estado · % volumétrico de referencia»; stats bajo barra con **mm · m³**. Con θ: recuadro azul (m³·mm hasta CC) + «Aplica X m³… no son dos riegos»; recuadro violeta hasta objetivo 60% AU. **m³ vs mm:** `m³ = mm × ha × 10`; aplicar m³ en franja; mm ref. ha = m³÷(ha×10). Puente `nutriplant_bridge_soil_water_v1` (m³ CC, m³ objetivo, exceso) → balance «Sugerir desde 🪨 suelo». Textura USDA.
-- Herramientas: `n_mineralizable`, `agua_textura`, `lamina_riego` (puente `nutriplant_bridge_soil_water_v1`).
+- **Agua (🫧):** vol m³ = ha×10000×(prof_cm/100); útil % = CC−PMP; vol útil = vol×(CC−PMP)/100×(% superficie/100). **Zona objetivo 40–60% AU** (entre PMP y CC): objetivo alto = PMP + 0,6×(CC−PMP); franja violeta en gráfica. **Gráfica:** título «Proporción de agua por estado · % volumétrico de referencia»; stats bajo barra con **mm · m³**. Con θ: recuadro azul (m³·mm hasta CC) + «Aplica X m³… no son dos riegos»; recuadro violeta hasta objetivo 60% AU. **m³ vs mm:** `m³ = mm × ha × 10`; aplicar m³ en franja; mm ref. ha = m³÷(ha×10). Puente `nutriplant_bridge_soil_water_v1` (m³ CC, m³ objetivo, exceso) → balance «Sugerir desde suelo». Textura USDA.
+- **Simulador de humedecimiento (pestaña 3 de la misma tool gratis):** goteo = bulbo empírico Schwartzman–Zur (W,Z desde V, Ks, Q); micro = profundidad **equivalente** volumétrica sobre área mojada; Z objetivo + línea; tiempo/caudal; comparador; optimizador de caudales; import suelo/lámina; Ks tabla referencia (**no ROSETTA**); gráfica dinámica. Orientativo — validar en campo. Docs: `SIMULADOR-HUMEDECIMIENTO-CONCEPTO.md`.
+- Herramientas: `n_mineralizable`, `agua_textura` (3 pestañas), `lamina_riego` (puente `nutriplant_bridge_soil_water_v1`).
 
 ### 4.15 Huella de carbono de fertilizantes (Pilar F — sostenibilidad)
 

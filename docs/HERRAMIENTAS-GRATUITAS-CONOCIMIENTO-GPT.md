@@ -282,9 +282,11 @@ N_min (kg N/ha/año) = 10 000 × (P/100) × DA × 1 000 × (R/100) × (MO/100) �
 
 - P = profundidad (cm), DA = densidad aparente (g/cm³), R = % explorado por raíces, MO = % materia orgánica, N_MO = % N en MO, T_min = factor mineralización (1–3 %, slider).
 
-### 🪨 Agua en suelo y textura (`agua-disponible-textura-suelo-free.html`)
+### 🫧 Agua en suelo y textura (`agua-disponible-textura-suelo-free.html`)
 
-**Pestaña Agua:** CC, PMP (% vol.), profundidad (cm), área (ha), % suelo explorado — superficie/franja (%), θ opcional.
+Icono UI: **🫧** (login/dashboard). Tres pestañas internas. Manual: capítulo `n-mineralizable-agua-disponible-suelo`. API Socio: `free_tools_catalog` `tool_id: "agua_textura"`. Cores simulador: `np-wetting-sim-core.js` + `np-wetting-sim-ui.js`.
+
+**Pestaña 1 · Agua:** CC, PMP (% vol.), profundidad (cm), área (ha), % suelo explorado — superficie/franja (%), θ opcional.
 
 - Volumen suelo (m³) ≈ área_ha × profundidad_cm / 10 (equiv. área × 10 000 × prof/100).
 - Agua útil ref. ≈ volumen × (CC−PMP)/100 × (% superficie/100).
@@ -292,14 +294,23 @@ N_min (kg N/ha/año) = 10 000 × (P/100) × DA × 1 000 × (R/100) × (MO/100) �
 - **Gráfica:** barra horizontal; título incluye «Proporción de agua por estado · % volumétrico de referencia (eje horizontal)»; debajo del eje, marcas 0–40% y bloque «Objetivo riego»; renglones PMP/CC/θ/lámina con **mm · m³** en cada línea.
 - Con θ: recuadro **azul principal** (m³ · mm hasta CC en franja) + texto «Aplica X m³… eso son Y mm — no son dos riegos». Recuadro **violeta** opcional hasta objetivo 60% AU (menor que hasta CC si θ ya está alto).
 - **m³ vs mm:** `m³ = mm × ha × 10`. En campo **aplicar m³** en franja. mm en franja = lámina en suelo humedecido; mm ref. ha cultivo = mismos m³ ÷ (ha cultivo × 10) — solo referencia, no segunda dosis. Ej.: 10 m³ en 0,5 ha = 2 mm franja = 1 mm ref. 1 ha.
-- Publica puente `nutriplant_bridge_soil_water_v1` (m³ CC, m³ objetivo, exceso, ha franja, mm, zona objetivo). Persistencia: `nutriplant_free_agua_disponible_textura_v1`.
+- Publica puente `nutriplant_bridge_soil_water_v1` (m³ CC, m³ objetivo, exceso, ha franja, mm, zona objetivo). Persistencia: `nutriplant_free_agua_disponible_textura_v1` (incluye estado del simulador).
 
-**Pestaña Textura:** % arena, limo, arcilla → clase USDA (triángulo arrastrable); presets CC/PMP ilustrativos.
+**Pestaña 2 · Textura:** % arena, limo, arcilla → clase USDA (triángulo arrastrable); presets CC/PMP ilustrativos.
+
+**Pestaña 3 · Simulador de humedecimiento** (gratis, misma tool — no página aparte):
+
+- **Objetivo:** estimar **cómo** se distribuye el agua (profundidad/diámetro/tiempo/caudal), no solo cuánta agua falta.
+- **Sistemas:** **Goteo** (bulbo empírico tipo Schwartzman y Zur 1986: \(W=1.82 V^{0.22}(Ks/Q)^{-0.17}\), \(Z=2.54 V^{0.63}(Ks/Q)^{0.45}\); V m³, Ks y Q en m/s) y **Microaspersión** (profundidad **equivalente** por balance volumétrico sobre área mojada \(A=\pi(D/2)^2\times ángulo/360\); \(Z_{eq}=V/(A\cdot\Delta\theta\cdot 10)\)).
+- **UI:** profundidad objetivo + línea discontinua permanente; slider tiempo; play; **Simular tiempo objetivo**; KPIs; barra de avance; comparador de caudales; **Evaluar caudales compatibles** (cumple/parcial/no cumple/experimental; no fuerza ganador); importar datos de pestañas 1–2; **Importar requerimiento hídrico** (persist lámina + puente suelo); Ks ilustrativa con **tabla por textura + banda** (documentada; **no es ROSETTA**); vista 1/3 goteros; micro lateral/superior; guardar/cargar escenario local.
+- **Limitaciones a decir siempre:** estimación de referencia; caudales ultrabajos pueden estar fuera de calibración; geometría ≠ frente húmedo medido; Z micro = equivalente de reposición, no frente real; validar en campo. ROSETTA auténtico y Radar Edáfico en proyecto = pendiente PRO.
 
 **GPT — preguntas frecuentes:**
 - «¿Riego m³ o mm?» → **m³ en franja**; mm es la misma agua en otra unidad.
 - «¿Por qué 1 mm cultivo y 2 mm franja con mismos m³?» → distinta ha de referencia; el volumen no cambia.
 - «¿Hasta CC u objetivo?» → CC = techo físico; objetivo 60% AU = referencia agronómica para no sobre-regar.
+- «¿Cuánto tiempo regar / qué caudal?» → pestaña **Simulador de humedecimiento**; distinguir tiempo geométrico (goteo) vs tiempo de reposición volumétrica (micro/balance).
+- «¿El bulbo es exacto?» → **No**; modelo empírico documentado + validación de campo.
 
 ### 💧 Lámina de riego y balance hídrico (`lamina-riego-free.html`)
 

@@ -26,7 +26,7 @@ Community PRO (muro de suscriptores, solo lectura): `community_search` (q), `com
 
 FUENTES (no mezclar):
 1) Lab suscriptor → project_analyses / project_detail (6 tipos).
-2) Calculadoras gratis → localStorage; HERRAMIENTAS / free_tools_catalog (incluye **pronostico_agroclimatico**: lectura gratis + alertas semanales; admin en agroclimate.html; ≠ VPD ni Clima PRO).
+2) Calculadoras gratis → localStorage; HERRAMIENTAS / free_tools_catalog (incluye **agua_textura** con pestaña **Simulador de humedecimiento** goteo/micro; **pronostico_agroclimatico**: lectura gratis + alertas semanales; admin en agroclimate.html; ≠ VPD ni Clima PRO).
 3) Enmiendas → soilAnalysis en project_detail (≠ soilAnalyses[]).
 4) Manual público → nutriplantpro.com/manual-tecnico/ · manual_tecnico_catalog (incluye Radar Edáfico / SoilGrids: capítulo radar-edafico).
 5) Redes → PUBLICACIONES-REDES §8.

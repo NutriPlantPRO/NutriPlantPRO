@@ -223,8 +223,10 @@ module.exports = {
       title: 'Agua en suelo y textura',
       file: 'agua-disponible-textura-suelo-free.html',
       lsKey: 'nutriplant_free_agua_disponible_textura_v1',
+      manualChapter: 'n_mineralizable_agua_suelo',
+      icon: '🫧',
       summary:
-        'Pestaña agua: CC, PMP, profundidad, ha, % superficie/franja, θ; zona objetivo 40–60% AU; gráfica mm·m³; recuadro m³·mm (CC y objetivo 60% AU); m³ vs mm; puente balance «Sugerir desde 🪨 suelo». Pestaña textura USDA.'
+        '3 pestañas gratis. (1) Agua: CC, PMP, profundidad, ha, % franja, θ; zona objetivo 40–60% AU; gráfica mm·m³; puente nutriplant_bridge_soil_water_v1. (2) Textura USDA. (3) Simulador de humedecimiento: goteo (Schwartzman–Zur empírico) y microaspersión (profundidad equivalente volumétrica); Z objetivo + línea; tiempo/caudal; KPIs; Simular tiempo objetivo; comparador; Evaluar caudales compatibles; importar suelo / requerimiento lámina; Ks tabla referencia (no ROSETTA); vista lateral/superior micro; escenarios locales. Cores: np-wetting-sim-core.js + np-wetting-sim-ui.js. Orientativo: validar en campo.'
     },
     {
       id: 'lamina_riego',

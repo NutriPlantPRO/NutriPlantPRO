@@ -65,11 +65,18 @@
     }
     .tabs {
       display: flex;
-      flex-wrap: wrap;
+      flex-wrap: nowrap;
       gap: 6px;
       margin-bottom: 14px;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      padding-bottom: 2px;
     }
     .tabs button {
+      flex: 0 0 auto;
+      white-space: nowrap;
+    }
+    .tabs button[role="tab"] {
       border: 1px solid var(--border);
       background: #fff;
       padding: 8px 14px;
@@ -540,18 +547,282 @@
       display: none;
     }
     #sumWarn.visible { display: block; }
+
+    /* —— Simulador de humedecimiento —— */
+    .ws-sub {
+      margin: -4px 0 12px;
+      font-size: 12.5px;
+      color: var(--muted);
+      max-width: 40rem;
+    }
+    .ws-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    .ws-origin {
+      font-size: 11px;
+      color: #64748b;
+    }
+    .ws-sys {
+      display: inline-flex;
+      background: #f1f5f9;
+      border-radius: 999px;
+      padding: 3px;
+      gap: 2px;
+      margin-bottom: 12px;
+    }
+    .ws-sys label {
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 600;
+      color: #475569;
+      margin: 0;
+    }
+    .ws-sys input { position: absolute; opacity: 0; width: 0; height: 0; }
+    .ws-sys label span {
+      display: inline-block;
+      padding: 7px 14px;
+      border-radius: 999px;
+    }
+    .ws-sys input:checked + span {
+      background: #fff;
+      box-shadow: 0 1px 3px rgba(15,23,42,.12);
+      color: #1e40af;
+    }
+    .ws-grid {
+      display: grid;
+      gap: 14px;
+    }
+    @media (min-width: 900px) {
+      .ws-grid { grid-template-columns: minmax(240px, 1fr) minmax(280px, 1.35fr); align-items: start; }
+    }
+    .ws-card {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      background: #fff;
+    }
+    .ws-h3 {
+      margin: 0 0 8px;
+      font-size: 0.92rem;
+      font-weight: 700;
+      color: #1e293b;
+    }
+    .ws-fields {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px 10px;
+    }
+    .ws-fields .full { grid-column: 1 / -1; }
+    .ws-fields label {
+      display: block;
+      font-size: 11px;
+      font-weight: 600;
+      color: #475569;
+      margin-bottom: 3px;
+    }
+    .ws-fields input,
+    .ws-fields select {
+      width: 100%;
+      padding: 7px 8px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      color: #0f172a;
+      background: #fff;
+    }
+    .ws-target-block {
+      border: 1px solid #fde68a;
+      background: #fffbeb;
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 12px;
+    }
+    .ws-target-block strong { color: #92400e; }
+    .ws-range {
+      width: 100%;
+      margin: 6px 0 0;
+      accent-color: #2563eb;
+    }
+    .ws-viz {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      background: #f8fafc;
+    }
+    .ws-viz svg { display: block; width: 100%; height: auto; }
+    .ws-width-out {
+      text-align: center;
+      font-size: 13px;
+      font-weight: 700;
+      color: #334155;
+      padding: 8px 10px 4px;
+    }
+    .ws-kpis {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .ws-kpi {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      background: #fff;
+    }
+    .ws-kpi .k { font-size: 11px; color: #64748b; font-weight: 600; }
+    .ws-kpi .v { font-size: 1.15rem; font-weight: 800; color: #0f172a; margin-top: 2px; }
+    .ws-kpi .v.accent { color: #2563eb; }
+    .ws-bar {
+      margin-top: 10px;
+      height: 10px;
+      background: #e2e8f0;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .ws-bar > span {
+      display: block;
+      height: 100%;
+      width: 0;
+      background: linear-gradient(90deg, #3b82f6, #2563eb);
+      border-radius: 999px;
+      transition: width .15s ease;
+    }
+    .ws-bar-lab {
+      margin: 6px 0 0;
+      font-size: 12px;
+      color: #475569;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .ws-badge {
+      margin-top: 8px;
+      font-size: 11px;
+      color: #9a3412;
+      background: #fff7ed;
+      border: 1px solid #fdba74;
+      border-radius: 8px;
+      padding: 8px 10px;
+    }
+    .ws-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 10px;
+    }
+    button.btn-sm.btn-primary,
+    .ws-actions .btn-primary {
+      background: var(--blue-soft);
+      border-color: #93c5fd;
+      color: #1e40af;
+    }
+    .ws-msg {
+      margin: 10px 0 0;
+      padding-left: 1.1rem;
+      font-size: 12px;
+      color: #334155;
+      line-height: 1.45;
+    }
+    .ws-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+    .ws-table th,
+    .ws-table td {
+      text-align: left;
+      padding: 6px 8px;
+      border-bottom: 1px solid #e2e8f0;
+    }
+    .ws-table th { color: #64748b; font-weight: 700; }
+    .ws-compare-table-wrap { overflow-x: auto; }
+    .ws-foot-meta {
+      margin-top: 12px;
+      font-size: 11px;
+      color: #94a3b8;
+      line-height: 1.4;
+    }
+    .ws-method {
+      margin-top: 12px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 12px;
+      background: #f8fafc;
+      font-size: 12px;
+      color: #475569;
+    }
+    .ws-method summary {
+      cursor: pointer;
+      font-weight: 700;
+      color: #1e293b;
+    }
+    .ws-method p { margin: 8px 0 0; line-height: 1.45; }
+    .ws-seg {
+      display: inline-flex;
+      gap: 4px;
+      background: #f1f5f9;
+      padding: 3px;
+      border-radius: 8px;
+    }
+    .ws-seg label {
+      font-size: 12px;
+      font-weight: 600;
+      padding: 5px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+      color: #475569;
+    }
+    .ws-seg input { display: none; }
+    .ws-seg input:checked + span {
+      background: #fff;
+      color: #1e40af;
+      box-shadow: 0 1px 2px rgba(15,23,42,.08);
+      display: inline-block;
+      padding: 5px 10px;
+      border-radius: 6px;
+    }
+    .ws-seg label span { display: inline-block; padding: 5px 10px; }
+    .ws-check {
+      display: flex !important;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px !important;
+      font-weight: 600;
+      color: #475569;
+      margin: 4px 0 0;
+    }
+    .ws-check input { width: auto !important; }
+    .ws-opt-code {
+      display: inline-block;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 999px;
+      text-transform: uppercase;
+    }
+    .ws-opt-ok { background: #dcfce7; color: #166534; }
+    .ws-opt-partial { background: #fef9c3; color: #854d0e; }
+    .ws-opt-fail { background: #fee2e2; color: #991b1b; }
+    .ws-opt-experimental { background: #ffedd5; color: #9a3412; }
+    .ws-opt-insufficient { background: #e2e8f0; color: #475569; }
   </style>
 </head>
 <body>
   <div class="np-free-tool-head">
-    <h1 class="np-free-tool-title">🪨 Agua en suelo y textura</h1>
+    <h1 class="np-free-tool-title">🫧 Agua en suelo y textura</h1>
     <div class="np-free-watermark" aria-hidden="true"><img src="assets/N_Hoja_Azul.png" alt=""></div>
   </div>
-  <p class="lead">Referencia práctica NutriPlant PRO: <strong>capacidad útil CC − PMP</strong> por hectárea (no es tu humedad hoy si ya ingresaste medición), lámina hasta CC según humedad actual, y <strong>% de superficie de suelo considerada</strong> (franja regada — mismo criterio que balance hídrico); triángulo textural USDA.</p>
+  <p class="lead">Referencia práctica NutriPlant PRO: estima la <strong>capacidad útil (CC − PMP)</strong> por hectárea, la <strong>lámina a reponer hasta CC</strong> según tu humedad actual, y el <strong>% de superficie considerada</strong> (franja regada, mismo criterio que el balance hídrico). Incluye el <strong>triángulo textural USDA</strong> y el <strong>simulador de humedecimiento</strong>. La capacidad útil no es tu humedad de hoy si ya ingresaste una medición.</p>
 
   <div class="tabs" role="tablist">
     <button type="button" role="tab" id="tab1" aria-selected="true" aria-controls="panel1">1 · Agua en suelo</button>
     <button type="button" role="tab" id="tab2" aria-selected="false" aria-controls="panel2">2 · Triángulo de textura</button>
+    <button type="button" role="tab" id="tab3" aria-selected="false" aria-controls="panel3">3 · Simulador de humedecimiento</button>
   </div>
 
   <div id="panel1" class="section-panel active" role="tabpanel" aria-labelledby="tab1">
@@ -728,12 +999,232 @@
     </div>
   </div>
 
+  <div id="panel3" class="section-panel" role="tabpanel" aria-labelledby="tab3">
+    <h2 class="section-h2">Simulador de humedecimiento y profundidad objetivo</h2>
+    <p class="ws-sub">Visualiza cómo se distribuye el agua en el suelo y evalúa el caudal y tiempo de riego según tus condiciones.</p>
+
+    <div class="ws-toolbar">
+      <button type="button" class="btn-sm btn-primary" id="wsImport">Importar datos de Agua en suelo y textura</button>
+      <button type="button" class="btn-sm" id="wsImportLamina">Importar requerimiento hídrico</button>
+      <button type="button" class="btn-sm" id="wsSaveScenario">Guardar escenario</button>
+      <button type="button" class="btn-sm" id="wsLoadScenario">Cargar escenario</button>
+      <span class="ws-origin" id="wsOrigin">Origen: valores del simulador</span>
+    </div>
+    <p class="hint" id="wsLaminaNote" hidden></p>
+
+    <div class="ws-sys" role="radiogroup" aria-label="Sistema de riego">
+      <label><input type="radio" name="wsSystem" value="drip" checked /><span>Goteo</span></label>
+      <label><input type="radio" name="wsSystem" value="micro" /><span>Microaspersión</span></label>
+    </div>
+
+    <div class="ws-target-block">
+      <strong>¿Hasta qué profundidad deseas humedecer el suelo?</strong>
+      <div class="ws-fields" style="margin-top:8px;">
+        <div>
+          <label for="wsZobj">Profundidad objetivo (cm)</label>
+          <input id="wsZobj" type="number" min="1" max="200" step="1" value="35" />
+        </div>
+        <div>
+          <label for="wsZroot">Profundidad máx. radicular (cm)</label>
+          <input id="wsZroot" type="number" min="1" max="200" step="1" value="35" />
+        </div>
+        <div class="full">
+          <label for="wsZobjRange">Slider objetivo (5–100 cm)</label>
+          <input class="ws-range" id="wsZobjRange" type="range" min="5" max="100" step="5" value="35" />
+        </div>
+      </div>
+    </div>
+
+    <div class="ws-grid">
+      <div>
+        <div class="ws-card" style="margin-bottom:10px;">
+          <h3 class="ws-h3">Propiedades del suelo</h3>
+          <div class="ws-fields">
+            <div>
+              <label for="wsCc">CC (% vol.)</label>
+              <input id="wsCc" type="number" min="0" max="80" step="0.1" value="42" />
+            </div>
+            <div>
+              <label for="wsPmp">PMP (% vol.)</label>
+              <input id="wsPmp" type="number" min="0" max="60" step="0.1" value="25" />
+            </div>
+            <div>
+              <label for="wsTheta">Humedad actual (% vol.)</label>
+              <input id="wsTheta" type="number" min="0" max="80" step="0.1" value="31" />
+            </div>
+            <div>
+              <label for="wsKs">Ks ilustrativa (cm/h)</label>
+              <input id="wsKs" type="number" min="0.01" max="50" step="0.01" value="0.50" />
+            </div>
+            <div class="full">
+              <p class="hint" id="wsKsBand" style="margin:0;">Ks: tabla de referencia NutriPlant (no ROSETTA). Validar en campo.</p>
+              <button type="button" class="btn-sm" id="wsSuggestKs" style="margin-top:4px;">Sugerir Ks según textura</button>
+            </div>
+            <div>
+              <label for="wsTmax">Tiempo máx. disponible (h, opcional)</label>
+              <input id="wsTmax" type="number" min="0" step="0.1" value="" placeholder="ej. 8" />
+            </div>
+            <div class="full">
+              <label>Humedad objetivo</label>
+              <div class="ws-seg">
+                <label><input type="radio" name="wsMoistMode" value="cc" checked /><span>Hasta CC</span></label>
+                <label><input type="radio" name="wsMoistMode" value="custom" /><span>% agua útil</span></label>
+              </div>
+            </div>
+            <div class="full" id="wsAwFracWrap" hidden>
+              <label for="wsAwFrac">Fracción del agua útil (%)</label>
+              <input id="wsAwFrac" type="number" min="0" max="100" step="1" value="60" />
+            </div>
+            <div>
+              <label for="wsEff">Eficiencia aplicación (%)</label>
+              <input id="wsEff" type="number" min="1" max="100" step="1" value="100" />
+            </div>
+          </div>
+        </div>
+
+        <div class="ws-card" id="wsDripFields">
+          <h3 class="ws-h3">Configuración · goteo</h3>
+          <div class="ws-fields">
+            <div class="full">
+              <label for="wsDripQ">Caudal del gotero</label>
+              <select id="wsDripQ"></select>
+            </div>
+            <div class="full" id="wsDripQCustomWrap" hidden>
+              <label for="wsDripQCustom">Caudal personalizado (L/h)</label>
+              <input id="wsDripQCustom" type="number" min="0.01" step="0.01" value="2" />
+            </div>
+            <div>
+              <label for="wsSpacing">Separación goteros (cm)</label>
+              <input id="wsSpacing" type="number" min="1" step="1" value="40" />
+            </div>
+            <div id="wsEmittersBox">
+              <label>Vista emisores</label>
+              <div class="ws-seg">
+                <label><input type="radio" name="wsEmitters" value="1" checked /><span>1</span></label>
+                <label><input type="radio" name="wsEmitters" value="3" /><span>3</span></label>
+              </div>
+            </div>
+            <div class="full">
+              <label class="ws-check"><input type="checkbox" id="wsReqCont" /> Exigir continuidad geométrica en el optimizador</label>
+            </div>
+          </div>
+        </div>
+
+        <div class="ws-card" id="wsMicroFields" hidden>
+          <h3 class="ws-h3">Configuración · microaspersión</h3>
+          <div class="ws-fields">
+            <div class="full">
+              <label>Vista gráfica</label>
+              <div class="ws-seg">
+                <label><input type="radio" name="wsMicroView" value="side" checked /><span>Lateral</span></label>
+                <label><input type="radio" name="wsMicroView" value="top" /><span>Superior</span></label>
+              </div>
+            </div>
+            <div class="full">
+              <label for="wsMicroQ">Caudal del microaspersor</label>
+              <select id="wsMicroQ"></select>
+            </div>
+            <div class="full" id="wsMicroQCustomWrap" hidden>
+              <label for="wsMicroQCustom">Caudal personalizado (L/h)</label>
+              <input id="wsMicroQCustom" type="number" min="0.1" step="0.1" value="65" />
+            </div>
+            <div>
+              <label for="wsDiam">Diámetro mojado (m)</label>
+              <input id="wsDiam" type="number" min="0.1" step="0.01" value="3.48" />
+            </div>
+            <div>
+              <label for="wsAngle">Ángulo (°)</label>
+              <select id="wsAngle">
+                <option value="90">90°</option>
+                <option value="180">180°</option>
+                <option value="270">270°</option>
+                <option value="360" selected>360°</option>
+              </select>
+            </div>
+            <div>
+              <label for="wsInfil">Infiltración básica (mm/h)</label>
+              <input id="wsInfil" type="number" min="0" step="0.1" value="15.5" />
+            </div>
+          </div>
+        </div>
+
+        <div class="ws-card" style="margin-top:10px;">
+          <h3 class="ws-h3">Tiempo de riego</h3>
+          <label for="wsTime" style="font-size:11px;font-weight:600;color:#475569;">Horas</label>
+          <div id="wsTimeLab" style="font-size:13px;font-weight:700;margin:2px 0 6px;">3.00 h · 3 h 00 min</div>
+          <input class="ws-range" id="wsTime" type="range" min="0" max="12" step="0.05" value="3" />
+          <div class="ws-actions">
+            <button type="button" class="btn-sm" id="wsPlay">Reproducir</button>
+            <button type="button" class="btn-sm" id="wsReset">Reiniciar</button>
+            <select id="wsSpeed" class="btn-sm" style="padding:6px 8px;">
+              <option value="1">1×</option>
+              <option value="2" selected>2×</option>
+              <option value="5">5×</option>
+              <option value="10">10×</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <div class="ws-viz">
+          <svg id="wsSvg" viewBox="0 0 360 320" xmlns="http://www.w3.org/2000/svg" aria-label="Perfil de humedecimiento"></svg>
+          <div class="ws-width-out" id="wsWidthOut">Diámetro estimado: —</div>
+        </div>
+        <div class="ws-kpis">
+          <div class="ws-kpi">
+            <div class="k" id="wsKpiDepthTitle">Profundidad estimada</div>
+            <div class="v accent" id="wsKpiDepth">—</div>
+          </div>
+          <div class="ws-kpi">
+            <div class="k">Tiempo para el objetivo</div>
+            <div class="v" id="wsKpiTime">—</div>
+          </div>
+          <div class="ws-kpi">
+            <div class="k">Agua aplicada por emisor</div>
+            <div class="v" id="wsKpiVol">—</div>
+          </div>
+          <div class="ws-kpi">
+            <div class="k">Avance respecto al objetivo</div>
+            <div class="v" id="wsKpiProg">—</div>
+          </div>
+        </div>
+        <div class="ws-bar" aria-hidden="true"><span id="wsBarFill"></span></div>
+        <p class="ws-bar-lab">⏱ <span id="wsBarLab">—</span></p>
+        <div class="ws-actions">
+          <button type="button" class="btn-sm btn-primary" id="wsSimTarget">Simular tiempo objetivo</button>
+          <button type="button" class="btn-sm" id="wsOptimize">Evaluar caudales compatibles</button>
+        </div>
+        <div class="ws-badge" id="wsBadge"></div>
+        <p class="hint" id="wsContinuity" hidden></p>
+        <ul class="ws-msg" id="wsMsg"></ul>
+        <div id="wsCompare" style="margin-top:12px;"></div>
+        <div id="wsOptimizeOut" class="ws-card" style="margin-top:12px;" hidden></div>
+        <div id="wsPhase3" class="ws-card" style="margin-top:12px;">
+          <h3 class="ws-h3">Fase 3 · Proyectos PRO (preparado)</h3>
+          <p class="hint" style="margin:0;">Radar Edáfico, horizontes y guardado en proyecto llegarán en la integración PRO. Aquí puedes <strong>guardar/cargar escenarios locales</strong> en este navegador sin suscripción.</p>
+        </div>
+        <p class="ws-foot-meta" id="wsFootMeta"></p>
+        <details class="ws-method" id="wsMethod">
+          <summary>¿Cómo se realizan los cálculos?</summary>
+          <p><strong>Goteo:</strong> diámetro y profundidad del bulbo con modelo empírico tipo Schwartzman y Zur (1986). Requiere caudal, volumen aplicado y Ks. La humedad inicial mueve el balance de reposición, no los coeficientes geométricos.</p>
+          <p><strong>Microaspersión:</strong> profundidad <em>equivalente</em> por balance volumétrico sobre el área mojada (π r² × ángulo/360). Vista superior = cobertura esquemática. No es el frente húmedo real.</p>
+          <p><strong>Ks vs infiltración:</strong> Ks alimenta el modelo de goteo (tabla de referencia por textura, no ROSETTA); la infiltración básica se compara con la intensidad media del microaspersor.</p>
+          <p><strong>Optimizador:</strong> clasifica caudales (cumple / parcial / no cumple / experimental / info insuficiente) según objetivo, tiempo máximo, continuidad e infiltración. No fuerza un caudal “ganador”.</p>
+          <p>Simulación agronómica de referencia. Validar con mediciones de campo. Refs: Schwartzman &amp; Zur (1986); FAO-56; Schaap et al. ROSETTA (pendiente integración auténtica).</p>
+        </details>
+      </div>
+    </div>
+  </div>
+
   <p class="foot-disclaimer">
-    NutriPlant PRO — material educativo. Los valores típicos de CC y PMP varían con estructura, materia orgánica y método de medición; el triángulo de texturas sigue polígonos USDA estándar (referencia Soil Survey Manual / soiltexture). Combine con laboratorio y criterio local.
+    NutriPlant PRO — material educativo. Los valores típicos de CC y PMP varían con estructura, materia orgánica y método de medición; el triángulo de texturas sigue polígonos USDA estándar (referencia Soil Survey Manual / soiltexture). Combine con laboratorio y criterio local. El simulador de humedecimiento es una estimación de referencia: validar en campo.
   </p>
 
   <script src="assets/np-free-local-persist.js"></script>
   <script src="assets/np-soil-water-bridge.js?v=20260801n"></script>
+  <script src="assets/np-wetting-sim-core.js?v=20261212b"></script>
+  <script src="assets/np-wetting-sim-ui.js?v=20261212b"></script>
   <script>
     function refreshParticleSizes() {
       var UI = window.NpWaterClimateUI;
@@ -816,14 +1307,20 @@
   }
   /* —— Tabs —— */
   var tabs = document.querySelectorAll('.tabs button[role="tab"]');
-  var panels = { tab1: document.getElementById('panel1'), tab2: document.getElementById('panel2') };
+  var panels = {
+    tab1: document.getElementById('panel1'),
+    tab2: document.getElementById('panel2'),
+    tab3: document.getElementById('panel3')
+  };
   tabs.forEach(function (btn) {
     btn.addEventListener('click', function () {
       var id = btn.id;
       tabs.forEach(function (b) { b.setAttribute('aria-selected', b === btn ? 'true' : 'false'); });
       panels.tab1.classList.toggle('active', id === 'tab1');
       panels.tab2.classList.toggle('active', id === 'tab2');
+      if (panels.tab3) panels.tab3.classList.toggle('active', id === 'tab3');
       if (id === 'tab2') drawTernary();
+      if (id === 'tab3' && window.NpWettingSimUI) window.NpWettingSimUI.refresh();
     });
   });
 
@@ -2238,7 +2735,14 @@
   var TEX_IDS = ['cc', 'pmp', 'depth', 'areaHa', 'rootEff', 'thetaVol', 'presetTex', 'pctSand', 'pctSilt', 'pctClay'];
   function snapTexSoil() {
     var tabBtn = document.querySelector('.tabs button[role="tab"][aria-selected="true"]');
-    return { fields: window.NpWaterClimateUI.snapshot(TEX_IDS), tab: tabBtn ? tabBtn.id : 'tab1' };
+    var out = {
+      fields: window.NpWaterClimateUI.snapshot(TEX_IDS),
+      tab: tabBtn ? tabBtn.id : 'tab1'
+    };
+    if (window.NpWettingSimUI && typeof window.NpWettingSimUI.snapshot === 'function') {
+      out.wetting = window.NpWettingSimUI.snapshot();
+    }
+    return out;
   }
   function applyTexSoil(d) {
     if (!d) return;
@@ -2247,11 +2751,19 @@
     if (d.tab === 'tab2') {
       var t2 = document.getElementById('tab2');
       if (t2) t2.click();
+    } else if (d.tab === 'tab3') {
+      var t3 = document.getElementById('tab3');
+      if (t3) t3.click();
     }
     updateWater();
     drawTernary();
+    if (d.wetting && window.NpWettingSimUI && typeof window.NpWettingSimUI.applySnapshot === 'function') {
+      window.NpWettingSimUI.applySnapshot(d.wetting);
+    }
   }
   window.NpFreePersist.bind('agua_disponible_textura', snapTexSoil, applyTexSoil);
+
+  if (window.NpWettingSimUI) window.NpWettingSimUI.init();
 
 })();
   </script>

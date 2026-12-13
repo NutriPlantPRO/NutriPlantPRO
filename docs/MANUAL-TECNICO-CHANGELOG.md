@@ -5,6 +5,14 @@ Plan maestro: `MANUAL-TECNICO-NUTRIPLANT-PLAN.md`
 
 ---
 
+## 2026-12-12 — Simulador de humedecimiento (🫧 Agua en suelo)
+
+### Actualizado
+
+- Capítulo **N mineralizable y agua disponible en suelo** (`n-mineralizable-agua-disponible-suelo.html` ES/EN): nueva §4 **Simulador de humedecimiento** (pestaña 3 de la tool gratis): goteo Schwartzman–Zur, micro profundidad equivalente, optimizador, import lámina, Ks tabla (no ROSETTA).
+- Knowledge: `docs/HERRAMIENTAS-GRATUITAS-CONOCIMIENTO-GPT.md`, `docs/MANUAL-TECNICO-CONOCIMIENTO-GPT.md` (**v2026.12.12**), chat del panel (`chat-simple.js`), catálogos `free_tools_catalog` (`agua_textura`) y `manual_tecnico_catalog` (`n_mineralizable_agua_suelo`).
+- El complemento ChatGPT lo lee vía `lookup_chapter` / `lookup_free_tool` / `free_tools_catalog` cuando el sitio está publicado. Concepto: `docs/SIMULADOR-HUMEDECIMIENTO-CONCEPTO.md`.
+
 ## 2026-12-01 — Radar Edáfico (SoilGrids)
 
 ### Nuevo / actualizado

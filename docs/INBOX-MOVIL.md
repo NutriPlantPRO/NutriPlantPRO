@@ -32,6 +32,18 @@ https://github.com/NutriPlantPRO/NutriPlantPRO/pulls
 
 <!-- El agente inserta cada idea DEBAJO de este heading, más reciente primero. -->
 
+### 2026-12-12 19:15 — Simulador de humedecimiento (3ª pestaña en Agua en suelo)
+
+- **Estado:** Fases 1–2 en código + escenarios locales Fase 3 (2026-12-12) — falta deploy + prueba visual; ROSETTA/Radar PRO pendiente
+- **Fuente:** Mac (brief largo + 4 capturas prototipo goteo/micro)
+- **Tema:** NutriPlant / herramientas free
+
+Ampliar **Agua en suelo y textura** con pestaña **3 · Simulador de humedecimiento**: goteo + micro, gráfica, optimizador, import lámina, vista superior micro, escenarios locales.
+
+**Documento:** `docs/SIMULADOR-HUMEDECIMIENTO-CONCEPTO.md`  
+**Código:** `assets/np-wetting-sim-core.js`, `assets/np-wetting-sim-ui.js`, pestaña 3 en `agua-disponible-textura-suelo-free.html`  
+**Refs visuales:** `docs/assets/simulador-humedecimiento/`
+
 ### 2026-12-10 09:59 — Community PRO: FAB en login + ver sin cuenta / participar con cuenta
 
 - **Estado:** en código (2026-12-10) — falta SQL Supabase `supabase-community-pro-public-read.sql` + deploy
