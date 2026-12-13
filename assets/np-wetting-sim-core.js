@@ -611,13 +611,14 @@
     var pmpRaw = input.pmpPct;
     var thetaRaw = input.thetaPct;
     var effRaw = input.efficiencyPct;
+    /* Number(null)===0: no usar finite() sobre null/vacío o el balance cree Δθ con 0 %. */
     var ccMissing = ccRaw === '' || ccRaw == null || !Number.isFinite(Number(ccRaw));
     var pmpMissing = pmpRaw === '' || pmpRaw == null || !Number.isFinite(Number(pmpRaw));
     var thetaMissing =
       thetaRaw === '' || thetaRaw == null || !Number.isFinite(Number(thetaRaw));
-    var cc = finite(ccRaw, 42);
-    var pmp = finite(pmpRaw, 25);
-    var theta = finite(thetaRaw, 31);
+    var cc = ccMissing ? null : Number(ccRaw);
+    var pmp = pmpMissing ? null : Number(pmpRaw);
+    var theta = thetaMissing ? null : Number(thetaRaw);
     var zObj = finite(input.zObjCm, 30);
     var zRoot = finite(input.zRootCm, zObj);
     var modeH = input.moistureMode === 'custom' ? 'custom' : 'cc';
@@ -625,14 +626,19 @@
     var effNum = Number(effRaw);
     var effMissing = effRaw === '' || effRaw == null || !Number.isFinite(effNum);
     var effInvalid = !effMissing && (effNum <= 0 || effNum > 100);
-    var eff = clamp(finite(effRaw, 100), 0.0001, 100);
+    var eff = clamp(effMissing ? 100 : effNum, 0.0001, 100);
 
     if (ccMissing) validation.push({ code: 'missing', field: 'cc', msg: 'CC sin dato.' });
     if (pmpMissing) validation.push({ code: 'missing', field: 'pmp', msg: 'PMP sin dato.' });
     if (thetaMissing) {
-      validation.push({ code: 'missing', field: 'theta', msg: 'Humedad actual sin dato.' });
+      validation.push({
+        code: 'missing',
+        field: 'theta',
+        msg: 'Humedad actual sin dato: no se calcula la reposición.'
+      });
     }
-    if (!ccMissing && !pmpMissing && !(cc > pmp)) {
+    var ccPmpInvalid = !ccMissing && !pmpMissing && !(cc > pmp);
+    if (ccPmpInvalid) {
       validation.push({
         code: 'invalid',
         field: 'cc_pmp',
@@ -653,13 +659,11 @@
       });
     }
 
-    var thetaObj = targetThetaPct(cc, pmp, modeH, awFrac);
-    var dTheta =
-      validation.some(function (v) {
-        return v.field === 'cc_pmp';
-      })
-        ? 0
-        : deficitFrac(thetaObj, theta);
+    /* Balance de reposición solo con CC, PMP y humedad válidos */
+    var balanceBlocked = ccMissing || pmpMissing || thetaMissing || ccPmpInvalid;
+    var thetaObj = balanceBlocked ? null : targetThetaPct(cc, pmp, modeH, awFrac);
+    var dTheta = balanceBlocked ? null : deficitFrac(thetaObj, theta);
+    var noDeficit = !balanceBlocked && dTheta != null && dTheta <= 0;
     var timeH = Math.max(0, finite(input.timeH, 0));
 
     var out = {
@@ -668,19 +672,27 @@
       pmpPct: pmp,
       thetaPct: theta,
       thetaObjPct: thetaObj,
-      deltaThetaFrac: dTheta,
+      deltaThetaFrac: dTheta == null ? 0 : dTheta,
       zObjCm: zObj,
       zRootCm: zRoot,
       timeH: timeH,
       efficiencyPct: eff,
-      netDepthMm: netDepthMm(dTheta, zObj),
+      netDepthMm: noDeficit || balanceBlocked ? null : netDepthMm(dTheta, zObj),
       validation: validation,
+      balanceBlocked: balanceBlocked,
+      noDeficit: noDeficit,
+      calculable: !balanceBlocked,
       messages: []
     };
 
     validation.forEach(function (v) {
       out.messages.push(v.msg);
     });
+    if (balanceBlocked) {
+      out.messages.push(
+        'Reposición no calculable con los datos actuales (corrija o complete CC, PMP y humedad).'
+      );
+    }
 
     if (system === 'drip') {
       var q = finite(input.qLh, 2);
@@ -752,7 +764,7 @@
           out.messages.push('Contacto geométrico estimado (W ≈ S) en el diámetro máximo del perfil.');
         }
       }
-      if (dTheta <= 0 && !validation.some(function (v) { return v.field === 'cc_pmp'; })) {
+      if (noDeficit) {
         out.messages.push(
           'Sin déficit de reposición (humedad actual ≥ objetivo). El tiempo geométrico al objetivo sigue calculándose aparte.'
         );
@@ -770,23 +782,8 @@
       var intensityNet = intensity * (eff / 100);
       var laminaNetMm = area > 0 ? volNet / area : 0;
       var laminaGrossMm = area > 0 ? volGross / area : 0;
-      /* Balance único: Zeq y tObj usan V neto (η). */
-      var eq = microEquivalentDepthCm({
-        volumeL: volNet,
-        areaM2: area,
-        deltaThetaFrac: dTheta
-      });
-      var depthM = eq.na || eq.depthCm == null ? null : eq.depthCm;
-      var invM = microTimeForDepth({
-        zObjCm: zObj,
-        areaM2: area,
-        deltaThetaFrac: dTheta,
-        qLh: qm,
-        efficiencyPct: eff
-      });
       var infilIn = input.infilMmh;
       var infil = infiltrationStatus(intensity, infilIn, 0.85);
-      var progM = depthM == null ? 0 : progressPct(depthM, zObj);
       out.qLh = qm;
       out.diameterM = diam;
       out.angleDeg = ang;
@@ -798,51 +795,93 @@
       out.laminaGrossMm = laminaGrossMm;
       out.intensityMmh = intensity;
       out.intensityNetMmh = intensityNet;
-      out.depthCm = depthM;
       out.widthCm = diam * 100;
-      out.timeToTargetH = invM.na ? 0 : invM.ok ? invM.timeH : null;
-      out.volumeToTargetL = invM.na ? 0 : invM.ok ? invM.volumeL : null;
-      out.progressPct = progM;
-      out.barPct = Math.min(100, progM);
-      out.state = depthM == null ? 'na' : advanceState(progM, depthM, zRoot);
-      out.rootExcessCm = depthM == null ? 0 : rootExcessCm(depthM, zRoot);
-      out.remainingCm = depthM == null ? null : Math.max(0, zObj - depthM);
       out.infiltration = infil;
-      out.deficitNa = !!eq.na;
       out.depthLabel = 'Profundidad equivalente (neto)';
       out.widthLabel = 'Diámetro superficial (ficha)';
       out.modelVarsNote =
         'Microaspersión (balance): Q, t, Ø, ángulo, η y Δθ (CC/PMP o % AU y humedad). Ks no entra en Zeq; infiltración solo compara intensidad bruta.';
-      out.messages.push(
-        'Profundidad equivalente de reposición con agua neta (Vbruto×η). Modelo volumétrico simplificado.'
-      );
-      out.messages.push(out.modelVarsNote);
-      out.messages.push(infil.label);
-      if (eq.na) {
-        if (validation.some(function (v) { return v.field === 'cc_pmp'; })) {
-          out.messages.push(
-            'No se calcula reposición mientras CC ≤ PMP. Corrija la capacidad de campo y el punto de marchitez.'
-          );
-        } else {
-          out.messages.push(
-            'Sin déficit volumétrico: no hay reposición requerida (tiempo objetivo 0; profundidad equivalente no aplicable).'
-          );
-        }
+
+      if (balanceBlocked) {
+        out.depthCm = null;
+        out.timeToTargetH = null;
+        out.volumeToTargetL = null;
+        out.progressPct = 0;
+        out.barPct = 0;
+        out.state = 'invalid';
+        out.rootExcessCm = 0;
+        out.remainingCm = null;
+        out.deficitNa = false;
+        out.notCalculable = true;
+        out.messages.push(out.modelVarsNote);
+        out.messages.push(infil.label);
+        out.messages.push(
+          'Profundidad equivalente y tiempo objetivo: no calculables hasta corregir los datos.'
+        );
+      } else if (noDeficit) {
+        out.depthCm = null;
         out.timeToTargetH = 0;
         out.volumeToTargetL = 0;
-      } else if (dTheta > 0 && dTheta < 0.005) {
+        out.progressPct = 0;
+        out.barPct = 0;
+        out.state = 'na';
+        out.rootExcessCm = 0;
+        out.remainingCm = null;
+        out.deficitNa = true;
+        out.notCalculable = false;
         out.messages.push(
-          'Déficit muy pequeño (Δθ ≈ ' +
-            (Math.round(dTheta * 10000) / 100) +
-            ' p.p.): el resultado es muy sensible. Lámina neta ≈ ' +
-            (Math.round(laminaNetMm * 100) / 100) +
-            ' mm. El valor matemático se conserva aunque el perfil visual se recorte a la escala.'
+          'Profundidad equivalente de reposición con agua neta (Vbruto×η). Modelo volumétrico simplificado.'
         );
-      }
-      if (infil.code === 'over') {
+        out.messages.push(out.modelVarsNote);
+        out.messages.push(infil.label);
         out.messages.push(
-          'Reposición condicionada: no se descuenta una segunda pérdida por infiltración; solo se avisa el riesgo de escurrimiento.'
+          'Sin déficit volumétrico: no hay reposición requerida (tiempo objetivo 0; profundidad equivalente no aplicable).'
         );
+      } else {
+        /* Balance único: Zeq y tObj usan V neto (η). */
+        var eq = microEquivalentDepthCm({
+          volumeL: volNet,
+          areaM2: area,
+          deltaThetaFrac: dTheta
+        });
+        var depthM = eq.na || eq.depthCm == null ? null : eq.depthCm;
+        var invM = microTimeForDepth({
+          zObjCm: zObj,
+          areaM2: area,
+          deltaThetaFrac: dTheta,
+          qLh: qm,
+          efficiencyPct: eff
+        });
+        var progM = depthM == null ? 0 : progressPct(depthM, zObj);
+        out.depthCm = depthM;
+        out.timeToTargetH = invM.ok ? invM.timeH : null;
+        out.volumeToTargetL = invM.ok ? invM.volumeL : null;
+        out.progressPct = progM;
+        out.barPct = Math.min(100, progM);
+        out.state = depthM == null ? 'na' : advanceState(progM, depthM, zRoot);
+        out.rootExcessCm = depthM == null ? 0 : rootExcessCm(depthM, zRoot);
+        out.remainingCm = depthM == null ? null : Math.max(0, zObj - depthM);
+        out.deficitNa = !!eq.na;
+        out.notCalculable = false;
+        out.messages.push(
+          'Profundidad equivalente de reposición con agua neta (Vbruto×η). Modelo volumétrico simplificado.'
+        );
+        out.messages.push(out.modelVarsNote);
+        out.messages.push(infil.label);
+        if (dTheta > 0 && dTheta < 0.005) {
+          out.messages.push(
+            'Déficit muy pequeño (Δθ ≈ ' +
+              (Math.round(dTheta * 10000) / 100) +
+              ' p.p.): el resultado es muy sensible. Lámina neta ≈ ' +
+              (Math.round(laminaNetMm * 100) / 100) +
+              ' mm. El valor matemático se conserva aunque el perfil visual se recorte a la escala.'
+          );
+        }
+        if (infil.code === 'over') {
+          out.messages.push(
+            'Reposición condicionada: no se descuenta una segunda pérdida por infiltración; solo se avisa el riesgo de escurrimiento.'
+          );
+        }
       }
     }
 

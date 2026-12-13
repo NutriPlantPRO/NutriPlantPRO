@@ -358,7 +358,8 @@
       if (t > max) {
         sl.max = String(Math.ceil(t * 2) / 2 + 1);
       }
-      /* Mostrar redondeado; el estado conserva la precisión de cálculo */
+      /* step 0.05 redondeaba 11.27 → 11.25; usar 0.01 para alinear con el cálculo */
+      sl.step = '0.01';
       sl.value = String(round2(t));
     }
     if (lab) lab.textContent = round2(t).toFixed(2) + ' h · ' + fmtHm(t);
@@ -880,6 +881,7 @@
         depth: depth,
         timeH: result.timeH || 0,
         deficitNa: !!result.deficitNa,
+        notCalculable: !!result.notCalculable || !!result.balanceBlocked,
         rootExcessCm: result.rootExcessCm || 0
       };
 
@@ -1198,7 +1200,11 @@
       /* Aviso vacío: fuera del clip de agua, pero dentro del rectángulo de suelo */
       if (!(mo.depthDraw > 0)) {
         var emptyLines;
-        if (mo.deficitNa) {
+        if (mo.notCalculable) {
+          emptyLines = isEn()
+            ? ['Not calculable', 'Fix CC, PWP or moisture']
+            : ['No calculable', 'Corrija CC, PMP o humedad'];
+        } else if (mo.deficitNa) {
           emptyLines = isEn()
             ? ['No deficit (moisture ≥ target)', 'Z eq. not applicable']
             : ['Sin déficit (humedad ≥ objetivo)', 'Z eq. no aplica'];
@@ -1272,13 +1278,20 @@
           : t('Diámetro estimado', 'Estimated diameter');
     }
 
+    var blocked = !!(result.notCalculable || result.balanceBlocked);
     if (depthEl) {
-      depthEl.textContent =
-        result.depthCm == null ? 'N/A' : fmtDepth(result.depthCm);
+      depthEl.textContent = blocked
+        ? t('No calculable', 'Not calculable')
+        : result.depthCm == null
+          ? 'N/A'
+          : fmtDepth(result.depthCm);
     }
     if (timeEl) {
-      timeEl.textContent =
-        result.timeToTargetH == null ? '—' : fmtHm(result.timeToTargetH);
+      timeEl.textContent = blocked
+        ? t('No calculable', 'Not calculable')
+        : result.timeToTargetH == null
+          ? '—'
+          : fmtHm(result.timeToTargetH);
     }
     if (volEl) {
       if (result.system === 'micro') {
@@ -1294,8 +1307,27 @@
       }
     }
     if (progEl) {
-      progEl.textContent =
-        result.depthCm == null ? '—' : Math.round(result.progressPct) + ' %';
+      progEl.textContent = blocked
+        ? '—'
+        : result.depthCm == null
+          ? '—'
+          : Math.round(result.progressPct) + ' %';
+    }
+    var simBtn = $('wsSimTarget');
+    if (simBtn) {
+      var canJump =
+        !blocked &&
+        result.timeToTargetH != null &&
+        Number.isFinite(result.timeToTargetH) &&
+        result.timeToTargetH > 0;
+      simBtn.disabled = !canJump;
+      simBtn.setAttribute('aria-disabled', canJump ? 'false' : 'true');
+      simBtn.title = canJump
+        ? ''
+        : t(
+            'No calculable o sin reposición requerida con los datos actuales.',
+            'Not calculable or no refill required with current inputs.'
+          );
     }
     if (widthEl) {
       if (result.system === 'micro') {
@@ -1319,19 +1351,29 @@
           t('(modelo con V, Ks del suelo y caudal)', '(model with V, soil Ks and flow)');
       }
     }
-    if (bar) bar.style.width = (result.barPct || 0) + '%';
+    if (bar) bar.style.width = blocked ? '0%' : (result.barPct || 0) + '%';
     if (barLab) {
-      if (result.remainingCm != null && result.remainingCm > 0.05) {
+      if (blocked) {
+        barLab.textContent = t(
+          'Reposición no calculable (dato faltante o inválido)',
+          'Refill not calculable (missing or invalid data)'
+        );
+      } else if (result.remainingCm != null && result.remainingCm > 0.05) {
         barLab.textContent =
           t('Faltan', 'Remaining') +
           ' ' +
           fmtDepth(result.remainingCm) +
           ' ' +
           t('para el objetivo', 'to target');
-      } else if (result.depthCm == null) {
+      } else if (result.deficitNa || (result.depthCm == null && result.noDeficit)) {
         barLab.textContent = t(
           'Profundidad equivalente no aplicable (sin déficit)',
           'Equivalent depth not applicable (no deficit)'
+        );
+      } else if (result.depthCm == null) {
+        barLab.textContent = t(
+          'Profundidad equivalente no aplicable',
+          'Equivalent depth not applicable'
         );
       } else if (result.progressPct >= 100) {
         barLab.textContent = t(
@@ -1815,15 +1857,23 @@
     applyWsChrome();
     var foot = $('wsFootMeta');
     if (foot) {
+      var ccFoot =
+        result.ccPct == null || !Number.isFinite(Number(result.ccPct))
+          ? '—'
+          : round1(result.ccPct) + '%';
+      var thFoot =
+        result.thetaPct == null || !Number.isFinite(Number(result.thetaPct))
+          ? '—'
+          : round1(result.thetaPct) + '%';
       foot.textContent =
         (isEn() ? 'FC' : 'CC') +
         ': ' +
-        round1(result.ccPct) +
-        '% · ' +
+        ccFoot +
+        ' · ' +
         t('Humedad inicial', 'Initial moisture') +
         ': ' +
-        round1(result.thetaPct) +
-        '% · ' +
+        thFoot +
+        ' · ' +
         t('Ks ilustrativa', 'Illustrative Ks') +
         ': ' +
         fmtKs(state.soil.ksCmh) +
@@ -1872,7 +1922,13 @@
   function simulateToTarget() {
     var input = buildInput();
     var r = C.simulate(input);
-    if (r.timeToTargetH == null || !Number.isFinite(r.timeToTargetH)) {
+    if (
+      r.notCalculable ||
+      r.balanceBlocked ||
+      r.timeToTargetH == null ||
+      !Number.isFinite(r.timeToTargetH) ||
+      r.timeToTargetH <= 0
+    ) {
       refresh();
       return;
     }
