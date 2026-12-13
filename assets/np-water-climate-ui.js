@@ -718,6 +718,10 @@
     'Ks: tabla de referencia NutriPlant (no ROSETTA). Validar en campo.':
       'Ks: NutriPlant reference table (not ROSETTA). Validate in the field.',
     'Sugerir Ks según textura': 'Suggest Ks from texture',
+    'Textura del suelo': 'Soil texture',
+    'Puedes elegirla aquí o importarla desde el triángulo (pestaña 2).':
+      'You can choose it here or import it from the triangle (tab 2).',
+    '— Elegir textura —': '— Choose texture —',
     'Tiempo máx. disponible (h, opcional)': 'Max available time (h, optional)',
     'Humedad objetivo': 'Target moisture',
     'Hasta CC': 'To FC',

@@ -173,6 +173,7 @@
         ? t('Slider objetivo', 'Target slider') + ' (~2–39 in)'
         : t('Slider objetivo', 'Target slider') + ' (5–100 cm)';
     }
+    fillTextureSelect();
     if (ui() && typeof ui().refreshUnitLabels === 'function') ui().refreshUnitLabels();
   }
 
@@ -183,6 +184,10 @@
     state.soil.ccPct = readNum('wsCc', state.soil.ccPct);
     state.soil.pmpPct = readNum('wsPmp', state.soil.pmpPct);
     state.soil.thetaPct = readNum('wsTheta', state.soil.thetaPct);
+    var texSel = $('wsTexture');
+    if (texSel) {
+      state.soil.texture = texSel.value ? texSel.value : null;
+    }
     state.soil.zObjCm = readDepthCm('wsZobj', state.soil.zObjCm);
     state.soil.zRootCm = readDepthCm('wsZroot', state.soil.zRootCm);
     state.soil.ksCmh = readKsCmh(state.soil.ksCmh);
@@ -514,15 +519,13 @@
       var halfWpx = (widthCm / 2) * scaleX;
       var depthPx = (Math.min(depthCm, maxZ) / maxZ) * plotH;
       /*
-       * Arriba: sale del gotero en punta redondeada (como referencia),
-       * sin “labio” plano en superficie. Abajo: punta suave.
+       * Como referencia arenoso/franco/arcilloso: óvalo/gota CONVEXO
+       * (sin cuello de matraz cóncavo). Sale del gotero y se abre suave.
        */
-      var widestFrac = 0.42 - shapeT * 0.14;
-      var bellyFrac = 0.78 - shapeT * 0.12;
-      var tipFrac = 0.52 - shapeT * 0.1;
+      var widestFrac = 0.38 - shapeT * 0.12;
+      var bellyFrac = 0.72 - shapeT * 0.08;
+      var tipFrac = 0.48 + (1 - shapeT) * 0.08;
       var widestY = soilTop + depthPx * widestFrac;
-      /* Cuánto se abre bajo el gotero: arena más columna; arcilla hombros anchos ya arriba */
-      var shoulder = 0.12 + shapeT * 0.28;
 
       function dripBulbPath(cx) {
         if (depthCm <= 0 || widthCm <= 0 || depthPx < 4) return '';
@@ -531,34 +534,23 @@
         var L = cx - halfWpx;
         var R = cx + halfWpx;
         var belly = top + depthPx * bellyFrac;
-        var tipR = Math.max(halfWpx * tipFrac, 6);
-        var shY = top + depthPx * (0.08 + shapeT * 0.06);
-        var shX = halfWpx * shoulder;
+        var tipR = Math.max(halfWpx * tipFrac, 7);
+        /* Hombros convexos: control lejos del eje → óvalo, no embudo */
+        var openY = top + depthPx * (0.14 + shapeT * 0.04);
+        var openX = halfWpx * (0.62 + shapeT * 0.28);
         return (
           'M' +
           cx +
           ',' +
           top +
           ' C' +
-          (cx + shX * 0.35) +
+          (cx + openX * 0.55) +
           ',' +
-          top +
+          (top + depthPx * 0.02) +
           ' ' +
-          (cx + shX) +
+          (cx + openX) +
           ',' +
-          shY +
-          ' ' +
-          (cx + halfWpx * (0.55 + shapeT * 0.35)) +
-          ',' +
-          (top + depthPx * (0.18 + shapeT * 0.06)) +
-          ' C' +
-          (cx + halfWpx * 0.92) +
-          ',' +
-          (top + depthPx * (0.28 - shapeT * 0.04)) +
-          ' ' +
-          R +
-          ',' +
-          (widestY - depthPx * 0.04) +
+          openY +
           ' ' +
           R +
           ',' +
@@ -588,25 +580,13 @@
           ',' +
           widestY +
           ' C' +
-          L +
+          (cx - openX) +
           ',' +
-          (widestY - depthPx * 0.04) +
+          openY +
           ' ' +
-          (cx - halfWpx * 0.92) +
+          (cx - openX * 0.55) +
           ',' +
-          (top + depthPx * (0.28 - shapeT * 0.04)) +
-          ' ' +
-          (cx - halfWpx * (0.55 + shapeT * 0.35)) +
-          ',' +
-          (top + depthPx * (0.18 + shapeT * 0.06)) +
-          ' C' +
-          (cx - shX) +
-          ',' +
-          shY +
-          ' ' +
-          (cx - shX * 0.35) +
-          ',' +
-          top +
+          (top + depthPx * 0.02) +
           ' ' +
           cx +
           ',' +
@@ -992,9 +972,10 @@
         var topMO = soilTop + 1;
         var botYO = soilTop + Math.max(mo.dPx, 10);
         var dMicro = Math.max(botYO - topMO, 10);
-        /* Base suave: menos cajón, esquinas inferiores más afinadas (como el ejemplo) */
-        var flatHalf = hs * 0.48;
-        var corner = Math.min(hs * 0.42, dMicro * 0.58);
+        /*
+         * Ejemplo (img 2): cuenco continuo tipo semi-elipse.
+         * Nuestra (img 1) tenía base recta + codos → se veía cajón.
+         */
         var microPath =
           'M' +
           (cxO - hs) +
@@ -1007,35 +988,23 @@
           ' C' +
           (cxO + hs) +
           ',' +
-          (topMO + dMicro * 0.32) +
+          (topMO + dMicro * 0.58) +
           ' ' +
-          (cxO + hs * 0.9) +
+          (cxO + hs * 0.7) +
           ',' +
-          (botYO - corner * 0.75) +
+          botYO +
           ' ' +
-          (cxO + flatHalf) +
+          cxO +
           ',' +
           botYO +
           ' C' +
-          (cxO + flatHalf * 0.28) +
+          (cxO - hs * 0.7) +
           ',' +
           botYO +
-          ' ' +
-          (cxO - flatHalf * 0.28) +
-          ',' +
-          botYO +
-          ' ' +
-          (cxO - flatHalf) +
-          ',' +
-          botYO +
-          ' C' +
-          (cxO - hs * 0.9) +
-          ',' +
-          (botYO - corner * 0.75) +
           ' ' +
           (cxO - hs) +
           ',' +
-          (topMO + dMicro * 0.32) +
+          (topMO + dMicro * 0.58) +
           ' ' +
           (cxO - hs) +
           ',' +
@@ -1051,21 +1020,37 @@
           if (botYO > yRootO + 1) {
             parts.push(
               '<path d="M' +
-                (cxO - hs * 0.94) +
+                (cxO - hs * 0.9) +
                 ',' +
                 yRootO +
                 ' L' +
-                (cxO + hs * 0.94) +
+                (cxO + hs * 0.9) +
                 ',' +
                 yRootO +
-                ' L' +
-                (cxO + flatHalf * 0.95) +
+                ' C' +
+                (cxO + hs * 0.65) +
+                ',' +
+                ((yRootO + botYO) / 2) +
+                ' ' +
+                (cxO + hs * 0.4) +
                 ',' +
                 botYO +
-                ' L' +
-                (cxO - flatHalf * 0.95) +
+                ' ' +
+                cxO +
                 ',' +
                 botYO +
+                ' C' +
+                (cxO - hs * 0.4) +
+                ',' +
+                botYO +
+                ' ' +
+                (cxO - hs * 0.65) +
+                ',' +
+                ((yRootO + botYO) / 2) +
+                ' ' +
+                (cxO - hs * 0.9) +
+                ',' +
+                yRootO +
                 ' Z" fill="rgba(249,115,22,0.32)"/>'
             );
           }
@@ -1505,14 +1490,61 @@
     renderOptimize(evalOut);
   }
 
+  var TEXTURE_LABEL_EN = {
+    Arena: 'Sand',
+    'Arena franca': 'Loamy sand',
+    'Franco arenoso': 'Sandy loam',
+    Franco: 'Loam',
+    'Franco limoso': 'Silt loam',
+    Limo: 'Silt',
+    'Franco arcilloso': 'Clay loam',
+    'Franco arcilloso limoso': 'Silty clay loam',
+    'Franco arcilloso arenoso': 'Sandy clay loam',
+    'Arcilloso limoso': 'Silty clay',
+    'Arcilloso arenoso': 'Sandy clay',
+    Arcilla: 'Clay'
+  };
+
+  function textureDisplay(es) {
+    if (!es) return '';
+    return isEn() ? TEXTURE_LABEL_EN[es] || es : es;
+  }
+
+  function fillTextureSelect() {
+    var sel = $('wsTexture');
+    if (!sel) return;
+    var cur = state.soil.texture || '';
+    sel.innerHTML = '';
+    var opt0 = document.createElement('option');
+    opt0.value = '';
+    opt0.textContent = t('— Elegir textura —', '— Choose texture —');
+    sel.appendChild(opt0);
+    Object.keys(C.KS_BY_TEXTURE_CMH || {}).forEach(function (key) {
+      var o = document.createElement('option');
+      o.value = key;
+      o.textContent = textureDisplay(key);
+      sel.appendChild(o);
+    });
+    sel.value = cur && C.KS_BY_TEXTURE_CMH[cur] != null ? cur : '';
+  }
+
+  function syncTextureSelect() {
+    var sel = $('wsTexture');
+    if (!sel) return;
+    var v = state.soil.texture || '';
+    if (v && C.KS_BY_TEXTURE_CMH[v] == null) v = '';
+    sel.value = v;
+  }
+
   function updateKsBand() {
     var el = $('wsKsBand');
     if (!el) return;
     var band = C.ksBandForTexture(state.soil.texture);
     var note = ui() && ui().translateString ? ui().translateString(band.note) : band.note;
+    var texLab = state.soil.texture ? ' (' + textureDisplay(state.soil.texture) + ')' : '';
     el.textContent =
       t('Ks referencia', 'Reference Ks') +
-      (state.soil.texture ? ' (' + state.soil.texture + ')' : '') +
+      texLab +
       ': ' +
       fmtKs(band.mid) +
       ' · ' +
@@ -1526,6 +1558,7 @@
   }
 
   function suggestKsFromTexture() {
+    syncFromDom();
     var tex = state.soil.texture;
     if (!tex) {
       var texMain = $('textureClassMain');
@@ -1535,10 +1568,16 @@
       }
     }
     if (!tex) {
-      alert('Estima primero la textura en la pestaña Triángulo de textura (o importa datos).');
+      alert(
+        t(
+          'Elige una textura en este panel o estímalo en el triángulo (pestaña 2).',
+          'Choose a texture in this panel or estimate it in the triangle (tab 2).'
+        )
+      );
       return;
     }
     state.soil.texture = tex;
+    syncTextureSelect();
     var sug = C.suggestKsCmh(tex);
     state.soil.ksCmh = sug;
     state.soil.ksIllustrative = true;
@@ -1775,10 +1814,11 @@
       var m = texMain.textContent.match(/:\s*(.+)$/);
       if (m) {
         state.soil.texture = m[1].trim();
+        syncTextureSelect();
         var sug = C.suggestKsCmh(state.soil.texture);
         if (state.soil.ksIllustrative) {
           state.soil.ksCmh = sug;
-          if ($('wsKs')) $('wsKs').value = String(sug);
+          writeKsCmh(sug);
         }
       }
     }
@@ -1786,7 +1826,12 @@
     state.soil.imported = true;
     state.soil.dirty = false;
     var tag = $('wsOrigin');
-    if (tag) tag.textContent = 'Origen: importado de Agua en suelo y textura';
+    if (tag) {
+      tag.textContent = t(
+        'Origen: importado de Agua en suelo y textura',
+        'Source: imported from Soil water and texture'
+      );
+    }
     refresh();
   }
 
@@ -1853,6 +1898,7 @@
   function bind() {
     fillDripPresets();
     fillMicroPresets();
+    fillTextureSelect();
 
     document.querySelectorAll('input[name="wsSystem"]').forEach(function (el) {
       el.addEventListener('change', function () {
@@ -1937,6 +1983,20 @@
     if (imp) imp.addEventListener('click', importFromSoilTabs);
     var impL = $('wsImportLamina');
     if (impL) impL.addEventListener('click', importLamina);
+    var texEl = $('wsTexture');
+    if (texEl) {
+      texEl.addEventListener('change', function () {
+        state.soil.texture = texEl.value || null;
+        if (state.soil.texture && state.soil.ksIllustrative) {
+          var sug = C.suggestKsCmh(state.soil.texture);
+          state.soil.ksCmh = sug;
+          writeKsCmh(sug);
+        }
+        markDirty();
+        updateKsBand();
+        refresh();
+      });
+    }
     var sugKs = $('wsSuggestKs');
     if (sugKs) sugKs.addEventListener('click', suggestKsFromTexture);
     var opt = $('wsOptimize');
@@ -2020,6 +2080,7 @@
     if ($('wsZobjRange')) $('wsZobjRange').value = String(clampRange(state.soil.zObjCm));
     writeDepthCm('wsZroot', state.soil.zRootCm);
     writeKsCmh(state.soil.ksCmh);
+    syncTextureSelect();
     if ($('wsEff')) $('wsEff').value = String(state.soil.efficiencyPct);
     if ($('wsTmax')) $('wsTmax').value = state.tMaxH != null ? String(state.tMaxH) : '';
     if ($('wsReqCont')) $('wsReqCont').checked = !!state.requireContinuity;
@@ -2030,6 +2091,7 @@
     writeInfilMmh(state.micro.infilMmh);
     fillDripPresets();
     fillMicroPresets();
+    fillTextureSelect();
     var ev = document.querySelector(
       'input[name="wsEmitters"][value="' + state.emittersView + '"]'
     );
