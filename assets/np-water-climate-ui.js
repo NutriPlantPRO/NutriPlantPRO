@@ -699,7 +699,15 @@
     'Visualiza cómo se distribuye el agua en el suelo y evalúa el caudal y tiempo de riego según tus condiciones.':
       'See how water spreads in the soil and evaluate emitter flow and irrigation time for your conditions.',
     'Importar datos de Agua en suelo y textura': 'Import Soil water and texture data',
+    'Importar de 1 · Agua en suelo y 2 · Triángulo de textura':
+      'Import from 1 · Soil water and 2 · Texture triangle',
+    '🫧 Importar de 1 · Agua en suelo y 2 · Triángulo de textura':
+      '🫧 Import from 1 · Soil water and 2 · Texture triangle',
     'Importar requerimiento hídrico': 'Import water requirement',
+    'Importar de Lámina de riego (requerimiento hídrico)':
+      'Import from Irrigation depth (water requirement)',
+    '🌧️ Importar de Lámina de riego (requerimiento hídrico)':
+      '🌧️ Import from Irrigation depth (water requirement)',
     'Guardar escenario': 'Save scenario',
     'Cargar escenario': 'Load scenario',
     'Origen: valores del simulador': 'Source: simulator defaults',

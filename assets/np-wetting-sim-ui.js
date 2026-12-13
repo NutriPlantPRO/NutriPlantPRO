@@ -523,7 +523,6 @@
        * (sin cuello de matraz cóncavo). Sale del gotero y se abre suave.
        */
       var widestFrac = 0.38 - shapeT * 0.12;
-      var bellyFrac = 0.72 - shapeT * 0.08;
       var tipFrac = 0.48 + (1 - shapeT) * 0.08;
       var widestY = soilTop + depthPx * widestFrac;
 
@@ -533,11 +532,10 @@
         var bot = soilTop + depthPx;
         var L = cx - halfWpx;
         var R = cx + halfWpx;
-        var belly = top + depthPx * bellyFrac;
         var tipR = Math.max(halfWpx * tipFrac, 7);
-        /* Hombros convexos: control lejos del eje → óvalo, no embudo */
-        var openY = top + depthPx * (0.14 + shapeT * 0.04);
-        var openX = halfWpx * (0.62 + shapeT * 0.28);
+        /* Tangente vertical en el Ø máx. → hombro redondo, sin pico */
+        var soft = Math.max(depthPx * 0.16, 8);
+        var openX = halfWpx * (0.7 + shapeT * 0.22);
         return (
           'M' +
           cx +
@@ -546,11 +544,11 @@
           ' C' +
           (cx + openX * 0.55) +
           ',' +
-          (top + depthPx * 0.02) +
+          (top + depthPx * 0.03) +
           ' ' +
-          (cx + openX) +
+          R +
           ',' +
-          openY +
+          (widestY - soft) +
           ' ' +
           R +
           ',' +
@@ -558,7 +556,7 @@
           ' C' +
           R +
           ',' +
-          belly +
+          (widestY + soft) +
           ' ' +
           (cx + tipR) +
           ',' +
@@ -574,19 +572,19 @@
           ' ' +
           L +
           ',' +
-          belly +
+          (widestY + soft) +
           ' ' +
           L +
           ',' +
           widestY +
           ' C' +
-          (cx - openX) +
+          L +
           ',' +
-          openY +
+          (widestY - soft) +
           ' ' +
           (cx - openX * 0.55) +
           ',' +
-          (top + depthPx * 0.02) +
+          (top + depthPx * 0.03) +
           ' ' +
           cx +
           ',' +
