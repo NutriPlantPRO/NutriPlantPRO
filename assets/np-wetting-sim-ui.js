@@ -279,11 +279,12 @@
       return;
     }
     var W = 360;
-    var H = 320;
+    var H = 340;
     var padL = 52;
     var padR = 48;
-    var padT = 36;
-    var padB = 28;
+    /* Más aire arriba (caudal/emisor) y abajo (leyenda fuera del suelo) */
+    var padT = result.system === 'micro' ? 56 : 40;
+    var padB = result.system === 'micro' ? 36 : 28;
     var plotW = W - padL - padR;
     var plotH = H - padT - padB;
     var zObj = result.zObjCm || 30;
@@ -343,37 +344,14 @@
         '" height="6" fill="#5a3a1e"/>'
     );
 
-    /* raíces esquemáticas */
-    var rx = xMid();
-    parts.push('<g opacity="0.55" stroke="#d6c3a3" stroke-width="1.4" fill="none">');
-    for (var i = -3; i <= 3; i++) {
-      var x0 = rx + i * 10;
-      var y1 = yOf(Math.min(maxZ * 0.75, zRoot));
-      parts.push(
-        '<path d="M' +
-          x0 +
-          ',' +
-          soilTop +
-          ' Q' +
-          (x0 + i * 4) +
-          ',' +
-          (soilTop + (y1 - soilTop) * 0.5) +
-          ' ' +
-          (x0 + i * 6) +
-          ',' +
-          y1 +
-          '"/>'
-      );
-    }
-    parts.push('</g>');
-
     var qLabel =
       (result.qLh != null ? (result.qLh % 1 === 0 ? result.qLh.toFixed(0) : round2(result.qLh)) : '—') +
       ' L/h';
+    /* Caudal siempre arriba, fuera de la zona del emisor */
     parts.push(
       '<text x="' +
         xMid() +
-        '" y="18" text-anchor="middle" font-size="13" font-weight="700" fill="#1e40af">' +
+        '" y="16" text-anchor="middle" font-size="14" font-weight="800" fill="#1e40af">' +
         qLabel +
         '</text>'
     );
@@ -405,20 +383,22 @@
         var R = cx + halfWpx;
         var nL = cx - neck;
         var nR = cx + neck;
-        /* Ovoide: cuello → vientre → punta (referencia conceptual goteo) */
+        /* Ovoide: cuello → vientre → fondo redondeado (sin punta en V) */
+        var belly = top + depthPx * 0.78;
+        var tipR = Math.max(halfWpx * 0.42, 8);
         return (
           'M' +
           nL +
           ',' +
           top +
           ' C' +
-          (cx - halfWpx * 0.55) +
+          (cx - halfWpx * 0.5) +
           ',' +
-          (top + depthPx * 0.08) +
+          (top + depthPx * 0.1) +
           ' ' +
           L +
           ',' +
-          (top + depthPx * 0.22) +
+          (top + depthPx * 0.25) +
           ' ' +
           L +
           ',' +
@@ -426,23 +406,23 @@
           ' C' +
           L +
           ',' +
-          (top + depthPx * 0.72) +
+          belly +
           ' ' +
-          (cx - halfWpx * 0.35) +
+          (cx - tipR) +
           ',' +
-          (bot - depthPx * 0.06) +
+          bot +
           ' ' +
           cx +
           ',' +
           bot +
           ' C' +
-          (cx + halfWpx * 0.35) +
+          (cx + tipR) +
           ',' +
-          (bot - depthPx * 0.06) +
+          bot +
           ' ' +
           R +
           ',' +
-          (top + depthPx * 0.72) +
+          belly +
           ' ' +
           R +
           ',' +
@@ -450,11 +430,11 @@
           ' C' +
           R +
           ',' +
-          (top + depthPx * 0.22) +
+          (top + depthPx * 0.25) +
           ' ' +
-          (cx + halfWpx * 0.55) +
+          (cx + halfWpx * 0.5) +
           ',' +
-          (top + depthPx * 0.08) +
+          (top + depthPx * 0.1) +
           ' ' +
           nR +
           ',' +
@@ -573,14 +553,15 @@
             round1(depthCm) +
             ' cm</text>'
         );
-        parts.push(
-          '<text x="' +
-            (padL + 4) +
-            '" y="' +
-            (soilTop + 12) +
-            '" font-size="9" fill="#cbd5e1">Fuente puntual · Ø según V, Ks y caudal</text>'
-        );
       }
+      /* Leyenda fuera del cuadro de suelo */
+      parts.push(
+        '<text x="' +
+          xMid() +
+          '" y="' +
+          (H - 8) +
+          '" text-anchor="middle" font-size="10" fill="#64748b">Fuente puntual · Ø según V, Ks y caudal</text>'
+      );
     } else {
       /* Fuente superficial: más ancho en superficie, U / semi-elipse hacia abajo */
       var diamM = result.diameterM || 0;
@@ -596,57 +577,58 @@
       if (halfSurf > plotW * 0.46) halfSurf = plotW * 0.46;
       var cxM = xMid();
 
-      /* microaspersor con gotas */
+      /* microaspersor debajo del caudal (no tapa el L/h) */
+      var headY = soilTop - 18;
       parts.push(
         '<line x1="' +
           cxM +
           '" y1="' +
-          (soilTop - 22) +
+          headY +
           '" x2="' +
           cxM +
           '" y2="' +
           (soilTop - 2) +
-          '" stroke="#64748b" stroke-width="3"/>'
+          '" stroke="#64748b" stroke-width="2.5"/>'
       );
       parts.push(
         '<line x1="' +
-          (cxM - 10) +
+          (cxM - 9) +
           '" y1="' +
-          (soilTop - 22) +
+          headY +
           '" x2="' +
-          (cxM + 10) +
+          (cxM + 9) +
           '" y2="' +
-          (soilTop - 22) +
-          '" stroke="#475569" stroke-width="3" stroke-linecap="round"/>'
+          headY +
+          '" stroke="#475569" stroke-width="2.5" stroke-linecap="round"/>'
       );
       parts.push(
         '<path d="M' +
-          (cxM - halfSurf * 0.85) +
+          (cxM - halfSurf * 0.7) +
           ',' +
-          (soilTop - 2) +
+          (soilTop - 1) +
           ' Q' +
           cxM +
           ',' +
-          (soilTop - 26) +
+          (headY - 6) +
           ' ' +
-          (cxM + halfSurf * 0.85) +
+          (cxM + halfSurf * 0.7) +
           ',' +
-          (soilTop - 2) +
-          '" fill="none" stroke="#60a5fa" stroke-width="1.4" stroke-dasharray="4 3"/>'
+          (soilTop - 1) +
+          '" fill="none" stroke="#60a5fa" stroke-width="1.3" stroke-dasharray="4 3"/>'
       );
       parts.push(
         '<path d="M' +
-          (cxM - halfSurf * 0.55) +
+          (cxM - halfSurf * 0.42) +
           ',' +
-          (soilTop - 2) +
+          (soilTop - 1) +
           ' Q' +
           cxM +
           ',' +
-          (soilTop - 16) +
+          (headY + 2) +
           ' ' +
-          (cxM + halfSurf * 0.55) +
+          (cxM + halfSurf * 0.42) +
           ',' +
-          (soilTop - 2) +
+          (soilTop - 1) +
           '" fill="none" stroke="#93c5fd" stroke-width="1.1" stroke-dasharray="3 2"/>'
       );
 
@@ -722,7 +704,7 @@
             );
           }
         }
-        /* Ø mojado en superficie (ficha) + Z eq (suelo) */
+        /* Flecha Ø en superficie; etiqueta con fondo oscuro (legible, sin tapar leyenda) */
         parts.push(
           '<line x1="' +
             (cxM - halfSurf) +
@@ -734,14 +716,22 @@
             (soilTop + 1) +
             '" stroke="#fff" stroke-width="1.4"/>'
         );
+        var diamLab = 'Ø mojado ' + round2(diamM) + ' m';
+        parts.push(
+          '<rect x="' +
+            (cxM - 58) +
+            '" y="' +
+            (soilTop + 6) +
+            '" width="116" height="15" rx="4" fill="#0f172a" fill-opacity="0.88"/>'
+        );
         parts.push(
           '<text x="' +
             cxM +
             '" y="' +
-            (soilTop + 14) +
-            '" text-anchor="middle" font-size="10" font-weight="700" fill="#fff">Ø mojado ' +
-            round2(diamM) +
-            ' m</text>'
+            (soilTop + 17) +
+            '" text-anchor="middle" font-size="10" font-weight="700" fill="#f8fafc">' +
+            diamLab +
+            '</text>'
         );
         parts.push(
           '<line x1="' +
@@ -763,23 +753,24 @@
             round1(depth) +
             ' cm</text>'
         );
-        parts.push(
-          '<text x="' +
-            (padL + 4) +
-            '" y="' +
-            (soilTop + 12) +
-            '" font-size="9" fill="#cbd5e1">Fuente superficial · Ø ficha · Z según suelo (Δθ)</text>'
-        );
         if (depth > maxZ + 0.5) {
           parts.push(
             '<text x="' +
               cxM +
               '" y="' +
-              (soilBot - 6) +
+              (soilBot - 8) +
               '" text-anchor="middle" font-size="10" font-weight="700" fill="#fdba74">Profundidad calculada supera la escala visible</text>'
           );
         }
       }
+      /* Leyenda metodológica solo debajo del cuadro de suelo */
+      parts.push(
+        '<text x="' +
+          xMid() +
+          '" y="' +
+          (soilBot + 16) +
+          '" text-anchor="middle" font-size="10" fill="#64748b">Fuente superficial · Ø ficha · Z según suelo (Δθ)</text>'
+      );
     }
 
     /* exceso goteo bajo raíz */
