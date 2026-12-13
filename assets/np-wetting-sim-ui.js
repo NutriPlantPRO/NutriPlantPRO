@@ -1478,33 +1478,21 @@
     var host = $('wsCompare');
     if (!host) return;
     host.hidden = false;
+    /* Misma entrada que KPIs (humedad vacía → null, no el valor anterior del state). */
+    var base = buildInput();
     if (state.system === 'drip') {
       var qs = state.compareQs.slice(0, 3);
       var rows = qs
         .map(function (q) {
-          var r = C.simulate({
-            system: 'drip',
-            qLh: q,
-            timeH: currentTimeH(),
-            ksCmh: state.soil.ksCmh,
-            spacingCm: state.drip.spacingCm,
-            ccPct: state.soil.ccPct,
-            pmpPct: state.soil.pmpPct,
-            thetaPct: state.soil.thetaPct,
-            zObjCm: state.soil.zObjCm,
-            zRootCm: state.soil.zRootCm,
-            moistureMode: state.soil.moistureMode,
-            awFraction: state.soil.awFraction,
-            efficiencyPct: state.soil.efficiencyPct
-          });
+          var r = C.simulate(Object.assign({}, base, { system: 'drip', qLh: q }));
           return (
             '<tr><td>' +
             q +
             ' L/h</td><td>' +
             round1(r.volumeL) +
             ' L</td><td>' +
-            round1(r.depthCm) +
-            ' cm</td><td>' +
+            (r.depthCm == null ? '—' : round1(r.depthCm) + ' cm') +
+            '</td><td>' +
             round1(r.widthCm) +
             ' cm</td><td>' +
             (r.continuity && r.continuity.index != null
@@ -1525,34 +1513,32 @@
       return;
     }
     /* micro compare */
+    var blocked = !!(result && (result.notCalculable || result.balanceBlocked));
     var mqs = [40, 65, 100];
     var mrows = mqs
       .map(function (q) {
-        var r = C.simulate({
-          system: 'micro',
-          qLh: q,
-          timeH: currentTimeH(),
-          diameterM: state.micro.diameterM,
-          angleDeg: state.micro.angleDeg,
-          infilMmh: state.micro.infilMmh,
-          ccPct: state.soil.ccPct,
-          pmpPct: state.soil.pmpPct,
-          thetaPct: state.soil.thetaPct,
-          zObjCm: state.soil.zObjCm,
-          zRootCm: state.soil.zRootCm,
-          moistureMode: state.soil.moistureMode,
-          awFraction: state.soil.awFraction,
-          efficiencyPct: state.soil.efficiencyPct
-        });
+        var r = C.simulate(Object.assign({}, base, { system: 'micro', qLh: q }));
+        var zCell =
+          r.notCalculable || r.balanceBlocked
+            ? t('No calculable', 'Not calculable')
+            : r.depthCm == null
+              ? 'N/A'
+              : round1(r.depthCm) + ' cm';
+        var tCell =
+          r.notCalculable || r.balanceBlocked
+            ? t('No calculable', 'Not calculable')
+            : r.timeToTargetH == null
+              ? '—'
+              : fmtHm(r.timeToTargetH);
         return (
           '<tr><td>' +
           q +
           ' L/h</td><td>' +
           round2(r.intensityMmh) +
           ' mm/h</td><td>' +
-          (r.depthCm == null ? 'N/A' : round1(r.depthCm) + ' cm') +
+          zCell +
           '</td><td>' +
-          (r.timeToTargetH == null ? '—' : fmtHm(r.timeToTargetH)) +
+          tCell +
           '</td><td>' +
           (r.infiltration ? r.infiltration.code : '—') +
           '</td></tr>'
@@ -1561,9 +1547,19 @@
       .join('');
     host.innerHTML =
       '<h3 class="ws-h3">Compara caudales de microaspersión (igual tiempo · mismo Ø)</h3>' +
-      '<p class="hint">El diámetro de mojado no cambia solo por el caudal: aquí se mantiene el Ø indicado. Base: ' +
-      round2(currentTimeH()) +
-      ' h.</p>' +
+      '<p class="hint">' +
+      (blocked
+        ? t(
+            'Comparador en pausa: corrija CC, PMP o humedad antes de interpretar caudales.',
+            'Comparator paused: fix FC, PWP or moisture before reading flows.'
+          )
+        : t(
+            'El diámetro de mojado no cambia solo por el caudal: aquí se mantiene el Ø indicado. Base: ',
+            'Wetted diameter does not change with flow alone: Ø is held fixed. Base: '
+          ) +
+          round2(currentTimeH()) +
+          ' h.') +
+      '</p>' +
       '<div class="ws-compare-table-wrap"><table class="ws-table"><thead><tr><th>Caudal</th><th>Intensidad</th><th>Z eq.</th><th>t objetivo</th><th>Infiltración</th></tr></thead><tbody>' +
       mrows +
       '</tbody></table></div>';
@@ -1632,26 +1628,18 @@
   }
 
   function runOptimize() {
-    syncFromDom();
     state.optimizeStale = false;
-    var evalOut = C.evaluateCompatibleFlows({
-      system: state.system,
-      zObjCm: state.soil.zObjCm,
-      zRootCm: state.soil.zRootCm,
-      tMaxH: state.tMaxH,
-      requireContinuity: state.requireContinuity,
-      spacingCm: state.drip.spacingCm,
-      ksCmh: state.soil.ksCmh,
-      ccPct: state.soil.ccPct,
-      pmpPct: state.soil.pmpPct,
-      thetaPct: state.soil.thetaPct,
-      moistureMode: state.soil.moistureMode,
-      awFraction: state.soil.awFraction,
-      efficiencyPct: state.soil.efficiencyPct,
-      diameterM: state.micro.diameterM,
-      angleDeg: state.micro.angleDeg,
-      infilMmh: state.micro.infilMmh
-    });
+    var base = buildInput();
+    var evalOut = C.evaluateCompatibleFlows(
+      Object.assign({}, base, {
+        tMaxH: state.tMaxH,
+        requireContinuity: state.requireContinuity,
+        spacingCm: state.drip.spacingCm,
+        diameterM: state.micro.diameterM,
+        angleDeg: state.micro.angleDeg,
+        infilMmh: state.micro.infilMmh
+      })
+    );
     renderOptimize(evalOut);
   }
 

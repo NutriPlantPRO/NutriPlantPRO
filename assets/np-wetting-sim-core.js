@@ -402,13 +402,30 @@
 
     var rows = qs.map(function (q) {
       var input = Object.assign({}, opts, { system: system, qLh: q, timeH: 0 });
-      /* tiempo al objetivo geométrico / equivalente */
-      var probe = simulate(
-        Object.assign({}, input, {
-          timeH: 0.01
-        })
-      );
+      /* Misma fuente que KPIs: simulate() (respeta humedad vacía / CC≤PMP). */
+      var probe = simulate(Object.assign({}, input, { timeH: 0 }));
       var tTarget = null;
+      var reasons = [];
+      var code = 'ok';
+
+      if (system === 'micro' && (probe.balanceBlocked || probe.notCalculable)) {
+        code = 'insufficient';
+        reasons.push(
+          'Reposición no calculable (CC, PMP o humedad faltante/inválida). No se clasifica ningún caudal como Cumple.'
+        );
+        return {
+          qLh: q,
+          timeToTargetH: null,
+          depthAtTargetCm: null,
+          widthAtTargetCm: null,
+          volumeToTargetL: null,
+          continuityIndex: null,
+          experimental: false,
+          code: code,
+          reasons: reasons
+        };
+      }
+
       if (system === 'drip') {
         var inv = dripVolumeForDepth({
           zObjCm: zObj,
@@ -416,25 +433,24 @@
           ksCmh: finite(opts.ksCmh, 0.5)
         });
         tTarget = inv.ok ? inv.timeH : null;
+      } else if (probe.noDeficit) {
+        tTarget = 0;
       } else {
-        var area = wettedAreaM2(finite(opts.diameterM, 3.48), finite(opts.angleDeg, 360));
-        var dTheta = deficitFrac(
-          targetThetaPct(
-            finite(opts.ccPct, 42),
-            finite(opts.pmpPct, 25),
-            opts.moistureMode === 'custom' ? 'custom' : 'cc',
-            finite(opts.awFraction, 0.6)
-          ),
-          finite(opts.thetaPct, 31)
-        );
+        tTarget =
+          probe.timeToTargetH != null && Number.isFinite(probe.timeToTargetH)
+            ? probe.timeToTargetH
+            : null;
+        /* Recalcular con este caudal (probe usó q del map vía input) */
         var invM = microTimeForDepth({
           zObjCm: zObj,
-          areaM2: area,
-          deltaThetaFrac: dTheta,
+          areaM2: finite(probe.areaM2, wettedAreaM2(finite(opts.diameterM, 3.48), finite(opts.angleDeg, 360))),
+          deltaThetaFrac: finite(probe.deltaThetaFrac, 0),
           qLh: q,
           efficiencyPct: finite(opts.efficiencyPct, 100)
         });
-        tTarget = invM.na ? 0 : invM.ok ? invM.timeH : null;
+        if (!invM.na && invM.ok) tTarget = invM.timeH;
+        else if (invM.na) tTarget = 0;
+        else tTarget = null;
       }
 
       var simAtTarget =
@@ -442,12 +458,15 @@
           ? simulate(Object.assign({}, input, { timeH: Math.max(tTarget, 0) }))
           : null;
 
-      var reasons = [];
-      var code = 'ok';
-
       if (tTarget == null || !Number.isFinite(tTarget)) {
         code = 'insufficient';
         reasons.push('No se pudo calcular tiempo al objetivo con los datos actuales.');
+      } else if (system === 'micro' && tTarget === 0 && (probe.noDeficit || (simAtTarget && simAtTarget.noDeficit))) {
+        code = 'insufficient';
+        reasons.push(
+          'Sin déficit de reposición: no aplica evaluar caudales para un objetivo de humedecimiento.'
+        );
+        tTarget = 0;
       } else {
         if (tMax != null && tTarget > tMax + 1e-6) {
           code = 'fail';
@@ -470,7 +489,6 @@
         if (system === 'drip' && simAtTarget) {
           var cont = continuityIndex(simAtTarget.widthCm, spacing);
           if (wantContinuity && cont.index != null && cont.index < 1) {
-            /* Exigir continuidad: no puede clasificarse como «Cumple» */
             code = 'fail';
             reasons.push(
               'Sin continuidad geométrica (índice ' +
