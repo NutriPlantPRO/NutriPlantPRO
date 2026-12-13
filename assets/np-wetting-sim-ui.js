@@ -41,6 +41,7 @@
     playTimer: null,
     compareQs: [0.26, 0.76, 2],
     lastOptimize: null,
+    optimizeStale: false,
     laminaImport: null
   };
 
@@ -66,8 +67,46 @@
   function readNum(id, fb) {
     var el = $(id);
     if (!el) return fb;
+    if (el.value === '' || el.value == null) return fb;
     var v = parseFloat(el.value);
     return Number.isFinite(v) ? v : fb;
+  }
+
+  /** Lectura que distingue vacío / inválido / número (sin reutilizar el valor previo en silencio). */
+  function readField(id) {
+    var el = $(id);
+    if (!el) return { missing: true, invalid: false, value: null, raw: '' };
+    var raw = el.value;
+    if (raw === '' || raw == null) {
+      return { missing: true, invalid: false, value: null, raw: raw };
+    }
+    var v = parseFloat(raw);
+    if (!Number.isFinite(v)) {
+      return { missing: false, invalid: true, value: null, raw: raw };
+    }
+    return { missing: false, invalid: false, value: v, raw: raw };
+  }
+
+  function invalidateOptimize(reason) {
+    if (!state.lastOptimize && !state.optimizeStale) return;
+    state.optimizeStale = true;
+    state.lastOptimize = null;
+    var host = $('wsOptimizeOut');
+    if (!host) return;
+    host.hidden = false;
+    host.innerHTML =
+      '<h3 class="ws-h3">' +
+      t('Evaluar caudales compatibles', 'Evaluate compatible flows') +
+      '</h3><p class="hint">' +
+      t(
+        'Resultados anteriores ocultos: cambió una entrada relevante' +
+          (reason ? ' (' + reason + ')' : '') +
+          '. Vuelve a pulsar «Evaluar caudales compatibles».',
+        'Previous results cleared: a relevant input changed' +
+          (reason ? ' (' + reason + ')' : '') +
+          '. Press «Evaluate compatible flows» again.'
+      ) +
+      '</p>';
   }
 
   function ui() {
@@ -168,30 +207,87 @@
         t('Infiltración básica', 'Basic infiltration') + ' (' + (isUs() ? 'in/h' : 'mm/h') + ')';
     }
     var zLab = $('wsZobjRangeLab');
-    if (zLab) {
+    var zrEl = $('wsZobjRange');
+    if (zLab && zrEl) {
       zLab.textContent = isUs()
-        ? t('Slider objetivo', 'Target slider') + ' (~2–39 in)'
-        : t('Slider objetivo', 'Target slider') + ' (5–100 cm)';
+        ? t('Slider objetivo', 'Target slider') +
+          ' (~' +
+          round1(parseFloat(zrEl.min) / 2.54) +
+          '–' +
+          round1(parseFloat(zrEl.max) / 2.54) +
+          ' in)'
+        : t('Slider objetivo', 'Target slider') +
+          ' (' +
+          Math.round(parseFloat(zrEl.min)) +
+          '–' +
+          Math.round(parseFloat(zrEl.max)) +
+          ' cm)';
     }
     fillTextureSelect();
     if (ui() && typeof ui().refreshUnitLabels === 'function') ui().refreshUnitLabels();
   }
 
+  function syncZobjControls(cm) {
+    if (!Number.isFinite(cm) || cm <= 0) return;
+    state.soil.zObjCm = cm;
+    writeDepthCm('wsZobj', cm);
+    var zr = $('wsZobjRange');
+    if (!zr) return;
+    var max = Math.max(100, Math.ceil(cm));
+    if (parseFloat(zr.max) < max) zr.max = String(max);
+    if (parseFloat(zr.min) > cm) zr.min = String(Math.max(1, Math.floor(cm)));
+    zr.value = String(cm);
+    var zLab = $('wsZobjRangeLab');
+    if (zLab) {
+      zLab.textContent = isUs()
+        ? t('Slider objetivo', 'Target slider') +
+          ' (~' +
+          round1(parseFloat(zr.min) / 2.54) +
+          '–' +
+          round1(parseFloat(zr.max) / 2.54) +
+          ' in)'
+        : t('Slider objetivo', 'Target slider') +
+          ' (' +
+          Math.round(parseFloat(zr.min)) +
+          '–' +
+          Math.round(parseFloat(zr.max)) +
+          ' cm)';
+    }
+  }
+
   function syncFromDom() {
+    var prevSystem = state.system;
     state.system = document.querySelector('input[name="wsSystem"]:checked')
       ? document.querySelector('input[name="wsSystem"]:checked').value
       : 'drip';
-    state.soil.ccPct = readNum('wsCc', state.soil.ccPct);
-    state.soil.pmpPct = readNum('wsPmp', state.soil.pmpPct);
-    state.soil.thetaPct = readNum('wsTheta', state.soil.thetaPct);
+
+    var ccF = readField('wsCc');
+    var pmpF = readField('wsPmp');
+    var thF = readField('wsTheta');
+    var effF = readField('wsEff');
+    state._fieldFlags = {
+      ccMissing: ccF.missing,
+      pmpMissing: pmpF.missing,
+      thetaMissing: thF.missing,
+      effMissing: effF.missing,
+      ccInvalid: ccF.invalid,
+      pmpInvalid: pmpF.invalid,
+      thetaInvalid: thF.invalid,
+      effInvalid: effF.invalid
+    };
+    if (!ccF.missing && !ccF.invalid) state.soil.ccPct = ccF.value;
+    if (!pmpF.missing && !pmpF.invalid) state.soil.pmpPct = pmpF.value;
+    if (!thF.missing && !thF.invalid) state.soil.thetaPct = thF.value;
+    if (!effF.missing && !effF.invalid) state.soil.efficiencyPct = effF.value;
+
     var texSel = $('wsTexture');
     if (texSel) {
       state.soil.texture = texSel.value ? texSel.value : null;
     }
     state.soil.zObjCm = readDepthCm('wsZobj', state.soil.zObjCm);
     state.soil.zRootCm = readDepthCm('wsZroot', state.soil.zRootCm);
-    state.soil.ksCmh = readKsCmh(state.soil.ksCmh);
-    state.soil.efficiencyPct = readNum('wsEff', state.soil.efficiencyPct);
+    var ksEl = $('wsKs');
+    if (ksEl && ksEl.value !== '') state.soil.ksCmh = readKsCmh(state.soil.ksCmh);
     var mm = document.querySelector('input[name="wsMoistMode"]:checked');
     state.soil.moistureMode = mm && mm.value === 'custom' ? 'custom' : 'cc';
     state.soil.awFraction = readNum('wsAwFrac', 60) / 100;
@@ -204,7 +300,11 @@
         state.drip.qLh = parseFloat(qSel.value) || state.drip.qLh;
       }
       state.drip.spacingCm = readDepthCm('wsSpacing', state.drip.spacingCm);
-      state.drip.timeH = readNum('wsTime', state.drip.timeH);
+      /* Tiempo efectivo único: el estado manda; el deslizador solo si el usuario lo movió */
+      var tEl = $('wsTime');
+      if (tEl && document.activeElement === tEl) {
+        state.drip.timeH = readNum('wsTime', state.drip.timeH);
+      }
     } else {
       var mq = $('wsMicroQ');
       if (mq && mq.value === 'custom') {
@@ -214,8 +314,16 @@
       }
       state.micro.diameterM = readSpacingM('wsDiam', state.micro.diameterM);
       state.micro.angleDeg = readNum('wsAngle', state.micro.angleDeg);
-      state.micro.infilMmh = readInfilMmh(state.micro.infilMmh);
-      state.micro.timeH = readNum('wsTime', state.micro.timeH);
+      var infilEl = $('wsInfil');
+      if (infilEl && infilEl.value === '') {
+        state.micro.infilMmh = NaN;
+      } else if (infilEl) {
+        state.micro.infilMmh = readInfilMmh(state.micro.infilMmh);
+      }
+      var tElM = $('wsTime');
+      if (tElM && document.activeElement === tElM) {
+        state.micro.timeH = readNum('wsTime', state.micro.timeH);
+      }
       var mv = document.querySelector('input[name="wsMicroView"]:checked');
       state.microView = mv && mv.value === 'top' ? 'top' : 'side';
     }
@@ -230,6 +338,9 @@
     }
     var rc = $('wsReqCont');
     state.requireContinuity = !!(rc && rc.checked);
+    if (prevSystem && prevSystem !== state.system) {
+      invalidateOptimize(t('cambio de sistema', 'system change'));
+    }
   }
 
   function currentTimeH() {
@@ -247,6 +358,7 @@
       if (t > max) {
         sl.max = String(Math.ceil(t * 2) / 2 + 1);
       }
+      /* Mostrar redondeado; el estado conserva la precisión de cálculo */
       sl.value = String(round2(t));
     }
     if (lab) lab.textContent = round2(t).toFixed(2) + ' h · ' + fmtHm(t);
@@ -254,16 +366,17 @@
 
   function buildInput() {
     syncFromDom();
+    var flags = state._fieldFlags || {};
     var base = {
       system: state.system,
-      ccPct: state.soil.ccPct,
-      pmpPct: state.soil.pmpPct,
-      thetaPct: state.soil.thetaPct,
+      ccPct: flags.ccMissing ? null : state.soil.ccPct,
+      pmpPct: flags.pmpMissing ? null : state.soil.pmpPct,
+      thetaPct: flags.thetaMissing ? null : state.soil.thetaPct,
       zObjCm: state.soil.zObjCm,
       zRootCm: state.soil.zRootCm,
       moistureMode: state.soil.moistureMode,
       awFraction: state.soil.awFraction,
-      efficiencyPct: state.soil.efficiencyPct,
+      efficiencyPct: flags.effMissing ? null : state.soil.efficiencyPct,
       timeH: currentTimeH(),
       ksCmh: state.soil.ksCmh
     };
@@ -409,11 +522,10 @@
     }
     if (maxZ < 25) maxZ = 25;
     if (maxZ > 200) maxZ = 200;
-    var tickStep = maxZ <= 50 ? 10 : maxZ <= 100 ? 20 : 50;
 
-    function yOf(cm) {
+    var yOf = function (cm) {
       return padT + (Math.min(cm, maxZ) / maxZ) * plotH;
-    }
+    };
     function xMid() {
       return padL + plotW / 2;
     }
@@ -480,54 +592,53 @@
 
     if (result.system === 'drip') {
       /*
-       * Forma según suelo (como referencia arenoso/franco/arcilloso):
-       *  shapeT=0 → más vertical (arena, W/Z bajo, Ks alto)
-       *  shapeT=1 → más horizontal (arcilla, W/Z alto, Ks bajo)
-       * W y Z ya vienen del modelo (V, Ks, Q); aquí solo la silueta esquemática.
+       * Contorno esquemático ajustado a W y Z del modelo.
+       * Misma escala física en X e Y (px/cm); encuadre autoajustado con barra de escala.
        */
       var widthCm = result.widthCm || 0;
       var depthCm = depth || 0;
       var emitters = state.emittersView;
       var spacingCm = result.spacingCm || 40;
-      var ksDraw = result.ksCmh != null ? result.ksCmh : state.soil.ksCmh;
-      var aspect = widthCm / Math.max(depthCm, 0.1);
-      /* Empírico: arena W/Z~0.8, franco~1.9, arcilla~5+ */
-      var aspectT = Math.max(0, Math.min(1, (aspect - 0.55) / 3.2));
-      var ksT = Math.max(
-        0,
-        Math.min(
-          1,
-          (Math.log10(5) - Math.log10(Math.max(ksDraw, 0.08))) /
-            (Math.log10(5) - Math.log10(0.2))
-        )
-      );
-      var shapeT = Math.max(0, Math.min(1, aspectT * 0.7 + ksT * 0.3));
-      var scaleX =
-        plotW /
-        Math.max(
-          widthCm * (emitters === 3 ? 2.4 : 1.55),
-          spacingCm * (emitters === 3 ? 2.5 : 1.3),
-          50
-        );
-      var halfWpx = (widthCm / 2) * scaleX;
-      var depthPx = (Math.min(depthCm, maxZ) / maxZ) * plotH;
-      /*
-       * Como referencia arenoso/franco/arcilloso: óvalo/gota CONVEXO
-       * (sin cuello de matraz cóncavo). Sale del gotero y se abre suave.
-       */
+      var aspect = depthCm > 0 ? widthCm / depthCm : null;
+      /* Forma geométrica (no etiqueta textural): usa W/Z */
+      var shapeT =
+        aspect == null
+          ? 0.5
+          : Math.max(0, Math.min(1, (aspect - 0.55) / 3.2));
+
+      /* Encuadre: caben 1 o 3 bulbos sin recortar exteriores */
+      var halfSpanCm =
+        emitters === 3
+          ? spacingCm + widthCm / 2 + Math.max(6, widthCm * 0.08)
+          : widthCm / 2 + Math.max(8, widthCm * 0.12);
+      if (!(halfSpanCm > 0)) halfSpanCm = 25;
+      var spanCm = halfSpanCm * 2;
+      var pxPerCmY = plotH / maxZ;
+      var pxPerCmX = plotW / spanCm;
+      var pxPerCm = Math.min(pxPerCmX, pxPerCmY);
+      /* Si X limita, ampliar maxZ visual para conservar escala igual (encuadre estable) */
+      if (pxPerCm < pxPerCmY - 1e-9) {
+        maxZ = plotH / pxPerCm;
+        if (maxZ > 400) maxZ = 400;
+        yOf = function (cm) {
+          return padT + (Math.min(cm, maxZ) / maxZ) * plotH;
+        };
+      }
+
+      var halfWpx = (widthCm / 2) * pxPerCm;
+      var depthPx = Math.min(depthCm, maxZ) * pxPerCm;
       var widestFrac = 0.38 - shapeT * 0.12;
       var tipFrac = 0.48 + (1 - shapeT) * 0.08;
       var widestY = soilTop + depthPx * widestFrac;
 
       function dripBulbPath(cx) {
-        if (depthCm <= 0 || widthCm <= 0 || depthPx < 4) return '';
+        if (depthCm <= 0 || widthCm <= 0 || depthPx < 2) return '';
         var top = soilTop + 1;
         var bot = soilTop + depthPx;
         var L = cx - halfWpx;
         var R = cx + halfWpx;
-        var tipR = Math.max(halfWpx * tipFrac, 7);
-        /* Tangente vertical en el Ø máx. → hombro redondo, sin pico */
-        var soft = Math.max(depthPx * 0.16, 8);
+        var tipR = Math.max(halfWpx * tipFrac, 4);
+        var soft = Math.max(depthPx * 0.16, 4);
         var openX = halfWpx * (0.7 + shapeT * 0.22);
         return (
           'M' +
@@ -588,13 +699,12 @@
 
       var centers = [xMid()];
       if (emitters === 3) {
-        var gapPx = spacingCm * scaleX;
+        var gapPx = spacingCm * pxPerCm;
         centers = [xMid() - gapPx, xMid(), xMid() + gapPx];
       }
 
-      /* Agua clipada al suelo; goteros quedan fuera (sobre la superficie) */
       parts.push('<g clip-path="url(#wsSoilClip)">');
-      centers.forEach(function (cx, idx) {
+      centers.forEach(function (cx) {
         var d = dripBulbPath(cx);
         if (!d) return;
         parts.push(
@@ -616,36 +726,6 @@
             '" y2="' +
             widestY +
             '" stroke="#fff" stroke-width="1.4"/>'
-        );
-        parts.push(
-          '<polygon points="' +
-            (cx0 - halfWpx) +
-            ',' +
-            widestY +
-            ' ' +
-            (cx0 - halfWpx + 6) +
-            ',' +
-            (widestY - 4) +
-            ' ' +
-            (cx0 - halfWpx + 6) +
-            ',' +
-            (widestY + 4) +
-            '" fill="#fff"/>'
-        );
-        parts.push(
-          '<polygon points="' +
-            (cx0 + halfWpx) +
-            ',' +
-            widestY +
-            ' ' +
-            (cx0 + halfWpx - 6) +
-            ',' +
-            (widestY - 4) +
-            ' ' +
-            (cx0 + halfWpx - 6) +
-            ',' +
-            (widestY + 4) +
-            '" fill="#fff"/>'
         );
         parts.push(
           '<text x="' +
@@ -679,7 +759,6 @@
       }
       parts.push('</g>');
 
-      /* Emisores sobre la superficie (fuera del clip) */
       centers.forEach(function (cx) {
         parts.push(
           '<rect x="' +
@@ -689,11 +768,14 @@
             '" width="10" height="8" rx="2" fill="#334155"/>'
         );
         parts.push(
-          '<circle cx="' + cx + '" cy="' + soilTop + '" r="3" fill="#0ea5e9" stroke="#e0f2fe" stroke-width="1"/>'
+          '<circle cx="' +
+            cx +
+            '" cy="' +
+            soilTop +
+            '" r="3" fill="#0ea5e9" stroke="#e0f2fe" stroke-width="1"/>'
         );
       });
 
-      /* Cota de separación cuando hay 3 (usa el valor de «Separación goteros») */
       if (emitters === 3 && centers.length === 3) {
         var ySp = soilTop - 22;
         var xA = centers[0];
@@ -710,35 +792,6 @@
             '" stroke="#64748b" stroke-width="1.2"/>'
         );
         parts.push(
-          '<line x1="' +
-            xA +
-            '" y1="' +
-            (ySp - 3) +
-            '" x2="' +
-            xA +
-            '" y2="' +
-            (ySp + 3) +
-            '" stroke="#64748b" stroke-width="1.2"/>'
-        );
-        parts.push(
-          '<line x1="' +
-            xB +
-            '" y1="' +
-            (ySp - 3) +
-            '" x2="' +
-            xB +
-            '" y2="' +
-            (ySp + 3) +
-            '" stroke="#64748b" stroke-width="1.2"/>'
-        );
-        parts.push(
-          '<rect x="' +
-            ((xA + xB) / 2 - 28) +
-            '" y="' +
-            (ySp - 14) +
-            '" width="56" height="13" rx="3" fill="#f8fafc"/>'
-        );
-        parts.push(
           '<text x="' +
             (xA + xB) / 2 +
             '" y="' +
@@ -749,12 +802,48 @@
         );
       }
 
-      var shapeHint =
-        shapeT < 0.33
-          ? t('tendencia más vertical (arenoso)', 'more vertical trend (sandy)')
-          : shapeT > 0.66
-            ? t('tendencia más horizontal (arcilloso)', 'more horizontal trend (clayey)')
-            : t('tendencia equilibrada (franco)', 'balanced trend (loamy)');
+      /* Barra de escala horizontal (misma px/cm que el eje Y) */
+      var scaleBarCm = maxZ <= 40 ? 10 : maxZ <= 80 ? 20 : 50;
+      var scaleBarPx = scaleBarCm * pxPerCm;
+      var sbX = padL + 8;
+      var sbY = soilBot - 10;
+      parts.push(
+        '<line x1="' +
+          sbX +
+          '" y1="' +
+          sbY +
+          '" x2="' +
+          (sbX + scaleBarPx) +
+          '" y2="' +
+          sbY +
+          '" stroke="#f8fafc" stroke-width="2"/>'
+      );
+      parts.push(
+        '<text x="' +
+          sbX +
+          '" y="' +
+          (sbY - 4) +
+          '" font-size="9" fill="#e2e8f0">' +
+          scaleBarCm +
+          ' cm · ' +
+          t('escala X=Y', 'scale X=Y') +
+          '</text>'
+      );
+
+      var shapeHint = '';
+      var wzTxt = '';
+      if (depthCm > 0 && widthCm > 0 && aspect != null) {
+        shapeHint =
+          aspect > 1.15
+            ? t('más ancho que profundo', 'wider than deep')
+            : aspect < 0.85
+              ? t('más profundo que ancho', 'deeper than wide')
+              : t('proporción similar', 'similar proportion');
+        wzTxt = ' · W/Z ' + round2(aspect);
+      }
+      var texBit = state.soil.texture
+        ? ' · ' + t('Textura', 'Texture') + ': ' + textureDisplay(state.soil.texture)
+        : '';
       parts.push(
         '<text x="' +
           xMid() +
@@ -762,10 +851,9 @@
           (H - 8) +
           '" text-anchor="middle" font-size="10" fill="#64748b">' +
           t('Fuente puntual', 'Point source') +
-          ' · ' +
-          shapeHint +
-          ' · W/Z ' +
-          round2(aspect) +
+          (shapeHint ? ' · ' + shapeHint : '') +
+          wzTxt +
+          texBit +
           '</text>'
       );
     } else {
@@ -847,7 +935,7 @@
           (soilTop - 1) +
           '" fill="none" stroke="#93c5fd" stroke-width="1.1" stroke-dasharray="3 2"/>'
       );
-      /* Leyenda metodológica solo debajo del cuadro de suelo */
+      /* Leyenda: ancho = Ø de ficha (no corte de sector); Zeq = balance neto */
       parts.push(
         '<text x="' +
           xMid() +
@@ -855,12 +943,14 @@
           (soilBot + 16) +
           '" text-anchor="middle" font-size="10" fill="#64748b">' +
           t(
-            'Geometría ilustrativa · bordes redondeados · no es el frente hidráulico real',
-            'Illustrative geometry · rounded edges · not a real hydraulic front'
+            'Lateral: ancho = Ø de ficha · Zeq con agua neta · no es frente hidráulico',
+            'Side view: width = datasheet Ø · Zeq from net water · not a hydraulic front'
           ) +
           '</text>'
       );
     }
+
+    var tickStep = maxZ <= 50 ? 10 : maxZ <= 100 ? 20 : maxZ <= 200 ? 50 : 100;
 
     /* exceso goteo bajo raíz (dentro del suelo) */
     if (result.system === 'drip' && result.rootExcessCm > 0.05 && depth > zRoot) {
@@ -1190,7 +1280,19 @@
       timeEl.textContent =
         result.timeToTargetH == null ? '—' : fmtHm(result.timeToTargetH);
     }
-    if (volEl) volEl.textContent = fmtVolL(result.volumeL);
+    if (volEl) {
+      if (result.system === 'micro') {
+        volEl.textContent =
+          fmtVolL(result.volumeGrossL != null ? result.volumeGrossL : result.volumeL) +
+          ' ' +
+          t('bruto', 'gross') +
+          (result.volumeNetL != null
+            ? ' · ' + fmtVolL(result.volumeNetL) + ' ' + t('neto', 'net')
+            : '');
+      } else {
+        volEl.textContent = fmtVolL(result.volumeL);
+      }
+    }
     if (progEl) {
       progEl.textContent =
         result.depthCm == null ? '—' : Math.round(result.progressPct) + ' %';
@@ -1201,8 +1303,13 @@
           t('Diámetro mojado (ficha/medición):', 'Wetted diameter (datasheet/measured):') +
           ' ' +
           fmtLenM(result.diameterM) +
+          ' · A ≈ ' +
+          (result.areaM2 != null ? round2(result.areaM2) + ' m²' : '—') +
+          (result.laminaNetMm != null
+            ? ' · ' + t('lámina neta', 'net depth') + ' ≈ ' + round2(result.laminaNetMm) + ' mm'
+            : '') +
           ' · ' +
-          t('profundidad eq. según suelo (Δθ)', 'eq. depth from soil (Δθ)');
+          t('Zeq con agua neta (Δθ)', 'Zeq from net water (Δθ)');
       } else {
         widthEl.textContent =
           t('Diámetro estimado del bulbo:', 'Estimated bulb diameter:') +
@@ -1268,18 +1375,42 @@
     if (contEl) {
       if (result.system === 'drip' && result.continuity && result.continuity.index != null) {
         contEl.hidden = false;
+        var st = result.continuity.status;
+        var stLab =
+          st === 'overlap'
+            ? t('traslape máximo estimado', 'estimated max overlap') +
+              ' ' +
+              fmtDepth(result.continuity.overlapCm)
+            : st === 'gap'
+              ? t('brecha máxima estimada', 'estimated max gap') +
+                ' ' +
+                fmtDepth(result.continuity.gapCm)
+              : t('contacto (W ≈ S)', 'contact (W ≈ S)');
         contEl.textContent =
-          t('Continuidad geométrica: índice', 'Geometric continuity: index') +
+          t('Índice W/S', 'W/S index') +
           ' ' +
           round2(result.continuity.index) +
-          (result.continuity.overlapCm > 0
-            ? ' · ' + t('traslape ~', 'overlap ~') + fmtDepth(result.continuity.overlapCm)
-            : ' · ' + t('hueco ~', 'gap ~') + fmtDepth(result.continuity.gapCm)) +
+          ' · ' +
+          stLab +
           '. ' +
-          t('Criterio geométrico preliminar.', 'Preliminary geometric criterion.');
+          t(
+            'Clasificación en el diámetro máximo del perfil; no confirma continuidad a una profundidad radicular específica.',
+            'Classification at max profile diameter; does not confirm continuity at a rooting depth.'
+          );
       } else {
         contEl.hidden = true;
       }
+    }
+    var legend = $('wsVizLegend');
+    if (legend) {
+      legend.textContent =
+        t('Leyenda', 'Legend') +
+        ': ' +
+        t('línea amarilla = objetivo', 'yellow line = target') +
+        ' · ' +
+        t('naranja = límite radicular', 'orange = root limit') +
+        ' · ' +
+        t('sombreado naranja = exceso equivalente de reposición', 'orange shade = equivalent refill excess');
     }
   }
 
@@ -1460,6 +1591,7 @@
 
   function runOptimize() {
     syncFromDom();
+    state.optimizeStale = false;
     var evalOut = C.evaluateCompatibleFlows({
       system: state.system,
       zObjCm: state.soil.zObjCm,
@@ -1625,9 +1757,7 @@
       $('wsTheta').value = String(req.thetaPct);
     }
     if (req.depthCm != null && Number.isFinite(req.depthCm) && req.depthCm > 0) {
-      state.soil.zObjCm = req.depthCm;
-      writeDepthCm('wsZobj', req.depthCm);
-      if ($('wsZobjRange')) $('wsZobjRange').value = String(clampRange(req.depthCm));
+      syncZobjControls(req.depthCm);
     }
     state.soil.imported = true;
     var tag = $('wsOrigin');
@@ -1677,7 +1807,11 @@
     drawProfile($('wsSvg'), result);
     updateKPIs(result);
     renderCompare(result);
-    if (state.lastOptimize) renderOptimize(state.lastOptimize);
+    if (state.optimizeStale) {
+      invalidateOptimize();
+    } else if (state.lastOptimize) {
+      renderOptimize(state.lastOptimize);
+    }
     applyWsChrome();
     var foot = $('wsFootMeta');
     if (foot) {
@@ -1790,11 +1924,9 @@
       if ($('wsTheta')) $('wsTheta').value = String(theta);
     }
     if (Number.isFinite(depth) && depth > 0) {
-      state.soil.zObjCm = depth;
       state.soil.zRootCm = depth;
-      writeDepthCm('wsZobj', depth);
       writeDepthCm('wsZroot', depth);
-      if ($('wsZobjRange')) $('wsZobjRange').value = String(Math.round(depth / 5) * 5);
+      syncZobjControls(depth);
     }
     state.soil.sand = Number.isFinite(sand) ? sand : null;
     state.soil.silt = Number.isFinite(silt) ? silt : null;
@@ -1895,6 +2027,7 @@
       el.addEventListener('change', function () {
         stopPlay();
         state.system = el.value === 'micro' ? 'micro' : 'drip';
+        invalidateOptimize(t('cambio de sistema', 'system change'));
         setTimeH(currentTimeH());
         refresh();
       });
@@ -1920,18 +2053,20 @@
       if (!el) return;
       el.addEventListener('input', function () {
         markDirty();
+        invalidateOptimize(id);
         if (id === 'wsZobj') {
           var v = readDepthCm('wsZobj', NaN);
-          if (Number.isFinite(v) && $('wsZobjRange')) {
-            $('wsZobjRange').value = String(clampRange(v));
-          }
+          if (Number.isFinite(v)) syncZobjControls(v);
         }
         refresh();
       });
     });
 
     document.querySelectorAll('input[name="wsMoistMode"]').forEach(function (el) {
-      el.addEventListener('change', refresh);
+      el.addEventListener('change', function () {
+        invalidateOptimize('moistureMode');
+        refresh();
+      });
     });
     document.querySelectorAll('input[name="wsEmitters"]').forEach(function (el) {
       el.addEventListener('change', refresh);
@@ -1941,8 +2076,12 @@
     if (zr) {
       zr.addEventListener('input', function () {
         var cm = parseFloat(zr.value);
-        if (Number.isFinite(cm)) writeDepthCm('wsZobj', cm);
+        if (Number.isFinite(cm)) {
+          state.soil.zObjCm = cm;
+          writeDepthCm('wsZobj', cm);
+        }
         markDirty();
+        invalidateOptimize('wsZobjRange');
         refresh();
       });
     }
@@ -1958,6 +2097,7 @@
     var dq = $('wsDripQ');
     if (dq) {
       dq.addEventListener('change', function () {
+        invalidateOptimize('wsDripQ');
         updateSystemPanels();
         refresh();
       });
@@ -1965,6 +2105,7 @@
     var mq = $('wsMicroQ');
     if (mq) {
       mq.addEventListener('change', function () {
+        invalidateOptimize('wsMicroQ');
         updateSystemPanels();
         refresh();
       });
@@ -2000,9 +2141,19 @@
       el.addEventListener('change', refresh);
     });
     var tmax = $('wsTmax');
-    if (tmax) tmax.addEventListener('input', refresh);
+    if (tmax) {
+      tmax.addEventListener('input', function () {
+        invalidateOptimize('wsTmax');
+        refresh();
+      });
+    }
     var reqc = $('wsReqCont');
-    if (reqc) reqc.addEventListener('change', refresh);
+    if (reqc) {
+      reqc.addEventListener('change', function () {
+        invalidateOptimize('wsReqCont');
+        refresh();
+      });
+    }
     var tgt = $('wsSimTarget');
     if (tgt) tgt.addEventListener('click', simulateToTarget);
     var play = $('wsPlay');
@@ -2029,8 +2180,8 @@
   }
 
   function clampRange(v) {
-    v = Math.round(v / 5) * 5;
-    return Math.min(100, Math.max(5, v));
+    /* Sin redondeo a múltiplos de 5: mantiene sync campo ↔ deslizador */
+    return Math.min(200, Math.max(1, Number(v) || 1));
   }
 
   function snapshot() {
@@ -2067,8 +2218,7 @@
     if ($('wsCc')) $('wsCc').value = String(state.soil.ccPct);
     if ($('wsPmp')) $('wsPmp').value = String(state.soil.pmpPct);
     if ($('wsTheta')) $('wsTheta').value = String(state.soil.thetaPct);
-    writeDepthCm('wsZobj', state.soil.zObjCm);
-    if ($('wsZobjRange')) $('wsZobjRange').value = String(clampRange(state.soil.zObjCm));
+    syncZobjControls(state.soil.zObjCm);
     writeDepthCm('wsZroot', state.soil.zRootCm);
     writeKsCmh(state.soil.ksCmh);
     syncTextureSelect();

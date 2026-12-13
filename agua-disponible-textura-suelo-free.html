@@ -1029,8 +1029,8 @@
           <input id="wsZroot" type="number" min="1" max="200" step="0.1" value="35" />
         </div>
         <div class="full">
-          <label for="wsZobjRange" id="wsZobjRangeLab">Slider objetivo (5–100 cm)</label>
-          <input class="ws-range" id="wsZobjRange" type="range" min="5" max="100" step="5" value="35" />
+          <label for="wsZobjRange" id="wsZobjRangeLab">Slider objetivo (1–200 cm)</label>
+          <input class="ws-range" id="wsZobjRange" type="range" min="1" max="200" step="1" value="35" aria-valuemin="1" aria-valuemax="200" aria-valuenow="35" />
         </div>
       </div>
     </div>
@@ -1174,8 +1174,9 @@
 
       <div>
         <div class="ws-viz">
-          <svg id="wsSvg" viewBox="0 0 360 320" xmlns="http://www.w3.org/2000/svg" aria-label="Perfil de humedecimiento"></svg>
+          <svg id="wsSvg" viewBox="0 0 360 320" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Perfil de humedecimiento esquemático"></svg>
           <div class="ws-width-out" id="wsWidthOut">Diámetro estimado: —</div>
+          <p class="hint" id="wsVizLegend" style="margin:6px 0 0;">Leyenda: línea amarilla = objetivo · naranja = límite radicular · sombreado naranja = exceso equivalente de reposición</p>
         </div>
         <div class="ws-kpis">
           <div class="ws-kpi">
@@ -1213,11 +1214,11 @@
         <p class="ws-foot-meta" id="wsFootMeta"></p>
         <details class="ws-method" id="wsMethod">
           <summary>¿Cómo se realizan los cálculos?</summary>
-          <p><strong>Goteo:</strong> diámetro y profundidad del bulbo con modelo empírico tipo Schwartzman y Zur (1986). Requiere caudal, volumen aplicado y Ks. La humedad inicial mueve el balance de reposición, no los coeficientes geométricos.</p>
-          <p><strong>Microaspersión:</strong> profundidad <em>equivalente</em> por balance volumétrico sobre el área mojada (π r² × ángulo/360). Vista superior = cobertura esquemática. No es el frente húmedo real.</p>
-          <p><strong>Ks vs infiltración:</strong> Ks alimenta el modelo de goteo (tabla de referencia por textura, no ROSETTA); la infiltración básica se compara con la intensidad media del microaspersor.</p>
-          <p><strong>Optimizador:</strong> clasifica caudales (cumple / parcial / no cumple / experimental / info insuficiente) según objetivo, tiempo máximo, continuidad e infiltración. No fuerza un caudal “ganador”.</p>
-          <p>Simulación agronómica de referencia. Validar con mediciones de campo. Refs: Schwartzman &amp; Zur (1986); FAO-56; Schaap et al. ROSETTA (pendiente integración auténtica).</p>
+          <p><strong>Goteo:</strong> W y Z con Schwartzman–Zur (1986): V (m³), Q y Ks (m/s) → W = 1.82 V<sup>0.22</sup> (Ks/Q)<sup>−0.17</sup>, Z = 2.54 V<sup>0.63</sup> (Ks/Q)<sup>0.45</sup>. Intervienen caudal, tiempo (V=Q·t) y Ks. CC/PMP/humedad no cambian la geometría. El SVG usa la misma escala en X e Y. Índice W/S y traslape/brecha son del diámetro máximo del perfil.</p>
+          <p><strong>Microaspersión:</strong> un solo balance neto: A = π (D/2)² · (ángulo/360); Vneto = Q·t·η; Zeq = láminaNeta / (10·Δθ). «Simular tiempo objetivo», KPIs, comparador y optimizador usan la misma fórmula. Vista lateral: ancho = Ø de ficha. Vista superior = cobertura de un emisor. Traslape entre microaspersores queda fuera de alcance.</p>
+          <p><strong>Ks vs infiltración:</strong> Ks alimenta solo el modelo de goteo; la infiltración básica se compara con la intensidad bruta media (Q/A) del microaspersor, sin descontar pérdidas dos veces.</p>
+          <p><strong>Optimizador:</strong> clasifica caudales (cumple / parcial / no cumple / experimental / info insuficiente). Si cambia una entrada relevante, la tabla previa se invalida. Con «Exigir continuidad», un índice &lt; 1 no puede marcarse como Cumple.</p>
+          <p>Simulación agronómica de referencia. Validar con mediciones de campo. Refs: Schwartzman &amp; Zur (1986); Kandelous &amp; Šimůnek; FAO-56.</p>
         </details>
       </div>
     </div>
@@ -1229,8 +1230,8 @@
 
   <script src="assets/np-free-local-persist.js"></script>
   <script src="assets/np-soil-water-bridge.js?v=20260801n"></script>
-  <script src="assets/np-wetting-sim-core.js?v=20261212y"></script>
-  <script src="assets/np-wetting-sim-ui.js?v=20261212y"></script>
+  <script src="assets/np-wetting-sim-core.js?v=20261212wet28"></script>
+  <script src="assets/np-wetting-sim-ui.js?v=20261212wet28"></script>
   <script>
     function refreshParticleSizes() {
       var UI = window.NpWaterClimateUI;

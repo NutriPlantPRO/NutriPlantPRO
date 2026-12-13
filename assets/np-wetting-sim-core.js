@@ -183,12 +183,18 @@
   function continuityIndex(widthCm, spacingCm) {
     var w = finite(widthCm, 0);
     var s = finite(spacingCm, 0);
-    if (s <= 0) return { index: null, overlapCm: 0, gapCm: 0 };
+    if (s <= 0) return { index: null, overlapCm: 0, gapCm: 0, status: null };
     var idx = w / s;
+    var overlapCm = Math.max(0, w - s);
+    var gapCm = Math.max(0, s - w);
+    var status = 'contact';
+    if (overlapCm > 0) status = 'overlap';
+    else if (gapCm > 0) status = 'gap';
     return {
       index: idx,
-      overlapCm: Math.max(0, w - s),
-      gapCm: Math.max(0, s - w)
+      overlapCm: overlapCm,
+      gapCm: gapCm,
+      status: status
     };
   }
 
@@ -248,19 +254,29 @@
     var I = finite(intensityMmh, 0);
     var B = finite(basicInfilMmh, NaN);
     var margin = finite(nearMargin, 0.85);
-    if (!Number.isFinite(B) || B <= 0) {
-      return { code: 'unavailable', label: 'Evaluación de infiltración no disponible.' };
+    if (basicInfilMmh === '' || basicInfilMmh == null || !Number.isFinite(B)) {
+      return {
+        code: 'missing',
+        label: 'Infiltración básica sin dato: evaluación incompleta.'
+      };
+    }
+    if (B <= 0) {
+      return {
+        code: 'unavailable',
+        label: 'Infiltración básica no usable (≤ 0). Evaluación incompleta.'
+      };
     }
     if (I > B) {
       return {
         code: 'over',
-        label: 'Intensidad superior a la infiltración básica. Posible acumulación superficial y escurrimiento.'
+        label:
+          'Intensidad bruta media superior a la infiltración básica. Posible acumulación o escurrimiento; la reposición calculada queda condicionada a ese supuesto.'
       };
     }
     if (I >= B * margin) {
-      return { code: 'near', label: 'Cercano al límite (criterio orientativo).' };
+      return { code: 'near', label: 'Cercano al límite de infiltración (criterio orientativo).' };
     }
-    return { code: 'ok', label: 'Compatible en promedio.' };
+    return { code: 'ok', label: 'Infiltración compatible en promedio (intensidad bruta ≤ básica).' };
   }
 
   function progressPct(depthCm, zObjCm) {
@@ -454,11 +470,14 @@
         if (system === 'drip' && simAtTarget) {
           var cont = continuityIndex(simAtTarget.widthCm, spacing);
           if (wantContinuity && cont.index != null && cont.index < 1) {
-            if (code === 'ok') code = 'partial';
+            /* Exigir continuidad: no puede clasificarse como «Cumple» */
+            code = 'fail';
             reasons.push(
               'Sin continuidad geométrica (índice ' +
-                (Math.round(cont.index * 100) / 100) +
-                ').'
+                cont.index.toFixed(4).replace(/\.?0+$/, '') +
+                '; ' +
+                (cont.status === 'gap' ? 'brecha' : cont.status === 'overlap' ? 'traslape' : 'contacto') +
+                '). Al exigir continuidad, este caudal no cumple.'
             );
           }
           if (isExperimentalDrip(q)) {
@@ -470,9 +489,12 @@
           if (simAtTarget.infiltration.code === 'over') {
             if (code === 'ok') code = 'partial';
             reasons.push(simAtTarget.infiltration.label);
-          } else if (simAtTarget.infiltration.code === 'unavailable') {
+          } else if (
+            simAtTarget.infiltration.code === 'unavailable' ||
+            simAtTarget.infiltration.code === 'missing'
+          ) {
             if (code === 'ok') code = 'partial';
-            reasons.push('Sin infiltración básica: evaluación incompleta.');
+            reasons.push(simAtTarget.infiltration.label);
           }
         }
         if (!reasons.length) {
@@ -579,20 +601,66 @@
 
   /**
    * Simulación completa de un escenario.
+   * Microaspersión: un solo balance neto (Vneto = Vbruto×η) para Zeq, avance,
+   * comparador, optimizador e inversa «Simular tiempo objetivo».
    */
   function simulate(input) {
     var system = input.system === 'micro' ? 'micro' : 'drip';
-    var cc = finite(input.ccPct, 42);
-    var pmp = finite(input.pmpPct, 25);
-    var theta = finite(input.thetaPct, 31);
+    var validation = [];
+    var ccRaw = input.ccPct;
+    var pmpRaw = input.pmpPct;
+    var thetaRaw = input.thetaPct;
+    var effRaw = input.efficiencyPct;
+    var ccMissing = ccRaw === '' || ccRaw == null || !Number.isFinite(Number(ccRaw));
+    var pmpMissing = pmpRaw === '' || pmpRaw == null || !Number.isFinite(Number(pmpRaw));
+    var thetaMissing =
+      thetaRaw === '' || thetaRaw == null || !Number.isFinite(Number(thetaRaw));
+    var cc = finite(ccRaw, 42);
+    var pmp = finite(pmpRaw, 25);
+    var theta = finite(thetaRaw, 31);
     var zObj = finite(input.zObjCm, 30);
     var zRoot = finite(input.zRootCm, zObj);
     var modeH = input.moistureMode === 'custom' ? 'custom' : 'cc';
     var awFrac = finite(input.awFraction, 0.6);
+    var effNum = Number(effRaw);
+    var effMissing = effRaw === '' || effRaw == null || !Number.isFinite(effNum);
+    var effInvalid = !effMissing && (effNum <= 0 || effNum > 100);
+    var eff = clamp(finite(effRaw, 100), 0.0001, 100);
+
+    if (ccMissing) validation.push({ code: 'missing', field: 'cc', msg: 'CC sin dato.' });
+    if (pmpMissing) validation.push({ code: 'missing', field: 'pmp', msg: 'PMP sin dato.' });
+    if (thetaMissing) {
+      validation.push({ code: 'missing', field: 'theta', msg: 'Humedad actual sin dato.' });
+    }
+    if (!ccMissing && !pmpMissing && !(cc > pmp)) {
+      validation.push({
+        code: 'invalid',
+        field: 'cc_pmp',
+        msg: 'Dato inválido: CC debe ser mayor que PMP.'
+      });
+    }
+    if (effMissing) {
+      validation.push({
+        code: 'missing',
+        field: 'efficiency',
+        msg: 'Eficiencia sin dato; se usa 100 % de referencia.'
+      });
+    } else if (effInvalid) {
+      validation.push({
+        code: 'invalid',
+        field: 'efficiency',
+        msg: 'Eficiencia fuera de rango (1–100 %).'
+      });
+    }
+
     var thetaObj = targetThetaPct(cc, pmp, modeH, awFrac);
-    var dTheta = deficitFrac(thetaObj, theta);
+    var dTheta =
+      validation.some(function (v) {
+        return v.field === 'cc_pmp';
+      })
+        ? 0
+        : deficitFrac(thetaObj, theta);
     var timeH = Math.max(0, finite(input.timeH, 0));
-    var eff = clamp(finite(input.efficiencyPct, 100), 0.0001, 100);
 
     var out = {
       system: system,
@@ -604,14 +672,29 @@
       zObjCm: zObj,
       zRootCm: zRoot,
       timeH: timeH,
+      efficiencyPct: eff,
       netDepthMm: netDepthMm(dTheta, zObj),
+      validation: validation,
       messages: []
     };
+
+    validation.forEach(function (v) {
+      out.messages.push(v.msg);
+    });
 
     if (system === 'drip') {
       var q = finite(input.qLh, 2);
       var ks = finite(input.ksCmh, 0.5);
       var spacing = finite(input.spacingCm, 30);
+      if (!(q > 0)) {
+        out.messages.push('Caudal de goteo debe ser positivo.');
+      }
+      if (!(ks > 0)) {
+        out.messages.push('Ks inválida o faltante para el modelo geométrico de goteo.');
+      }
+      if (!(spacing > 0)) {
+        out.messages.push('Separación entre goteros inválida.');
+      }
       var vol = q * timeH;
       var bulb = dripBulbFromVolume({ volumeL: vol, qLh: q, ksCmh: ks });
       var inv = dripVolumeForDepth({ zObjCm: zObj, qLh: q, ksCmh: ks });
@@ -622,8 +705,11 @@
       out.ksCmh = ks;
       out.spacingCm = spacing;
       out.volumeL = vol;
+      out.volumeGrossL = vol;
+      out.volumeNetL = vol;
       out.depthCm = depth;
       out.widthCm = bulb.widthCm;
+      out.aspectWZ = depth > 0 ? bulb.widthCm / depth : null;
       out.geomVolM3 = bulbGeometricVolumeM3(bulb.widthM, bulb.depthM);
       out.timeToTargetH = inv.ok ? inv.timeH : null;
       out.volumeToTargetL = inv.ok ? inv.volumeL : null;
@@ -636,18 +722,37 @@
       out.remainingCm = Math.max(0, zObj - depth);
       out.depthLabel = 'Profundidad empírica estimada';
       out.widthLabel = 'Diámetro estimado';
+      out.modelVarsNote =
+        'Goteo (Schwartzman–Zur): intervienen V=Q×t, caudal Q y Ks. CC/PMP/humedad no cambian W ni Z.';
       if (bulb.experimental) {
         out.messages.push('Estimación experimental: requiere validación en campo.');
       }
       out.messages.push(
         'Estimación empírica (Schwartzman–Zur). No es el frente húmedo medido en campo.'
       );
-      if (cont.index != null && cont.index > 1) {
-        out.messages.push(
-          'El diámetro máximo estimado del bulbo supera la separación entre goteros (criterio geométrico preliminar).'
-        );
+      out.messages.push(out.modelVarsNote);
+      if (cont.index != null) {
+        if (cont.status === 'overlap') {
+          out.messages.push(
+            'Traslape máximo estimado en el perfil ≈ ' +
+              (Math.round(cont.overlapCm * 100) / 100) +
+              ' cm (índice W/S ≈ ' +
+              (Math.round(cont.index * 100) / 100) +
+              '). Criterio geométrico preliminar; no confirma continuidad a una profundidad radicular específica.'
+          );
+        } else if (cont.status === 'gap') {
+          out.messages.push(
+            'Brecha máxima estimada ≈ ' +
+              (Math.round(cont.gapCm * 100) / 100) +
+              ' cm (índice W/S ≈ ' +
+              (Math.round(cont.index * 100) / 100) +
+              ').'
+          );
+        } else {
+          out.messages.push('Contacto geométrico estimado (W ≈ S) en el diámetro máximo del perfil.');
+        }
       }
-      if (dTheta <= 0) {
+      if (dTheta <= 0 && !validation.some(function (v) { return v.field === 'cc_pmp'; })) {
         out.messages.push(
           'Sin déficit de reposición (humedad actual ≥ objetivo). El tiempo geométrico al objetivo sigue calculándose aparte.'
         );
@@ -656,23 +761,22 @@
       var qm = finite(input.qLh, 65);
       var diam = finite(input.diameterM, 3.48);
       var ang = finite(input.angleDeg, 360);
+      if (!(qm > 0)) out.messages.push('Caudal de microaspersión debe ser positivo.');
+      if (!(diam > 0)) out.messages.push('Diámetro mojado debe ser positivo.');
       var area = wettedAreaM2(diam, ang);
-      var volM = qm * timeH;
+      var volGross = qm * timeH;
+      var volNet = volGross * (eff / 100);
       var intensity = microIntensityMmh(qm, area);
       var intensityNet = intensity * (eff / 100);
+      var laminaNetMm = area > 0 ? volNet / area : 0;
+      var laminaGrossMm = area > 0 ? volGross / area : 0;
+      /* Balance único: Zeq y tObj usan V neto (η). */
       var eq = microEquivalentDepthCm({
-        volumeL: volM * (eff / 100),
+        volumeL: volNet,
         areaM2: area,
         deltaThetaFrac: dTheta
       });
-      /* Con η=100% en pruebas: V aplicado = q×t; Z = V/(A·Δθ·10) */
-      var eqGross = microEquivalentDepthCm({
-        volumeL: volM,
-        areaM2: area,
-        deltaThetaFrac: dTheta
-      });
-      var depthM =
-        eqGross.na || eqGross.depthCm == null ? null : eqGross.depthCm;
+      var depthM = eq.na || eq.depthCm == null ? null : eq.depthCm;
       var invM = microTimeForDepth({
         zObjCm: zObj,
         areaM2: area,
@@ -680,13 +784,18 @@
         qLh: qm,
         efficiencyPct: eff
       });
-      var infil = infiltrationStatus(intensity, finite(input.infilMmh, NaN), 0.85);
+      var infilIn = input.infilMmh;
+      var infil = infiltrationStatus(intensity, infilIn, 0.85);
       var progM = depthM == null ? 0 : progressPct(depthM, zObj);
       out.qLh = qm;
       out.diameterM = diam;
       out.angleDeg = ang;
       out.areaM2 = area;
-      out.volumeL = volM;
+      out.volumeL = volGross;
+      out.volumeGrossL = volGross;
+      out.volumeNetL = volNet;
+      out.laminaNetMm = laminaNetMm;
+      out.laminaGrossMm = laminaGrossMm;
       out.intensityMmh = intensity;
       out.intensityNetMmh = intensityNet;
       out.depthCm = depthM;
@@ -699,16 +808,40 @@
       out.rootExcessCm = depthM == null ? 0 : rootExcessCm(depthM, zRoot);
       out.remainingCm = depthM == null ? null : Math.max(0, zObj - depthM);
       out.infiltration = infil;
-      out.deficitNa = !!eqGross.na;
-      out.depthLabel = 'Profundidad equivalente';
-      out.widthLabel = 'Diámetro superficial';
+      out.deficitNa = !!eq.na;
+      out.depthLabel = 'Profundidad equivalente (neto)';
+      out.widthLabel = 'Diámetro superficial (ficha)';
+      out.modelVarsNote =
+        'Microaspersión (balance): Q, t, Ø, ángulo, η y Δθ (CC/PMP o % AU y humedad). Ks no entra en Zeq; infiltración solo compara intensidad bruta.';
       out.messages.push(
-        'Profundidad equivalente de reposición (modelo volumétrico simplificado).'
+        'Profundidad equivalente de reposición con agua neta (Vbruto×η). Modelo volumétrico simplificado.'
       );
+      out.messages.push(out.modelVarsNote);
       out.messages.push(infil.label);
-      if (eqGross.na) {
+      if (eq.na) {
+        if (validation.some(function (v) { return v.field === 'cc_pmp'; })) {
+          out.messages.push(
+            'No se calcula reposición mientras CC ≤ PMP. Corrija la capacidad de campo y el punto de marchitez.'
+          );
+        } else {
+          out.messages.push(
+            'Sin déficit volumétrico: no hay reposición requerida (tiempo objetivo 0; profundidad equivalente no aplicable).'
+          );
+        }
+        out.timeToTargetH = 0;
+        out.volumeToTargetL = 0;
+      } else if (dTheta > 0 && dTheta < 0.005) {
         out.messages.push(
-          'Sin déficit volumétrico: la profundidad equivalente por reposición no aplica.'
+          'Déficit muy pequeño (Δθ ≈ ' +
+            (Math.round(dTheta * 10000) / 100) +
+            ' p.p.): el resultado es muy sensible. Lámina neta ≈ ' +
+            (Math.round(laminaNetMm * 100) / 100) +
+            ' mm. El valor matemático se conserva aunque el perfil visual se recorte a la escala.'
+        );
+      }
+      if (infil.code === 'over') {
+        out.messages.push(
+          'Reposición condicionada: no se descuenta una segunda pérdida por infiltración; solo se avisa el riesgo de escurrimiento.'
         );
       }
     }
@@ -722,9 +855,9 @@
     }
     if (out.rootExcessCm > 0.05) {
       out.messages.push(
-        'Posible humedecimiento por debajo de la zona radicular (~' +
+        'Exceso equivalente de reposición bajo la zona radicular (~' +
           (Math.round(out.rootExcessCm * 10) / 10) +
-          ' cm).'
+          ' cm) para el déficit supuesto. No es un frente húmedo medido.'
       );
     }
 
