@@ -586,7 +586,7 @@
         '" height="6" fill="#5a3a1e"/>'
     );
 
-    /* Caudal centrado arriba (goteo y micro lateral) */
+    /* Caudal siempre centrado arriba (goteo + micro lateral) */
     var qFlow = result.qLh != null ? fmtFlowLh(result.qLh) : '—';
     var qCenterLabel = t('Caudal', 'Flow') + ' ' + qFlow;
     parts.push(
@@ -876,7 +876,7 @@
       if (halfSurf < 36) halfSurf = 36;
       if (halfSurf > plotW * 0.46) halfSurf = plotW * 0.46;
       var cxM = xMid();
-      var headY = soilTop - 18;
+      var headY = soilTop - 22;
       /* Guardar para overlay final (no queda “detrás” del suelo/grid) */
       state._microOverlay = {
         cxM: cxM,
