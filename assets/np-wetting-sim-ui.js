@@ -463,22 +463,47 @@
         '" height="6" fill="#5a3a1e"/>'
     );
 
-    var qLabel = result.qLh != null ? fmtFlowLh(result.qLh) : '—';
+    var qLabel =
+      result.system === 'micro'
+        ? t('Microaspersión', 'Micro-sprinkler') +
+          ' · ' +
+          (result.qLh != null ? fmtFlowLh(result.qLh) : '—')
+        : result.qLh != null
+          ? fmtFlowLh(result.qLh)
+          : '—';
     /* Caudal siempre arriba, fuera de la zona del emisor */
     parts.push(
       '<text x="' +
         xMid() +
-        '" y="16" text-anchor="middle" font-size="14" font-weight="800" fill="#1e40af">' +
+        '" y="16" text-anchor="middle" font-size="13" font-weight="800" fill="#1e40af">' +
         qLabel +
         '</text>'
     );
 
     if (result.system === 'drip') {
-      /* Fuente puntual: bulbo subsuperficial (cuello estrecho bajo 0 cm → vientre → punta) */
+      /*
+       * Forma según suelo (como referencia arenoso/franco/arcilloso):
+       *  shapeT=0 → más vertical (arena, W/Z bajo, Ks alto)
+       *  shapeT=1 → más horizontal (arcilla, W/Z alto, Ks bajo)
+       * W y Z ya vienen del modelo (V, Ks, Q); aquí solo la silueta esquemática.
+       */
       var widthCm = result.widthCm || 0;
       var depthCm = depth || 0;
       var emitters = state.emittersView;
       var spacingCm = result.spacingCm || 40;
+      var ksDraw = result.ksCmh != null ? result.ksCmh : state.soil.ksCmh;
+      var aspect = widthCm / Math.max(depthCm, 0.1);
+      /* Empírico: arena W/Z~0.8, franco~1.9, arcilla~5+ */
+      var aspectT = Math.max(0, Math.min(1, (aspect - 0.55) / 3.2));
+      var ksT = Math.max(
+        0,
+        Math.min(
+          1,
+          (Math.log10(5) - Math.log10(Math.max(ksDraw, 0.08))) /
+            (Math.log10(5) - Math.log10(0.2))
+        )
+      );
+      var shapeT = Math.max(0, Math.min(1, aspectT * 0.7 + ksT * 0.3));
       var scaleX =
         plotW /
         Math.max(
@@ -488,22 +513,26 @@
         );
       var halfWpx = (widthCm / 2) * scaleX;
       var depthPx = (Math.min(depthCm, maxZ) / maxZ) * plotH;
-      /* Huella superficial ~18–25% del Ø máx.; vientre ~38% de Z (típico goteo) */
-      var neck = Math.max(halfWpx * 0.2, 4);
-      var widestY = soilTop + depthPx * 0.38;
+      /* Arena: cuello casi = vientre (elipse vertical). Arcilla: ancho ya en superficie. */
+      var neckFrac = 0.52 + shapeT * 0.38;
+      var widestFrac = 0.52 - shapeT * 0.26;
+      var bellyFrac = 0.82 - shapeT * 0.18;
+      var tipFrac = 0.58 - shapeT * 0.12;
+      var neck = Math.max(halfWpx * neckFrac, 4);
+      var widestY = soilTop + depthPx * widestFrac;
 
       function dripBulbPath(cx) {
         if (depthCm <= 0 || widthCm <= 0 || depthPx < 4) return '';
-        /* Empieza 1 px bajo la superficie → no sale del suelo */
         var top = soilTop + 1;
         var bot = soilTop + depthPx;
         var L = cx - halfWpx;
         var R = cx + halfWpx;
         var nL = cx - neck;
         var nR = cx + neck;
-        var belly = top + depthPx * 0.72;
-        var tipR = Math.max(halfWpx * 0.42, 8);
-        /* Cebolla: techo plano en cuello → se abre al Ø máx. → punta redonda */
+        var belly = top + depthPx * bellyFrac;
+        var tipR = Math.max(halfWpx * tipFrac, 6);
+        /* Apertura rápida (arcilla) vs columna (arena) */
+        var flare = 0.1 + (1 - shapeT) * 0.12;
         return (
           'M' +
           nL +
@@ -516,11 +545,11 @@
           ' C' +
           nR +
           ',' +
-          (top + depthPx * 0.08) +
+          (top + depthPx * flare * 0.45) +
           ' ' +
-          (cx + halfWpx * 0.55) +
+          (cx + halfWpx * (0.35 + shapeT * 0.45)) +
           ',' +
-          (top + depthPx * 0.18) +
+          (top + depthPx * flare) +
           ' ' +
           R +
           ',' +
@@ -550,13 +579,13 @@
           ',' +
           widestY +
           ' C' +
-          (cx - halfWpx * 0.55) +
+          (cx - halfWpx * (0.35 + shapeT * 0.45)) +
           ',' +
-          (top + depthPx * 0.18) +
+          (top + depthPx * flare) +
           ' ' +
           nL +
           ',' +
-          (top + depthPx * 0.08) +
+          (top + depthPx * flare * 0.45) +
           ' ' +
           nL +
           ',' +
@@ -738,16 +767,23 @@
         );
       }
 
+      var shapeHint =
+        shapeT < 0.33
+          ? t('tendencia más vertical (arenoso)', 'more vertical trend (sandy)')
+          : shapeT > 0.66
+            ? t('tendencia más horizontal (arcilloso)', 'more horizontal trend (clayey)')
+            : t('tendencia equilibrada (franco)', 'balanced trend (loamy)');
       parts.push(
         '<text x="' +
           xMid() +
           '" y="' +
           (H - 8) +
           '" text-anchor="middle" font-size="10" fill="#64748b">' +
-          t(
-            'Fuente puntual · separación = campo «Separación goteros» · forma según V, Ks y caudal',
-            'Point source · spacing = Emitter spacing field · shape from V, Ks and flow'
-          ) +
+          t('Fuente puntual', 'Point source') +
+          ' · ' +
+          shapeHint +
+          ' · W/Z ' +
+          round2(aspect) +
           '</text>'
       );
     } else {
@@ -837,8 +873,8 @@
           (soilBot + 16) +
           '" text-anchor="middle" font-size="10" fill="#64748b">' +
           t(
-            'Fuente superficial · Ø ficha · Z según suelo (Δθ)',
-            'Surface source · Ø from datasheet · Z from soil (Δθ)'
+            'Geometría ilustrativa · bordes redondeados · no es el frente hidráulico real',
+            'Illustrative geometry · rounded edges · not a real hydraulic front'
           ) +
           '</text>'
       );
@@ -934,17 +970,23 @@
       );
     }
 
-    /* Micro: zona húmeda clipada al suelo (fuente superficial en U) */
+    /* Micro: zona ancha, fondo relativamente plano, bordes redondeados (no U puntiaguda) */
     if (result.system === 'micro' && state._microOverlay) {
       var mo = state._microOverlay;
       state._microOverlay = null;
       var cxO = mo.cxM;
-      var hs = mo.halfSurf;
+      var hs = Math.min(mo.halfSurf * 1.08, plotW * 0.46);
       parts.push('<g clip-path="url(#wsSoilClip)">');
       if (mo.depthDraw > 0) {
         var topMO = soilTop + 1;
-        var botYO = soilTop + Math.max(mo.dPx, 8);
-        /* U / semi-elipse: máximo Ø en superficie → cierra abajo (fuente superficial) */
+        var botYO = soilTop + Math.max(mo.dPx, 10);
+        var dMicro = Math.max(botYO - topMO, 10);
+        var flatHalf = hs * 0.78;
+        var corner = Math.min(hs * 0.28, dMicro * 0.42);
+        /*
+         * Ni semicírculo ni rectángulo: lados suaves + base amplia casi plana
+         * (redistribución lateral / capilaridad — geometría ilustrativa).
+         */
         var microPath =
           'M' +
           (cxO - hs) +
@@ -957,23 +999,27 @@
           ' C' +
           (cxO + hs) +
           ',' +
-          (topMO + mo.dPx * 0.5) +
+          (topMO + dMicro * 0.22) +
           ' ' +
-          (cxO + hs * 0.4) +
+          (cxO + hs * 0.98) +
+          ',' +
+          (botYO - corner) +
+          ' ' +
+          (cxO + flatHalf) +
           ',' +
           botYO +
-          ' ' +
-          cxO +
+          ' L' +
+          (cxO - flatHalf) +
           ',' +
           botYO +
           ' C' +
-          (cxO - hs * 0.4) +
+          (cxO - hs * 0.98) +
           ',' +
-          botYO +
+          (botYO - corner) +
           ' ' +
           (cxO - hs) +
           ',' +
-          (topMO + mo.dPx * 0.5) +
+          (topMO + dMicro * 0.22) +
           ' ' +
           (cxO - hs) +
           ',' +
@@ -982,77 +1028,72 @@
         parts.push(
           '<path d="' +
             microPath +
-            '" fill="#38bdf8" fill-opacity="0.72" stroke="#e0f2fe" stroke-width="1.6"/>'
+            '" fill="#7dd3fc" fill-opacity="0.78" stroke="#e0f2fe" stroke-width="1.5"/>'
         );
         if (mo.rootExcessCm > 0.05) {
           var yRootO = yOf(zRoot);
           if (botYO > yRootO + 1) {
             parts.push(
               '<path d="M' +
-                (cxO - hs * 0.92) +
+                (cxO - hs * 0.94) +
                 ',' +
                 yRootO +
                 ' L' +
-                (cxO + hs * 0.92) +
+                (cxO + hs * 0.94) +
                 ',' +
                 yRootO +
                 ' L' +
-                (cxO + hs * 0.35) +
+                (cxO + flatHalf * 0.92) +
                 ',' +
                 botYO +
                 ' L' +
-                (cxO - hs * 0.35) +
+                (cxO - flatHalf * 0.92) +
                 ',' +
                 botYO +
-                ' Z" fill="rgba(249,115,22,0.35)"/>'
+                ' Z" fill="rgba(249,115,22,0.32)"/>'
             );
           }
         }
-        parts.push(
-          '<line x1="' +
-            (cxO - hs) +
-            '" y1="' +
-            (topMO + 1) +
-            '" x2="' +
-            (cxO + hs) +
-            '" y2="' +
-            (topMO + 1) +
-            '" stroke="#fff" stroke-width="1.4"/>'
-        );
+        /* Ø arriba, dentro de la zona */
         parts.push(
           '<rect x="' +
-            (cxO - 58) +
+            (cxO - 42) +
             '" y="' +
-            (soilTop + 6) +
-            '" width="116" height="15" rx="4" fill="#0f172a" fill-opacity="0.88"/>'
+            (topMO + 5) +
+            '" width="84" height="15" rx="4" fill="#0f172a" fill-opacity="0.88"/>'
         );
         parts.push(
           '<text x="' +
             cxO +
             '" y="' +
-            (soilTop + 17) +
+            (topMO + 16) +
             '" text-anchor="middle" font-size="10" font-weight="700" fill="#f8fafc">Ø ' +
             fmtLenM(mo.diamM) +
             '</text>'
         );
+        /* Profundidad equivalente centrada en el azul (como el ejemplo) */
+        var zMidY = topMO + dMicro * 0.55;
+        var zLab =
+          fmtDepth(mo.depth) +
+          ' ' +
+          t('de profundidad equivalente', 'equivalent depth');
+        var zLabW = Math.min(hs * 1.6, Math.max(130, zLab.length * 5.4));
         parts.push(
-          '<line x1="' +
-            (cxO + hs + 8) +
-            '" y1="' +
-            topMO +
-            '" x2="' +
-            (cxO + hs + 8) +
-            '" y2="' +
-            botYO +
-            '" stroke="#e2e8f0" stroke-width="1.2"/>'
+          '<rect x="' +
+            (cxO - zLabW / 2) +
+            '" y="' +
+            (zMidY - 10) +
+            '" width="' +
+            zLabW +
+            '" height="18" rx="5" fill="#0f172a" fill-opacity="0.55"/>'
         );
         parts.push(
           '<text x="' +
-            (cxO + hs + 12) +
+            cxO +
             '" y="' +
-            (soilTop + mo.dPx * 0.55) +
-            '" font-size="10" fill="#e2e8f0">Z eq. ' +
-            fmtDepth(mo.depth) +
+            (zMidY + 3) +
+            '" text-anchor="middle" font-size="10" font-weight="700" fill="#f8fafc">' +
+            zLab +
             '</text>'
         );
         if (mo.depth > maxZ + 0.5) {
@@ -1069,42 +1110,54 @@
               '</text>'
           );
         }
-      } else {
-        var emptyMsg = t(
-          'Sube el tiempo de riego para ver la zona humedecida',
-          'Increase irrigation time to see the wetted zone'
-        );
-        if (mo.deficitNa) {
-          emptyMsg = t(
-            'Sin déficit (humedad ≥ objetivo): Z eq. no aplica',
-            'No deficit (moisture ≥ target): Z eq. N/A'
-          );
-        } else if (mo.timeH > 0.001) {
-          emptyMsg = t(
-            'Zona humedecida no calculable con los datos actuales',
-            'Wetted zone not calculable with current inputs'
-          );
-        }
-        parts.push(
-          '<rect x="' +
-            (padL + 18) +
-            '" y="' +
-            (soilTop + plotH * 0.38) +
-            '" width="' +
-            (plotW - 36) +
-            '" height="36" rx="8" fill="#0f172a" fill-opacity="0.82"/>'
-        );
-        parts.push(
-          '<text x="' +
-            xMid() +
-            '" y="' +
-            (soilTop + plotH * 0.38 + 22) +
-            '" text-anchor="middle" font-size="10" font-weight="700" fill="#f8fafc">' +
-            emptyMsg +
-            '</text>'
-        );
       }
       parts.push('</g>');
+
+      /* Aviso vacío: fuera del clip de agua, pero dentro del rectángulo de suelo */
+      if (!(mo.depthDraw > 0)) {
+        var emptyLines;
+        if (mo.deficitNa) {
+          emptyLines = isEn()
+            ? ['No deficit (moisture ≥ target)', 'Z eq. not applicable']
+            : ['Sin déficit (humedad ≥ objetivo)', 'Z eq. no aplica'];
+        } else if (mo.timeH > 0.001) {
+          emptyLines = isEn()
+            ? ['Wetted zone not calculable', 'with current inputs']
+            : ['Zona humedecida no calculable', 'con los datos actuales'];
+        } else {
+          emptyLines = isEn()
+            ? ['Increase irrigation time', 'to see the wetted zone']
+            : ['Sube el tiempo de riego', 'para ver la zona humedecida'];
+        }
+        var boxPad = 14;
+        var boxW = Math.max(120, plotW - boxPad * 2);
+        var boxX = padL + (plotW - boxW) / 2;
+        var lineH = 13;
+        var boxH = 14 + emptyLines.length * lineH;
+        var boxY = soilTop + plotH * 0.36;
+        parts.push(
+          '<rect x="' +
+            boxX +
+            '" y="' +
+            boxY +
+            '" width="' +
+            boxW +
+            '" height="' +
+            boxH +
+            '" rx="8" fill="#0f172a" fill-opacity="0.88"/>'
+        );
+        emptyLines.forEach(function (line, i) {
+          parts.push(
+            '<text x="' +
+              xMid() +
+              '" y="' +
+              (boxY + 16 + i * lineH) +
+              '" text-anchor="middle" font-size="10" font-weight="700" fill="#f8fafc">' +
+              line +
+              '</text>'
+          );
+        });
+      }
     }
 
     svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
