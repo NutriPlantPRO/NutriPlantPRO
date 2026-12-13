@@ -353,13 +353,6 @@
     }
     parts.push('<circle cx="' + cx + '" cy="' + cy + '" r="5" fill="#475569"/>');
     parts.push(
-      '<circle cx="' +
-        (cx + 18) +
-        '" cy="' +
-        (cy - 10) +
-        '" r="7" fill="#86efac" stroke="#166534" stroke-width="1"/>'
-    );
-    parts.push(
       '<text x="' +
         cx +
         '" y="' +

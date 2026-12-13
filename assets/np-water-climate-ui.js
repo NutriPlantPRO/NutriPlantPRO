@@ -708,6 +708,8 @@
       'Import from Irrigation depth (water requirement)',
     '🌧️ Importar de Lámina de riego (requerimiento hídrico)':
       '🌧️ Import from Irrigation depth (water requirement)',
+    '🌧️ Importar de Lámina de riego y balance hídrico':
+      '🌧️ Import from Irrigation depth and water balance',
     'Guardar escenario': 'Save scenario',
     'Cargar escenario': 'Load scenario',
     'Origen: valores del simulador': 'Source: simulator defaults',
