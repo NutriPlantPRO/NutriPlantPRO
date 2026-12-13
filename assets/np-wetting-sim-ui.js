@@ -407,10 +407,20 @@
     parts.push(
       '<rect x="0" y="0" width="' + W + '" height="' + H + '" fill="#f8fafc" rx="12"/>'
     );
+    var qTop = result.qLh != null ? fmtFlowLh(result.qLh) : '—';
+    parts.push(
+      '<text x="14" y="18" text-anchor="start" font-size="12" font-weight="800" fill="#1e40af">' +
+        t('Caudal', 'Flow') +
+        ' ' +
+        qTop +
+        '</text>'
+    );
     parts.push(
       '<text x="' +
         cx +
-        '" y="22" text-anchor="middle" font-size="12" font-weight="700" fill="#1e40af">Vista superior · cobertura esquemática</text>'
+        '" y="36" text-anchor="middle" font-size="11" font-weight="600" fill="#64748b">' +
+        t('Vista superior · cobertura esquemática', 'Top view · schematic coverage') +
+        '</text>'
     );
     /* marco plantación ilustrativo */
     var box = Math.max(r * 2.2, 80);
@@ -574,20 +584,20 @@
         '" height="6" fill="#5a3a1e"/>'
     );
 
-    var qLabel =
-      result.system === 'micro'
-        ? t('Microaspersión', 'Micro-sprinkler') +
-          ' · ' +
-          (result.qLh != null ? fmtFlowLh(result.qLh) : '—')
-        : result.qLh != null
-          ? fmtFlowLh(result.qLh)
-          : '—';
-    /* Caudal siempre arriba, fuera de la zona del emisor */
+    /* Caudal a un lado (no centrado sobre emisores); mismo criterio en goteo y micro */
+    var qFlow = result.qLh != null ? fmtFlowLh(result.qLh) : '—';
+    var qSideLabel =
+      t('Caudal', 'Flow') +
+      ' ' +
+      qFlow +
+      (result.system === 'micro'
+        ? ' · ' + t('microaspersión', 'micro-sprinkler')
+        : '');
     parts.push(
       '<text x="' +
-        xMid() +
-        '" y="16" text-anchor="middle" font-size="13" font-weight="800" fill="#1e40af">' +
-        qLabel +
+        (padL + 2) +
+        '" y="16" text-anchor="start" font-size="12" font-weight="800" fill="#1e40af">' +
+        qSideLabel +
         '</text>'
     );
 
