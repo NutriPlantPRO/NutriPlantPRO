@@ -513,13 +513,16 @@
         );
       var halfWpx = (widthCm / 2) * scaleX;
       var depthPx = (Math.min(depthCm, maxZ) / maxZ) * plotH;
-      /* Arena: cuello casi = vientre (elipse vertical). Arcilla: ancho ya en superficie. */
-      var neckFrac = 0.52 + shapeT * 0.38;
-      var widestFrac = 0.52 - shapeT * 0.26;
-      var bellyFrac = 0.82 - shapeT * 0.18;
-      var tipFrac = 0.58 - shapeT * 0.12;
-      var neck = Math.max(halfWpx * neckFrac, 4);
+      /*
+       * Arriba: sale del gotero en punta redondeada (como referencia),
+       * sin “labio” plano en superficie. Abajo: punta suave.
+       */
+      var widestFrac = 0.42 - shapeT * 0.14;
+      var bellyFrac = 0.78 - shapeT * 0.12;
+      var tipFrac = 0.52 - shapeT * 0.1;
       var widestY = soilTop + depthPx * widestFrac;
+      /* Cuánto se abre bajo el gotero: arena más columna; arcilla hombros anchos ya arriba */
+      var shoulder = 0.12 + shapeT * 0.28;
 
       function dripBulbPath(cx) {
         if (depthCm <= 0 || widthCm <= 0 || depthPx < 4) return '';
@@ -527,29 +530,35 @@
         var bot = soilTop + depthPx;
         var L = cx - halfWpx;
         var R = cx + halfWpx;
-        var nL = cx - neck;
-        var nR = cx + neck;
         var belly = top + depthPx * bellyFrac;
         var tipR = Math.max(halfWpx * tipFrac, 6);
-        /* Apertura rápida (arcilla) vs columna (arena) */
-        var flare = 0.1 + (1 - shapeT) * 0.12;
+        var shY = top + depthPx * (0.08 + shapeT * 0.06);
+        var shX = halfWpx * shoulder;
         return (
           'M' +
-          nL +
-          ',' +
-          top +
-          ' L' +
-          nR +
+          cx +
           ',' +
           top +
           ' C' +
-          nR +
+          (cx + shX * 0.35) +
           ',' +
-          (top + depthPx * flare * 0.45) +
+          top +
           ' ' +
-          (cx + halfWpx * (0.35 + shapeT * 0.45)) +
+          (cx + shX) +
           ',' +
-          (top + depthPx * flare) +
+          shY +
+          ' ' +
+          (cx + halfWpx * (0.55 + shapeT * 0.35)) +
+          ',' +
+          (top + depthPx * (0.18 + shapeT * 0.06)) +
+          ' C' +
+          (cx + halfWpx * 0.92) +
+          ',' +
+          (top + depthPx * (0.28 - shapeT * 0.04)) +
+          ' ' +
+          R +
+          ',' +
+          (widestY - depthPx * 0.04) +
           ' ' +
           R +
           ',' +
@@ -579,15 +588,27 @@
           ',' +
           widestY +
           ' C' +
-          (cx - halfWpx * (0.35 + shapeT * 0.45)) +
+          L +
           ',' +
-          (top + depthPx * flare) +
+          (widestY - depthPx * 0.04) +
           ' ' +
-          nL +
+          (cx - halfWpx * 0.92) +
           ',' +
-          (top + depthPx * flare * 0.45) +
+          (top + depthPx * (0.28 - shapeT * 0.04)) +
           ' ' +
-          nL +
+          (cx - halfWpx * (0.55 + shapeT * 0.35)) +
+          ',' +
+          (top + depthPx * (0.18 + shapeT * 0.06)) +
+          ' C' +
+          (cx - shX) +
+          ',' +
+          shY +
+          ' ' +
+          (cx - shX * 0.35) +
+          ',' +
+          top +
+          ' ' +
+          cx +
           ',' +
           top +
           ' Z'
@@ -609,16 +630,6 @@
           '<path d="' +
             d +
             '" fill="#38bdf8" fill-opacity="0.78" stroke="#bae6fd" stroke-width="1.4"/>'
-        );
-        /* Sello de cuello DENTRO del suelo (no sobresale arriba) */
-        parts.push(
-          '<ellipse cx="' +
-            cx +
-            '" cy="' +
-            (soilTop + 3.5) +
-            '" rx="' +
-            (neck + 1) +
-            '" ry="2.2" fill="#7dd3fc" fill-opacity="0.95"/>'
         );
       });
 
@@ -981,12 +992,9 @@
         var topMO = soilTop + 1;
         var botYO = soilTop + Math.max(mo.dPx, 10);
         var dMicro = Math.max(botYO - topMO, 10);
-        var flatHalf = hs * 0.78;
-        var corner = Math.min(hs * 0.28, dMicro * 0.42);
-        /*
-         * Ni semicírculo ni rectángulo: lados suaves + base amplia casi plana
-         * (redistribución lateral / capilaridad — geometría ilustrativa).
-         */
+        /* Base suave: menos cajón, esquinas inferiores más afinadas (como el ejemplo) */
+        var flatHalf = hs * 0.48;
+        var corner = Math.min(hs * 0.42, dMicro * 0.58);
         var microPath =
           'M' +
           (cxO - hs) +
@@ -999,27 +1007,35 @@
           ' C' +
           (cxO + hs) +
           ',' +
-          (topMO + dMicro * 0.22) +
+          (topMO + dMicro * 0.32) +
           ' ' +
-          (cxO + hs * 0.98) +
+          (cxO + hs * 0.9) +
           ',' +
-          (botYO - corner) +
+          (botYO - corner * 0.75) +
           ' ' +
           (cxO + flatHalf) +
           ',' +
           botYO +
-          ' L' +
+          ' C' +
+          (cxO + flatHalf * 0.28) +
+          ',' +
+          botYO +
+          ' ' +
+          (cxO - flatHalf * 0.28) +
+          ',' +
+          botYO +
+          ' ' +
           (cxO - flatHalf) +
           ',' +
           botYO +
           ' C' +
-          (cxO - hs * 0.98) +
+          (cxO - hs * 0.9) +
           ',' +
-          (botYO - corner) +
+          (botYO - corner * 0.75) +
           ' ' +
           (cxO - hs) +
           ',' +
-          (topMO + dMicro * 0.22) +
+          (topMO + dMicro * 0.32) +
           ' ' +
           (cxO - hs) +
           ',' +
@@ -1043,11 +1059,11 @@
                 ',' +
                 yRootO +
                 ' L' +
-                (cxO + flatHalf * 0.92) +
+                (cxO + flatHalf * 0.95) +
                 ',' +
                 botYO +
                 ' L' +
-                (cxO - flatHalf * 0.92) +
+                (cxO - flatHalf * 0.95) +
                 ',' +
                 botYO +
                 ' Z" fill="rgba(249,115,22,0.32)"/>'
