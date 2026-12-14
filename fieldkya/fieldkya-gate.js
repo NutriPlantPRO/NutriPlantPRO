@@ -30,6 +30,7 @@
     calendarTrafficFilter: 'all',
     calDayPage: 1,
     calPeriodPage: 1,
+    calPageSize: 10,
     agendaPage: 1,
     pageSize: 10,
     map: null,
@@ -62,7 +63,10 @@
     paso4Ok: false,
     opportunities: [],
     agendaUnscheduled: false,
-    editingOpportunityId: null
+    agendaShowAll: false,
+    editingOpportunityId: null,
+    oppPages: {},
+    oppPageSize: 10
   };
 
   var TITLES = {
@@ -457,6 +461,7 @@
       el.classList.toggle('is-seller-hide', isSeller);
     });
     if (statsWrap) statsWrap.classList.toggle('fk-stats--seller', isSeller);
+    renderOrgSelect();
     var panel = currentPanelName();
     if (isSeller && (panel === 'empresas' || panel === 'equipo' || panel === 'config')) {
       openPanel('inicio');
@@ -887,9 +892,23 @@
     };
   }
 
-  function pagerHtml(kind, pageInfo) {
-    /* Solo paginador cuando hay más de una página; si no, no ocupamos caja vacía. */
-    if (!pageInfo || pageInfo.total <= pageInfo.pageSize) return '';
+  function pagerHtml(kind, pageInfo, opts) {
+    opts = opts || {};
+    if (!pageInfo || !pageInfo.total) return '';
+    /* Barra compacta aunque quepa en una sola página (cuenta total clara). */
+    if (!opts.always && pageInfo.total <= pageInfo.pageSize) {
+      return (
+        '<div class="fk-pager fk-pager--simple" data-fk-pager="' +
+        esc(kind) +
+        '">' +
+          '<span class="fk-pager__info">' +
+          pageInfo.total +
+          (pageInfo.total === 1 ? ' actividad' : ' actividades') +
+          '</span>' +
+        '</div>'
+      );
+    }
+    if (pageInfo.total <= pageInfo.pageSize) return '';
     return (
       '<div class="fk-pager" data-fk-pager="' +
       esc(kind) +
@@ -926,6 +945,42 @@
     );
   }
 
+  function calListPageSize() {
+    var n = parseInt(state.calPageSize, 10);
+    if (n === 20 || n === 50) return n;
+    return 10;
+  }
+
+  function setCalPageSize(size) {
+    var n = parseInt(size, 10);
+    if (n !== 10 && n !== 20 && n !== 50) n = 10;
+    state.calPageSize = n;
+    state.calDayPage = 1;
+    state.calPeriodPage = 1;
+    try {
+      localStorage.setItem('np-fieldkya-cal-page-size', String(n));
+    } catch (e) { /* ignore */ }
+    document.querySelectorAll('[data-fk-cal-page-size]').forEach(function (btn) {
+      btn.classList.toggle('is-on', btn.getAttribute('data-fk-cal-page-size') === String(n));
+    });
+    renderCalendarDayList();
+    renderCalendarPeriodList();
+  }
+
+  function restoreCalPageSize() {
+    try {
+      var v = localStorage.getItem('np-fieldkya-cal-page-size');
+      var n = parseInt(v, 10);
+      if (n === 10 || n === 20 || n === 50) state.calPageSize = n;
+    } catch (e) { /* ignore */ }
+    document.querySelectorAll('[data-fk-cal-page-size]').forEach(function (btn) {
+      btn.classList.toggle(
+        'is-on',
+        btn.getAttribute('data-fk-cal-page-size') === String(calListPageSize())
+      );
+    });
+  }
+
   function setListPage(kind, page) {
     var n = parseInt(page, 10);
     if (!isFinite(n) || n < 1) n = 1;
@@ -942,7 +997,95 @@
     if (kind === 'agenda') {
       state.agendaPage = n;
       renderActivities();
+      return;
     }
+    if (kind && String(kind).indexOf('opp-') === 0) {
+      var stage = String(kind).slice(4);
+      if (!state.oppPages) state.oppPages = {};
+      state.oppPages[stage] = n;
+      renderOportunidades();
+    }
+  }
+
+  function oppPageFor(stage) {
+    var pages = state.oppPages || {};
+    var n = parseInt(pages[stage], 10);
+    return isFinite(n) && n > 0 ? n : 1;
+  }
+
+  async function moveOpportunityStage(oppId, nextStage) {
+    var d = data();
+    if (!d || !state.client || !oppId || !nextStage) return false;
+    var opp = (state.opportunities || []).find(function (o) {
+      return o.id === oppId;
+    });
+    if (!opp) return false;
+    var prevStage = opp.stage || 'identified';
+    if (prevStage === nextStage) return true;
+    opp.stage = nextStage;
+    if (!state.oppPages) state.oppPages = {};
+    state.oppPages[nextStage] = 1;
+    renderOportunidades();
+    showMsg($('fkOppMsg'), 'ok', 'Etapa → ' + oppStageLabel(nextStage));
+    try {
+      await d.updateOpportunityStage(state.client, oppId, nextStage);
+      return true;
+    } catch (err) {
+      opp.stage = prevStage;
+      renderOportunidades();
+      showMsg($('fkOppMsg'), 'err', err.message || 'No se pudo cambiar la etapa');
+      return false;
+    }
+  }
+
+  function oppCardHtml(o) {
+    var amt =
+      o.estimated_amount != null
+        ? Number(o.estimated_amount).toLocaleString('es-MX') + ' ' + (o.currency || 'USD')
+        : '';
+    return (
+      '<article class="fk-opp-card" data-opportunity-id="' +
+      esc(o.id) +
+      '" draggable="true" title="Arrastra a otra columna o cambia la etapa">' +
+        '<div class="fk-opp-card__row">' +
+          '<span class="fk-opp-card__grip" aria-hidden="true" title="Arrastrar">⠿</span>' +
+          '<button type="button" class="fk-opp-card__main" data-fk-edit-opp="' +
+          esc(o.id) +
+          '">' +
+            '<strong>' +
+            esc(o.name) +
+            '</strong>' +
+            '<span>' +
+            esc(customerName(o.customer_id)) +
+            '</span>' +
+            (amt ? '<span>' + esc(amt) + '</span>' : '') +
+            (o.next_action
+              ? '<span class="fk-opp-card__next">→ ' + esc(o.next_action) + '</span>'
+              : '') +
+          '</button>' +
+        '</div>' +
+        '<label class="fk-opp-card__stage-wrap">' +
+          '<span class="fk-opp-card__stage-label">Etapa</span>' +
+          '<select class="fk-opp-card__stage" data-fk-opp-stage="' +
+          esc(o.id) +
+          '" aria-label="Cambiar etapa">' +
+          oppStages()
+            .map(function (s) {
+              return (
+                '<option value="' +
+                esc(s) +
+                '"' +
+                (s === (o.stage || 'identified') ? ' selected' : '') +
+                '>' +
+                esc(oppStageLabel(s)) +
+                '</option>'
+              );
+            })
+            .join('') +
+          '</select>' +
+        '</label>' +
+      '</article>'
+    );
   }
 
   function calActivityCardHtml(a) {
@@ -1014,15 +1157,15 @@
       box.innerHTML = '<p class="fk-muted">Sin actividades este día. Usa + Agregar para registrar una.</p>';
       return;
     }
-    var pageInfo = paginateList(list, state.calDayPage, state.pageSize);
+    var pageInfo = paginateList(list, state.calDayPage, calListPageSize());
     state.calDayPage = pageInfo.page;
     box.innerHTML =
-      pagerHtml('cal', pageInfo) +
+      pagerHtml('cal', pageInfo, { always: true }) +
       pageInfo.items.map(calActivityCardHtml).join('') +
       (pageInfo.pages > 1 ? pagerHtml('cal', pageInfo) : '');
   }
 
-  /** Desde el día seleccionado hasta fin de mes/semana visible · máx. 10 por página. */
+  /** Desde el día seleccionado hasta fin de mes/semana · por páginas (10/20/50). */
   function calendarForwardPeriodList() {
     ensureCalendarState();
     var traffic = activeTrafficFilter();
@@ -1061,9 +1204,10 @@
         ? 'Desde este día · ' + list.length + (list.length === 1 ? ' actividad' : ' actividades')
         : 'Desde este día · ' + scopeLabel;
     }
+    var size = calListPageSize();
     if (hint) {
       hint.textContent =
-        'Del día seleccionado en adelante en este ' + scopeLabel + ' · máximo 10 por página';
+        'Del día en adelante · este ' + scopeLabel + ' · ' + size + ' por página';
     }
     if (!list.length) {
       state.calPeriodPage = 1;
@@ -1073,10 +1217,10 @@
         ' visible.</p>';
       return;
     }
-    var pageInfo = paginateList(list, state.calPeriodPage, state.pageSize);
+    var pageInfo = paginateList(list, state.calPeriodPage, size);
     state.calPeriodPage = pageInfo.page;
     box.innerHTML =
-      pagerHtml('cal-period', pageInfo) +
+      pagerHtml('cal-period', pageInfo, { always: true }) +
       pageInfo.items.map(calActivityCardHtml).join('') +
       (pageInfo.pages > 1 ? pagerHtml('cal-period', pageInfo) : '');
   }
@@ -1415,18 +1559,36 @@
     hideMsg(msg);
     fillOppCustomerSelect();
     var list = state.opportunities || [];
+    var pageSize = state.oppPageSize || 10;
+    if (!state.oppPages) state.oppPages = {};
     if (!list.length) {
       board.innerHTML =
         '<p class="fk-muted">Sin oportunidades aún. Crea una o marca “Sí, crear una” al cerrar una actividad.</p>';
       return;
     }
+    var scrollLeft = board.scrollLeft || 0;
     board.innerHTML = oppStages()
       .map(function (stage) {
         var items = list.filter(function (o) {
           return (o.stage || 'identified') === stage;
         });
+        var pageInfo = paginateList(items, oppPageFor(stage), pageSize);
+        state.oppPages[stage] = pageInfo.page;
+        var pager =
+          items.length > pageSize
+            ? '<div class="fk-opp-col__pager">' +
+              pagerHtml('opp-' + stage, pageInfo, { always: true }) +
+              '</div>'
+            : items.length
+              ? '<div class="fk-opp-col__pager fk-opp-col__pager--simple"><span class="fk-pager__info">' +
+                items.length +
+                (items.length === 1 ? ' opp.' : ' opp.') +
+                '</span></div>'
+              : '';
         return (
           '<div class="fk-opp-col" data-opp-stage="' +
+          esc(stage) +
+          '" data-opp-drop-stage="' +
           esc(stage) +
           '">' +
             '<h3>' +
@@ -1434,63 +1596,19 @@
             ' <span>' +
             items.length +
             '</span></h3>' +
-            '<div class="fk-opp-col__body">' +
-            (items.length
-              ? items
-                  .map(function (o) {
-                    var amt =
-                      o.estimated_amount != null
-                        ? Number(o.estimated_amount).toLocaleString('es-MX') +
-                          ' ' +
-                          (o.currency || 'USD')
-                        : '';
-                    return (
-                      '<article class="fk-opp-card" data-opportunity-id="' +
-                      esc(o.id) +
-                      '">' +
-                        '<button type="button" class="fk-opp-card__main" data-fk-edit-opp="' +
-                        esc(o.id) +
-                        '">' +
-                          '<strong>' +
-                          esc(o.name) +
-                          '</strong>' +
-                          '<span>' +
-                          esc(customerName(o.customer_id)) +
-                          '</span>' +
-                          (amt ? '<span>' + esc(amt) + '</span>' : '') +
-                          (o.next_action
-                            ? '<span class="fk-opp-card__next">→ ' +
-                              esc(o.next_action) +
-                              '</span>'
-                            : '') +
-                        '</button>' +
-                        '<select class="fk-opp-card__stage" data-fk-opp-stage="' +
-                        esc(o.id) +
-                        '" aria-label="Etapa">' +
-                        oppStages()
-                          .map(function (s) {
-                            return (
-                              '<option value="' +
-                              esc(s) +
-                              '"' +
-                              (s === (o.stage || 'identified') ? ' selected' : '') +
-                              '>' +
-                              esc(oppStageLabel(s)) +
-                              '</option>'
-                            );
-                          })
-                          .join('') +
-                        '</select>' +
-                      '</article>'
-                    );
-                  })
-                  .join('')
-              : '<p class="fk-muted">Vacío</p>') +
+            '<div class="fk-opp-col__body" data-opp-drop-stage="' +
+            esc(stage) +
+            '">' +
+            (pageInfo.items.length
+              ? pageInfo.items.map(oppCardHtml).join('')
+              : '<p class="fk-muted fk-opp-col__empty">Vacío · suelta aquí</p>') +
             '</div>' +
+            pager +
           '</div>'
         );
       })
       .join('');
+    board.scrollLeft = scrollLeft;
   }
 
   function parseNum(v) {
@@ -2312,7 +2430,9 @@
       showMsg(
         $('fkAppMsg'),
         'ok',
-        parts.length ? 'Filtro: ' + parts.join(' · ') : 'Sin filtro (todo).'
+        parts.length
+          ? 'Viendo solo: ' + parts.join(' · ')
+          : 'Viendo todos los clientes (sin filtro).'
       );
     }
   }
@@ -2379,7 +2499,7 @@
     var sel = $('fkActFilterCustomer');
     if (!sel) return;
     var current = state.activityFilterCustomerId || '';
-    var opts = '<option value="">Todos</option>';
+    var opts = '<option value="">Todos los clientes</option>';
     visibleCustomers()
       .slice()
       .sort(function (a, b) {
@@ -2403,7 +2523,7 @@
     var sel = $('fkActFilterCategory');
     if (!sel) return;
     var current = state.categoryFilterId || '';
-    var opts = '<option value="">Categoría</option>';
+    var opts = '<option value="">Todas las categorías</option>';
     (state.categories || []).forEach(function (cat) {
       opts +=
         '<option value="' +
@@ -2672,6 +2792,45 @@
     );
   }
 
+  /** Destino para Google Maps (ruta + tiempo desde tu ubicación). */
+  function mapsRouteDestination(c) {
+    if (!c) return '';
+    var lat = c.lat != null ? Number(c.lat) : NaN;
+    var lng = c.lng != null ? Number(c.lng) : NaN;
+    if (isFinite(lat) && isFinite(lng)) return lat + ',' + lng;
+    var addr = String(c.address || '').trim();
+    return addr || '';
+  }
+
+  function mapsRouteUrl(c) {
+    var dest = mapsRouteDestination(c);
+    if (!dest) return '';
+    return (
+      'https://www.google.com/maps/dir/?api=1&destination=' +
+      encodeURIComponent(dest) +
+      '&travelmode=driving'
+    );
+  }
+
+  function routeActionHtml(c, opts) {
+    opts = opts || {};
+    var url = mapsRouteUrl(c);
+    if (!url) return '';
+    var cls = opts.className || 'fk-card-action';
+    return (
+      '<a class="' +
+      esc(cls) +
+      '" href="' +
+      esc(url) +
+      '" target="_blank" rel="noopener" title="Abrir ruta en Google Maps (tiempo y trayectoria)">' +
+      (opts.icon !== false
+        ? '<span class="fk-mini-ico fk-mini-ico--pin" aria-hidden="true"></span>'
+        : '') +
+      (opts.label || 'Ruta') +
+      '</a>'
+    );
+  }
+
   async function applyActivityTraffic(activityId, status) {
     var d = data();
     var appMsg = $('fkAppMsg');
@@ -2792,10 +2951,28 @@
       state.orgId = null;
       return;
     }
-    wrap.hidden = false;
-    sel.innerHTML = state.orgs.map(function (o) {
-      return '<option value="' + esc(o.id) + '"' + (o.id === state.orgId ? ' selected' : '') + '>' + esc(o.name) + '</option>';
-    }).join('');
+    sel.innerHTML = state.orgs
+      .map(function (o) {
+        return (
+          '<option value="' +
+          esc(o.id) +
+          '"' +
+          (o.id === state.orgId ? ' selected' : '') +
+          '>' +
+          esc(o.name) +
+          '</option>'
+        );
+      })
+      .join('');
+    /*
+      Empresa activa = con qué organización trabajas (clientes, agenda, opps).
+      No es presupuesto. El representante no cambia de empresa → se oculta.
+      Con una sola empresa tampoco hace falta el menú (salvo Admin NutriPlant).
+    */
+    var role = roleInActiveOrg();
+    var needSwitch =
+      role !== 'seller' && (state.isPlatformAdmin || state.orgs.length > 1);
+    wrap.hidden = !needSwitch;
   }
 
   function pickOrgId() {
@@ -2918,10 +3095,10 @@
     var submit = $('fkCustSubmitBtn');
     var cancel = $('fkCustCancelEdit');
     var editing = !!state.editingCustomerId;
-    if (title) title.textContent = editing ? 'Editar ficha' : 'Alta de cliente / prospecto';
+    if (title) title.textContent = editing ? 'Ficha del cliente' : 'Alta de cliente / prospecto';
     if (hint) {
       hint.textContent = editing
-        ? 'Cambia los datos y guarda. También puedes abrir sus actividades desde el listado.'
+        ? 'Cliente seleccionado. Usa las pestañas: Info, Actividades, Historial, Oportunidades y Ubicación.'
         : 'El representante da de alta los suyos. El admin de la empresa (o NutriPlant) también puede darlos de alta y asignarlos a quien los atiende.';
     }
     if (submit) submit.textContent = editing ? 'Guardar cambios' : 'Guardar ficha';
@@ -2982,6 +3159,7 @@
     syncCustomerFormMode();
     renderCustomerHistory(null);
     setCustTab('info');
+    renderCustomers();
   }
 
   function fillCustomerForm(c) {
@@ -3068,21 +3246,44 @@
       box.textContent = 'Ningún resultado con ese filtro. Quita la búsqueda o cambia clasificación.';
       return;
     }
+    var selectedId = state.editingCustomerId || '';
     box.innerHTML =
       '<div class="fk-act-table-wrap fk-cust-table-wrap">' +
         '<table class="fk-act-table fk-cust-table">' +
           '<thead><tr>' +
-            '<th>Nombre</th><th>Clase</th><th>Contacto</th><th>Representante</th><th></th>' +
+            '<th class="fk-cust-th--select">Sel.</th>' +
+            '<th>Nombre</th><th>Clase</th><th>Contacto</th><th>Representante</th>' +
+            '<th class="fk-cust-th--agenda">Ir a</th>' +
           '</tr></thead>' +
           '<tbody>' +
             customers
               .map(function (c) {
                 var badge = c.commercial_class === 'client' ? 'client' : 'prospect';
                 var label = c.commercial_class === 'client' ? 'Cliente' : 'Prospecto';
+                var isOn = selectedId && selectedId === c.id;
                 return (
-                  '<tr class="fk-cust-row" data-customer-id="' +
+                  '<tr class="fk-cust-row' +
+                  (isOn ? ' is-selected' : '') +
+                  '" data-customer-id="' +
                   esc(c.id) +
-                  '">' +
+                  '" data-fk-select-customer="' +
+                  esc(c.id) +
+                  '" tabindex="0" role="button" aria-pressed="' +
+                  (isOn ? 'true' : 'false') +
+                  '" title="Seleccionar cliente">' +
+                    '<td class="fk-act-td fk-cust-td--select">' +
+                      '<button type="button" class="fk-cust-select' +
+                      (isOn ? ' is-on' : '') +
+                      '" data-fk-select-customer="' +
+                      esc(c.id) +
+                      '" aria-label="' +
+                      (isOn ? 'Cliente seleccionado' : 'Seleccionar cliente') +
+                      '" aria-pressed="' +
+                      (isOn ? 'true' : 'false') +
+                      '">' +
+                      (isOn ? '✓' : '') +
+                      '</button>' +
+                    '</td>' +
                     '<td class="fk-act-td">' +
                       '<div class="fk-act-title">' +
                       esc(c.name) +
@@ -3112,17 +3313,9 @@
                       '</div>' +
                     '</td>' +
                     '<td class="fk-act-td fk-act-td--actions">' +
-                      '<div class="fk-cust-actions">' +
-                        '<button type="button" class="fk-btn fk-btn--ghost fk-btn--tiny" data-fk-edit-customer="' +
-                        esc(c.id) +
-                        '">Editar</button>' +
-                        '<button type="button" class="fk-btn fk-btn--ghost fk-btn--tiny" data-fk-customer-history="' +
-                        esc(c.id) +
-                        '">Historial</button>' +
-                        '<button type="button" class="fk-btn fk-btn--ghost fk-btn--tiny" data-fk-open-customer-acts="' +
-                        esc(c.id) +
-                        '">Agenda</button>' +
-                      '</div>' +
+                      '<button type="button" class="fk-cust-agenda-link" data-fk-open-customer-acts="' +
+                      esc(c.id) +
+                      '" title="Abrir agenda de este cliente">Agenda →</button>' +
                     '</td>' +
                   '</tr>'
                 );
@@ -3135,7 +3328,7 @@
       customers.length +
       ' de ' +
       all.length +
-      ' fichas</p>';
+      ' fichas · toca una fila o Sel. para ver la ficha abajo</p>';
   }
 
   function fillActivitySelects() {
@@ -3231,6 +3424,10 @@
       if (state.agendaUnscheduled) {
         emptyMsg =
           'No hay actividades sin agendar. Al cerrar una actividad puedes dejar la próxima acción sin fecha.';
+      } else if (state.agendaShowAll && activeTrafficFilter() !== 'all') {
+        emptyMsg = 'Sin actividades en este semáforo. Toca Totales o cambia el filtro.';
+      } else if (state.agendaShowAll) {
+        emptyMsg = 'No hay actividades todavía.';
       } else if (opsDateFilterApplies() && activeTrafficFilter() !== 'all') {
         emptyMsg =
           'Sin actividades en este semáforo el ' +
@@ -3240,7 +3437,7 @@
         emptyMsg =
           'Sin actividades el ' +
           formatOpsDateLong(state.opsDate || todayIso()) +
-          '. Usa las flechas, Hoy o Sin agendar.';
+          '. Usa las flechas, Hoy, Todos o Sin agendar.';
       } else {
         emptyMsg = 'No hay actividades en este semáforo. Toca Totales para ver todas.';
       }
@@ -3366,6 +3563,7 @@
         return !activityDateKey(a.activity_date);
       });
     }
+    if (state.agendaShowAll) return src.slice();
     if (!state.opsDate) state.opsDate = todayIso();
     var day = activityDateKey(state.opsDate);
     if (!day) return src;
@@ -3575,11 +3773,7 @@
                     esc(a.id) +
                     '">Marcar realizada</button>'
                   : '') +
-                (c && c.lat != null && c.lng != null
-                  ? '<a class="fk-card-action" href="https://www.google.com/maps/dir/?api=1&destination=' +
-                    encodeURIComponent(c.lat + ',' + c.lng) +
-                    '" target="_blank" rel="noopener"><span class="fk-mini-ico fk-mini-ico--pin" aria-hidden="true"></span>Ruta</a>'
-                  : '') +
+                routeActionHtml(c) +
                 (c && c.phone
                   ? '<a class="fk-card-action" href="tel:' +
                     esc(c.phone) +
@@ -3627,10 +3821,13 @@
           return a.traffic_status === 'done';
         });
         return (
-          '<div class="fk-kanban__col">' +
-            '<h3>' +
+          '<div class="fk-kanban__col fk-kanban__col--' +
+          esc(col.key) +
+          '">' +
+            '<h3 class="fk-kanban__title">' +
+            '<span class="fk-kanban__dot" aria-hidden="true"></span>' +
             esc(col.label) +
-            ' <span>' +
+            ' <span class="fk-kanban__count">' +
             items.length +
             '</span></h3>' +
             '<div class="fk-kanban__body">' +
@@ -3702,18 +3899,36 @@
       esc(a.comments || '') +
       '</p>';
     if (actions) {
+      var done = (a.traffic_status || '') === 'done';
+      var cust =
+        a.customer_id &&
+        (state.customers || []).find(function (x) {
+          return x.id === a.customer_id;
+        });
+      var routeLink = routeActionHtml(cust, {
+        className: 'fk-btn fk-btn--ghost fk-drawer__btn',
+        label: 'Ruta en Maps',
+        icon: false
+      });
       actions.innerHTML =
-        '<button type="button" class="fk-btn fk-btn--ghost fk-btn--tiny" data-fk-open-activity="' +
-        esc(a.id) +
-        '">Editar completa</button>' +
-        (a.customer_id
-          ? '<button type="button" class="fk-btn fk-btn--ghost fk-btn--tiny" data-fk-edit-customer="' +
-            esc(a.customer_id) +
-            '">Ficha cliente</button>'
-          : '') +
-        '<button type="button" class="fk-btn fk-btn--inline fk-btn--tiny" data-fk-mark-done="' +
-        esc(a.id) +
-        '">Marcar realizada</button>';
+        '<div class="fk-drawer__actions-grid">' +
+          '<button type="button" class="fk-btn fk-btn--ghost fk-drawer__btn" data-fk-open-activity="' +
+          esc(a.id) +
+          '">Editar completa</button>' +
+          (a.customer_id
+            ? '<button type="button" class="fk-btn fk-btn--ghost fk-drawer__btn" data-fk-edit-customer="' +
+              esc(a.customer_id) +
+              '">Ficha cliente</button>'
+            : '<span class="fk-drawer__btn-spacer" aria-hidden="true"></span>') +
+          (routeLink || '<span class="fk-drawer__btn-spacer" aria-hidden="true"></span>') +
+          (done
+            ? '<button type="button" class="fk-btn fk-btn--cta fk-drawer__btn fk-drawer__btn--primary" data-fk-how="' +
+              esc(a.id) +
+              '">Qué pasó</button>'
+            : '<button type="button" class="fk-btn fk-btn--cta fk-drawer__btn fk-drawer__btn--primary" data-fk-mark-done="' +
+              esc(a.id) +
+              '">Marcar realizada</button>') +
+        '</div>';
     }
     drawer.hidden = false;
   }
@@ -3771,35 +3986,53 @@
     var el = $('fkOpsDateLabel');
     var bar = $('fkOpsDayBar');
     var unschedBtn = $('fkOpsUnscheduled');
+    var allBtn = $('fkOpsShowAll');
     if (!state.opsDate) state.opsDate = todayIso();
     if (unschedBtn) unschedBtn.classList.toggle('is-on', !!state.agendaUnscheduled);
+    if (allBtn) allBtn.classList.toggle('is-on', !!state.agendaShowAll && !state.agendaUnscheduled);
     if (el) {
       el.textContent = state.agendaUnscheduled
         ? 'Sin agendar'
-        : formatOpsDateLong(state.opsDate);
+        : state.agendaShowAll
+          ? 'Todos los días'
+          : formatOpsDateLong(state.opsDate);
     }
+    var impact = document.querySelector('.fk-ops-impact-line');
+    var barVisible = opsDayBarVisible();
     if (bar) {
-      bar.hidden = !opsDayBarVisible();
+      bar.hidden = !barVisible;
       bar.classList.toggle(
         'is-today',
-        !state.agendaUnscheduled && activityDateKey(state.opsDate) === todayIso()
+        !state.agendaUnscheduled &&
+          !state.agendaShowAll &&
+          activityDateKey(state.opsDate) === todayIso()
       );
+      bar.classList.toggle('is-all', !!state.agendaShowAll && !state.agendaUnscheduled);
+      bar.classList.toggle('is-unscheduled', !!state.agendaUnscheduled);
     }
+    if (impact) impact.hidden = !barVisible;
     var dayLabel = $('fkOpsDayLabel');
     if (dayLabel) {
       var isSeller = roleInActiveOrg() === 'seller';
       dayLabel.textContent = state.agendaUnscheduled
         ? 'Cola sin fecha'
-        : isSeller
-          ? 'Mi agenda'
-          : state.agendaScope === 'team'
-            ? 'Agenda del equipo'
-            : 'Mi agenda';
+        : state.agendaShowAll
+          ? 'Todas las actividades'
+          : isSeller
+            ? 'Mi agenda'
+            : state.agendaScope === 'team'
+              ? 'Agenda del equipo'
+              : 'Mi agenda';
     }
   }
 
-  function shiftOpsDate(delta) {
+  function clearAgendaScopeModes() {
     state.agendaUnscheduled = false;
+    state.agendaShowAll = false;
+  }
+
+  function shiftOpsDate(delta) {
+    clearAgendaScopeModes();
     if (!state.opsDate) state.opsDate = todayIso();
     var p = activityDateKey(state.opsDate).split('-');
     var d = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]));
@@ -3810,14 +4043,22 @@
   }
 
   function goOpsDateToday() {
-    state.agendaUnscheduled = false;
+    clearAgendaScopeModes();
     state.opsDate = todayIso();
     syncOpsAndCalendarDates({ from: 'ops' });
     refreshOpsAgenda();
   }
 
+  function setAgendaShowAll() {
+    state.agendaShowAll = true;
+    state.agendaUnscheduled = false;
+    state.agendaPage = 1;
+    refreshActiveOpsView();
+  }
+
   function toggleUnscheduledAgenda() {
     state.agendaUnscheduled = !state.agendaUnscheduled;
+    if (state.agendaUnscheduled) state.agendaShowAll = false;
     state.agendaPage = 1;
     refreshActiveOpsView();
   }
@@ -3849,22 +4090,32 @@
     opts = opts || {};
     var time = a.activity_time ? String(a.activity_time).slice(0, 5) : '—';
     var when = opts.showDate ? formatActDate(a.activity_date) + (time !== '—' ? ' · ' + time : '') : time;
+    var done = (a.traffic_status || '') === 'done';
     return (
-      '<button type="button" class="fk-home-row" data-fk-drawer="' +
+      '<article class="fk-home-row" data-activity-id="' +
       esc(a.id) +
       '">' +
-        '<span class="fk-home-row__time">' +
-        esc(when) +
-        '</span>' +
-        '<span class="fk-home-row__main">' +
-          '<strong>' +
-          esc(customerName(a.customer_id) || 'Sin cliente') +
-          '</strong>' +
-          '<span>' +
-          esc(a.title || ((categoryMeta(a.category_id) && categoryMeta(a.category_id).name) || 'Actividad')) +
+        '<button type="button" class="fk-home-row__hit" data-fk-drawer="' +
+        esc(a.id) +
+        '">' +
+          '<span class="fk-home-row__time">' +
+          esc(when) +
           '</span>' +
-        '</span>' +
-      '</button>'
+          '<span class="fk-home-row__main">' +
+            '<strong>' +
+            esc(customerName(a.customer_id) || 'Sin cliente') +
+            '</strong>' +
+            '<span>' +
+            esc(a.title || ((categoryMeta(a.category_id) && categoryMeta(a.category_id).name) || 'Actividad')) +
+            '</span>' +
+          '</span>' +
+        '</button>' +
+        (done
+          ? '<span class="fk-home-row__done-badge">Realizada</span>'
+          : '<button type="button" class="fk-btn fk-btn--cta fk-home-row__done" data-fk-mark-done="' +
+            esc(a.id) +
+            '">Marcar realizada</button>') +
+      '</article>'
     );
   }
 
@@ -4633,32 +4884,42 @@
     var side = $('fkSide');
     var scrim = $('fkSideScrim');
     var menuBtn = $('fkMenuBtn');
+    var sideTab = $('fkSideTab');
     if (!side) return;
     side.classList.toggle('is-open', !!open);
     if (scrim) {
-      scrim.hidden = !open;
-      scrim.setAttribute('aria-hidden', open ? 'false' : 'true');
+      /* Scrim solo en móvil cuando el menú está desplegado */
+      var showScrim = !!open && narrowSide();
+      scrim.hidden = !showScrim;
+      scrim.setAttribute('aria-hidden', showScrim ? 'false' : 'true');
     }
     if (menuBtn) {
       menuBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
       menuBtn.setAttribute('aria-label', open ? 'Cerrar menú' : 'Abrir menú');
+    }
+    if (sideTab) {
+      sideTab.setAttribute('aria-expanded', open ? 'true' : 'false');
+      sideTab.setAttribute('aria-label', open ? 'Cerrar menú' : 'Abrir menú');
     }
   }
 
   function bindSideDrawer() {
     var side = $('fkSide');
     var brand = $('fkSideBrand');
+    var sideTab = $('fkSideTab');
     var menuBtn = $('fkMenuBtn');
     var scrim = $('fkSideScrim');
     if (!side) return;
-    if (menuBtn) {
-      menuBtn.addEventListener('click', function (e) {
+    function toggleSide(e) {
+      if (e) {
         e.preventDefault();
         e.stopPropagation();
-        if (!narrowSide()) return;
-        setSideOpen(!side.classList.contains('is-open'));
-      });
+      }
+      if (!narrowSide()) return;
+      setSideOpen(!side.classList.contains('is-open'));
     }
+    if (sideTab) sideTab.addEventListener('click', toggleSide);
+    if (menuBtn) menuBtn.addEventListener('click', toggleSide);
     if (scrim) {
       scrim.addEventListener('click', function () {
         setSideOpen(false);
@@ -4787,6 +5048,7 @@
       });
     }
     restoreActView();
+    restoreCalPageSize();
     document.querySelectorAll('[data-fk-act-view]').forEach(function (btn) {
       btn.classList.toggle('is-on', btn.getAttribute('data-fk-act-view') === state.actView);
     });
@@ -5032,6 +5294,11 @@
     if (calDayList) calDayList.addEventListener('click', onCalListClick);
     var calPeriodList = $('fkCalPeriodList');
     if (calPeriodList) calPeriodList.addEventListener('click', onCalListClick);
+    document.querySelectorAll('[data-fk-cal-page-size]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        setCalPageSize(btn.getAttribute('data-fk-cal-page-size'));
+      });
+    });
     var clearFilter = $('fkActivityFilterClear');
     if (clearFilter) {
       clearFilter.addEventListener('click', function () {
@@ -5105,6 +5372,14 @@
         e.preventDefault();
         e.stopPropagation();
         goOpsDateToday();
+      });
+    }
+    var opsShowAll = $('fkOpsShowAll');
+    if (opsShowAll) {
+      opsShowAll.addEventListener('click', function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        setAgendaShowAll();
       });
     }
     var opsUnsched = $('fkOpsUnscheduled');
@@ -5192,23 +5467,63 @@
         });
         if (opp) openOppForm(opp);
       });
-      oppBoard.addEventListener('change', async function (e) {
+      oppBoard.addEventListener('change', function (e) {
         var sel = e.target.closest('[data-fk-opp-stage]');
         if (!sel) return;
-        var d = data();
-        if (!d || !state.client) return;
-        try {
-          await d.updateOpportunityStage(
-            state.client,
-            sel.getAttribute('data-fk-opp-stage'),
-            sel.value
-          );
-          showMsg($('fkOppMsg'), 'ok', 'Etapa actualizada.');
-          await refreshAll();
-          openPanel('oportunidades');
-        } catch (err) {
-          showMsg($('fkOppMsg'), 'err', err.message || 'No se pudo cambiar la etapa');
+        moveOpportunityStage(sel.getAttribute('data-fk-opp-stage'), sel.value);
+      });
+      oppBoard.addEventListener('dragstart', function (e) {
+        var card = e.target.closest('.fk-opp-card[data-opportunity-id]');
+        if (!card || !e.dataTransfer) return;
+        if (e.target.closest('select, .fk-opp-card__stage-wrap, button, a, input')) {
+          e.preventDefault();
+          return;
         }
+        var id = card.getAttribute('data-opportunity-id') || '';
+        e.dataTransfer.setData('text/plain', id);
+        e.dataTransfer.setData('application/x-fk-opp', id);
+        e.dataTransfer.effectAllowed = 'move';
+        card.classList.add('is-dragging');
+        oppBoard.classList.add('is-dnd');
+      });
+      oppBoard.addEventListener('dragend', function (e) {
+        var card = e.target.closest('.fk-opp-card');
+        if (card) card.classList.remove('is-dragging');
+        oppBoard.classList.remove('is-dnd');
+        oppBoard.querySelectorAll('.is-dragover').forEach(function (el) {
+          el.classList.remove('is-dragover');
+        });
+      });
+      oppBoard.addEventListener('dragover', function (e) {
+        var col = e.target.closest('[data-opp-drop-stage]');
+        if (!col) return;
+        e.preventDefault();
+        if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+        oppBoard.querySelectorAll('.fk-opp-col.is-dragover').forEach(function (el) {
+          if (el !== col.closest('.fk-opp-col')) el.classList.remove('is-dragover');
+        });
+        var wrap = col.closest('.fk-opp-col') || col;
+        wrap.classList.add('is-dragover');
+      });
+      oppBoard.addEventListener('dragleave', function (e) {
+        var col = e.target.closest('.fk-opp-col');
+        if (!col) return;
+        if (col.contains(e.relatedTarget)) return;
+        col.classList.remove('is-dragover');
+      });
+      oppBoard.addEventListener('drop', function (e) {
+        var col = e.target.closest('[data-opp-drop-stage]');
+        if (!col || !e.dataTransfer) return;
+        e.preventDefault();
+        var wrap = col.closest('.fk-opp-col') || col;
+        wrap.classList.remove('is-dragover');
+        oppBoard.classList.remove('is-dnd');
+        var stage = col.getAttribute('data-opp-drop-stage') || wrap.getAttribute('data-opp-drop-stage');
+        var id =
+          e.dataTransfer.getData('application/x-fk-opp') ||
+          e.dataTransfer.getData('text/plain');
+        if (!id || !stage) return;
+        moveOpportunityStage(id, stage);
       });
     }
     document.addEventListener('click', function (e) {
@@ -5217,19 +5532,27 @@
         e.preventDefault();
         e.stopPropagation();
         var wrap = menuBtn.closest('.fk-card-more');
+        var card = menuBtn.closest('.fk-smart-card');
         var menu = wrap && wrap.querySelector('.fk-card-more__menu');
+        document.querySelectorAll('.fk-smart-card.is-menu-open').forEach(function (c) {
+          if (c !== card) c.classList.remove('is-menu-open');
+        });
         document.querySelectorAll('.fk-card-more__menu').forEach(function (m) {
           if (m !== menu) m.hidden = true;
         });
         if (menu) {
           menu.hidden = !menu.hidden;
           menuBtn.setAttribute('aria-expanded', menu.hidden ? 'false' : 'true');
+          if (card) card.classList.toggle('is-menu-open', !menu.hidden);
         }
         return;
       }
       if (!e.target.closest('.fk-card-more')) {
         document.querySelectorAll('.fk-card-more__menu').forEach(function (m) {
           m.hidden = true;
+        });
+        document.querySelectorAll('.fk-smart-card.is-menu-open').forEach(function (c) {
+          c.classList.remove('is-menu-open');
         });
       }
     });
@@ -5314,11 +5637,12 @@
         openPanel('actividades');
         if (ia === 'unscheduled') {
           state.agendaUnscheduled = true;
+          state.agendaShowAll = false;
           setTrafficFilter('all');
           setActView('cards');
           return;
         }
-        state.agendaUnscheduled = false;
+        clearAgendaScopeModes();
         if (ia === 'overdue') setTrafficFilter('overdue', { openAgenda: true });
         else if (ia === 'quote' || ia === 'demo') {
           var code = ia === 'demo' ? 'demo' : 'quote';
@@ -5434,6 +5758,7 @@
           await refreshAll();
           if (followMode === 'unscheduled') {
             state.agendaUnscheduled = true;
+            state.agendaShowAll = false;
             openPanel('actividades');
             setActView('cards');
           } else if (createOpp) {
@@ -5533,23 +5858,27 @@
     var customerList = $('fkCustomerList');
     if (customerList) {
       customerList.addEventListener('click', function (e) {
-        var editBtn = e.target.closest('[data-fk-edit-customer]');
-        if (editBtn) {
-          e.preventDefault();
-          openCustomerEditor(editBtn.getAttribute('data-fk-edit-customer'));
-          return;
-        }
-        var histBtn = e.target.closest('[data-fk-customer-history]');
-        if (histBtn) {
-          e.preventDefault();
-          openCustomerHistory(histBtn.getAttribute('data-fk-customer-history'));
-          return;
-        }
         var actsBtn = e.target.closest('[data-fk-open-customer-acts]');
         if (actsBtn) {
           e.preventDefault();
+          e.stopPropagation();
           openCustomerActivities(actsBtn.getAttribute('data-fk-open-customer-acts'));
+          return;
         }
+        var selectEl = e.target.closest('[data-fk-select-customer]');
+        if (selectEl) {
+          e.preventDefault();
+          openCustomerEditor(selectEl.getAttribute('data-fk-select-customer'));
+          renderCustomers();
+        }
+      });
+      customerList.addEventListener('keydown', function (e) {
+        if (e.key !== 'Enter' && e.key !== ' ') return;
+        var row = e.target.closest('tr[data-fk-select-customer]');
+        if (!row || e.target.closest('[data-fk-open-customer-acts]')) return;
+        e.preventDefault();
+        openCustomerEditor(row.getAttribute('data-fk-select-customer'));
+        renderCustomers();
       });
     }
 
@@ -5964,8 +6293,9 @@
           await refreshAll();
           if (unscheduled) {
             state.agendaUnscheduled = true;
+            state.agendaShowAll = false;
           } else if (savedDate) {
-            state.agendaUnscheduled = false;
+            clearAgendaScopeModes();
             state.calendarSelectedDate = savedDate;
             var parts = String(savedDate).split('-');
             if (parts.length === 3) {

@@ -15,7 +15,7 @@
   <meta name="robots" content="noindex">
   <link rel="canonical" href="https://nutriplantpro.com/fieldkya">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
-  <link rel="stylesheet" href="fieldkya.css?v=75">
+  <link rel="stylesheet" href="fieldkya.css?v=89">
 </head>
 <body class="fk-body">
   <header class="fk-top" id="fkTopGate">
@@ -50,6 +50,9 @@
   <div id="fkApp" class="fk-app">
     <div class="fk-shell">
         <aside class="fk-side" id="fkSide" aria-label="Menú FieldKYA">
+        <button type="button" class="fk-side__tab" id="fkSideTab" aria-label="Abrir o cerrar menú" aria-controls="fkSide" aria-expanded="false" title="Menú">
+          <span class="fk-side__tab-chev" aria-hidden="true"></span>
+        </button>
         <button type="button" class="fk-side__brand" id="fkSideBrand" aria-label="FieldKYA menú">
           <span class="fk-side__mark" aria-hidden="true"></span>
           <span class="fk-side__logo" aria-hidden="true"></span>
@@ -446,11 +449,29 @@
             <button type="button" class="fk-tboard fk-tboard--overdue" data-fk-traffic-filter="overdue"><span class="fk-tboard__n" id="fkBoardOverdue">0</span><span class="fk-tboard__l">Vencidas</span></button>
           </div>
           <div class="fk-act-filter" id="fkActivityFilterBanner">
-            <input id="fkActSearch" class="fk-ctrl" type="search" placeholder="Buscar…" autocomplete="off">
-            <select id="fkActFilterCustomer" class="fk-ctrl" title="Cliente"><option value="">Cliente</option></select>
-            <select id="fkActFilterCategory" class="fk-ctrl" title="Categoría"><option value="">Categoría</option></select>
-            <button type="button" class="fk-ctrl fk-ctrl--btn fk-ctrl--admin" id="fkActFiltersToggle" aria-expanded="false" hidden>Filtros</button>
-            <button type="button" class="fk-ctrl fk-ctrl--btn" id="fkActivityFilterClear" hidden>Quitar</button>
+            <div class="fk-act-filter__field">
+              <label class="fk-act-filter__label" for="fkActSearch">Buscar</label>
+              <input id="fkActSearch" class="fk-ctrl" type="search" placeholder="Título, notas…" autocomplete="off">
+            </div>
+            <div class="fk-act-filter__field">
+              <label class="fk-act-filter__label" for="fkActFilterCustomer">Cliente</label>
+              <select id="fkActFilterCustomer" class="fk-ctrl" title="Filtrar por cliente">
+                <option value="">Todos los clientes</option>
+              </select>
+            </div>
+            <div class="fk-act-filter__field">
+              <label class="fk-act-filter__label" for="fkActFilterCategory">Categoría</label>
+              <select id="fkActFilterCategory" class="fk-ctrl" title="Filtrar por categoría">
+                <option value="">Todas las categorías</option>
+              </select>
+            </div>
+            <div class="fk-act-filter__field fk-act-filter__field--actions">
+              <span class="fk-act-filter__label" aria-hidden="true">&nbsp;</span>
+              <div class="fk-act-filter__actions">
+                <button type="button" class="fk-ctrl fk-ctrl--btn fk-ctrl--admin" id="fkActFiltersToggle" aria-expanded="false" hidden>Más</button>
+                <button type="button" class="fk-ctrl fk-ctrl--btn" id="fkActivityFilterClear" hidden>Quitar filtros</button>
+              </div>
+            </div>
           </div>
           <div class="fk-act-filter-more fk-act-filter-more--admin" id="fkActFilterMore" hidden>
             <div class="fk-ops-scope fk-ops-scope--admin" role="tablist" aria-label="Alcance">
@@ -474,9 +495,11 @@
               <span class="fk-ops-date__label" id="fkOpsDateLabel">—</span>
               <button type="button" class="fk-ops-date__nav" id="fkOpsDateNext" aria-label="Día siguiente">›</button>
               <button type="button" class="fk-ops-date__today" id="fkOpsDateToday">Hoy</button>
-              <button type="button" class="fk-ops-date__today" id="fkOpsUnscheduled" title="Actividades sin fecha">Sin agendar</button>
+              <button type="button" class="fk-ops-date__chip" id="fkOpsShowAll" title="Ver actividades de todos los días">Todos</button>
+              <button type="button" class="fk-ops-date__chip fk-ops-date__chip--unsched" id="fkOpsUnscheduled" title="Actividades sin fecha">Sin agendar</button>
             </div>
           </div>
+          <div class="fk-ops-impact-line" aria-hidden="true"></div>
           <div id="fkClientActResume" class="fk-act-resume fk-act-resume--panel" hidden></div>
           <div class="fk-act-tabs fk-sr-only" role="tablist" aria-label="Actividades (interno)">
             <button type="button" class="fk-act-tab" role="tab" id="fkActTabNew" aria-selected="false" aria-controls="fkActPaneNew" data-fk-act-tab="new">Nueva</button>
@@ -505,6 +528,7 @@
                 </div>
                 <div class="fk-cal__grid fk-cal__grid--rich" id="fkCalGrid"></div>
               </div>
+              <div class="fk-cal-split" aria-hidden="true"></div>
               <div class="fk-cal-day fk-cal-day--secondary" id="fkCalDayPanel">
                 <div class="fk-cal-day__head">
                   <h3 id="fkCalDayTitle">Actividades del día</h3>
@@ -515,8 +539,16 @@
             </div>
             <div class="fk-cal-period" id="fkCalPeriodPanel">
               <div class="fk-cal-period__head">
-                <h3 id="fkCalPeriodTitle">Actividades del mes</h3>
-                <p class="fk-muted fk-cal-period__hint" id="fkCalPeriodHint">Desde el día seleccionado · de 10 en 10</p>
+                <div class="fk-cal-period__titles">
+                  <h3 id="fkCalPeriodTitle">Actividades del mes</h3>
+                  <p class="fk-muted fk-cal-period__hint" id="fkCalPeriodHint">Desde el día seleccionado · por páginas</p>
+                </div>
+                <div class="fk-page-size" id="fkCalPageSize" role="group" aria-label="Actividades por página">
+                  <span class="fk-page-size__label">Por página</span>
+                  <button type="button" class="fk-page-size__btn is-on" data-fk-cal-page-size="10">10</button>
+                  <button type="button" class="fk-page-size__btn" data-fk-cal-page-size="20">20</button>
+                  <button type="button" class="fk-page-size__btn" data-fk-cal-page-size="50">50</button>
+                </div>
               </div>
               <div id="fkCalPeriodList" class="fk-cal-period__list"></div>
             </div>
@@ -541,7 +573,7 @@
           <div class="fk-ops-toolbar">
             <div>
               <h2 class="fk-panel-title">Oportunidades</h2>
-              <p class="fk-muted">Negocios en pipeline. Etapa ≠ semáforo de actividad.</p>
+              <p class="fk-muted">Pipeline por etapas · arrastra tarjetas entre columnas · o cambia etapa en el menú · 10 por columna.</p>
             </div>
             <button type="button" class="fk-btn fk-btn--cta" id="fkOppNewBtn">+ Nueva oportunidad</button>
           </div>
@@ -732,55 +764,60 @@
   <div id="fkHowModal" class="fk-modal" hidden>
     <div class="fk-modal__backdrop" data-fk-how-close="1"></div>
     <div class="fk-modal__sheet fk-how-sheet" role="dialog" aria-labelledby="fkHowTitle">
-      <h2 id="fkHowTitle">Actividad realizada</h2>
-      <p class="fk-muted">En todas las categorías: ¿se logró el objetivo de esta actividad?</p>
-      <form id="fkHowForm" class="fk-form">
+      <header class="fk-how-sheet__head">
+        <h2 id="fkHowTitle">Actividad realizada</h2>
+        <p class="fk-muted fk-how-sheet__lead">¿Se logró el objetivo de esta actividad?</p>
+      </header>
+      <form id="fkHowForm" class="fk-form fk-form--how">
         <input type="hidden" id="fkHowActivityId">
-        <div class="fk-field">
+        <div class="fk-field fk-field--tight">
           <label for="fkHowResult">Qué se realizó</label>
-          <textarea id="fkHowResult" rows="3" placeholder="Ej. dejé cotización, acordamos demo, no hubo interés…" required></textarea>
+          <textarea id="fkHowResult" rows="2" placeholder="Ej. dejé cotización, acordamos demo…" required></textarea>
         </div>
-        <div class="fk-field">
-          <label>Resultado del objetivo *</label>
-          <div class="fk-how-radios">
-            <label><input type="radio" name="fkHowObjective" value="achieved" required> Se logró</label>
-            <label><input type="radio" name="fkHowObjective" value="missed"> No se logró</label>
+        <div class="fk-field fk-field--tight">
+          <span class="fk-how-label">Resultado del objetivo *</span>
+          <div class="fk-how-chips" role="radiogroup" aria-label="Resultado del objetivo">
+            <label class="fk-how-chip"><input type="radio" name="fkHowObjective" value="achieved" required><span>Se logró</span></label>
+            <label class="fk-how-chip"><input type="radio" name="fkHowObjective" value="missed"><span>No se logró</span></label>
           </div>
         </div>
-        <div class="fk-field">
-          <label>¿Abrir / vincular oportunidad?</label>
-          <div class="fk-how-radios">
-            <label><input type="radio" name="fkHowOpp" value="no" checked> No</label>
-            <label><input type="radio" name="fkHowOpp" value="yes"> Sí, crear una</label>
+        <div class="fk-field fk-field--tight">
+          <span class="fk-how-label">Oportunidad</span>
+          <div class="fk-how-chips" role="radiogroup" aria-label="Oportunidad">
+            <label class="fk-how-chip"><input type="radio" name="fkHowOpp" value="no" checked><span>No</span></label>
+            <label class="fk-how-chip"><input type="radio" name="fkHowOpp" value="yes"><span>Sí, crear una</span></label>
           </div>
         </div>
-        <div class="fk-field">
+        <div class="fk-field fk-field--tight">
           <label for="fkHowNext">Próxima acción</label>
           <input id="fkHowNext" type="text" maxlength="200" placeholder="Qué sigue (opcional)…">
         </div>
-        <div class="fk-field">
-          <label>Si hay próxima acción</label>
-          <div class="fk-how-radios">
-            <label><input type="radio" name="fkHowFollow" value="no" checked> Solo anotar</label>
-            <label><input type="radio" name="fkHowFollow" value="date"> Nueva actividad con fecha</label>
-            <label><input type="radio" name="fkHowFollow" value="unscheduled"> Nueva sin agendar</label>
+        <div class="fk-field fk-field--tight">
+          <span class="fk-how-label">Con la próxima acción</span>
+          <div class="fk-how-chips fk-how-chips--wrap" role="radiogroup" aria-label="Seguimiento">
+            <label class="fk-how-chip"><input type="radio" name="fkHowFollow" value="no" checked><span>Solo anotar</span></label>
+            <label class="fk-how-chip"><input type="radio" name="fkHowFollow" value="date"><span>Nueva con fecha</span></label>
+            <label class="fk-how-chip"><input type="radio" name="fkHowFollow" value="unscheduled"><span>Nueva sin agendar</span></label>
           </div>
         </div>
-        <div class="fk-modal__actions">
+        <div class="fk-modal__actions fk-how-sheet__actions">
           <button type="button" class="fk-btn fk-btn--ghost" data-fk-how-close="1">Cerrar</button>
-          <button type="submit" class="fk-btn fk-btn--inline">Finalizar</button>
+          <button type="submit" class="fk-btn fk-btn--cta">Finalizar</button>
         </div>
       </form>
     </div>
   </div>
 
-  <div id="fkActSheet" class="fk-act-sheet" hidden>
-    <div class="fk-act-sheet__backdrop" data-fk-act-sheet-close="1"></div>
-    <aside class="fk-act-sheet__panel" role="dialog" aria-modal="true" aria-labelledby="fkActSheetTitle">
-      <div class="fk-act-sheet__head">
-        <h2 id="fkActSheetTitle">Nueva actividad</h2>
+  <div id="fkActSheet" class="fk-modal fk-act-sheet" hidden>
+    <div class="fk-modal__backdrop" data-fk-act-sheet-close="1"></div>
+    <div class="fk-modal__sheet fk-act-sheet__panel" role="dialog" aria-modal="true" aria-labelledby="fkActSheetTitle">
+      <header class="fk-modal__head fk-act-sheet__head">
+        <div>
+          <p class="fk-modal__kicker">Agenda</p>
+          <h2 id="fkActSheetTitle">Nueva actividad</h2>
+        </div>
         <button type="button" class="fk-btn fk-btn--ghost fk-btn--tiny" data-fk-act-sheet-close="1" aria-label="Cerrar">Cerrar</button>
-      </div>
+      </header>
       <form id="fkActivityForm" class="fk-form fk-form--activity fk-act-sheet__body">
         <div class="fk-field">
           <label for="fkActCustomer">Cliente / prospecto</label>
@@ -894,12 +931,12 @@
             </select>
           </div>
         </div>
-        <div class="fk-act-sheet__foot">
+        <div class="fk-modal__actions fk-act-sheet__foot">
           <button type="button" class="fk-btn fk-btn--ghost" data-fk-act-sheet-close="1">Cancelar</button>
           <button class="fk-btn fk-btn--cta" type="submit">Guardar actividad</button>
         </div>
       </form>
-    </aside>
+    </div>
   </div>
 
   <div id="fkSideScrim" class="fk-side-scrim" hidden aria-hidden="true"></div>
@@ -927,6 +964,6 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
   <script src="../supabase-config.js"></script>
   <script src="fieldkya-data.js?v=6"></script>
-  <script src="fieldkya-gate.js?v=75"></script>
+  <script src="fieldkya-gate.js?v=90"></script>
 </body>
 </html>
