@@ -456,12 +456,28 @@
     return res.data || [];
   }
 
+  function normalizeOppStage(stage) {
+    var s = stage || 'identified';
+    if (s === 'negotiation') return 'proposal';
+    if (s === 'paused') return 'developing';
+    if (
+      s === 'identified' ||
+      s === 'developing' ||
+      s === 'proposal' ||
+      s === 'won' ||
+      s === 'lost'
+    ) {
+      return s;
+    }
+    return 'identified';
+  }
+
   async function createOpportunity(sb, row) {
     var payload = {
       organization_id: row.organization_id,
       customer_id: row.customer_id,
       name: String(row.name || '').trim(),
-      stage: row.stage || 'identified',
+      stage: normalizeOppStage(row.stage),
       estimated_amount:
         row.estimated_amount === '' || row.estimated_amount == null
           ? null
@@ -487,7 +503,7 @@
     var payload = {
       customer_id: row.customer_id,
       name: String(row.name || '').trim(),
-      stage: row.stage || 'identified',
+      stage: normalizeOppStage(row.stage),
       estimated_amount:
         row.estimated_amount === '' || row.estimated_amount == null
           ? null
@@ -513,7 +529,7 @@
   async function updateOpportunityStage(sb, oppId, stage) {
     var res = await sb
       .from('fieldkya_opportunities')
-      .update({ stage: stage })
+      .update({ stage: normalizeOppStage(stage) })
       .eq('id', oppId)
       .select('id')
       .single();

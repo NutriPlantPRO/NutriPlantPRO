@@ -26,7 +26,7 @@ $$;
 
 -- -----------------------------------------------------------------------------
 -- Oportunidades (pipeline comercial)
--- etapas: identified | developing | proposal | negotiation | won | lost | paused
+-- etapas: identified | developing | proposal | won | lost
 -- -----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS public.fieldkya_opportunities (
   id                    uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -49,10 +49,8 @@ CREATE TABLE IF NOT EXISTS public.fieldkya_opportunities (
       'identified',
       'developing',
       'proposal',
-      'negotiation',
       'won',
-      'lost',
-      'paused'
+      'lost'
     )
   ),
   CONSTRAINT fieldkya_opportunities_name_chk CHECK (length(trim(name)) > 0)

@@ -852,11 +852,20 @@
       var startPad = (first.getDay() + 6) % 7;
       var daysInMonth = new Date(y, m + 1, 0).getDate();
       for (i = 0; i < startPad; i += 1) {
-        html += '<div class="fk-cal__cell is-empty" aria-hidden="true"></div>';
+        var lead = new Date(y, m, 1 - startPad + i);
+        var leadIso = isoFromParts(lead.getFullYear(), lead.getMonth() + 1, lead.getDate());
+        html += calDayCellHtml(leadIso, byDay[leadIso] || [], { maxChips: 2, outside: true });
       }
       for (i = 1; i <= daysInMonth; i += 1) {
         var iso = isoFromParts(y, m + 1, i);
         html += calDayCellHtml(iso, byDay[iso] || [], { maxChips: 2 });
+      }
+      var filled = startPad + daysInMonth;
+      var endPad = (7 - (filled % 7)) % 7;
+      for (i = 1; i <= endPad; i += 1) {
+        var trail = new Date(y, m, daysInMonth + i);
+        var trailIso = isoFromParts(trail.getFullYear(), trail.getMonth() + 1, trail.getDate());
+        html += calDayCellHtml(trailIso, byDay[trailIso] || [], { maxChips: 2, outside: true });
       }
     }
     if (mode !== 'week' && mode !== 'month') {
@@ -1021,7 +1030,8 @@
       return o.id === oppId;
     });
     if (!opp) return false;
-    var prevStage = opp.stage || 'identified';
+    var prevStage = normalizeOppStage(opp.stage);
+    nextStage = normalizeOppStage(nextStage);
     if (prevStage === nextStage) return true;
     opp.stage = nextStage;
     if (!state.oppPages) state.oppPages = {};
@@ -1076,7 +1086,7 @@
                 '<option value="' +
                 esc(s) +
                 '"' +
-                (s === (o.stage || 'identified') ? ' selected' : '') +
+                (s === normalizeOppStage(o.stage) ? ' selected' : '') +
                 '>' +
                 esc(oppStageLabel(s)) +
                 '</option>'
@@ -1166,19 +1176,25 @@
       (pageInfo.pages > 1 ? pagerHtml('cal', pageInfo) : '');
   }
 
-  /** Desde el día seleccionado hasta fin de mes/semana · por páginas (10/20/50). */
+  /** Lista bajo el calendario: Todos = todas; si no, desde el día seleccionado en el periodo. */
   function calendarForwardPeriodList() {
     ensureCalendarState();
     var traffic = activeTrafficFilter();
-    var fromDay = activityDateKey(state.calendarSelectedDate || state.opsDate || todayIso());
     var period = periodScopedList(activityBaseList()).filter(function (a) {
-      if (!activityMatchesTraffic(a, traffic)) return false;
-      var key = activityDateKey(a.activity_date);
-      return key && key >= fromDay;
+      return activityMatchesTraffic(a, traffic);
     });
+    if (!state.agendaShowAll && !state.agendaUnscheduled) {
+      var fromDay = activityDateKey(state.calendarSelectedDate || state.opsDate || todayIso());
+      period = period.filter(function (a) {
+        var key = activityDateKey(a.activity_date);
+        return key && key >= fromDay;
+      });
+    }
     period.sort(function (a, b) {
       var da = activityDateKey(a.activity_date) || '';
       var db = activityDateKey(b.activity_date) || '';
+      if (!da && db) return 1;
+      if (da && !db) return -1;
       if (da !== db) return da.localeCompare(db);
       return String(a.activity_time || '').localeCompare(String(b.activity_time || ''));
     });
@@ -1200,27 +1216,70 @@
     }
     var list = calendarForwardPeriodList();
     var scopeLabel = mode === 'week' ? 'semana' : 'mes';
-    if (title) {
-      title.textContent = list.length
-        ? 'Desde este día · ' + list.length + (list.length === 1 ? ' actividad' : ' actividades')
-        : 'Desde este día · ' + scopeLabel;
-    }
     var size = calListPageSize();
-    if (hint) {
-      hint.textContent =
-        'Del día en adelante · este ' + scopeLabel + ' · ' + size + ' por página';
+    if (state.agendaUnscheduled) {
+      if (title) {
+        title.textContent = list.length
+          ? 'Sin agendar · ' + list.length + (list.length === 1 ? ' actividad' : ' actividades')
+          : 'Sin agendar';
+      }
+      if (hint) hint.textContent = 'Sin fecha en el calendario · ' + size + ' por página';
+    } else if (state.agendaShowAll) {
+      if (title) {
+        title.textContent = list.length
+          ? 'Todas · ' + list.length + (list.length === 1 ? ' actividad' : ' actividades')
+          : 'Todas las actividades';
+      }
+      if (hint) {
+        hint.textContent =
+          'Incluye otros meses y sin fecha · la cuadrícula solo pinta el mes visible · ' +
+          size +
+          ' por página';
+      }
+    } else {
+      if (title) {
+        title.textContent = list.length
+          ? 'Desde este día · ' + list.length + (list.length === 1 ? ' actividad' : ' actividades')
+          : 'Desde este día · ' + scopeLabel;
+      }
+      if (hint) {
+        hint.textContent =
+          'Del día en adelante · este ' + scopeLabel + ' · ' + size + ' por página';
+      }
     }
     if (!list.length) {
       state.calPeriodPage = 1;
-      box.innerHTML =
-        '<p class="fk-muted">No hay actividades desde este día en el ' +
-        scopeLabel +
-        ' visible.</p>';
+      box.innerHTML = state.agendaUnscheduled
+        ? '<p class="fk-muted">No hay actividades sin agendar.</p>'
+        : state.agendaShowAll
+          ? '<p class="fk-muted">No hay actividades todavía.</p>'
+          : '<p class="fk-muted">No hay actividades desde este día en el ' +
+            scopeLabel +
+            ' visible.</p>';
       return;
     }
     var pageInfo = paginateList(list, state.calPeriodPage, size);
     state.calPeriodPage = pageInfo.page;
+    var offMonthHint = '';
+    if (state.agendaShowAll && mode === 'month' && state.calendarMonth) {
+      var cy = state.calendarMonth.getFullYear();
+      var cm = state.calendarMonth.getMonth() + 1;
+      var outside = list.filter(function (a) {
+        var key = activityDateKey(a.activity_date);
+        if (!key) return true;
+        var p = key.split('-');
+        return !(p.length === 3 && Number(p[0]) === cy && Number(p[1]) === cm);
+      }).length;
+      if (outside) {
+        offMonthHint =
+          '<p class="fk-muted fk-cal-period__off">Hay ' +
+          outside +
+          (outside === 1 ? ' actividad' : ' actividades') +
+          ' fuera de este mes o sin fecha — salen abajo; usa las flechas del mes para verlas en la cuadrícula.</p>';
+      }
+    }
     box.innerHTML =
+      offMonthHint +
       pagerHtml('cal-period', pageInfo, { always: true }) +
       pageInfo.items.map(calActivityCardHtml).join('') +
       (pageInfo.pages > 1 ? pagerHtml('cal-period', pageInfo) : '');
@@ -1524,7 +1583,7 @@
       if ($('fkOppEditId')) $('fkOppEditId').value = opp.id;
       if ($('fkOppCustomer')) $('fkOppCustomer').value = opp.customer_id || '';
       if ($('fkOppName')) $('fkOppName').value = opp.name || '';
-      if ($('fkOppStage')) $('fkOppStage').value = opp.stage || 'identified';
+      if ($('fkOppStage')) $('fkOppStage').value = normalizeOppStage(opp.stage);
       if ($('fkOppAmount')) {
         $('fkOppAmount').value =
           opp.estimated_amount != null ? String(opp.estimated_amount) : '';
@@ -1566,6 +1625,10 @@
         return o.customer_id === filterCust;
       });
     }
+    var totalEl = $('fkOppTotalCount');
+    if (totalEl) {
+      totalEl.textContent = list.length ? '(' + list.length + ')' : '';
+    }
     var pageSize = state.oppPageSize || 10;
     if (!state.oppPages) state.oppPages = {};
     var filterBar = '';
@@ -1586,7 +1649,7 @@
         filterBar +
         (filterCust
           ? '<p class="fk-muted">Este cliente no tiene oportunidades aún.</p>'
-          : '<p class="fk-muted">Sin oportunidades aún. Crea una o marca “Sí, crear una” al cerrar una actividad.</p>');
+          : '<p class="fk-muted">Sin oportunidades aún. Las actividades y próximas acciones de Agenda no aparecen aquí: crea con <strong>+ Nueva oportunidad</strong> o, al marcar una actividad como hecha, elige <strong>Sí, crear una</strong>.</p>');
       return;
     }
     var track =
@@ -1596,7 +1659,7 @@
     var colsHtml = oppStages()
       .map(function (stage) {
         var items = list.filter(function (o) {
-          return (o.stage || 'identified') === stage;
+          return normalizeOppStage(o.stage) === stage;
         });
         var pageInfo = paginateList(items, oppPageFor(stage), pageSize);
         state.oppPages[stage] = pageInfo.page;
@@ -3052,29 +3115,27 @@
     return p[2] + '/' + p[1] + '/' + p[0];
   }
 
+  /** Pipeline corto: 5 etapas. negotiation→proposal, paused→developing. */
+  function normalizeOppStage(stage) {
+    var s = stage || 'identified';
+    if (s === 'negotiation') return 'proposal';
+    if (s === 'paused') return 'developing';
+    return s;
+  }
+
   function oppStageLabel(stage) {
     var map = {
       identified: 'Identificada',
       developing: 'En desarrollo',
       proposal: 'Propuesta',
-      negotiation: 'Negociación',
       won: 'Ganada',
-      lost: 'Perdida',
-      paused: 'En pausa'
+      lost: 'Perdida'
     };
-    return map[stage] || stage || 'Identificada';
+    return map[normalizeOppStage(stage)] || 'Identificada';
   }
 
   function oppStages() {
-    return [
-      'identified',
-      'developing',
-      'proposal',
-      'negotiation',
-      'won',
-      'lost',
-      'paused'
-    ];
+    return ['identified', 'developing', 'proposal', 'won', 'lost'];
   }
 
   function isOverdue(a) {
@@ -3732,6 +3793,13 @@
 
   function periodScopedList(list) {
     var src = list || activityBaseList();
+    /* Todos / Sin agendar mandan en cualquier vista (también calendario). */
+    if (state.agendaUnscheduled) {
+      return src.filter(function (a) {
+        return !activityDateKey(a.activity_date);
+      });
+    }
+    if (state.agendaShowAll) return src.slice();
     var view = state.actView || 'cards';
     if (view === 'cal') {
       ensureCalendarState();
@@ -3755,7 +3823,9 @@
       var y = state.calendarMonth.getFullYear();
       var m = state.calendarMonth.getMonth() + 1;
       return src.filter(function (a) {
-        var p = activityDateKey(a.activity_date).split('-');
+        var key = activityDateKey(a.activity_date);
+        if (!key) return false;
+        var p = key.split('-');
         return p.length === 3 && Number(p[0]) === y && Number(p[1]) === m;
       });
     }
@@ -3853,14 +3923,14 @@
     state.agendaPage = pageInfo.page;
     if (!pageInfo.total) {
       box.innerHTML =
-        '<p class="fk-muted">Sin actividades el ' +
-        esc(formatOpsDateLong(state.opsDate || todayIso())) +
-        '.</p>';
+        '<p class="fk-muted">' +
+        (state.agendaShowAll
+          ? 'Sin actividades con estos filtros.'
+          : 'Sin actividades el ' + esc(formatOpsDateLong(state.opsDate || todayIso())) + '.') +
+        '</p>';
       return;
     }
-    box.innerHTML =
-      pagerHtml('agenda', pageInfo) +
-      pageInfo.items
+    var cardsHtml = pageInfo.items
         .map(function (a) {
           var cat = categoryMeta(a.category_id);
           var overdue = isOverdue(a);
@@ -3961,8 +4031,14 @@
             '</article>'
           );
         })
-        .join('') +
-      (pageInfo.pages > 1 ? pagerHtml('agenda', pageInfo) : '');
+        .join('');
+    box.innerHTML =
+      '<div class="fk-smart-cards__pager">' +
+      pagerHtml('agenda', pageInfo, { always: true }) +
+      '</div>' +
+      '<div class="fk-smart-cards__grid">' +
+      cardsHtml +
+      '</div>';
   }
 
   function renderActKanban(list) {
@@ -4174,15 +4250,26 @@
     var dayLabel = $('fkOpsDayLabel');
     if (dayLabel) {
       var isSeller = roleInActiveOrg() === 'seller';
+      var traffic = activeTrafficFilter();
+      var trafficHint =
+        traffic === 'todo'
+          ? ' · solo por hacer'
+          : traffic === 'overdue'
+            ? ' · solo vencidas'
+            : traffic === 'done'
+              ? ' · solo realizadas'
+              : traffic === 'in_progress'
+                ? ' · solo en proceso'
+                : '';
       dayLabel.textContent = state.agendaUnscheduled
-        ? 'Cola sin fecha'
+        ? 'Cola sin fecha' + trafficHint
         : state.agendaShowAll
-          ? 'Todas las actividades'
-          : isSeller
-            ? 'Mi agenda'
-            : state.agendaScope === 'team'
-              ? 'Agenda del equipo'
-              : 'Mi agenda';
+          ? 'Todas las actividades' + trafficHint
+          : (isSeller
+              ? 'Mi agenda'
+              : state.agendaScope === 'team'
+                ? 'Agenda del equipo'
+                : 'Mi agenda') + trafficHint;
     }
   }
 
@@ -4213,6 +4300,16 @@
     state.agendaShowAll = true;
     state.agendaUnscheduled = false;
     state.agendaPage = 1;
+    state.calPeriodPage = 1;
+    /* “Todos” = todos los días y todos los semáforos (si no, falta la realizada). */
+    state.trafficFilter = 'all';
+    state.calendarTrafficFilter = 'all';
+    document.querySelectorAll('[data-fk-traffic-filter]').forEach(function (btn) {
+      btn.classList.toggle('is-on', btn.getAttribute('data-fk-traffic-filter') === 'all');
+    });
+    document.querySelectorAll('[data-fk-cal-traffic]').forEach(function (btn) {
+      btn.classList.toggle('is-on', btn.getAttribute('data-fk-cal-traffic') === 'all');
+    });
     refreshActiveOpsView();
   }
 
@@ -4402,6 +4499,14 @@
   function monthBounds(which) {
     var now = new Date();
     var y = now.getFullYear();
+    if (which === 'year') {
+      return {
+        start: isoFromParts(y, 1, 1),
+        end: isoFromParts(y, 12, 31),
+        label: String(y),
+        titleLabel: String(y)
+      };
+    }
     var m = now.getMonth();
     if (which === 'prev') {
       m -= 1;
@@ -4461,8 +4566,9 @@
   }
 
   function buildIntelReport(periodKey) {
-    var bounds = monthBounds(periodKey === 'prev' ? 'prev' : 'month');
-    var when = periodKey === 'prev' ? 'El mes pasado' : 'Este mes';
+    var key = periodKey === 'prev' ? 'prev' : periodKey === 'year' ? 'year' : 'month';
+    var bounds = monthBounds(key);
+    var when = key === 'prev' ? 'El mes pasado' : key === 'year' ? 'Este año' : 'Este mes';
     var actsAll = visibleActivities();
     var monthActs = actsAll.filter(function (a) {
       var d = activityDateKey(a.activity_date);
@@ -4548,10 +4654,10 @@
     var lostOpps = [];
     if (state.paso4Ok) {
       (state.opportunities || []).forEach(function (o) {
-        var st = o.stage || 'identified';
+        var st = normalizeOppStage(o.stage);
         if (st === 'won') wonOpps.push(o);
         else if (st === 'lost') lostOpps.push(o);
-        else if (st !== 'paused') openOpps.push(o);
+        else openOpps.push(o);
       });
     }
 
@@ -5919,22 +6025,32 @@
               opportunity_id: oppId
             });
           }
-          showMsg(
-            $('fkAppMsg'),
-            'ok',
-            objective === 'achieved'
-              ? 'Cerrada: objetivo logrado.'
-              : 'Cerrada: objetivo no logrado.'
-          );
+          var okBits = [
+            objective === 'achieved' ? 'Objetivo logrado' : 'Objetivo no logrado'
+          ];
+          if (createOpp && oppId) okBits.push('oportunidad en pipeline');
+          if (followMode === 'date' || followMode === 'unscheduled') {
+            okBits.push(
+              followMode === 'unscheduled'
+                ? 'seguimiento sin agendar en Agenda'
+                : 'seguimiento con fecha en Agenda'
+            );
+          }
+          showMsg($('fkAppMsg'), 'ok', okBits.join(' · ') + '.');
           closeHowModal();
           await refreshAll();
           if (followMode === 'unscheduled') {
             state.agendaUnscheduled = true;
             state.agendaShowAll = false;
+            setTrafficFilter('all');
             openPanel('actividades');
             setActView('cards');
           } else if (createOpp) {
             openPanel('oportunidades');
+          } else if (followMode === 'date') {
+            setAgendaShowAll();
+            openPanel('actividades');
+            setActView('cards');
           }
         } catch (err) {
           showMsg($('fkAppMsg'), 'err', err.message || 'No se pudo guardar');

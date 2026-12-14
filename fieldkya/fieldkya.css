@@ -2886,6 +2886,15 @@ body.fk-role-org-admin .fk-side {
   min-height: 120px;
 }
 .fk-smart-cards {
+  display: block;
+}
+.fk-smart-cards__pager {
+  margin: 0 0 10px;
+}
+.fk-smart-cards__pager .fk-pager {
+  margin: 0;
+}
+.fk-smart-cards__grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
   gap: 12px;
@@ -3211,6 +3220,16 @@ body.fk-role-org-admin .fk-side {
   margin-bottom: 6px;
 }
 .fk-form--how .fk-field--tight > label,
+.fk-how-hint {
+  margin: 0 0 6px;
+  font-size: 0.7rem;
+  line-height: 1.35;
+}
+.fk-panel-title__count {
+  font-weight: 700;
+  color: var(--fk-teal, #0d9488);
+  font-size: 0.85em;
+}
 .fk-how-label {
   display: block;
   margin: 0 0 4px;
@@ -3587,6 +3606,17 @@ body.fk-role-org-admin .fk-side {
 .fk-cal__cell--rich.is-overdue-day {
   background: #fff8f8;
 }
+.fk-cal__cell--rich.is-outside {
+  opacity: 0.55;
+  background: #f8fafc;
+}
+.fk-cal__cell--rich.is-outside .fk-cal__num {
+  color: #94a3b8;
+}
+.fk-cal-period__off {
+  margin: 0 0 0.6rem;
+  font-size: 0.82rem;
+}
 .fk-cal__cell--rich.is-dragover {
   outline: 2px dashed var(--fk-teal);
   background: #f0fdfa;
@@ -3820,6 +3850,36 @@ body.fk-role-org-admin .fk-side {
 .fk-opp-board__track::-webkit-scrollbar-thumb {
   background: #c5d0e0;
   border-radius: 999px;
+}
+.fk-opp-flow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  margin: 0 0 12px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: linear-gradient(90deg, rgba(10, 32, 95, 0.04), rgba(13, 148, 136, 0.08));
+  border: 1px solid rgba(10, 32, 95, 0.08);
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--fk-navy);
+  line-height: 1.3;
+}
+.fk-opp-flow__arrow {
+  color: var(--fk-teal, #0d9488);
+  font-weight: 800;
+  opacity: 0.85;
+}
+.fk-opp-flow__or {
+  color: var(--fk-muted);
+  font-weight: 600;
+}
+.fk-opp-flow__end {
+  color: #15803d;
+}
+.fk-opp-flow__end--lost {
+  color: #b91c1c;
 }
 .fk-opp-filter-bar {
   display: flex;
@@ -4308,6 +4368,7 @@ body.fk-role-org-admin .fk-side {
 }
 .fk-intel__period {
   display: inline-flex;
+  flex-wrap: wrap;
   gap: 6px;
   padding: 3px;
   border-radius: 10px;
@@ -4442,7 +4503,7 @@ body.fk-role-org-admin .fk-side {
   .fk-kanban {
     grid-template-columns: 1fr;
   }
-  .fk-smart-cards {
+  .fk-smart-cards__grid {
     grid-template-columns: 1fr;
   }
   .fk-cal__grid--week {

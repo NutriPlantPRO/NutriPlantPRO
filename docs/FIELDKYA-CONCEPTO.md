@@ -664,7 +664,7 @@ Una **oportunidad** es el hilo del **negocio posible** con un cliente (pipeline)
 |------|----------|---------|
 | **Semáforo** (actividad) | ¿Ya la atendí? | Por hacer · En proceso · Realizada |
 | **Resultado del objetivo** (actividad) | ¿Se logró lo que buscaba esa actividad? | Se logró · No se logró |
-| **Etapa de oportunidad** (negocio) | ¿Dónde va el deal? | Identificada · En desarrollo · Propuesta presentada · En negociación · **Ganada** · **Perdida** · **En pausa** |
+| **Etapa de oportunidad** (negocio) | ¿Dónde va el deal? | Identificada · En desarrollo · Propuesta · **Ganada** · **Perdida** |
 
 “Ganada / perdida” aplica al **negocio (oportunidad)**. “Se logró / no se logró” aplica al **cierre de la actividad**. Se puede marcar Realizada + no se logró el objetivo, sin mentir que hubo venta.
 
@@ -685,7 +685,7 @@ Una **oportunidad** es el hilo del **negocio posible** con un cliente (pipeline)
 - **Manual** desde Oportunidades o desde la ficha del cliente.
 - Al **cerrar una actividad**, el vendedor decide (criterio propio) si eso abre o mueve una oportunidad; el sistema pregunta de forma simple, no inventa deals solos.
 - Cotización / venta pueden **vincularse** a una oportunidad existente o crear una.
-- Al dejar la oportunidad en **Ganada / Perdida / En pausa**, o al cerrar la actividad ligada, se pide **próxima acción** → puede abrir actividad nueva (con fecha o sin agendar).
+- Al dejar la oportunidad en **Ganada / Perdida**, o al cerrar la actividad ligada, se pide **próxima acción** → puede abrir actividad nueva (con fecha o sin agendar).
 
 ## Vista
 
