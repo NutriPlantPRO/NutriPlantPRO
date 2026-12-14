@@ -444,6 +444,30 @@ Así el panel del cliente con 10–20 vendedores filtra de un vistazo: ¿cuánta
 
 **Categoría ≠ estado.** Categoría = tipo de actividad (colores de negocio). Semáforo = avance del seguimiento.
 
+## Resultado del objetivo (al cerrar la actividad)
+
+El semáforo solo dice si la actividad se **atendió**. No dice si el **objetivo comercial o de la visita** se cumplió.
+
+Al pasar a **Realizada / Hecha**, en **todas las categorías** (no solo venta/cobranza/cotización), el vendedor declara con transparencia (obligatorio en el cierre):
+
+| Resultado del objetivo | Significa |
+|------------------------|-----------|
+| **Se logró el objetivo** | La actividad cumplió lo que se buscaba (aunque no haya venta todavía) |
+| **No se logró el objetivo** | Se hizo el trabajo, pero no se obtuvo lo buscado (ej. no hubo interés, no cobró, no aceptaron demo) |
+
+Eso alimenta métricas de **objetivos logrados vs no logrados** en todas las tareas realizadas. **No** es “ganada / perdida” de una oportunidad: es el cierre honesto de *esa* actividad. En **Venta** o **Cobranza**, “no se logró” puede ir con monto estimado y aun así quedar claro que no se vendió o no se cobró.
+
+Al mismo cierre se pide:
+
+1. **Qué se realizó** (texto breve).
+2. **Resultado del objetivo** (se logró / no se logró).
+3. **Próxima acción** (opcional pero recomendada): qué sigue → puede **abrir una nueva actividad**.
+4. La nueva actividad puede nacer **con fecha** o **sin fecha** (queda en la cola “sin agendar”; el vendedor la acomoda después).
+
+## Actividades sin fecha (sin agendar)
+
+Hay un lugar en la agenda para actividades **pendientes sin día fijo**: seguimiento dejado al cerrar otra, o tarea asignada por el admin sin fecha aún. No desaparecen: se listan aparte hasta que se les pone fecha o se cierran.
+
 ## Subcategorías de partida
 
 **Generación de demanda:** presentación de producto, desarrollo de mercado, promoción, recomendación, reunión con productor, desarrollo de portafolio, identificación de necesidades.
@@ -630,13 +654,42 @@ La lectura prioriza cobertura, resultados, continuidad, oportunidades, calidad d
 
 # 16. Oportunidades
 
-Nacen del perfil del cliente o de una actividad de generación de demanda.
+*(Definición acordada 2026-12-14 — v1 a construir.)*
 
-Datos: cliente, unidad, responsable, nombre, cultivo, producto o solución, superficie potencial, volumen, valor estimado, moneda, probabilidad opcional, fecha estimada, etapa, próxima acción y comentarios.
+Una **oportunidad** es el hilo del **negocio posible** con un cliente (pipeline), no el semáforo de una visita. Puede vivir varias actividades (cotización, demo, seguimiento, venta).
 
-Etapas: identificada, en desarrollo, propuesta presentada, en negociación, ganada, perdida, en pausa.
+## Tres capas (no mezclar)
 
-Más adelante, vista Kanban. Una oportunidad puede tener varias actividades. La generación de demanda no se cuenta sola como venta. El sistema separa montos potenciales, cotizados, **estimados de venta (planeación / pendiente)** , **vendidos (concretados)** y cobrados. Una actividad de categoría Venta puede vincularse a una oportunidad y actualizar su etapa cuando pase a Concretada.
+| Capa | Pregunta | Valores |
+|------|----------|---------|
+| **Semáforo** (actividad) | ¿Ya la atendí? | Por hacer · En proceso · Realizada |
+| **Resultado del objetivo** (actividad) | ¿Se logró lo que buscaba esa actividad? | Se logró · No se logró |
+| **Etapa de oportunidad** (negocio) | ¿Dónde va el deal? | Identificada · En desarrollo · Propuesta presentada · En negociación · **Ganada** · **Perdida** · **En pausa** |
+
+“Ganada / perdida” aplica al **negocio (oportunidad)**. “Se logró / no se logró” aplica al **cierre de la actividad**. Se puede marcar Realizada + no se logró el objetivo, sin mentir que hubo venta.
+
+## Datos mínimos v1
+
+| Campo | Notas |
+|-------|--------|
+| Cliente | Obligatorio |
+| Nombre | Ej. “Paquete fertirriego · rancho X” |
+| Etapa | Lista de arriba |
+| Valor estimado + moneda | Opcional al inicio; útil en negociación |
+| Responsable | Por defecto el vendedor que crea; el admin / NutriPlant / admin de empresa puede **asignar** a otro |
+| Próxima acción | Texto + enlace a actividad (con o sin fecha) |
+| Comentarios | Opcional |
+
+## Cómo nace (v1)
+
+- **Manual** desde Oportunidades o desde la ficha del cliente.
+- Al **cerrar una actividad**, el vendedor decide (criterio propio) si eso abre o mueve una oportunidad; el sistema pregunta de forma simple, no inventa deals solos.
+- Cotización / venta pueden **vincularse** a una oportunidad existente o crear una.
+- Al dejar la oportunidad en **Ganada / Perdida / En pausa**, o al cerrar la actividad ligada, se pide **próxima acción** → puede abrir actividad nueva (con fecha o sin agendar).
+
+## Vista
+
+Lista + columnas por etapa (mismo espíritu que Semáforo, pero de negocio). Una oportunidad agrupa varias actividades; la generación de demanda sola no cuenta como venta. Montos: potenciales / cotizados / estimados (planeación·pendiente) / **vendidos (ganada·concretada)** / cobrados se leen aparte.
 
 ---
 

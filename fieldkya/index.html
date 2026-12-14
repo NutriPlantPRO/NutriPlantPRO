@@ -15,7 +15,7 @@
   <meta name="robots" content="noindex">
   <link rel="canonical" href="https://nutriplantpro.com/fieldkya">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
-  <link rel="stylesheet" href="fieldkya.css?v=62">
+  <link rel="stylesheet" href="fieldkya.css?v=75">
 </head>
 <body class="fk-body">
   <header class="fk-top" id="fkTopGate">
@@ -77,10 +77,18 @@
 
       <div class="fk-content">
         <header class="fk-content__bar">
-          <div>
-            <p class="fk-content__kicker">FieldKYA <span class="fk-sales">SALES</span></p>
-            <h1 class="fk-content__title" id="fkPanelTitle">Inicio</h1>
-            <p class="fk-view-chip" id="fkViewChip" hidden></p>
+          <div class="fk-content__lead">
+            <button type="button" class="fk-menu-btn" id="fkMenuBtn" aria-label="Abrir menú" aria-controls="fkSide" aria-expanded="false">
+              <span class="fk-menu-btn__bars" aria-hidden="true"></span>
+            </button>
+            <div>
+              <p class="fk-content__kicker">
+                <span class="fk-content__brand">FieldKYA <span class="fk-sales">SALES</span></span>
+                <span class="fk-content__by">by NutriPlant PRO</span>
+              </p>
+              <h1 class="fk-content__title" id="fkPanelTitle">Inicio</h1>
+              <p class="fk-view-chip" id="fkViewChip" hidden></p>
+            </div>
           </div>
           <div class="fk-bar-tools">
             <button type="button" class="fk-btn fk-btn--cta fk-btn--inline fk-bar-cta" id="fkOpsNewAct" hidden>Nueva actividad</button>
@@ -112,7 +120,6 @@
                 <h2 class="fk-home__greet" id="fkHomeGreet">Buenos días</h2>
                 <p class="fk-muted" id="fkHomeDate">—</p>
               </div>
-              <button type="button" class="fk-btn fk-btn--cta fk-btn--inline" id="fkHomeNewAct">Nueva actividad</button>
             </div>
             <div class="fk-home-chips" id="fkTrafficStats" role="group" aria-label="Resumen del día">
               <button type="button" class="fk-chip fk-chip--clients" data-fk-panel-jump="clientes"><span class="fk-chip__n" id="fkStatCustomers">—</span><span class="fk-chip__l">Clientes</span></button>
@@ -270,7 +277,7 @@
             <div class="fk-cust-tabs" id="fkCustTabs" role="tablist" aria-label="Ficha de cliente" hidden>
               <button type="button" class="fk-cust-tab is-on" data-fk-cust-tab="info" role="tab" aria-selected="true">Info</button>
               <button type="button" class="fk-cust-tab" data-fk-cust-tab="acts" role="tab" aria-selected="false">Actividades</button>
-              <button type="button" class="fk-cust-tab" data-fk-cust-tab="timeline" role="tab" aria-selected="false">Timeline</button>
+              <button type="button" class="fk-cust-tab" data-fk-cust-tab="timeline" role="tab" aria-selected="false">Historial</button>
               <button type="button" class="fk-cust-tab" data-fk-cust-tab="opp" role="tab" aria-selected="false">Oportunidades</button>
               <button type="button" class="fk-cust-tab" data-fk-cust-tab="map" role="tab" aria-selected="false">Ubicación</button>
             </div>
@@ -458,7 +465,7 @@
             <button type="button" class="fk-ops-view is-on" data-fk-act-view="cards">Tarjetas</button>
             <button type="button" class="fk-ops-view" data-fk-act-view="cal">Calendario</button>
             <button type="button" class="fk-ops-view" data-fk-act-view="table">Agenda</button>
-            <button type="button" class="fk-ops-view" data-fk-act-view="kanban">Kanban</button>
+            <button type="button" class="fk-ops-view" data-fk-act-view="kanban">Semáforo</button>
           </div>
           <div class="fk-ops-daybar" id="fkOpsDayBar">
             <span class="fk-ops-daybar__label" id="fkOpsDayLabel">Mi agenda</span>
@@ -467,6 +474,7 @@
               <span class="fk-ops-date__label" id="fkOpsDateLabel">—</span>
               <button type="button" class="fk-ops-date__nav" id="fkOpsDateNext" aria-label="Día siguiente">›</button>
               <button type="button" class="fk-ops-date__today" id="fkOpsDateToday">Hoy</button>
+              <button type="button" class="fk-ops-date__today" id="fkOpsUnscheduled" title="Actividades sin fecha">Sin agendar</button>
             </div>
           </div>
           <div id="fkClientActResume" class="fk-act-resume fk-act-resume--panel" hidden></div>
@@ -477,31 +485,40 @@
           </div>
           <div class="fk-act-pane" id="fkActPaneNew" role="tabpanel" data-fk-act-pane="new" hidden></div>
           <div class="fk-act-pane" id="fkActPaneCal" role="tabpanel" aria-labelledby="fkActTabCal" data-fk-act-pane="cal" hidden>
-            <div class="fk-cal">
-              <div class="fk-cal__toolbar">
-                <div class="fk-cal__modes" role="tablist" aria-label="Modo calendario">
-                  <button type="button" class="fk-cal__mode" data-fk-cal-mode="day">Día</button>
-                  <button type="button" class="fk-cal__mode" data-fk-cal-mode="week">Semana</button>
-                  <button type="button" class="fk-cal__mode is-on" data-fk-cal-mode="month">Mes</button>
+            <div class="fk-cal-layout">
+              <div class="fk-cal">
+                <div class="fk-cal__toolbar">
+                  <div class="fk-cal__modes" role="tablist" aria-label="Modo calendario">
+                    <button type="button" class="fk-cal__mode" data-fk-cal-mode="day">Día</button>
+                    <button type="button" class="fk-cal__mode" data-fk-cal-mode="week">Semana</button>
+                    <button type="button" class="fk-cal__mode is-on" data-fk-cal-mode="month">Mes</button>
+                  </div>
+                  <div class="fk-cal__nav">
+                    <button type="button" class="fk-btn fk-btn--ghost fk-btn--tiny" id="fkCalPrev" aria-label="Anterior">‹</button>
+                    <h3 class="fk-cal__month" id="fkCalMonthLabel">—</h3>
+                    <button type="button" class="fk-btn fk-btn--ghost fk-btn--tiny" id="fkCalNext" aria-label="Siguiente">›</button>
+                    <button type="button" class="fk-btn fk-btn--ghost fk-btn--tiny" id="fkCalToday">Hoy</button>
+                  </div>
                 </div>
-                <div class="fk-cal__nav">
-                  <button type="button" class="fk-btn fk-btn--ghost fk-btn--tiny" id="fkCalPrev" aria-label="Anterior">‹</button>
-                  <h3 class="fk-cal__month" id="fkCalMonthLabel">—</h3>
-                  <button type="button" class="fk-btn fk-btn--ghost fk-btn--tiny" id="fkCalNext" aria-label="Siguiente">›</button>
-                  <button type="button" class="fk-btn fk-btn--ghost fk-btn--tiny" id="fkCalToday">Hoy</button>
+                <div class="fk-cal__weekdays" id="fkCalWeekdays" aria-hidden="true">
+                  <span>Lun</span><span>Mar</span><span>Mié</span><span>Jue</span><span>Vie</span><span>Sáb</span><span>Dom</span>
                 </div>
+                <div class="fk-cal__grid fk-cal__grid--rich" id="fkCalGrid"></div>
               </div>
-              <div class="fk-cal__weekdays" id="fkCalWeekdays" aria-hidden="true">
-                <span>Lun</span><span>Mar</span><span>Mié</span><span>Jue</span><span>Vie</span><span>Sáb</span><span>Dom</span>
+              <div class="fk-cal-day fk-cal-day--secondary" id="fkCalDayPanel">
+                <div class="fk-cal-day__head">
+                  <h3 id="fkCalDayTitle">Actividades del día</h3>
+                  <button type="button" class="fk-cal-day__add" id="fkCalDayAdd">Agregar</button>
+                </div>
+                <div id="fkCalDayList" class="fk-cal-day__list"></div>
               </div>
-              <div class="fk-cal__grid fk-cal__grid--rich" id="fkCalGrid"></div>
             </div>
-            <div class="fk-cal-day fk-cal-day--secondary" hidden>
-              <div class="fk-cal-day__head">
-                <h3 id="fkCalDayTitle">Actividades del día</h3>
-                <button type="button" class="fk-cal-day__add" id="fkCalDayAdd">Agregar</button>
+            <div class="fk-cal-period" id="fkCalPeriodPanel">
+              <div class="fk-cal-period__head">
+                <h3 id="fkCalPeriodTitle">Actividades del mes</h3>
+                <p class="fk-muted fk-cal-period__hint" id="fkCalPeriodHint">Desde el día seleccionado · de 10 en 10</p>
               </div>
-              <div id="fkCalDayList" class="fk-cal-day__list"></div>
+              <div id="fkCalPeriodList" class="fk-cal-period__list"></div>
             </div>
             <div class="fk-traffic-board fk-traffic-board--cal fk-sr-only" id="fkCalTrafficBoard" aria-hidden="true">
               <button type="button" data-fk-cal-traffic="all" class="is-on"><span id="fkCalTotal">0</span></button>
@@ -521,23 +538,88 @@
         </section>
 
         <section class="fk-panel" data-fk-panel-view="oportunidades">
-          <div class="fk-card fk-card--flat">
-            <h2>Oportunidades</h2>
-            <p class="fk-muted">Aquí irá el seguimiento de negocios por cliente (cuando lo definamos). Por ahora el día a día está en Actividades.</p>
+          <div class="fk-ops-toolbar">
+            <div>
+              <h2 class="fk-panel-title">Oportunidades</h2>
+              <p class="fk-muted">Negocios en pipeline. Etapa ≠ semáforo de actividad.</p>
+            </div>
+            <button type="button" class="fk-btn fk-btn--cta" id="fkOppNewBtn">+ Nueva oportunidad</button>
+          </div>
+          <p id="fkOppMsg" class="fk-msg" hidden></p>
+          <div id="fkOppFormCard" class="fk-card fk-card--flat fk-opp-form-card" hidden>
+            <form id="fkOppForm" class="fk-form">
+              <input type="hidden" id="fkOppEditId">
+              <div class="fk-form-grid">
+                <div class="fk-field">
+                  <label for="fkOppCustomer">Cliente *</label>
+                  <select id="fkOppCustomer" required></select>
+                </div>
+                <div class="fk-field">
+                  <label for="fkOppName">Nombre *</label>
+                  <input id="fkOppName" type="text" maxlength="120" placeholder="Ej. Paquete fertirriego · rancho X" required>
+                </div>
+                <div class="fk-field">
+                  <label for="fkOppStage">Etapa</label>
+                  <select id="fkOppStage">
+                    <option value="identified">Identificada</option>
+                    <option value="developing">En desarrollo</option>
+                    <option value="proposal">Propuesta presentada</option>
+                    <option value="negotiation">En negociación</option>
+                    <option value="won">Ganada</option>
+                    <option value="lost">Perdida</option>
+                    <option value="paused">En pausa</option>
+                  </select>
+                </div>
+                <div class="fk-field">
+                  <label for="fkOppAmount">Valor estimado</label>
+                  <div class="fk-inline-pair">
+                    <input id="fkOppAmount" type="number" min="0" step="0.01" placeholder="0">
+                    <select id="fkOppCurrency">
+                      <option value="USD">USD</option>
+                      <option value="MXN">MXN</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="fk-field fk-field--wide">
+                  <label for="fkOppNext">Próxima acción</label>
+                  <input id="fkOppNext" type="text" maxlength="200" placeholder="Qué sigue…">
+                </div>
+                <div class="fk-field fk-field--wide">
+                  <label for="fkOppComments">Comentarios</label>
+                  <textarea id="fkOppComments" rows="2" placeholder="Notas del negocio"></textarea>
+                </div>
+              </div>
+              <div class="fk-form-actions">
+                <button type="button" class="fk-btn fk-btn--ghost" id="fkOppFormCancel">Cancelar</button>
+                <button type="submit" class="fk-btn fk-btn--inline" id="fkOppFormSave">Guardar</button>
+              </div>
+            </form>
+          </div>
+          <div id="fkOppBoard" class="fk-opp-board">
+            <p class="fk-muted">Carga la empresa y corre el SQL Paso 4 si aún no está.</p>
           </div>
         </section>
         <section class="fk-panel" data-fk-panel-view="inteligencia">
-          <div class="fk-card fk-card--flat">
-            <h2>Inteligencia</h2>
-            <p class="fk-muted">Resumen de resultados y recomendaciones a partir de lo que ya registraste (reglas automáticas; sin IA al inicio).</p>
-            <ul class="fk-muted fk-intel-preview">
-              <li><strong>Inicio</strong> — qué hacer hoy.</li>
-              <li><strong>Actividades</strong> — organizar y registrar el trabajo.</li>
-              <li><strong>Oportunidades</strong> — negocios en desarrollo.</li>
-              <li><strong>Inteligencia</strong> — qué resultados llevas y qué mejorar.</li>
-            </ul>
-            <p class="fk-muted">Pendiente de desarrollo: el vendedor verá su resumen; el admin, el de su equipo; Admin NutriPlant, el de cualquier empresa.</p>
-            <div id="fkIntelSmart" class="fk-smart-list" hidden></div>
+          <div class="fk-intel" id="fkIntelRoot">
+            <div class="fk-intel__head">
+              <div>
+                <h2 id="fkIntelTitle">Inteligencia</h2>
+                <p class="fk-muted" id="fkIntelScope">Resumen automático de lo registrado</p>
+              </div>
+              <div class="fk-intel__period" role="group" aria-label="Periodo">
+                <button type="button" class="fk-intel__period-btn is-on" data-fk-intel-period="month">Este mes</button>
+                <button type="button" class="fk-intel__period-btn" data-fk-intel-period="prev">Mes anterior</button>
+              </div>
+            </div>
+            <div class="fk-intel-card">
+              <h3 id="fkIntelSummaryTitle">Resumen comercial</h3>
+              <p class="fk-intel-narrative" id="fkIntelNarrative">Cargando…</p>
+              <div class="fk-intel-metrics" id="fkIntelMetrics"></div>
+            </div>
+            <div class="fk-intel-card">
+              <h3>Recomendaciones</h3>
+              <div class="fk-intel-recs" id="fkIntelRecs"></div>
+            </div>
           </div>
         </section>
         <section class="fk-panel" data-fk-panel-view="config">
@@ -651,25 +733,37 @@
     <div class="fk-modal__backdrop" data-fk-how-close="1"></div>
     <div class="fk-modal__sheet fk-how-sheet" role="dialog" aria-labelledby="fkHowTitle">
       <h2 id="fkHowTitle">Actividad realizada</h2>
-      <p class="fk-muted">¿Cómo te fue?</p>
+      <p class="fk-muted">En todas las categorías: ¿se logró el objetivo de esta actividad?</p>
       <form id="fkHowForm" class="fk-form">
         <input type="hidden" id="fkHowActivityId">
         <div class="fk-field">
-          <label for="fkHowResult">Resultado</label>
-          <textarea id="fkHowResult" rows="3" placeholder="Escribe brevemente el resultado…" required></textarea>
+          <label for="fkHowResult">Qué se realizó</label>
+          <textarea id="fkHowResult" rows="3" placeholder="Ej. dejé cotización, acordamos demo, no hubo interés…" required></textarea>
         </div>
         <div class="fk-field">
-          <label>¿Detectaste una oportunidad comercial?</label>
+          <label>Resultado del objetivo *</label>
           <div class="fk-how-radios">
-            <label><input type="radio" name="fkHowOpp" value="no" checked> No</label>
-            <label><input type="radio" name="fkHowOpp" value="yes"> Sí</label>
+            <label><input type="radio" name="fkHowObjective" value="achieved" required> Se logró</label>
+            <label><input type="radio" name="fkHowObjective" value="missed"> No se logró</label>
           </div>
         </div>
         <div class="fk-field">
-          <label>¿Quieres programar un seguimiento?</label>
+          <label>¿Abrir / vincular oportunidad?</label>
           <div class="fk-how-radios">
-            <label><input type="radio" name="fkHowFollow" value="no" checked> No</label>
-            <label><input type="radio" name="fkHowFollow" value="yes"> Sí</label>
+            <label><input type="radio" name="fkHowOpp" value="no" checked> No</label>
+            <label><input type="radio" name="fkHowOpp" value="yes"> Sí, crear una</label>
+          </div>
+        </div>
+        <div class="fk-field">
+          <label for="fkHowNext">Próxima acción</label>
+          <input id="fkHowNext" type="text" maxlength="200" placeholder="Qué sigue (opcional)…">
+        </div>
+        <div class="fk-field">
+          <label>Si hay próxima acción</label>
+          <div class="fk-how-radios">
+            <label><input type="radio" name="fkHowFollow" value="no" checked> Solo anotar</label>
+            <label><input type="radio" name="fkHowFollow" value="date"> Nueva actividad con fecha</label>
+            <label><input type="radio" name="fkHowFollow" value="unscheduled"> Nueva sin agendar</label>
           </div>
         </div>
         <div class="fk-modal__actions">
@@ -717,8 +811,9 @@
         </div>
         <div class="fk-row fk-row--3">
           <div class="fk-field">
-            <label for="fkActDate">Fecha *</label>
-            <input id="fkActDate" type="date" required>
+            <label for="fkActDate">Fecha</label>
+            <input id="fkActDate" type="date">
+            <label class="fk-check-inline"><input type="checkbox" id="fkActUnscheduled"> Sin agendar (sin fecha)</label>
           </div>
           <div class="fk-field">
             <label for="fkActTime">Hora</label>
@@ -807,6 +902,7 @@
     </aside>
   </div>
 
+  <div id="fkSideScrim" class="fk-side-scrim" hidden aria-hidden="true"></div>
   <nav class="fk-bottom-nav" id="fkBottomNav" aria-label="Navegación móvil">
     <button type="button" class="fk-bottom-nav__btn is-on" data-fk-panel="inicio"><span class="fk-ico fk-ico--home"></span><span>Inicio</span></button>
     <button type="button" class="fk-bottom-nav__btn" data-fk-panel="actividades"><span class="fk-ico fk-ico--act"></span><span>Agenda</span></button>
@@ -830,7 +926,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
   <script src="../supabase-config.js"></script>
-  <script src="fieldkya-data.js?v=5"></script>
-  <script src="fieldkya-gate.js?v=62"></script>
+  <script src="fieldkya-data.js?v=6"></script>
+  <script src="fieldkya-gate.js?v=75"></script>
 </body>
 </html>

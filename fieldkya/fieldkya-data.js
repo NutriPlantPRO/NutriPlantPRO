@@ -301,17 +301,44 @@
     return cats;
   }
 
+  async function opportunitiesTableReady(sb) {
+    var res = await sb.from('fieldkya_opportunities').select('id').limit(1);
+    if (res.error) {
+      var msg = String(res.error.message || '');
+      if (/does not exist|schema cache|relation/i.test(msg)) return false;
+      throw new Error(errMsg(res));
+    }
+    return true;
+  }
+
   async function listActivities(sb, orgId) {
     var res = await sb
       .from('fieldkya_activities')
       .select(
-        'id, organization_id, customer_id, category_id, subcategory_id, traffic_status, interaction_medium, title, comments, activity_date, activity_time, responsible_user_id, assigned_by, sale_amount, sale_currency, sale_volume, sale_volume_unit, sale_commercial_status, created_at'
+        'id, organization_id, customer_id, category_id, subcategory_id, traffic_status, interaction_medium, title, comments, result_text, objective_result, opportunity_id, activity_date, activity_time, responsible_user_id, assigned_by, sale_amount, sale_currency, sale_volume, sale_volume_unit, sale_commercial_status, created_at'
       )
       .eq('organization_id', orgId)
       .is('deleted_at', null)
-      .order('activity_date', { ascending: false })
-      .limit(100);
-    if (res.error) throw new Error(errMsg(res));
+      .order('activity_date', { ascending: false, nullsFirst: false })
+      .limit(200);
+    if (res.error) {
+      /* Paso 4 aún no corrido: columnas nuevas pueden fallar; reintento mínimo. */
+      var msg = String(res.error.message || '');
+      if (/objective_result|opportunity_id|result_text|column/i.test(msg)) {
+        var legacy = await sb
+          .from('fieldkya_activities')
+          .select(
+            'id, organization_id, customer_id, category_id, subcategory_id, traffic_status, interaction_medium, title, comments, activity_date, activity_time, responsible_user_id, assigned_by, sale_amount, sale_currency, sale_volume, sale_volume_unit, sale_commercial_status, created_at'
+          )
+          .eq('organization_id', orgId)
+          .is('deleted_at', null)
+          .order('activity_date', { ascending: false })
+          .limit(200);
+        if (legacy.error) throw new Error(errMsg(legacy));
+        return legacy.data || [];
+      }
+      throw new Error(errMsg(res));
+    }
     return res.data || [];
   }
 
@@ -326,7 +353,11 @@
       title: String(row.title || '').trim(),
       comments: String(row.comments || '').trim(),
       result_text: String(row.result_text || '').trim(),
-      activity_date: row.activity_date || new Date().toISOString().slice(0, 10),
+      objective_result: row.objective_result || null,
+      opportunity_id: row.opportunity_id || null,
+      activity_date: row.unscheduled
+        ? null
+        : row.activity_date || new Date().toISOString().slice(0, 10),
       activity_time: row.activity_time || null,
       responsible_user_id: row.responsible_user_id,
       assigned_by: row.assigned_by || null,
@@ -369,7 +400,14 @@
       interaction_medium: row.interaction_medium || 'other',
       title: String(row.title || '').trim(),
       comments: String(row.comments || '').trim(),
-      activity_date: row.activity_date || new Date().toISOString().slice(0, 10),
+      result_text:
+        row.result_text != null ? String(row.result_text || '').trim() : undefined,
+      objective_result:
+        row.objective_result === '' || typeof row.objective_result === 'undefined'
+          ? undefined
+          : row.objective_result || null,
+      opportunity_id:
+        typeof row.opportunity_id === 'undefined' ? undefined : row.opportunity_id || null,
       activity_time: row.activity_time || null,
       responsible_user_id: row.responsible_user_id,
       sale_amount: row.sale_amount === '' || row.sale_amount == null ? null : Number(row.sale_amount),
@@ -378,6 +416,16 @@
       sale_volume_unit: String(row.sale_volume_unit || '').trim(),
       sale_commercial_status: row.sale_commercial_status || null
     };
+    if (row.unscheduled) {
+      payload.activity_date = null;
+    } else if (Object.prototype.hasOwnProperty.call(row, 'activity_date')) {
+      payload.activity_date = row.activity_date ? row.activity_date : null;
+    } else {
+      payload.activity_date = new Date().toISOString().slice(0, 10);
+    }
+    if (payload.result_text === undefined) delete payload.result_text;
+    if (payload.objective_result === undefined) delete payload.objective_result;
+    if (payload.opportunity_id === undefined) delete payload.opportunity_id;
     if (!payload.category_id) throw new Error('Elige una categoría.');
     if (!payload.responsible_user_id) throw new Error('Falta el responsable.');
     if (!payload.title && !payload.comments) {
@@ -388,6 +436,85 @@
       .from('fieldkya_activities')
       .update(payload)
       .eq('id', activityId)
+      .select('id')
+      .single();
+    if (res.error) throw new Error(errMsg(res));
+    return res.data;
+  }
+
+  async function listOpportunities(sb, orgId) {
+    var res = await sb
+      .from('fieldkya_opportunities')
+      .select(
+        'id, organization_id, customer_id, name, stage, estimated_amount, currency, next_action, comments, responsible_user_id, assigned_by, created_by, created_at, updated_at'
+      )
+      .eq('organization_id', orgId)
+      .is('deleted_at', null)
+      .order('updated_at', { ascending: false })
+      .limit(200);
+    if (res.error) throw new Error(errMsg(res));
+    return res.data || [];
+  }
+
+  async function createOpportunity(sb, row) {
+    var payload = {
+      organization_id: row.organization_id,
+      customer_id: row.customer_id,
+      name: String(row.name || '').trim(),
+      stage: row.stage || 'identified',
+      estimated_amount:
+        row.estimated_amount === '' || row.estimated_amount == null
+          ? null
+          : Number(row.estimated_amount),
+      currency: row.currency || 'USD',
+      next_action: String(row.next_action || '').trim(),
+      comments: String(row.comments || '').trim(),
+      responsible_user_id: row.responsible_user_id,
+      assigned_by: row.assigned_by || null,
+      created_by: row.created_by || row.responsible_user_id || null
+    };
+    if (!payload.organization_id) throw new Error('Falta la empresa.');
+    if (!payload.customer_id) throw new Error('Elige un cliente.');
+    if (!payload.name) throw new Error('Pon un nombre a la oportunidad.');
+    if (!payload.responsible_user_id) throw new Error('Falta el responsable.');
+    var res = await sb.from('fieldkya_opportunities').insert(payload).select('id').single();
+    if (res.error) throw new Error(errMsg(res));
+    return res.data;
+  }
+
+  async function updateOpportunity(sb, oppId, row) {
+    if (!oppId) throw new Error('Falta la oportunidad.');
+    var payload = {
+      customer_id: row.customer_id,
+      name: String(row.name || '').trim(),
+      stage: row.stage || 'identified',
+      estimated_amount:
+        row.estimated_amount === '' || row.estimated_amount == null
+          ? null
+          : Number(row.estimated_amount),
+      currency: row.currency || 'USD',
+      next_action: String(row.next_action || '').trim(),
+      comments: String(row.comments || '').trim(),
+      responsible_user_id: row.responsible_user_id
+    };
+    if (!payload.customer_id) throw new Error('Elige un cliente.');
+    if (!payload.name) throw new Error('Pon un nombre a la oportunidad.');
+    if (!payload.responsible_user_id) throw new Error('Falta el responsable.');
+    var res = await sb
+      .from('fieldkya_opportunities')
+      .update(payload)
+      .eq('id', oppId)
+      .select('id')
+      .single();
+    if (res.error) throw new Error(errMsg(res));
+    return res.data;
+  }
+
+  async function updateOpportunityStage(sb, oppId, stage) {
+    var res = await sb
+      .from('fieldkya_opportunities')
+      .update({ stage: stage })
+      .eq('id', oppId)
       .select('id')
       .single();
     if (res.error) throw new Error(errMsg(res));
@@ -410,6 +537,7 @@
     tablesReady: tablesReady,
     customersTableReady: customersTableReady,
     activitiesTableReady: activitiesTableReady,
+    opportunitiesTableReady: opportunitiesTableReady,
     seedDefaultCategories: seedDefaultCategories,
     listCategories: listCategories,
     listSubcategories: listSubcategories,
@@ -417,6 +545,10 @@
     listActivities: listActivities,
     createActivity: createActivity,
     updateActivityTraffic: updateActivityTraffic,
-    updateActivity: updateActivity
+    updateActivity: updateActivity,
+    listOpportunities: listOpportunities,
+    createOpportunity: createOpportunity,
+    updateOpportunity: updateOpportunity,
+    updateOpportunityStage: updateOpportunityStage
   };
 })(typeof window !== 'undefined' ? window : globalThis);
