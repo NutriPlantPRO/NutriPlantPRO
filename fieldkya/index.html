@@ -15,7 +15,7 @@
   <meta name="robots" content="noindex">
   <link rel="canonical" href="https://nutriplantpro.com/fieldkya">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
-  <link rel="stylesheet" href="fieldkya.css?v=119">
+  <link rel="stylesheet" href="fieldkya.css?v=123">
 </head>
 <body class="fk-body">
   <header class="fk-top" id="fkTopGate">
@@ -136,7 +136,7 @@
               <div class="fk-stat" id="fkStatMembersCard" data-fk-admin-stat="1"><span class="fk-stat__n" id="fkStatMembers">—</span><span class="fk-stat__l">Integrantes</span></div>
             </div>
             <div class="fk-home__grid fk-home__grid--priority">
-              <div class="fk-home-card">
+              <div class="fk-home-card fk-home-card--agenda">
                 <div class="fk-home-card__head">
                   <h3 id="fkHomeAgendaTitle">Mi agenda</h3>
                   <button type="button" class="fk-btn fk-btn--ghost fk-btn--tiny" id="fkOpenActivitiesBtn">Ver agenda completa</button>
@@ -167,20 +167,20 @@
                   <div id="fkMap" class="fk-map fk-map--home" role="region" aria-label="Mapa"></div>
                 </div>
               </div>
-              <div class="fk-home-card">
+              <div class="fk-home-card fk-home-card--smart">
                 <div class="fk-home-card__head"><h3>Pendientes inteligentes</h3></div>
                 <div id="fkHomeSmart" class="fk-smart-list">Analizando…</div>
               </div>
-            </div>
-            <div class="fk-home-cats">
-              <div class="fk-home-cats__head">
-                <h3>Actividades por categoría</h3>
-                <div class="fk-home-cats__actions">
-                  <button type="button" class="fk-btn fk-btn--ghost fk-btn--tiny" id="fkDashCatsToggle">Mostrar vacías</button>
-                  <button type="button" class="fk-btn fk-btn--ghost fk-btn--tiny" id="fkDashCatsAll" data-fk-panel-jump="actividades" data-fk-act-view-jump="cards">Ver todas</button>
+              <div class="fk-home-card fk-home-card--cats">
+                <div class="fk-home-card__head fk-home-cats__head">
+                  <h3>Actividades por categoría</h3>
+                  <div class="fk-home-cats__actions">
+                    <button type="button" class="fk-btn fk-btn--ghost fk-btn--tiny" id="fkDashCatsToggle">Mostrar vacías</button>
+                    <button type="button" class="fk-btn fk-btn--ghost fk-btn--tiny" id="fkDashCatsAll" data-fk-panel-jump="actividades" data-fk-act-view-jump="cards">Ver todas</button>
+                  </div>
                 </div>
+                <div id="fkDashCats" class="fk-dash-cats fk-dash-cats--compact"></div>
               </div>
-              <div id="fkDashCats" class="fk-dash-cats fk-dash-cats--compact"></div>
             </div>
           </div>
         </section>
@@ -363,8 +363,14 @@
               </div>
             </form>
             <div class="fk-cust-pane" id="fkCustPaneActs" data-fk-cust-pane="acts" hidden>
-              <p class="fk-muted">Actividades ligadas a este cliente. Ábrelas en la agenda filtrada.</p>
-              <button type="button" class="fk-btn fk-btn--inline" id="fkCustPaneActsBtn">Ver en agenda</button>
+              <div class="fk-list-head">
+                <div>
+                  <h3>Resumen de actividades</h3>
+                  <p class="fk-muted">Lo más reciente / próximo. Máximo 5 aquí.</p>
+                </div>
+                <button type="button" class="fk-btn fk-btn--ghost fk-btn--tiny" id="fkCustPaneActsBtn">Ver en agenda</button>
+              </div>
+              <div id="fkCustActsList" class="fk-cust-sum-list"></div>
             </div>
             <div class="fk-cust-history fk-cust-pane" id="fkCustHistory" data-fk-cust-pane="timeline" hidden>
               <div class="fk-list-head">
@@ -379,9 +385,14 @@
               <div id="fkCustHistoryList" class="fk-timeline">Sin actividades aún.</div>
             </div>
             <div class="fk-cust-pane" id="fkCustPaneOpp" data-fk-cust-pane="opp" hidden>
-              <p class="fk-muted">Oportunidades ligadas a este cliente. Ábrelas en el pipeline.</p>
-              <button type="button" class="fk-btn fk-btn--inline" id="fkCustPaneOppBtn">Ver en oportunidades</button>
-              <div id="fkCustOppList" class="fk-cust-opp-list"></div>
+              <div class="fk-list-head">
+                <div>
+                  <h3>Resumen de oportunidades</h3>
+                  <p class="fk-muted">Las más recientes. Máximo 5 aquí.</p>
+                </div>
+                <button type="button" class="fk-btn fk-btn--ghost fk-btn--tiny" id="fkCustPaneOppBtn">Ver en oportunidades</button>
+              </div>
+              <div id="fkCustOppList" class="fk-cust-sum-list"></div>
             </div>
             <div class="fk-cust-pane" id="fkCustPaneMap" data-fk-cust-pane="map" hidden>
               <div class="fk-coords" id="fkCoordsBlock">
@@ -1006,6 +1017,6 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
   <script src="../supabase-config.js"></script>
   <script src="fieldkya-data.js?v=7"></script>
-  <script src="fieldkya-gate.js?v=119"></script>
+  <script src="fieldkya-gate.js?v=122"></script>
 </body>
 </html>

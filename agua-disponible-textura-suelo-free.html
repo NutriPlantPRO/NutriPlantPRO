@@ -596,8 +596,22 @@
       display: grid;
       gap: 14px;
     }
+    .ws-col-left,
+    .ws-col-right {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      min-width: 0;
+    }
     @media (min-width: 900px) {
-      .ws-grid { grid-template-columns: minmax(240px, 1fr) minmax(280px, 1.35fr); align-items: start; }
+      .ws-grid {
+        grid-template-columns: minmax(260px, 1fr) minmax(300px, 1.25fr);
+        align-items: start;
+      }
+      .ws-col-right {
+        position: sticky;
+        top: 8px;
+      }
     }
     .ws-card {
       border: 1px solid var(--border);
@@ -1069,8 +1083,8 @@
     </div>
 
     <div class="ws-grid">
-      <div>
-        <div class="ws-card" style="margin-bottom:10px;">
+      <div class="ws-col-left">
+        <div class="ws-card">
           <h3 class="ws-h3">Propiedades del suelo</h3>
           <div class="ws-fields">
             <div class="full">
@@ -1186,9 +1200,28 @@
             </div>
           </div>
         </div>
+
+        <div class="ws-badge" id="wsBadge"></div>
+        <p class="hint" id="wsContinuity" hidden></p>
+        <ul class="ws-msg" id="wsMsg"></ul>
+        <div id="wsCompare"></div>
+        <div id="wsOptimizeOut" class="ws-card" hidden></div>
+        <div id="wsPhase3" class="ws-card">
+          <h3 class="ws-h3">Fase 3 · Proyectos PRO (preparado)</h3>
+          <p class="hint" style="margin:0;">Radar Edáfico, horizontes y guardado en proyecto llegarán en la integración PRO. Aquí puedes <strong>guardar/cargar escenarios locales</strong> en este navegador sin suscripción.</p>
+        </div>
+        <p class="ws-foot-meta" id="wsFootMeta"></p>
+        <details class="ws-method" id="wsMethod">
+          <summary>¿Cómo se realizan los cálculos?</summary>
+          <p><strong>Goteo:</strong> W y Z con Schwartzman–Zur (1986): V (m³), Q y Ks (m/s) → W = 1.82 V<sup>0.22</sup> (Ks/Q)<sup>−0.17</sup>, Z = 2.54 V<sup>0.63</sup> (Ks/Q)<sup>0.45</sup>. Intervienen caudal, tiempo (V=Q·t) y Ks. CC/PMP/humedad no cambian la geometría. El SVG usa la misma escala en X e Y. Índice W/S y traslape/brecha son del diámetro máximo del perfil.</p>
+          <p><strong>Microaspersión:</strong> un solo balance neto: A = π (D/2)² · (ángulo/360); Vneto = Q·t·η; Zeq = láminaNeta / (10·Δθ). «Simular tiempo objetivo», KPIs, comparador y optimizador usan la misma fórmula. Vista lateral: ancho = Ø de ficha. Vista superior = cobertura de un emisor. Traslape entre microaspersores queda fuera de alcance.</p>
+          <p><strong>Ks vs infiltración:</strong> Ks alimenta solo el modelo de goteo; la infiltración básica se compara con la intensidad bruta media (Q/A) del microaspersor, sin descontar pérdidas dos veces.</p>
+          <p><strong>Optimizador:</strong> clasifica caudales (cumple / parcial / no cumple / experimental / info insuficiente). Si cambia una entrada relevante, la tabla previa se invalida. Con «Exigir continuidad», un índice &lt; 1 no puede marcarse como Cumple.</p>
+          <p>Simulación agronómica de referencia. Validar con mediciones de campo. Refs: Schwartzman &amp; Zur (1986); Kandelous &amp; Šimůnek; FAO-56.</p>
+        </details>
       </div>
 
-      <div>
+      <div class="ws-col-right">
         <div class="ws-viz">
           <svg id="wsSvg" viewBox="0 0 360 320" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Perfil de humedecimiento esquemático"></svg>
           <div class="ws-width-out" id="wsWidthOut">Diámetro estimado: —</div>
@@ -1236,24 +1269,6 @@
           <button type="button" class="btn-sm btn-primary" id="wsSimTarget">Simular tiempo objetivo</button>
           <button type="button" class="btn-sm" id="wsOptimize">Evaluar caudales compatibles</button>
         </div>
-        <div class="ws-badge" id="wsBadge"></div>
-        <p class="hint" id="wsContinuity" hidden></p>
-        <ul class="ws-msg" id="wsMsg"></ul>
-        <div id="wsCompare" style="margin-top:12px;"></div>
-        <div id="wsOptimizeOut" class="ws-card" style="margin-top:12px;" hidden></div>
-        <div id="wsPhase3" class="ws-card" style="margin-top:12px;">
-          <h3 class="ws-h3">Fase 3 · Proyectos PRO (preparado)</h3>
-          <p class="hint" style="margin:0;">Radar Edáfico, horizontes y guardado en proyecto llegarán en la integración PRO. Aquí puedes <strong>guardar/cargar escenarios locales</strong> en este navegador sin suscripción.</p>
-        </div>
-        <p class="ws-foot-meta" id="wsFootMeta"></p>
-        <details class="ws-method" id="wsMethod">
-          <summary>¿Cómo se realizan los cálculos?</summary>
-          <p><strong>Goteo:</strong> W y Z con Schwartzman–Zur (1986): V (m³), Q y Ks (m/s) → W = 1.82 V<sup>0.22</sup> (Ks/Q)<sup>−0.17</sup>, Z = 2.54 V<sup>0.63</sup> (Ks/Q)<sup>0.45</sup>. Intervienen caudal, tiempo (V=Q·t) y Ks. CC/PMP/humedad no cambian la geometría. El SVG usa la misma escala en X e Y. Índice W/S y traslape/brecha son del diámetro máximo del perfil.</p>
-          <p><strong>Microaspersión:</strong> un solo balance neto: A = π (D/2)² · (ángulo/360); Vneto = Q·t·η; Zeq = láminaNeta / (10·Δθ). «Simular tiempo objetivo», KPIs, comparador y optimizador usan la misma fórmula. Vista lateral: ancho = Ø de ficha. Vista superior = cobertura de un emisor. Traslape entre microaspersores queda fuera de alcance.</p>
-          <p><strong>Ks vs infiltración:</strong> Ks alimenta solo el modelo de goteo; la infiltración básica se compara con la intensidad bruta media (Q/A) del microaspersor, sin descontar pérdidas dos veces.</p>
-          <p><strong>Optimizador:</strong> clasifica caudales (cumple / parcial / no cumple / experimental / info insuficiente). Si cambia una entrada relevante, la tabla previa se invalida. Con «Exigir continuidad», un índice &lt; 1 no puede marcarse como Cumple.</p>
-          <p>Simulación agronómica de referencia. Validar con mediciones de campo. Refs: Schwartzman &amp; Zur (1986); Kandelous &amp; Šimůnek; FAO-56.</p>
-        </details>
       </div>
     </div>
   </div>
@@ -1264,8 +1279,8 @@
 
   <script src="assets/np-free-local-persist.js"></script>
   <script src="assets/np-soil-water-bridge.js?v=20260801n"></script>
-  <script src="assets/np-wetting-sim-core.js?v=20261212wet35"></script>
-  <script src="assets/np-wetting-sim-ui.js?v=20261212wet35"></script>
+  <script src="assets/np-wetting-sim-core.js?v=20261212wet36"></script>
+  <script src="assets/np-wetting-sim-ui.js?v=20261212wet36"></script>
   <script>
     function refreshParticleSizes() {
       var UI = window.NpWaterClimateUI;

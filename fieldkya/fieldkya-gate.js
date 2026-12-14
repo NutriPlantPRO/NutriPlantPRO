@@ -2435,6 +2435,21 @@
     return label.charAt(0).toUpperCase() + label.slice(1);
   }
 
+  function timelineNotePreview(a, title) {
+    var bits = [];
+    var result = activityResultNote(a);
+    if (result) bits.push(result);
+    var comments = String((a && a.comments) || '')
+      .replace(/(?:\n\n)?Resultado:\s*[\s\S]*$/i, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (comments && comments !== String(title || '').trim()) bits.push(comments);
+    var text = bits.join(' · ').trim();
+    if (!text) return '';
+    var max = 180;
+    return text.length > max ? text.slice(0, max - 1).trim() + '…' : text;
+  }
+
   function timelineDayParts(iso) {
     var p = String(iso || '').split('-');
     if (p.length < 3) return { day: '—', week: '', mon: '' };
@@ -2467,6 +2482,9 @@
     });
     if (editing && state.custTab === 'opp') {
       renderCustomerOpportunities(state.editingCustomerId);
+    }
+    if (editing && state.custTab === 'acts') {
+      renderCustomerActivitiesSummary(state.editingCustomerId);
     }
     if ((!editing || state.custTab === 'map') && !document.hidden) {
       setTimeout(function () {
@@ -2593,7 +2611,11 @@
       var trafficTxt = overdue ? 'Vencida' : trafficLabel(a.traffic_status);
       var color = (cat && cat.color_hex) || '#64748b';
       var time = a.activity_time ? String(a.activity_time).slice(0, 5) : '';
-      var title = a.title || (a.comments ? String(a.comments).slice(0, 90) : 'Actividad');
+      var title =
+        a.title ||
+        (categoryMeta(a.category_id) && categoryMeta(a.category_id).name) ||
+        'Actividad';
+      var note = timelineNotePreview(a, title);
       var parts = timelineDayParts(a.activity_date);
       var isFirst = idx === 0;
       var isPageLast = idx === page.length - 1;
@@ -2636,6 +2658,9 @@
             '<div class="fk-timeline__title">' +
             esc(title) +
             '</div>' +
+            (note
+              ? '<p class="fk-timeline__note" title="' + esc(note) + '">' + esc(note) + '</p>'
+              : '') +
             '<div class="fk-timeline__meta">' +
             esc(mediumLabel(a.interaction_medium)) +
             (time ? ' · ' + esc(time) : '') +
@@ -2736,6 +2761,92 @@
     });
   }
 
+  function sortOpportunitiesRecent(list) {
+    return (list || []).slice().sort(function (a, b) {
+      var sa = normalizeOppStage(a.stage);
+      var sb = normalizeOppStage(b.stage);
+      var aClosed = sa === 'won' || sa === 'lost';
+      var bClosed = sb === 'won' || sb === 'lost';
+      if (aClosed !== bClosed) return aClosed ? 1 : -1;
+      var ta = String(a.updated_at || a.created_at || '');
+      var tb = String(b.updated_at || b.created_at || '');
+      if (ta !== tb) return tb.localeCompare(ta);
+      return String(b.name || '').localeCompare(String(a.name || ''), 'es');
+    });
+  }
+
+  function renderCustomerActivitiesSummary(customerId) {
+    var box = $('fkCustActsList');
+    var btn = $('fkCustPaneActsBtn');
+    if (!box) return;
+    if (!customerId) {
+      box.innerHTML = '<p class="fk-muted">Selecciona un cliente.</p>';
+      if (btn) btn.hidden = true;
+      return;
+    }
+    if (btn) btn.hidden = false;
+    var list = sortByHistoryDate(
+      (visibleActivities() || []).filter(function (a) {
+        return a.customer_id === customerId;
+      })
+    );
+    if (!list.length) {
+      box.innerHTML =
+        '<p class="fk-muted">Sin actividades aún. Créalas en Agenda y vincúlalas a esta ficha.</p>';
+      return;
+    }
+    var max = 5;
+    var page = list.slice(0, max);
+    box.innerHTML =
+      '<ul class="fk-cust-sum-list__ul">' +
+      page
+        .map(function (a) {
+          var overdue = isOverdue(a);
+          var trafficClass = overdue ? 'overdue' : a.traffic_status || 'todo';
+          var title =
+            a.title ||
+            (categoryMeta(a.category_id) && categoryMeta(a.category_id).name) ||
+            'Actividad';
+          var when = activityDateKey(a.activity_date)
+            ? formatActDate(a.activity_date)
+            : 'Sin fecha';
+          var note = timelineNotePreview(a, title);
+          var sub =
+            when +
+            ' · ' +
+            (overdue ? 'Vencida' : trafficLabel(a.traffic_status)) +
+            (note ? ' · ' + (note.length > 70 ? note.slice(0, 68).trim() + '…' : note) : '');
+          return (
+            '<li class="fk-cust-sum-list__item">' +
+              '<button type="button" class="fk-cust-sum-list__btn" data-fk-open-activity="' +
+              esc(a.id) +
+              '" title="' +
+              esc(title) +
+              '">' +
+                '<strong>' +
+                esc(title.length > 56 ? title.slice(0, 54).trim() + '…' : title) +
+                '</strong>' +
+                '<span class="fk-cust-sum-list__meta">' +
+                esc(sub) +
+                '</span>' +
+                '<span class="fk-badge fk-badge--traffic fk-badge--' +
+                esc(trafficClass) +
+                '">' +
+                esc(overdue ? 'Vencida' : trafficLabel(a.traffic_status)) +
+                '</span>' +
+              '</button>' +
+            '</li>'
+          );
+        })
+        .join('') +
+      '</ul>' +
+      (list.length > max
+        ? '<p class="fk-muted fk-cust-sum-list__more">+' +
+          (list.length - max) +
+          ' más · ver en agenda o historial</p>'
+        : '');
+  }
+
   function renderCustomerOpportunities(customerId) {
     var box = $('fkCustOppList');
     var btn = $('fkCustPaneOppBtn');
@@ -2751,28 +2862,31 @@
         '<p class="fk-muted">Corre el SQL Paso 4 para activar oportunidades.</p>';
       return;
     }
-    var list = opportunitiesForCustomer(customerId);
+    var list = sortOpportunitiesRecent(opportunitiesForCustomer(customerId));
     if (!list.length) {
       box.innerHTML =
         '<p class="fk-muted">Sin oportunidades aún. Crea una en el pipeline o al cerrar una actividad.</p>';
       return;
     }
+    var max = 5;
     box.innerHTML =
-      '<ul class="fk-cust-opp-list__ul">' +
+      '<ul class="fk-cust-sum-list__ul">' +
       list
-        .slice(0, 12)
+        .slice(0, max)
         .map(function (o) {
+          var next = o.next_action ? String(o.next_action) : '';
+          if (next.length > 64) next = next.slice(0, 62).trim() + '…';
           return (
-            '<li class="fk-cust-opp-list__item">' +
-              '<button type="button" class="fk-cust-opp-list__btn" data-fk-jump-opp="' +
+            '<li class="fk-cust-sum-list__item">' +
+              '<button type="button" class="fk-cust-sum-list__btn" data-fk-jump-opp="' +
               esc(o.id) +
               '">' +
                 '<strong>' +
                 esc(o.name) +
                 '</strong>' +
-                '<span>' +
+                '<span class="fk-cust-sum-list__meta">' +
                 esc(oppStageLabel(o.stage)) +
-                (o.next_action ? ' · ' + esc(o.next_action) : '') +
+                (next ? ' · ' + esc(next) : '') +
                 '</span>' +
               '</button>' +
             '</li>'
@@ -2780,9 +2894,9 @@
         })
         .join('') +
       '</ul>' +
-      (list.length > 12
-        ? '<p class="fk-muted fk-cust-opp-list__more">+' +
-          (list.length - 12) +
+      (list.length > max
+        ? '<p class="fk-muted fk-cust-sum-list__more">+' +
+          (list.length - max) +
           ' más en el pipeline</p>'
         : '');
   }
@@ -3240,7 +3354,11 @@
     } catch (e) {
       /* keep optimistic local state */
     }
-    if (state.editingCustomerId) renderCustomerHistory(state.editingCustomerId);
+    if (state.editingCustomerId) {
+      renderCustomerHistory(state.editingCustomerId);
+      renderCustomerActivitiesSummary(state.editingCustomerId);
+      renderCustomerOpportunities(state.editingCustomerId);
+    }
     renderClientActResume();
     renderActivities();
     renderStats();
@@ -3524,7 +3642,7 @@
     if (title) title.textContent = editing ? 'Ficha del cliente' : 'Alta de cliente / prospecto';
     if (hint) {
       hint.textContent = editing
-        ? 'Cliente seleccionado. Empieza por Historial; luego Actividades y Oportunidades. Info y Ubicación están al final.'
+        ? 'Cliente seleccionado.'
         : 'El representante da de alta los suyos. El admin de la empresa (o NutriPlant) también puede darlos de alta y asignarlos a quien los atiende.';
     }
     if (submit) submit.textContent = editing ? 'Guardar cambios' : 'Guardar ficha';
@@ -3611,6 +3729,7 @@
     syncCustomerFormMode();
     renderCustomerHistory(c.id);
     renderCustomerOpportunities(c.id);
+    renderCustomerActivitiesSummary(c.id);
     setCustTab(state.custTab || 'timeline');
   }
 
@@ -5563,7 +5682,11 @@
 
     renderMembers();
     renderCustomers();
-    if (state.editingCustomerId) renderCustomerHistory(state.editingCustomerId);
+    if (state.editingCustomerId) {
+      renderCustomerHistory(state.editingCustomerId);
+      renderCustomerActivitiesSummary(state.editingCustomerId);
+      renderCustomerOpportunities(state.editingCustomerId);
+    }
     fillActivitySelects();
     applyRoleUi();
     renderActivityFilterBanner();
@@ -6688,6 +6811,7 @@
     bindOpenActivityClicks($('fkCustHistoryList'));
     bindOpenActivityClicks($('fkCustHistorySummary'));
     bindOpenActivityClicks($('fkClientActResume'));
+    bindOpenActivityClicks($('fkCustActsList'));
     var custHistoryAgenda = $('fkCustHistoryAgenda');
     if (custHistoryAgenda) {
       custHistoryAgenda.addEventListener('click', function () {
