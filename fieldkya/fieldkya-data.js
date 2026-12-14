@@ -123,13 +123,51 @@
     var res = await sb
       .from('fieldkya_customers')
       .select(
-        'id, organization_id, owner_user_id, commercial_class, business_type, commercial_status, name, tax_id, phone, email, key_person_name, lat, lng, created_at'
+        'id, organization_id, owner_user_id, commercial_class, business_type, commercial_status, name, tax_id, phone, email, key_person_name, key_person_role, address, lat, lng, seller_notes, created_at'
       )
       .eq('organization_id', orgId)
       .is('deleted_at', null)
       .order('created_at', { ascending: false });
     if (res.error) throw new Error(errMsg(res));
     return res.data || [];
+  }
+
+  async function updateCustomer(sb, customerId, row) {
+    if (!customerId) throw new Error('Falta el cliente.');
+    var payload = {};
+    if (row.owner_user_id != null) payload.owner_user_id = row.owner_user_id;
+    if (row.commercial_class != null) payload.commercial_class = row.commercial_class;
+    if (row.business_type != null) payload.business_type = row.business_type;
+    if (row.commercial_status != null) payload.commercial_status = row.commercial_status;
+    if (row.name != null) payload.name = String(row.name || '').trim();
+    if (row.tax_id != null) payload.tax_id = String(row.tax_id || '').trim();
+    if (row.phone != null) payload.phone = String(row.phone || '').trim();
+    if (row.email != null) payload.email = String(row.email || '').trim();
+    if (row.address != null) payload.address = String(row.address || '').trim();
+    if (row.key_person_name != null) payload.key_person_name = String(row.key_person_name || '').trim();
+    if (row.key_person_role != null) payload.key_person_role = String(row.key_person_role || '').trim();
+    if (row.seller_notes != null) payload.seller_notes = String(row.seller_notes || '').trim();
+    if (row.lat !== undefined) {
+      payload.lat = row.lat === '' || row.lat == null ? null : Number(row.lat);
+    }
+    if (row.lng !== undefined) {
+      payload.lng = row.lng === '' || row.lng == null ? null : Number(row.lng);
+    }
+    if (payload.name !== undefined && !payload.name) {
+      throw new Error('El nombre del cliente/prospecto es obligatorio.');
+    }
+    if (payload.commercial_class && !payload.commercial_status) {
+      payload.commercial_status = payload.commercial_class === 'client' ? 'active' : 'prospect';
+    }
+    var res = await sb
+      .from('fieldkya_customers')
+      .update(payload)
+      .eq('id', customerId)
+      .is('deleted_at', null)
+      .select('id')
+      .single();
+    if (res.error) throw new Error(errMsg(res));
+    return res.data;
   }
 
   async function createCustomer(sb, row) {
@@ -366,6 +404,7 @@
     addMembership: addMembership,
     listCustomers: listCustomers,
     createCustomer: createCustomer,
+    updateCustomer: updateCustomer,
     listContacts: listContacts,
     addContact: addContact,
     tablesReady: tablesReady,

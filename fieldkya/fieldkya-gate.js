@@ -32,6 +32,9 @@
     coordSyncing: false,
     previewRole: '',
     previewSellerId: '',
+    editingCustomerId: null,
+    customerSearch: '',
+    customerClassFilter: 'all',
     paso1Ok: false,
     paso2Ok: false,
     paso3Ok: false
@@ -156,9 +159,34 @@
     return r === 'platform' || r === 'admin' || r === 'coordinator';
   }
 
+  function ensurePreviewSeller() {
+    if (!(state.isPlatformAdmin && state.previewRole === 'seller')) return;
+    if (state.previewSellerId) return;
+    var uid = state.user && state.user.id;
+    var members = state.members || [];
+    if (uid && members.some(function (m) { return m.user_id === uid; })) {
+      state.previewSellerId = uid;
+      return;
+    }
+    var seller = null;
+    for (var i = 0; i < members.length; i += 1) {
+      if (members[i].role === 'seller') {
+        seller = members[i];
+        break;
+      }
+    }
+    if (seller) {
+      state.previewSellerId = seller.user_id;
+      return;
+    }
+    if (members.length) state.previewSellerId = members[0].user_id;
+    else if (uid) state.previewSellerId = uid;
+  }
+
   function previewSellerUserId() {
     if (!(state.isPlatformAdmin && state.previewRole === 'seller')) return null;
-    return state.previewSellerId || null;
+    ensurePreviewSeller();
+    return state.previewSellerId || (state.user && state.user.id) || null;
   }
 
   function visibleCustomers() {
@@ -182,16 +210,37 @@
     });
   }
 
+  function currentPanelName() {
+    var on = document.querySelector('[data-fk-panel-view].is-on');
+    return on ? on.getAttribute('data-fk-panel-view') : 'inicio';
+  }
+
   function applyRoleUi() {
     var orgCreate = $('fkOrgCreateCard');
     var memberCreate = $('fkMemberCreateCard');
     var ownerWrap = $('fkCustOwnerWrap');
     var previewWrap = $('fkPreviewWrap');
-    var realPlatform = !!(state.isPlatformAdmin && !state.previewRole);
+    var role = roleInActiveOrg();
+    var realPlatform = role === 'platform';
+    var isSeller = role === 'seller';
+    var showEmpresas = realPlatform;
+    var showEquipo = !isSeller;
     if (orgCreate) orgCreate.hidden = !realPlatform;
     if (memberCreate) memberCreate.hidden = !canManageTeam();
     if (ownerWrap) ownerWrap.hidden = !canManageTeam();
     if (previewWrap) previewWrap.hidden = !state.isPlatformAdmin;
+    document.querySelectorAll('[data-fk-panel="empresas"]').forEach(function (btn) {
+      btn.hidden = !showEmpresas;
+    });
+    document.querySelectorAll('[data-fk-panel="equipo"]').forEach(function (btn) {
+      btn.hidden = !showEquipo;
+    });
+    var panel = currentPanelName();
+    if (isSeller && (panel === 'empresas' || panel === 'equipo')) {
+      openPanel('actividades');
+    } else if (!showEmpresas && panel === 'empresas') {
+      openPanel('inicio');
+    }
     fillPreviewSellerSelect();
     fillCustomerOwnerSelect();
   }
@@ -203,8 +252,19 @@
     var show = state.isPlatformAdmin && state.previewRole === 'seller';
     sel.hidden = !show;
     if (!show) return;
-    var opts = '<option value="">Elegir vendedor…</option>';
+    ensurePreviewSeller();
+    var me = state.user && state.user.id;
+    var opts = '';
+    if (me) {
+      opts +=
+        '<option value="' +
+        esc(me) +
+        '"' +
+        (state.previewSellerId === me ? ' selected' : '') +
+        '>Yo (como vendedor)</option>';
+    }
     (state.members || []).forEach(function (m) {
+      if (me && m.user_id === me) return;
       opts +=
         '<option value="' +
         esc(m.user_id) +
@@ -216,7 +276,11 @@
         esc(roleLabel(m.role)) +
         ')</option>';
     });
+    if (!opts) {
+      opts = '<option value="">Sin miembros en la empresa</option>';
+    }
     sel.innerHTML = opts;
+    if (state.previewSellerId) sel.value = state.previewSellerId;
     if (roleSel) roleSel.value = state.previewRole || '';
   }
 
@@ -399,8 +463,13 @@
     box.innerHTML = list.map(function (a) {
       var cat = categoryMeta(a.category_id);
       var trafficClass = activityTrafficKey(a);
-      var trafficTxt = trafficClass === 'overdue' ? 'Vencida' : trafficLabel(a.traffic_status);
       var color = (cat && cat.color_hex) || '#64748b';
+      var comment = String(a.comments || '').trim();
+      var commentShort = comment
+        ? comment.length > 110
+          ? comment.slice(0, 110).trim() + '…'
+          : comment
+        : '';
       return (
         '<article class="fk-day-card fk-day-card--' + trafficClass + '" data-activity-id="' + esc(a.id) + '">' +
           '<button type="button" class="fk-day-card__main" data-fk-open-activity="' + esc(a.id) + '">' +
@@ -411,16 +480,21 @@
               ' · ' +
               esc(mediumLabel(a.interaction_medium)) +
             '</span>' +
+            (commentShort
+              ? '<span class="fk-day-card__note">' + esc(commentShort) + '</span>'
+              : '') +
           '</button>' +
-          '<label class="fk-day-card__status">' +
-            '<span class="fk-sr-only">Semáforo</span>' +
-            '<select data-fk-day-traffic="' + esc(a.id) + '">' +
-              '<option value="todo"' + (a.traffic_status === 'todo' ? ' selected' : '') + '>Por hacer</option>' +
-              '<option value="in_progress"' + (a.traffic_status === 'in_progress' ? ' selected' : '') + '>En proceso</option>' +
-              '<option value="done"' + (a.traffic_status === 'done' ? ' selected' : '') + '>Realizada</option>' +
-            '</select>' +
-            '<span class="fk-badge fk-badge--' + trafficClass + '">' + trafficTxt + '</span>' +
-          '</label>' +
+          '<div class="fk-day-card__foot">' +
+            '<label class="fk-day-card__status">' +
+              '<span class="fk-sr-only">Semáforo</span>' +
+              '<select data-fk-day-traffic="' + esc(a.id) + '">' +
+                '<option value="todo"' + (a.traffic_status === 'todo' ? ' selected' : '') + '>Por hacer</option>' +
+                '<option value="in_progress"' + (a.traffic_status === 'in_progress' ? ' selected' : '') + '>En proceso</option>' +
+                '<option value="done"' + (a.traffic_status === 'done' ? ' selected' : '') + '>Realizada</option>' +
+              '</select>' +
+            '</label>' +
+            '<button type="button" class="fk-btn fk-btn--ghost fk-btn--tiny" data-fk-open-activity="' + esc(a.id) + '">Abrir</button>' +
+          '</div>' +
         '</article>'
       );
     }).join('');
@@ -951,20 +1025,365 @@
     );
   }
 
+  function activitiesForCustomer(customerId) {
+    if (!customerId) return [];
+    return (visibleActivities() || [])
+      .filter(function (a) {
+        return a.customer_id === customerId;
+      })
+      .slice()
+      .sort(function (a, b) {
+        var da = String(a.activity_date || '');
+        var db = String(b.activity_date || '');
+        if (da !== db) return da.localeCompare(db);
+        var ta = String(a.activity_time || '');
+        var tb = String(b.activity_time || '');
+        return ta.localeCompare(tb);
+      });
+  }
+
+  function summarizeCustomerActivities(list) {
+    var counts = trafficBucketCounts(list || []);
+    var byCat = {};
+    var order = [];
+    (list || []).forEach(function (a) {
+      var cat = categoryMeta(a.category_id);
+      var key = (cat && cat.id) || a.category_id || '_none';
+      if (!byCat[key]) {
+        byCat[key] = {
+          key: key,
+          name: cat ? cat.name : 'Sin categoría',
+          color: (cat && cat.color_hex) || '#64748b',
+          count: 0,
+          items: []
+        };
+        order.push(key);
+      }
+      byCat[key].count += 1;
+      byCat[key].items.push(a);
+    });
+    return {
+      counts: counts,
+      categories: order.map(function (k) {
+        return byCat[k];
+      })
+    };
+  }
+
+  function renderActResumeHtml(list, customerName) {
+    var summary = summarizeCustomerActivities(list);
+    var c = summary.counts;
+    var name = customerName || 'este cliente';
+    var catsHtml = summary.categories.length
+      ? summary.categories
+          .map(function (cat) {
+            var items = cat.items
+              .slice()
+              .reverse()
+              .slice(0, 4)
+              .map(function (a) {
+                var overdue = isOverdue(a);
+                var trafficClass = overdue ? 'overdue' : a.traffic_status;
+                var title = a.title || (a.comments ? String(a.comments).slice(0, 48) : 'Actividad');
+                return (
+                  '<button type="button" class="fk-act-resume__act" data-fk-open-activity="' +
+                  esc(a.id) +
+                  '" title="Abrir">' +
+                    '<span class="fk-act-resume__act-date">' +
+                    formatActDate(a.activity_date) +
+                    '</span>' +
+                    '<span class="fk-act-resume__act-title">' +
+                    esc(title) +
+                    '</span>' +
+                    '<span class="fk-badge fk-badge--traffic fk-badge--' +
+                    trafficClass +
+                    '">' +
+                    (overdue ? 'Vencida' : trafficLabel(a.traffic_status)) +
+                    '</span>' +
+                  '</button>'
+                );
+              })
+              .join('');
+            return (
+              '<div class="fk-act-resume__cat" style="--fk-cat:' +
+              esc(cat.color) +
+              '">' +
+                '<div class="fk-act-resume__cat-head">' +
+                  '<span class="fk-act-resume__cat-name">' +
+                  esc(cat.name) +
+                  '</span>' +
+                  '<span class="fk-act-resume__cat-n">' +
+                  cat.count +
+                  '</span>' +
+                '</div>' +
+                '<div class="fk-act-resume__cat-list">' +
+                items +
+                '</div>' +
+              '</div>'
+            );
+          })
+          .join('')
+      : '<p class="fk-muted">Sin actividades compiladas aún.</p>';
+
+    return (
+      '<div class="fk-act-resume__inner">' +
+        '<div class="fk-act-resume__head">' +
+          '<div>' +
+            '<p class="fk-act-resume__kicker">Resumen del cliente</p>' +
+            '<h3 class="fk-act-resume__title">' +
+            esc(name) +
+            '</h3>' +
+            '<p class="fk-muted">Compilado de lo que tiene: toca una actividad para abrirla.</p>' +
+          '</div>' +
+          '<div class="fk-act-resume__stats" aria-label="Totales">' +
+            '<div class="fk-act-resume__stat"><strong>' +
+            c.total +
+            '</strong><span>Total</span></div>' +
+            '<div class="fk-act-resume__stat fk-act-resume__stat--todo"><strong>' +
+            c.todo +
+            '</strong><span>Por hacer</span></div>' +
+            '<div class="fk-act-resume__stat fk-act-resume__stat--progress"><strong>' +
+            c.progress +
+            '</strong><span>En proceso</span></div>' +
+            '<div class="fk-act-resume__stat fk-act-resume__stat--done"><strong>' +
+            c.done +
+            '</strong><span>Hechas</span></div>' +
+            '<div class="fk-act-resume__stat fk-act-resume__stat--overdue"><strong>' +
+            c.overdue +
+            '</strong><span>Vencidas</span></div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="fk-act-resume__cats">' +
+        catsHtml +
+        '</div>' +
+      '</div>'
+    );
+  }
+
+  function renderClientActResume(customerId) {
+    var panel = $('fkClientActResume');
+    if (!panel) return;
+    if (!customerId) {
+      panel.hidden = true;
+      panel.innerHTML = '';
+      return;
+    }
+    var c = (state.customers || []).find(function (x) {
+      return x.id === customerId;
+    });
+    var list = activitiesForCustomer(customerId);
+    panel.hidden = false;
+    panel.innerHTML = renderActResumeHtml(list, (c && c.name) || 'Cliente');
+  }
+
+  function timelineMonthKey(iso) {
+    var p = String(iso || '').split('-');
+    if (p.length < 2) return 'sin-fecha';
+    return p[0] + '-' + p[1];
+  }
+
+  function timelineMonthLabel(iso) {
+    var p = String(iso || '').split('-');
+    if (p.length < 2) return 'Sin fecha';
+    var d = new Date(Number(p[0]), Number(p[1]) - 1, 1);
+    if (isNaN(d.getTime())) return iso;
+    var label = d.toLocaleDateString('es-MX', { month: 'long', year: 'numeric' });
+    return label.charAt(0).toUpperCase() + label.slice(1);
+  }
+
+  function timelineDayParts(iso) {
+    var p = String(iso || '').split('-');
+    if (p.length < 3) return { day: '—', week: '', mon: '' };
+    var d = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]));
+    if (isNaN(d.getTime())) return { day: p[2], week: '', mon: p[1] };
+    return {
+      day: String(d.getDate()),
+      week: d.toLocaleDateString('es-MX', { weekday: 'short' }).replace('.', ''),
+      mon: d.toLocaleDateString('es-MX', { month: 'short' }).replace('.', '')
+    };
+  }
+
+  function renderCustomerHistory(customerId) {
+    var wrap = $('fkCustHistory');
+    var box = $('fkCustHistoryList');
+    var journey = $('fkCustHistoryJourney');
+    var resume = $('fkCustHistorySummary');
+    var agendaBtn = $('fkCustHistoryAgenda');
+    if (!wrap || !box) return;
+    if (!customerId) {
+      wrap.hidden = true;
+      box.textContent = 'Sin actividades aún.';
+      if (journey) {
+        journey.hidden = true;
+        journey.innerHTML = '';
+      }
+      if (resume) {
+        resume.hidden = true;
+        resume.innerHTML = '';
+      }
+      if (agendaBtn) agendaBtn.hidden = true;
+      return;
+    }
+    wrap.hidden = false;
+    if (agendaBtn) {
+      agendaBtn.hidden = false;
+      agendaBtn.setAttribute('data-customer-id', customerId);
+    }
+    var list = activitiesForCustomer(customerId);
+    var cust = (state.customers || []).find(function (x) {
+      return x.id === customerId;
+    });
+    if (!list.length) {
+      if (journey) {
+        journey.hidden = true;
+        journey.innerHTML = '';
+      }
+      if (resume) {
+        resume.hidden = true;
+        resume.innerHTML = '';
+      }
+      box.innerHTML =
+        '<p class="fk-muted">Aún no hay actividades con este cliente. Regístralas en Actividades y vincúlalas a esta ficha.</p>';
+      return;
+    }
+
+    if (resume) {
+      resume.hidden = false;
+      resume.innerHTML = renderActResumeHtml(list, (cust && cust.name) || 'Cliente');
+    }
+
+    var seenCats = {};
+    var journeyBits = [];
+    list.forEach(function (a) {
+      var cat = categoryMeta(a.category_id);
+      var key = (cat && cat.id) || a.category_id || 'x';
+      if (seenCats[key]) return;
+      seenCats[key] = true;
+      journeyBits.push({
+        name: cat ? cat.name : 'Actividad',
+        color: (cat && cat.color_hex) || '#64748b'
+      });
+    });
+    if (journey) {
+      journey.hidden = false;
+      journey.innerHTML =
+        '<div class="fk-timeline-journey__label">Recorrido</div>' +
+        '<div class="fk-timeline-journey__track" aria-label="Categorías en el tiempo">' +
+        journeyBits
+          .map(function (j, i) {
+            return (
+              (i
+                ? '<span class="fk-timeline-journey__arrow" aria-hidden="true">→</span>'
+                : '') +
+              '<span class="fk-timeline-journey__chip" style="--fk-cat:' +
+              esc(j.color) +
+              '">' +
+              esc(j.name) +
+              '</span>'
+            );
+          })
+          .join('') +
+        '</div>' +
+        '<div class="fk-timeline-journey__axis" aria-hidden="true">' +
+          '<span>Inicio</span><span>Hoy / más reciente</span>' +
+        '</div>';
+    }
+
+    var html = '';
+    var lastMonth = null;
+    list.forEach(function (a, idx) {
+      var monthKey = timelineMonthKey(a.activity_date);
+      if (monthKey !== lastMonth) {
+        lastMonth = monthKey;
+        html +=
+          '<div class="fk-timeline__month">' +
+          esc(timelineMonthLabel(a.activity_date)) +
+          '</div>';
+      }
+      var cat = categoryMeta(a.category_id);
+      var overdue = isOverdue(a);
+      var trafficClass = overdue ? 'overdue' : a.traffic_status;
+      var trafficTxt = overdue ? 'Vencida' : trafficLabel(a.traffic_status);
+      var color = (cat && cat.color_hex) || '#64748b';
+      var time = a.activity_time ? String(a.activity_time).slice(0, 5) : '';
+      var title = a.title || (a.comments ? String(a.comments).slice(0, 90) : 'Actividad');
+      var parts = timelineDayParts(a.activity_date);
+      var isLast = idx === list.length - 1;
+      html +=
+        '<article class="fk-timeline__item' +
+        (isLast ? ' is-latest' : '') +
+        '" data-fk-open-activity="' +
+        esc(a.id) +
+        '" tabindex="0" role="button" title="Abrir actividad">' +
+          '<div class="fk-timeline__when" aria-hidden="true">' +
+            '<span class="fk-timeline__day">' +
+            esc(parts.day) +
+            '</span>' +
+            '<span class="fk-timeline__week">' +
+            esc(parts.week) +
+            '</span>' +
+            '<span class="fk-timeline__mon">' +
+            esc(parts.mon) +
+            '</span>' +
+          '</div>' +
+          '<div class="fk-timeline__spine" style="--fk-cat:' +
+          esc(color) +
+          '" aria-hidden="true">' +
+            '<span class="fk-timeline__dot"></span>' +
+            (isLast ? '' : '<span class="fk-timeline__line"></span>') +
+          '</div>' +
+          '<div class="fk-timeline__card">' +
+            '<div class="fk-timeline__top">' +
+              '<span class="fk-timeline__cat" style="--fk-cat:' +
+              esc(color) +
+              '">' +
+              esc(cat ? cat.name : 'Sin categoría') +
+              '</span>' +
+              '<span class="fk-badge fk-badge--traffic fk-badge--' +
+              trafficClass +
+              '">' +
+              trafficTxt +
+              '</span>' +
+            '</div>' +
+            '<div class="fk-timeline__title">' +
+            esc(title) +
+            '</div>' +
+            '<div class="fk-timeline__meta">' +
+            esc(mediumLabel(a.interaction_medium)) +
+            (time ? ' · ' + esc(time) : '') +
+            (isLast ? ' · <strong>Más reciente</strong>' : '') +
+            '</div>' +
+          '</div>' +
+        '</article>';
+    });
+    box.innerHTML = html;
+  }
+
   function openCustomerActivities(customerId) {
     state.activityFilterCustomerId = customerId || null;
+    state.trafficFilter = 'all';
     var custSel = $('fkActCustomer');
     if (custSel && customerId) custSel.value = customerId;
     openPanel('actividades');
     openActivityTab('list');
+    renderActivityFilterBanner();
+    renderClientActResume(customerId);
+    renderActivities();
     var appMsg = $('fkAppMsg');
-    var c = state.customers.find(function (x) { return x.id === customerId; });
-    showMsg(appMsg, 'ok', 'Actividades de: ' + ((c && c.name) || 'cliente'));
+    var c = state.customers.find(function (x) {
+      return x.id === customerId;
+    });
+    showMsg(
+      appMsg,
+      'ok',
+      'Resumen y agenda de: ' + ((c && c.name) || 'cliente') + '.'
+    );
   }
 
   function clearActivityFilter() {
     state.activityFilterCustomerId = null;
     renderActivityFilterBanner();
+    renderClientActResume(null);
     renderActivities();
   }
 
@@ -974,12 +1393,22 @@
     if (!banner) return;
     if (!state.activityFilterCustomerId) {
       banner.hidden = true;
+      renderClientActResume(null);
       return;
     }
-    var c = state.customers.find(function (x) { return x.id === state.activityFilterCustomerId; });
+    var c = state.customers.find(function (x) {
+      return x.id === state.activityFilterCustomerId;
+    });
+    var n = activitiesForCustomer(state.activityFilterCustomerId).length;
     banner.hidden = false;
+    renderClientActResume(state.activityFilterCustomerId);
     if (text) {
-      text.textContent = 'Filtro del mapa: ' + ((c && c.name) || 'cliente seleccionado');
+      text.textContent =
+        'Actividades de ' +
+        ((c && c.name) || 'cliente') +
+        ': ' +
+        n +
+        ' en total — resumen abajo y lista en Agenda.';
     }
   }
 
@@ -1159,8 +1588,112 @@
     }).join('');
   }
 
+  function memberLabel(userId) {
+    if (!userId) return '—';
+    if (state.user && userId === state.user.id) return 'Yo';
+    var m = (state.members || []).find(function (x) {
+      return x.user_id === userId;
+    });
+    return m ? m.invited_email || userId : String(userId).slice(0, 8) + '…';
+  }
+
+  function filteredCustomers() {
+    var q = String(state.customerSearch || '').trim().toLowerCase();
+    var cls = state.customerClassFilter || 'all';
+    return visibleCustomers().filter(function (c) {
+      if (cls !== 'all' && c.commercial_class !== cls) return false;
+      if (!q) return true;
+      var blob = [
+        c.name,
+        c.tax_id,
+        c.phone,
+        c.email,
+        c.key_person_name,
+        c.key_person_role,
+        c.address
+      ]
+        .join(' ')
+        .toLowerCase();
+      return blob.indexOf(q) !== -1;
+    });
+  }
+
+  function syncCustomerFormMode() {
+    var title = $('fkCustFormTitle');
+    var hint = $('fkCustFormHint');
+    var submit = $('fkCustSubmitBtn');
+    var cancel = $('fkCustCancelEdit');
+    var editing = !!state.editingCustomerId;
+    if (title) title.textContent = editing ? 'Editar ficha' : 'Alta de cliente / prospecto';
+    if (hint) {
+      hint.textContent = editing
+        ? 'Cambia los datos y guarda. También puedes abrir sus actividades desde el listado.'
+        : 'El vendedor da de alta los suyos. El admin de la empresa (o NutriPlant) también puede darlos de alta y asignarlos a un vendedor.';
+    }
+    if (submit) submit.textContent = editing ? 'Guardar cambios' : 'Guardar ficha';
+    if (cancel) cancel.hidden = !editing;
+  }
+
+  function clearCustomerForm() {
+    var form = $('fkCustomerForm');
+    state.editingCustomerId = null;
+    if (form) form.reset();
+    if ($('fkCustClass')) $('fkCustClass').value = 'prospect';
+    if ($('fkCustType')) $('fkCustType').value = 'other';
+    if ($('fkCustOwner')) $('fkCustOwner').value = '';
+    clearCustomerPoint();
+    syncCustomerFormMode();
+    renderCustomerHistory(null);
+  }
+
+  function fillCustomerForm(c) {
+    if (!c) return;
+    state.editingCustomerId = c.id;
+    if ($('fkCustClass')) $('fkCustClass').value = c.commercial_class || 'prospect';
+    if ($('fkCustType')) $('fkCustType').value = c.business_type || 'other';
+    if ($('fkCustOwner')) $('fkCustOwner').value = c.owner_user_id || '';
+    if ($('fkCustName')) $('fkCustName').value = c.name || '';
+    if ($('fkCustTax')) $('fkCustTax').value = c.tax_id || '';
+    if ($('fkCustPhone')) $('fkCustPhone').value = c.phone || '';
+    if ($('fkCustEmail')) $('fkCustEmail').value = c.email || '';
+    if ($('fkCustKeyName')) $('fkCustKeyName').value = c.key_person_name || '';
+    if ($('fkCustKeyRole')) $('fkCustKeyRole').value = c.key_person_role || '';
+    if ($('fkCustAddress')) $('fkCustAddress').value = c.address || '';
+    if ($('fkCustNotes')) $('fkCustNotes').value = c.seller_notes || '';
+    if (c.lat != null && c.lng != null && isFinite(Number(c.lat)) && isFinite(Number(c.lng))) {
+      setCustomerPoint(Number(c.lat), Number(c.lng), {});
+    } else {
+      clearCustomerPoint();
+    }
+    syncCustomerFormMode();
+    renderCustomerHistory(c.id);
+  }
+
+  function openCustomerEditor(customerId) {
+    var c = (state.customers || []).find(function (x) {
+      return x.id === customerId;
+    });
+    if (!c) {
+      showMsg($('fkAppMsg'), 'warn', 'No encontré esa ficha.');
+      return;
+    }
+    openPanel('clientes');
+    fillCustomerForm(c);
+    var card = $('fkCustFormCard');
+    if (card && card.scrollIntoView) {
+      card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }
+
   function renderCustomers() {
     var box = $('fkCustomerList');
+    var search = $('fkCustSearch');
+    var classSel = $('fkCustFilterClass');
+    if (search && search.value !== state.customerSearch) search.value = state.customerSearch || '';
+    if (classSel && classSel.value !== state.customerClassFilter) {
+      classSel.value = state.customerClassFilter || 'all';
+    }
+    syncCustomerFormMode();
     if (!box) return;
     if (!state.paso2Ok) {
       box.textContent = 'Falta correr el SQL Paso 2 (clientes) en Supabase.';
@@ -1170,34 +1703,87 @@
       box.textContent = 'Selecciona o crea una empresa.';
       return;
     }
-    var customers = visibleCustomers();
-    if (state.previewRole === 'seller' && !state.previewSellerId) {
-      box.textContent = 'Elige un vendedor en «Probar vista» para ver su cartera.';
-      return;
-    }
-    if (!customers.length) {
+    ensurePreviewSeller();
+    var all = visibleCustomers();
+    if (!all.length) {
       box.textContent = state.previewRole === 'seller'
-        ? 'Este vendedor aún no tiene clientes/prospectos asignados.'
-        : 'Sin clientes ni prospectos todavía.';
+        ? 'En esta vista de vendedor no hay clientes/prospectos asignados a esa cuenta.'
+        : 'Sin clientes ni prospectos todavía. Usa «+ Nuevo cliente» abajo.';
       return;
     }
-    box.innerHTML = customers.map(function (c) {
-      var badge = c.commercial_class === 'client' ? 'client' : 'prospect';
-      var label = c.commercial_class === 'client' ? 'Cliente' : 'Prospecto';
-      return (
-        '<article class="fk-item">' +
-          '<p class="fk-item__title">' +
-            esc(c.name) +
-            '<span class="fk-badge fk-badge--' + badge + '">' + label + '</span>' +
-          '</p>' +
-          '<p class="fk-item__meta">' +
-            esc(c.key_person_name || 'Sin persona clave') +
-            (c.phone ? ' · ' + esc(c.phone) : '') +
-            (c.tax_id ? ' · ' + esc(c.tax_id) : '') +
-          '</p>' +
-        '</article>'
-      );
-    }).join('');
+    var customers = filteredCustomers();
+    if (!customers.length) {
+      box.textContent = 'Ningún resultado con ese filtro. Quita la búsqueda o cambia clasificación.';
+      return;
+    }
+    box.innerHTML =
+      '<div class="fk-act-table-wrap fk-cust-table-wrap">' +
+        '<table class="fk-act-table fk-cust-table">' +
+          '<thead><tr>' +
+            '<th>Nombre</th><th>Clase</th><th>Contacto</th><th>Vendedor</th><th></th>' +
+          '</tr></thead>' +
+          '<tbody>' +
+            customers
+              .map(function (c) {
+                var badge = c.commercial_class === 'client' ? 'client' : 'prospect';
+                var label = c.commercial_class === 'client' ? 'Cliente' : 'Prospecto';
+                return (
+                  '<tr class="fk-cust-row" data-customer-id="' +
+                  esc(c.id) +
+                  '">' +
+                    '<td class="fk-act-td">' +
+                      '<div class="fk-act-title">' +
+                      esc(c.name) +
+                      '</div>' +
+                      (c.tax_id
+                        ? '<div class="fk-act-sub">' + esc(c.tax_id) + '</div>'
+                        : '') +
+                    '</td>' +
+                    '<td class="fk-act-td">' +
+                      '<span class="fk-badge fk-badge--' +
+                      badge +
+                      '">' +
+                      label +
+                      '</span>' +
+                    '</td>' +
+                    '<td class="fk-act-td">' +
+                      '<div class="fk-act-sub">' +
+                      esc(c.key_person_name || 'Sin persona clave') +
+                      '</div>' +
+                      '<div class="fk-act-sub">' +
+                      esc([c.phone, c.email].filter(Boolean).join(' · ') || '—') +
+                      '</div>' +
+                    '</td>' +
+                    '<td class="fk-act-td">' +
+                      '<div class="fk-act-sub">' +
+                      esc(memberLabel(c.owner_user_id)) +
+                      '</div>' +
+                    '</td>' +
+                    '<td class="fk-act-td fk-act-td--actions">' +
+                      '<div class="fk-cust-actions">' +
+                        '<button type="button" class="fk-btn fk-btn--ghost fk-btn--tiny" data-fk-edit-customer="' +
+                        esc(c.id) +
+                        '">Editar</button>' +
+                        '<button type="button" class="fk-btn fk-btn--ghost fk-btn--tiny" data-fk-customer-history="' +
+                        esc(c.id) +
+                        '">Historial</button>' +
+                        '<button type="button" class="fk-btn fk-btn--ghost fk-btn--tiny" data-fk-open-customer-acts="' +
+                        esc(c.id) +
+                        '">Agenda</button>' +
+                      '</div>' +
+                    '</td>' +
+                  '</tr>'
+                );
+              })
+              .join('') +
+          '</tbody>' +
+        '</table>' +
+      '</div>' +
+      '<p class="fk-muted fk-cust-count">' +
+      customers.length +
+      ' de ' +
+      all.length +
+      ' fichas</p>';
   }
 
   function fillActivitySelects() {
@@ -1270,13 +1856,10 @@
       box.textContent = 'Selecciona o crea una empresa.';
       return;
     }
-    if (state.previewRole === 'seller' && !state.previewSellerId) {
-      box.textContent = 'Elige un vendedor en «Probar vista» para ver sus actividades.';
-      return;
-    }
+    ensurePreviewSeller();
     if (!visibleActivities().length) {
       box.textContent = state.previewRole === 'seller'
-        ? 'Este vendedor aún no tiene actividades.'
+        ? 'En esta vista de vendedor no hay actividades de esa cuenta (responsable o clientes suyos). Prueba otro vendedor en el segundo menú.'
         : 'Sin actividades todavía.';
       return;
     }
@@ -1326,7 +1909,7 @@
           '<td class="fk-act-td fk-act-td--status">' +
             '<span class="fk-badge fk-badge--traffic fk-badge--' + trafficClass + '">' + trafficTxt + '</span>' +
           '</td>' +
-          '<td class="fk-act-td fk-act-td--actions" onclick="event.stopPropagation()">' +
+          '<td class="fk-act-td fk-act-td--actions">' +
             '<div class="fk-quick-semaforo" role="group" aria-label="Pasar semáforo">' +
               '<button type="button" class="fk-quick-dot fk-quick-dot--todo' + (trafficClass === 'todo' ? ' is-on' : '') + '" data-set-traffic="todo" title="Por hacer" aria-label="Por hacer"></button>' +
               '<button type="button" class="fk-quick-dot fk-quick-dot--progress' + (trafficClass === 'in_progress' ? ' is-on' : '') + '" data-set-traffic="in_progress" title="En proceso" aria-label="En proceso"></button>' +
@@ -1510,9 +2093,11 @@
 
     renderMembers();
     renderCustomers();
+    if (state.editingCustomerId) renderCustomerHistory(state.editingCustomerId);
     fillActivitySelects();
     applyRoleUi();
     renderActivityFilterBanner();
+    renderClientActResume(state.activityFilterCustomerId);
     renderActivities();
     renderStats();
     ensureMap();
@@ -1623,6 +2208,19 @@
       });
     });
     syncTrafficSelectStyle();
+    var openActs = $('fkOpenActivitiesBtn');
+    if (openActs) {
+      openActs.addEventListener('click', function () {
+        openPanel('actividades');
+        openActivityTab('cal');
+      });
+    }
+    var backInicio = $('fkBackInicioBtn');
+    if (backInicio) {
+      backInicio.addEventListener('click', function () {
+        openPanel('inicio');
+      });
+    }
     var newAct = $('fkNewActivityBtn');
     if (newAct) {
       newAct.addEventListener('click', function () {
@@ -1750,18 +2348,29 @@
     if (previewRole) {
       previewRole.addEventListener('change', function () {
         state.previewRole = previewRole.value || '';
-        if (state.previewRole !== 'seller') state.previewSellerId = '';
+        if (state.previewRole !== 'seller') {
+          state.previewSellerId = '';
+        } else {
+          state.previewSellerId = '';
+          ensurePreviewSeller();
+        }
         applyRoleUi();
         renderCustomers();
         fillActivitySelects();
         renderActivities();
         renderStats();
         renderCustomerMap();
+        var calPane = $('fkActPaneCal');
+        if (calPane && !calPane.hidden) renderCalendar();
         var appMsg = $('fkAppMsg');
         if (state.previewRole === 'seller') {
-          showMsg(appMsg, 'warn', 'Vista previa vendedor (solo UI). Prueba real = otra cuenta seller.');
+          showMsg(
+            appMsg,
+            'warn',
+            'Vista vendedor: solo Inicio, Clientes y Actividades. El segundo menú elige de quién es la cartera.'
+          );
         } else if (state.previewRole === 'org_admin') {
-          showMsg(appMsg, 'warn', 'Vista previa admin empresa (solo UI).');
+          showMsg(appMsg, 'warn', 'Vista admin empresa: Equipo + todos los clientes/actividades de su empresa.');
         } else {
           hideMsg(appMsg);
         }
@@ -1771,11 +2380,14 @@
     if (previewSeller) {
       previewSeller.addEventListener('change', function () {
         state.previewSellerId = previewSeller.value || '';
+        if (!state.previewSellerId) ensurePreviewSeller();
         renderCustomers();
         fillActivitySelects();
         renderActivities();
         renderStats();
         renderCustomerMap();
+        var calPane = $('fkActPaneCal');
+        if (calPane && !calPane.hidden) renderCalendar();
       });
     }
 
@@ -1784,6 +2396,62 @@
 
     var dateInput = $('fkActDate');
     if (dateInput && !dateInput.value) dateInput.value = todayIso();
+
+    var customerList = $('fkCustomerList');
+    if (customerList) {
+      customerList.addEventListener('click', function (e) {
+        var editBtn = e.target.closest('[data-fk-edit-customer]');
+        if (editBtn) {
+          e.preventDefault();
+          openCustomerEditor(editBtn.getAttribute('data-fk-edit-customer'));
+          return;
+        }
+        var histBtn = e.target.closest('[data-fk-customer-history]');
+        if (histBtn) {
+          e.preventDefault();
+          openCustomerEditor(histBtn.getAttribute('data-fk-customer-history'));
+          var hist = $('fkCustHistory');
+          if (hist && hist.scrollIntoView) {
+            setTimeout(function () {
+              hist.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }, 40);
+          }
+          return;
+        }
+        var actsBtn = e.target.closest('[data-fk-open-customer-acts]');
+        if (actsBtn) {
+          e.preventDefault();
+          openCustomerActivities(actsBtn.getAttribute('data-fk-open-customer-acts'));
+        }
+      });
+    }
+
+    function bindOpenActivityClicks(el) {
+      if (!el) return;
+      el.addEventListener('click', function (e) {
+        var open = e.target.closest('[data-fk-open-activity]');
+        if (!open) return;
+        e.preventDefault();
+        openActivityEditor(open.getAttribute('data-fk-open-activity'));
+      });
+      el.addEventListener('keydown', function (e) {
+        if (e.key !== 'Enter' && e.key !== ' ') return;
+        var open = e.target.closest('[data-fk-open-activity]');
+        if (!open) return;
+        e.preventDefault();
+        openActivityEditor(open.getAttribute('data-fk-open-activity'));
+      });
+    }
+    bindOpenActivityClicks($('fkCustHistoryList'));
+    bindOpenActivityClicks($('fkCustHistorySummary'));
+    bindOpenActivityClicks($('fkClientActResume'));
+    var custHistoryAgenda = $('fkCustHistoryAgenda');
+    if (custHistoryAgenda) {
+      custHistoryAgenda.addEventListener('click', function () {
+        var id = custHistoryAgenda.getAttribute('data-customer-id') || state.editingCustomerId;
+        if (id) openCustomerActivities(id);
+      });
+    }
 
     var list = $('fkActivityList');
     if (list) {
@@ -1937,6 +2605,36 @@
       });
     }
 
+    var custSearch = $('fkCustSearch');
+    if (custSearch) {
+      custSearch.addEventListener('input', function () {
+        state.customerSearch = custSearch.value || '';
+        renderCustomers();
+      });
+    }
+    var custClassFilter = $('fkCustFilterClass');
+    if (custClassFilter) {
+      custClassFilter.addEventListener('change', function () {
+        state.customerClassFilter = custClassFilter.value || 'all';
+        renderCustomers();
+      });
+    }
+    var custNewBtn = $('fkCustNewBtn');
+    if (custNewBtn) {
+      custNewBtn.addEventListener('click', function () {
+        clearCustomerForm();
+        var card = $('fkCustFormCard');
+        if (card && card.scrollIntoView) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        if ($('fkCustName')) $('fkCustName').focus();
+      });
+    }
+    var custCancel = $('fkCustCancelEdit');
+    if (custCancel) {
+      custCancel.addEventListener('click', function () {
+        clearCustomerForm();
+      });
+    }
+
     var customerForm = $('fkCustomerForm');
     if (customerForm) {
       customerForm.addEventListener('submit', async function (e) {
@@ -1956,8 +2654,13 @@
           var ownerId = state.user.id;
           if (canManageTeam() && $('fkCustOwner') && $('fkCustOwner').value) {
             ownerId = $('fkCustOwner').value;
+          } else if (state.editingCustomerId) {
+            var existing = (state.customers || []).find(function (x) {
+              return x.id === state.editingCustomerId;
+            });
+            if (existing && existing.owner_user_id) ownerId = existing.owner_user_id;
           }
-          await d.createCustomer(state.client, {
+          var payload = {
             organization_id: state.orgId,
             owner_user_id: ownerId,
             commercial_class: $('fkCustClass').value,
@@ -1972,12 +2675,15 @@
             lat: $('fkCustLat').value,
             lng: $('fkCustLng').value,
             seller_notes: $('fkCustNotes').value
-          });
-          customerForm.reset();
-          $('fkCustClass').value = 'prospect';
-          $('fkCustType').value = 'other';
-          clearCustomerPoint();
-          showMsg(appMsg, 'ok', 'Ficha guardada.');
+          };
+          if (state.editingCustomerId) {
+            await d.updateCustomer(state.client, state.editingCustomerId, payload);
+            showMsg(appMsg, 'ok', 'Ficha actualizada.');
+          } else {
+            await d.createCustomer(state.client, payload);
+            showMsg(appMsg, 'ok', 'Ficha guardada.');
+          }
+          clearCustomerForm();
           await refreshAll();
           openPanel('clientes');
         } catch (err) {

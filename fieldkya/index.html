@@ -15,7 +15,7 @@
   <meta name="robots" content="noindex">
   <link rel="canonical" href="https://nutriplantpro.com/fieldkya">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
-  <link rel="stylesheet" href="fieldkya.css?v=18">
+  <link rel="stylesheet" href="fieldkya.css?v=29">
 </head>
 <body class="fk-body">
   <header class="fk-top" id="fkTopGate">
@@ -83,8 +83,8 @@
                 <option value="org_admin">Como admin empresa</option>
                 <option value="seller">Como vendedor</option>
               </select>
-              <select id="fkPreviewSeller" hidden title="Vendedor a simular">
-                <option value="">Elegir vendedor…</option>
+              <select id="fkPreviewSeller" hidden title="Cuenta cuya agenda/cartera verás">
+                <option value="">Yo (como vendedor)</option>
               </select>
             </div>
           </div>
@@ -95,6 +95,10 @@
         <section class="fk-panel is-on" data-fk-panel-view="inicio">
           <div class="fk-dash">
             <div class="fk-dash__left">
+              <div class="fk-dash-cta fk-dash-cta--top">
+                <button type="button" class="fk-btn fk-btn--ghost fk-btn--dash" id="fkOpenActivitiesBtn">Actividades</button>
+                <button type="button" class="fk-btn fk-btn--cta fk-btn--dash" id="fkNewActivityBtn">+ Nueva actividad</button>
+              </div>
               <div class="fk-stats" id="fkStats">
                 <div class="fk-stat"><span class="fk-stat__n" id="fkStatOrgs">—</span><span class="fk-stat__l">Empresas</span></div>
                 <div class="fk-stat"><span class="fk-stat__n" id="fkStatMembers">—</span><span class="fk-stat__l">Integrantes</span></div>
@@ -115,10 +119,6 @@
                 </button>
               </div>
               <p class="fk-dash-traffic-hint">Toca un semáforo para ver esas actividades.</p>
-              <div class="fk-dash-cta">
-                <button type="button" class="fk-btn fk-btn--cta" id="fkNewActivityBtn">+ Nueva actividad</button>
-                <p class="fk-dash-cta__hint">Visita, llamada, WhatsApp, cotización… regístrala ya.</p>
-              </div>
               <p class="fk-lead">Know Your Activities. <span class="fk-sales">SALES</span> — en el mapa: hover = nombre · clic = actividades del cliente.</p>
             </div>
             <div class="fk-dash__map card-map">
@@ -128,13 +128,13 @@
               </div>
               <div class="fk-map-wrap">
                 <div class="fk-map-tools">
-                  <button type="button" id="fkMapLocate" class="fk-map-locate" title="Ir a mi ubicación" aria-label="Ir a mi ubicación">Mi ubicación</button>
                   <div id="fkMapBasemap" class="fk-map-basemap" role="group" aria-label="Tipo de mapa">
                     <button type="button" class="is-on" data-fk-basemap="streets" title="Mapa de calles">Calles</button>
                     <button type="button" data-fk-basemap="satellite" title="Imagen satelital">Satélite</button>
                     <button type="button" data-fk-basemap="topo" title="Relieve / topografía">Relieve</button>
                   </div>
                 </div>
+                <button type="button" id="fkMapLocate" class="fk-map-locate" title="Ir a mi ubicación" aria-label="Ir a mi ubicación">Mi ubicación</button>
                 <div id="fkMap" class="fk-map" role="region" aria-label="Mapa de ubicaciones de clientes"></div>
               </div>
             </div>
@@ -209,8 +209,32 @@
 
         <section class="fk-panel" data-fk-panel-view="clientes">
           <div class="fk-card fk-card--flat">
-            <h2>Alta de cliente / prospecto</h2>
-            <p class="fk-muted">El vendedor da de alta los suyos. El admin de la empresa (o NutriPlant) también puede darlos de alta y asignarlos a un vendedor.</p>
+            <div class="fk-list-head">
+              <div>
+                <h2>Listado de clientes</h2>
+                <p class="fk-muted">Filtra, abre la ficha, edita o ve sus actividades. Todos los roles ven su cartera según permisos.</p>
+              </div>
+              <button type="button" class="fk-btn fk-btn--inline" id="fkCustNewBtn">+ Nuevo cliente</button>
+            </div>
+            <div class="fk-cust-filters">
+              <div class="fk-field fk-cust-filters__search">
+                <label for="fkCustSearch">Buscar</label>
+                <input id="fkCustSearch" type="search" placeholder="Nombre, RFC, teléfono, persona clave…" autocomplete="off">
+              </div>
+              <div class="fk-field">
+                <label for="fkCustFilterClass">Clasificación</label>
+                <select id="fkCustFilterClass">
+                  <option value="all">Todos</option>
+                  <option value="prospect">Prospectos</option>
+                  <option value="client">Clientes</option>
+                </select>
+              </div>
+            </div>
+            <div id="fkCustomerList" class="fk-list">Selecciona una empresa.</div>
+          </div>
+          <div class="fk-card fk-card--flat" id="fkCustFormCard">
+            <h2 id="fkCustFormTitle">Alta de cliente / prospecto</h2>
+            <p class="fk-muted" id="fkCustFormHint">El vendedor da de alta los suyos. El admin de la empresa (o NutriPlant) también puede darlos de alta y asignarlos a un vendedor.</p>
             <form id="fkCustomerForm" class="fk-form">
               <div class="fk-row">
                 <div class="fk-field">
@@ -335,20 +359,35 @@
                 <label for="fkCustNotes">Notas del vendedor (horarios, gustos, interés)</label>
                 <textarea id="fkCustNotes" rows="3"></textarea>
               </div>
-              <button class="fk-btn fk-btn--inline" type="submit">Guardar ficha</button>
+              <div class="fk-form-actions">
+                <button class="fk-btn fk-btn--inline" type="submit" id="fkCustSubmitBtn">Guardar ficha</button>
+                <button class="fk-btn fk-btn--ghost fk-btn--inline" type="button" id="fkCustCancelEdit" hidden>Cancelar edición</button>
+              </div>
             </form>
-          </div>
-          <div class="fk-card fk-card--flat">
-            <h2>Cartera</h2>
-            <div id="fkCustomerList" class="fk-list">Selecciona una empresa.</div>
+            <div class="fk-cust-history" id="fkCustHistory" hidden>
+              <div class="fk-list-head">
+                <div>
+                  <h3>Línea de tiempo con este cliente</h3>
+                  <p class="fk-muted">Cómo va la relación en el tiempo: de lo primero a lo más reciente (prospectar → demo → seguimiento → venta…).</p>
+                </div>
+                <button type="button" class="fk-btn fk-btn--ghost fk-btn--tiny" id="fkCustHistoryAgenda" hidden>Ver en agenda</button>
+              </div>
+              <div id="fkCustHistorySummary" class="fk-act-resume" hidden></div>
+              <div id="fkCustHistoryJourney" class="fk-timeline-journey" hidden></div>
+              <div id="fkCustHistoryList" class="fk-timeline">Sin actividades aún.</div>
+            </div>
           </div>
         </section>
 
         <section class="fk-panel" data-fk-panel-view="actividades">
+          <div class="fk-back-inicio">
+            <button type="button" class="fk-btn fk-btn--ghost fk-btn--back" id="fkBackInicioBtn">← Regresar a inicio</button>
+          </div>
           <div class="fk-filter-banner" id="fkActivityFilterBanner" hidden>
             <span id="fkActivityFilterText">Filtrado por cliente</span>
             <button type="button" class="fk-btn fk-btn--ghost fk-btn--tiny" id="fkActivityFilterClear">Quitar filtro</button>
           </div>
+          <div id="fkClientActResume" class="fk-act-resume fk-act-resume--panel" hidden></div>
           <div class="fk-act-tabs" role="tablist" aria-label="Actividades">
             <button type="button" class="fk-act-tab is-on" role="tab" id="fkActTabNew" aria-selected="true" aria-controls="fkActPaneNew" data-fk-act-tab="new">Nueva</button>
             <button type="button" class="fk-act-tab" role="tab" id="fkActTabCal" aria-selected="false" aria-controls="fkActPaneCal" data-fk-act-tab="cal">Calendario</button>
@@ -359,20 +398,23 @@
           </div>
           <div class="fk-card fk-card--flat fk-act-pane is-on" id="fkActPaneNew" role="tabpanel" aria-labelledby="fkActTabNew" data-fk-act-pane="new">
             <h2>Registrar actividad</h2>
-            <p class="fk-muted">Elige categoría, pasa el semáforo y guarda. Si es Venta, aparecen montos abajo.</p>
-            <form id="fkActivityForm" class="fk-form">
-              <div class="fk-field">
-                <label for="fkActCustomer">Cliente / prospecto</label>
-                <select id="fkActCustomer">
-                  <option value="">— Sin ficha —</option>
-                </select>
+            <p class="fk-muted">Categoría, semáforo y detalle. Si es Venta, salen montos abajo.</p>
+            <form id="fkActivityForm" class="fk-form fk-form--activity">
+              <div class="fk-row fk-row--2">
+                <div class="fk-field">
+                  <label for="fkActCustomer">Cliente / prospecto</label>
+                  <select id="fkActCustomer">
+                    <option value="">— Sin ficha —</option>
+                  </select>
+                </div>
+                <div class="fk-field">
+                  <label for="fkActCategory">Categoría *</label>
+                  <select id="fkActCategory" required></select>
+                </div>
               </div>
-              <div class="fk-field">
-                <label for="fkActCategory">¿Qué actividad deseas registrar? *</label>
-                <select id="fkActCategory" required></select>
-              </div>
-              <div class="fk-field">
-                <span class="fk-label">Estado de la actividad (semáforo) *</span>
+
+              <div class="fk-act-block">
+                <span class="fk-label">Semáforo *</span>
                 <div class="fk-semaforo" id="fkSemaforo" role="radiogroup" aria-label="Semáforo de actividad">
                   <button type="button" class="fk-semaforo__btn is-on" data-fk-semaforo="todo" aria-pressed="true">
                     <span class="fk-semaforo__dot fk-semaforo__dot--todo" aria-hidden="true"></span>
@@ -393,9 +435,10 @@
                   <option value="done">Hecha</option>
                 </select>
               </div>
-              <div class="fk-row">
+
+              <div class="fk-row fk-row--4">
                 <div class="fk-field">
-                  <label for="fkActMedium">Medio de interacción</label>
+                  <label for="fkActMedium">Medio</label>
                   <select id="fkActMedium">
                     <option value="in_person" selected>Presencial</option>
                     <option value="whatsapp">WhatsApp</option>
@@ -411,28 +454,30 @@
                     <option value="">Yo</option>
                   </select>
                 </div>
-              </div>
-              <div class="fk-row">
                 <div class="fk-field">
                   <label for="fkActDate">Fecha *</label>
                   <input id="fkActDate" type="date" required>
                 </div>
                 <div class="fk-field">
-                  <label for="fkActTime">Hora (opcional)</label>
+                  <label for="fkActTime">Hora</label>
                   <input id="fkActTime" type="time">
                 </div>
               </div>
-              <div class="fk-field">
-                <label for="fkActTitle">Título / objetivo</label>
-                <input id="fkActTitle" placeholder="Ej. Desarrollo de portafolio">
+
+              <div class="fk-row fk-row--2">
+                <div class="fk-field">
+                  <label for="fkActTitle">Título / objetivo</label>
+                  <input id="fkActTitle" placeholder="Ej. Desarrollo de portafolio">
+                </div>
+                <div class="fk-field">
+                  <label for="fkActComments">Comentarios *</label>
+                  <textarea id="fkActComments" rows="2" required placeholder="Avances o acuerdos…"></textarea>
+                </div>
               </div>
-              <div class="fk-field">
-                <label for="fkActComments">Comentarios *</label>
-                <textarea id="fkActComments" rows="3" required placeholder="Describe la actividad, avances o acuerdos…"></textarea>
-              </div>
+
               <div id="fkSaleFields" class="fk-sale-box" hidden>
                 <h3>Estimado de venta</h3>
-                <div class="fk-row">
+                <div class="fk-row fk-row--4">
                   <div class="fk-field">
                     <label for="fkSaleAmount">Monto</label>
                     <input id="fkSaleAmount" type="number" step="0.01" min="0">
@@ -458,19 +503,22 @@
                       <option value="kg">kg</option>
                     </select>
                   </div>
-                  <div class="fk-field">
-                    <label for="fkSaleStatus">Estado del negocio</label>
-                    <select id="fkSaleStatus">
-                      <option value="">—</option>
-                      <option value="planning">Planeación</option>
-                      <option value="pending_close">Pendiente de cerrar</option>
-                      <option value="closed">Concretada</option>
-                      <option value="lost">No concretada</option>
-                    </select>
-                  </div>
+                </div>
+                <div class="fk-field fk-field--narrow">
+                  <label for="fkSaleStatus">Estado del negocio</label>
+                  <select id="fkSaleStatus">
+                    <option value="">—</option>
+                    <option value="planning">Planeación</option>
+                    <option value="pending_close">Pendiente de cerrar</option>
+                    <option value="closed">Concretada</option>
+                    <option value="lost">No concretada</option>
+                  </select>
                 </div>
               </div>
-              <button class="fk-btn fk-btn--inline" type="submit">Guardar actividad</button>
+
+              <div class="fk-form__actions">
+                <button class="fk-btn fk-btn--inline" type="submit">Guardar actividad</button>
+              </div>
             </form>
           </div>
           <div class="fk-card fk-card--flat fk-act-pane" id="fkActPaneCal" role="tabpanel" aria-labelledby="fkActTabCal" data-fk-act-pane="cal" hidden>
@@ -524,7 +572,7 @@
             <div class="fk-agenda-head">
               <div>
                 <h2>Agenda</h2>
-                <p class="fk-muted">Toca un semáforo para filtrar. Cambia el estado en la fila.</p>
+                <p class="fk-muted">Toca Totales / Por hacer / En proceso / Hechas / Vencidas para filtrar. En la fila pasas el semáforo o abres para editar.</p>
               </div>
               <button type="button" class="fk-btn fk-btn--inline fk-btn--agenda-new" id="fkAgendaNewBtn">+ Nueva actividad</button>
             </div>
@@ -638,7 +686,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
   <script src="../supabase-config.js"></script>
-  <script src="fieldkya-data.js?v=4"></script>
-  <script src="fieldkya-gate.js?v=18"></script>
+  <script src="fieldkya-data.js?v=5"></script>
+  <script src="fieldkya-gate.js?v=29"></script>
 </body>
 </html>
