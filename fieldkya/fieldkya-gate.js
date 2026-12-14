@@ -18,6 +18,7 @@
     categories: [],
     activities: [],
     activityFilterCustomerId: null,
+    categoryFilterId: null,
     trafficFilter: 'all',
     editingActivityId: null,
     calendarMonth: null,
@@ -254,6 +255,23 @@
     }
     fillPreviewSellerSelect();
     fillCustomerOwnerSelect();
+    syncViewChip();
+  }
+
+  function syncViewChip() {
+    var chip = $('fkViewChip');
+    if (!chip) return;
+    var role = roleInActiveOrg();
+    var txt = '';
+    if (role === 'platform') txt = 'Vista: Admin NutriPlant';
+    else if (role === 'admin') txt = 'Vista: Admin de empresa';
+    else if (role === 'coordinator') txt = 'Vista: Coordinador';
+    else if (role === 'seller') {
+      var who = personDisplayName(previewSellerUserId() || (state.user && state.user.id));
+      txt = 'Vista: Representante' + (who && who !== '—' ? ' · ' + who : '');
+    } else txt = 'Vista: FieldKYA SALES';
+    chip.hidden = !txt;
+    chip.textContent = txt;
   }
 
   function fillPreviewSellerSelect() {
@@ -274,7 +292,7 @@
         esc(me) +
         '"' +
         (state.previewSellerId === me ? ' selected' : '') +
-        '>Yo (como vendedor)</option>';
+        '>Mi cuenta (representante)</option>';
     }
     (state.members || []).forEach(function (m) {
       if (me && m.user_id === me) return;
@@ -300,7 +318,10 @@
   function fillCustomerOwnerSelect() {
     var sel = $('fkCustOwner');
     if (!sel) return;
-    var opts = '<option value="">Yo</option>';
+    var meLabel =
+      (state.user && (state.user.email || (state.user.user_metadata && (state.user.user_metadata.full_name || state.user.user_metadata.name)))) ||
+      'Mi usuario';
+    var opts = '<option value="">' + esc(meLabel) + ' (yo)</option>';
     state.members.forEach(function (m) {
       if (state.user && m.user_id === state.user.id) return;
       opts +=
@@ -482,18 +503,8 @@
   }
 
   function pagerHtml(kind, pageInfo) {
-    if (!pageInfo || pageInfo.total <= pageInfo.pageSize) {
-      if (!pageInfo || !pageInfo.total) return '';
-      return (
-        '<div class="fk-pager fk-pager--simple">' +
-          '<span class="fk-pager__info">' +
-          pageInfo.total +
-          ' actividad' +
-          (pageInfo.total === 1 ? '' : 'es') +
-          '</span>' +
-        '</div>'
-      );
-    }
+    /* Solo paginador cuando hay más de una página; si no, no ocupamos caja vacía. */
+    if (!pageInfo || pageInfo.total <= pageInfo.pageSize) return '';
     return (
       '<div class="fk-pager" data-fk-pager="' +
       esc(kind) +
@@ -548,9 +559,14 @@
     var title = $('fkCalDayTitle');
     var box = $('fkCalDayList');
     ensureCalendarState();
-    if (title) title.textContent = dayTitleEs(state.calendarSelectedDate);
     if (!box) return;
     var list = activitiesForDate(state.calendarSelectedDate);
+    if (title) {
+      var baseTitle = dayTitleEs(state.calendarSelectedDate);
+      title.textContent = list.length
+        ? baseTitle + ' · ' + list.length + (list.length === 1 ? ' actividad' : ' actividades')
+        : baseTitle;
+    }
     if (!list.length) {
       state.calDayPage = 1;
       box.innerHTML = '<p class="fk-muted">Sin actividades este día. Usa + Agregar para registrar una.</p>';
@@ -642,7 +658,19 @@
         return a.customer_id === state.activityFilterCustomerId;
       });
     }
+    if (state.categoryFilterId) {
+      list = list.filter(function (a) {
+        return a.category_id === state.categoryFilterId;
+      });
+    }
     return list;
+  }
+
+  function activitiesForCategory(categoryId) {
+    if (!categoryId) return visibleActivities() || [];
+    return (visibleActivities() || []).filter(function (a) {
+      return a.category_id === categoryId;
+    });
   }
 
   function activityMatchesTraffic(a, filter) {
@@ -1198,17 +1226,17 @@
     };
   }
 
-  function renderActResumeHtml(list, customerName) {
+  function renderActResumeHtml(list, titleName, kicker) {
     var summary = summarizeCustomerActivities(list);
     var c = summary.counts;
-    var name = customerName || 'este cliente';
+    var name = titleName || 'Actividades';
     var catsHtml = summary.categories.length
       ? summary.categories
           .map(function (cat) {
             var items = cat.items
               .slice()
               .reverse()
-              .slice(0, 4)
+              .slice(0, 6)
               .map(function (a) {
                 var overdue = isOverdue(a);
                 var trafficClass = overdue ? 'overdue' : a.traffic_status;
@@ -1222,6 +1250,7 @@
                     '</span>' +
                     '<span class="fk-act-resume__act-title">' +
                     esc(title) +
+                    (a.customer_id ? ' · ' + esc(customerName(a.customer_id)) : '') +
                     '</span>' +
                     '<span class="fk-badge fk-badge--traffic fk-badge--' +
                     trafficClass +
@@ -1257,11 +1286,13 @@
       '<div class="fk-act-resume__inner">' +
         '<div class="fk-act-resume__head">' +
           '<div>' +
-            '<p class="fk-act-resume__kicker">Resumen del cliente</p>' +
+            '<p class="fk-act-resume__kicker">' +
+            esc(kicker || 'Resumen') +
+            '</p>' +
             '<h3 class="fk-act-resume__title">' +
             esc(name) +
             '</h3>' +
-            '<p class="fk-muted">Compilado de lo que tiene: toca una actividad para abrirla.</p>' +
+            '<p class="fk-muted">Toca una actividad para abrirla. Abajo está la agenda filtrada.</p>' +
           '</div>' +
           '<div class="fk-act-resume__stats" aria-label="Totales">' +
             '<div class="fk-act-resume__stat"><strong>' +
@@ -1288,20 +1319,31 @@
     );
   }
 
-  function renderClientActResume(customerId) {
+  function renderClientActResume() {
     var panel = $('fkClientActResume');
     if (!panel) return;
-    if (!customerId) {
+    if (!state.activityFilterCustomerId && !state.categoryFilterId) {
       panel.hidden = true;
       panel.innerHTML = '';
       return;
     }
-    var c = (state.customers || []).find(function (x) {
-      return x.id === customerId;
-    });
-    var list = activitiesForCustomer(customerId);
+    var list = activityBaseList();
+    var titleParts = [];
+    var kicker = 'Resumen';
+    if (state.activityFilterCustomerId) {
+      var cust = (state.customers || []).find(function (x) {
+        return x.id === state.activityFilterCustomerId;
+      });
+      titleParts.push((cust && cust.name) || 'Cliente');
+      kicker = 'Resumen del cliente';
+    }
+    if (state.categoryFilterId) {
+      var cat = categoryMeta(state.categoryFilterId);
+      titleParts.push((cat && cat.name) || 'Categoría');
+      kicker = state.activityFilterCustomerId ? 'Resumen filtrado' : 'Resumen por categoría';
+    }
     panel.hidden = false;
-    panel.innerHTML = renderActResumeHtml(list, (c && c.name) || 'Cliente');
+    panel.innerHTML = renderActResumeHtml(list, titleParts.join(' · ') || 'Actividades', kicker);
   }
 
   function timelineMonthKey(iso) {
@@ -1487,59 +1529,172 @@
     box.innerHTML = html;
   }
 
-  function openCustomerActivities(customerId) {
-    state.activityFilterCustomerId = customerId || null;
-    state.trafficFilter = 'all';
+  function syncActivityFilters(opts) {
+    opts = opts || {};
     state.agendaPage = 1;
-    var custSel = $('fkActCustomer');
-    if (custSel && customerId) custSel.value = customerId;
+    state.calDayPage = 1;
+    var formSel = $('fkActCustomer');
+    if (formSel && state.activityFilterCustomerId) {
+      formSel.value = state.activityFilterCustomerId;
+    }
+    renderActivityFilterBanner();
+    renderClientActResume();
+    renderActivities();
+    renderDashCategories();
+    var calPane = $('fkActPaneCal');
+    if (calPane && !calPane.hidden) renderCalendar();
+    if (opts.message) {
+      var parts = [];
+      if (state.activityFilterCustomerId) {
+        var c = (state.customers || []).find(function (x) {
+          return x.id === state.activityFilterCustomerId;
+        });
+        parts.push((c && c.name) || 'cliente');
+      }
+      if (state.categoryFilterId) {
+        var cat = categoryMeta(state.categoryFilterId);
+        parts.push((cat && cat.name) || 'categoría');
+      }
+      showMsg(
+        $('fkAppMsg'),
+        'ok',
+        parts.length ? 'Filtro: ' + parts.join(' · ') : 'Sin filtro (todo).'
+      );
+    }
+  }
+
+  function setActivityCustomerFilter(customerId, opts) {
+    state.activityFilterCustomerId = customerId || null;
+    syncActivityFilters(opts || {});
+  }
+
+  function setCategoryFilter(categoryId, opts) {
+    state.categoryFilterId = categoryId || null;
+    syncActivityFilters(opts || {});
+  }
+
+  function openCustomerActivities(customerId) {
+    state.trafficFilter = 'all';
     openPanel('actividades');
     openActivityTab('list');
-    renderActivityFilterBanner();
-    renderClientActResume(customerId);
-    renderActivities();
-    var appMsg = $('fkAppMsg');
-    var c = state.customers.find(function (x) {
-      return x.id === customerId;
-    });
-    showMsg(
-      appMsg,
-      'ok',
-      'Resumen y agenda de: ' + ((c && c.name) || 'cliente') + '.'
-    );
+    setActivityCustomerFilter(customerId, { message: true });
+  }
+
+  function openCategoryActivities(categoryId) {
+    state.trafficFilter = 'all';
+    openPanel('actividades');
+    openActivityTab('list');
+    setCategoryFilter(categoryId, { message: true });
   }
 
   function clearActivityFilter() {
     state.activityFilterCustomerId = null;
-    state.agendaPage = 1;
-    renderActivityFilterBanner();
-    renderClientActResume(null);
-    renderActivities();
+    state.categoryFilterId = null;
+    syncActivityFilters({ message: false });
+  }
+
+  function fillActivityFilterCustomerSelect() {
+    var sel = $('fkActFilterCustomer');
+    if (!sel) return;
+    var current = state.activityFilterCustomerId || '';
+    var opts = '<option value="">Todos</option>';
+    visibleCustomers()
+      .slice()
+      .sort(function (a, b) {
+        return String(a.name || '').localeCompare(String(b.name || ''), 'es');
+      })
+      .forEach(function (c) {
+        opts +=
+          '<option value="' +
+          esc(c.id) +
+          '"' +
+          (c.id === current ? ' selected' : '') +
+          '>' +
+          esc(c.name) +
+          '</option>';
+      });
+    sel.innerHTML = opts;
+    sel.value = current;
+  }
+
+  function fillActivityFilterCategorySelect() {
+    var sel = $('fkActFilterCategory');
+    if (!sel) return;
+    var current = state.categoryFilterId || '';
+    var opts = '<option value="">Todas</option>';
+    (state.categories || []).forEach(function (cat) {
+      opts +=
+        '<option value="' +
+        esc(cat.id) +
+        '"' +
+        (cat.id === current ? ' selected' : '') +
+        '>' +
+        esc(cat.name) +
+        '</option>';
+    });
+    sel.innerHTML = opts;
+    sel.value = current;
   }
 
   function renderActivityFilterBanner() {
     var banner = $('fkActivityFilterBanner');
-    var text = $('fkActivityFilterText');
+    var clearBtn = $('fkActivityFilterClear');
     if (!banner) return;
-    if (!state.activityFilterCustomerId) {
-      banner.hidden = true;
-      renderClientActResume(null);
+    banner.hidden = false;
+    fillActivityFilterCustomerSelect();
+    fillActivityFilterCategorySelect();
+    var on = !!(state.activityFilterCustomerId || state.categoryFilterId);
+    banner.classList.toggle('is-filtered', on);
+    if (clearBtn) clearBtn.hidden = !on;
+    renderClientActResume();
+  }
+
+  function renderDashCategories() {
+    var box = $('fkDashCats');
+    if (!box) return;
+    if (!state.paso3Ok || !state.orgId) {
+      box.innerHTML = '<p class="fk-muted">Activa una empresa y el Paso 3 para ver categorías.</p>';
       return;
     }
-    var c = state.customers.find(function (x) {
-      return x.id === state.activityFilterCustomerId;
+    var cats = (state.categories || []).slice().sort(function (a, b) {
+      return (a.sort_order || 0) - (b.sort_order || 0);
     });
-    var n = activitiesForCustomer(state.activityFilterCustomerId).length;
-    banner.hidden = false;
-    renderClientActResume(state.activityFilterCustomerId);
-    if (text) {
-      text.textContent =
-        'Actividades de ' +
-        ((c && c.name) || 'cliente') +
-        ': ' +
-        n +
-        ' en total — resumen abajo y lista en Agenda.';
+    if (!cats.length) {
+      box.innerHTML = '<p class="fk-muted">Sin categorías todavía.</p>';
+      return;
     }
+    var acts = visibleActivities();
+    var counts = {};
+    acts.forEach(function (a) {
+      if (!a.category_id) return;
+      counts[a.category_id] = (counts[a.category_id] || 0) + 1;
+    });
+    box.innerHTML = cats
+      .map(function (cat) {
+        var n = counts[cat.id] || 0;
+        var color = cat.color_hex || '#64748b';
+        var on = state.categoryFilterId === cat.id ? ' is-on' : '';
+        return (
+          '<button type="button" class="fk-dash-cat' +
+          on +
+          (n ? '' : ' is-empty') +
+          '" data-fk-dash-cat="' +
+          esc(cat.id) +
+          '" style="--fk-cat:' +
+          esc(color) +
+          '" title="Ver resumen de ' +
+          esc(cat.name) +
+          '">' +
+            '<span class="fk-dash-cat__n">' +
+            n +
+            '</span>' +
+            '<span class="fk-dash-cat__l">' +
+            esc(cat.name) +
+            '</span>' +
+          '</button>'
+        );
+      })
+      .join('');
   }
 
   function renderCustomerMap() {
@@ -1596,7 +1751,7 @@
   function roleLabel(role) {
     if (role === 'admin') return 'Administrador';
     if (role === 'coordinator') return 'Coordinador';
-    return 'Vendedor';
+    return 'Representante';
   }
 
   function trafficLabel(status) {
@@ -1718,13 +1873,29 @@
     }).join('');
   }
 
-  function memberLabel(userId) {
+  function personDisplayName(userId) {
     if (!userId) return '—';
-    if (state.user && userId === state.user.id) return 'Yo';
     var m = (state.members || []).find(function (x) {
       return x.user_id === userId;
     });
-    return m ? m.invited_email || userId : String(userId).slice(0, 8) + '…';
+    if (m) {
+      if (m.invited_email) return m.invited_email;
+      if (m.full_name) return m.full_name;
+    }
+    if (state.user && userId === state.user.id) {
+      var meta = state.user.user_metadata || {};
+      return (
+        meta.full_name ||
+        meta.name ||
+        state.user.email ||
+        'Usuario actual'
+      );
+    }
+    return String(userId).slice(0, 8) + '…';
+  }
+
+  function memberLabel(userId) {
+    return personDisplayName(userId);
   }
 
   function filteredCustomers() {
@@ -1758,10 +1929,60 @@
     if (hint) {
       hint.textContent = editing
         ? 'Cambia los datos y guarda. También puedes abrir sus actividades desde el listado.'
-        : 'El vendedor da de alta los suyos. El admin de la empresa (o NutriPlant) también puede darlos de alta y asignarlos a un vendedor.';
+        : 'El representante da de alta los suyos. El admin de la empresa (o NutriPlant) también puede darlos de alta y asignarlos a quien los atiende.';
     }
     if (submit) submit.textContent = editing ? 'Guardar cambios' : 'Guardar ficha';
-    if (cancel) cancel.hidden = !editing;
+    if (cancel) cancel.textContent = editing ? 'Cancelar edición' : 'Cancelar';
+  }
+
+  function isCustomerFormOpen() {
+    var card = $('fkCustFormCard');
+    return !!(card && !card.hidden && !card.classList.contains('is-collapsed'));
+  }
+
+  function openCustomerFormPanel(opts) {
+    opts = opts || {};
+    var card = $('fkCustFormCard');
+    var btn = $('fkCustNewBtn');
+    if (!card) return;
+    card.hidden = false;
+    card.classList.remove('is-collapsed');
+    if (btn) {
+      btn.classList.add('is-on');
+      btn.setAttribute('aria-expanded', 'true');
+    }
+    syncCustomerFormMode();
+    if (opts.scroll !== false && card.scrollIntoView) {
+      setTimeout(function () {
+        card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 30);
+    }
+    if (opts.focusName && $('fkCustName')) {
+      setTimeout(function () {
+        $('fkCustName').focus();
+      }, 80);
+    }
+    if (!opts.skipMap) {
+      setTimeout(function () {
+        ensureCustMap();
+        try {
+          if (state.custMap) state.custMap.invalidateSize();
+        } catch (e) { /* ignore */ }
+      }, 120);
+    }
+  }
+
+  function closeCustomerFormPanel() {
+    var card = $('fkCustFormCard');
+    var btn = $('fkCustNewBtn');
+    if (card) {
+      card.hidden = true;
+      card.classList.add('is-collapsed');
+    }
+    if (btn) {
+      btn.classList.remove('is-on');
+      btn.setAttribute('aria-expanded', 'false');
+    }
   }
 
   function clearCustomerForm() {
@@ -1809,10 +2030,7 @@
     }
     openPanel('clientes');
     fillCustomerForm(c);
-    var card = $('fkCustFormCard');
-    if (card && card.scrollIntoView) {
-      card.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
+    openCustomerFormPanel({ focusName: false });
   }
 
   function renderCustomers() {
@@ -1850,7 +2068,7 @@
       '<div class="fk-act-table-wrap fk-cust-table-wrap">' +
         '<table class="fk-act-table fk-cust-table">' +
           '<thead><tr>' +
-            '<th>Nombre</th><th>Clase</th><th>Contacto</th><th>Vendedor</th><th></th>' +
+            '<th>Nombre</th><th>Clase</th><th>Contacto</th><th>Representante</th><th></th>' +
           '</tr></thead>' +
           '<tbody>' +
             customers
@@ -2165,6 +2383,7 @@
     if (stDone) stDone.textContent = ready ? String(c.done) : '—';
     if (stOverdue) stOverdue.textContent = ready ? String(c.overdue) : '—';
     renderTrafficBoard(trafficBucketCounts(activityBaseList()));
+    renderDashCategories();
   }
 
   async function refreshAll() {
@@ -2237,7 +2456,7 @@
     fillActivitySelects();
     applyRoleUi();
     renderActivityFilterBanner();
-    renderClientActResume(state.activityFilterCustomerId);
+    renderClientActResume();
     renderActivities();
     renderStats();
     ensureMap();
@@ -2469,6 +2688,26 @@
         clearActivityFilter();
         var appMsg = $('fkAppMsg');
         hideMsg(appMsg);
+      });
+    }
+    var actFilterCustomer = $('fkActFilterCustomer');
+    if (actFilterCustomer) {
+      actFilterCustomer.addEventListener('change', function () {
+        setActivityCustomerFilter(actFilterCustomer.value || null, { message: true });
+      });
+    }
+    var actFilterCategory = $('fkActFilterCategory');
+    if (actFilterCategory) {
+      actFilterCategory.addEventListener('change', function () {
+        setCategoryFilter(actFilterCategory.value || null, { message: true });
+      });
+    }
+    var dashCats = $('fkDashCats');
+    if (dashCats) {
+      dashCats.addEventListener('click', function (e) {
+        var btn = e.target.closest('[data-fk-dash-cat]');
+        if (!btn) return;
+        openCategoryActivities(btn.getAttribute('data-fk-dash-cat'));
       });
     }
     document.querySelectorAll('[data-fk-panel]').forEach(function (btn) {
@@ -2770,17 +3009,29 @@
     }
     var custNewBtn = $('fkCustNewBtn');
     if (custNewBtn) {
+      custNewBtn.setAttribute('aria-expanded', 'false');
       custNewBtn.addEventListener('click', function () {
+        if (isCustomerFormOpen() && !state.editingCustomerId) {
+          clearCustomerForm();
+          closeCustomerFormPanel();
+          return;
+        }
         clearCustomerForm();
-        var card = $('fkCustFormCard');
-        if (card && card.scrollIntoView) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        if ($('fkCustName')) $('fkCustName').focus();
+        openCustomerFormPanel({ focusName: true });
+      });
+    }
+    var custFormClose = $('fkCustFormClose');
+    if (custFormClose) {
+      custFormClose.addEventListener('click', function () {
+        clearCustomerForm();
+        closeCustomerFormPanel();
       });
     }
     var custCancel = $('fkCustCancelEdit');
     if (custCancel) {
       custCancel.addEventListener('click', function () {
         clearCustomerForm();
+        closeCustomerFormPanel();
       });
     }
 
@@ -2833,6 +3084,7 @@
             showMsg(appMsg, 'ok', 'Ficha guardada.');
           }
           clearCustomerForm();
+          closeCustomerFormPanel();
           await refreshAll();
           openPanel('clientes');
         } catch (err) {
