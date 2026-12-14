@@ -15,7 +15,7 @@
   <meta name="robots" content="noindex">
   <link rel="canonical" href="https://nutriplantpro.com/fieldkya">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
-  <link rel="stylesheet" href="fieldkya.css?v=9">
+  <link rel="stylesheet" href="fieldkya.css?v=18">
 </head>
 <body class="fk-body">
   <header class="fk-top" id="fkTopGate">
@@ -100,13 +100,26 @@
                 <div class="fk-stat"><span class="fk-stat__n" id="fkStatMembers">—</span><span class="fk-stat__l">Integrantes</span></div>
                 <div class="fk-stat"><span class="fk-stat__n" id="fkStatCustomers">—</span><span class="fk-stat__l">Clientes / prospectos</span></div>
               </div>
-              <div class="fk-stats fk-stats--traffic" id="fkTrafficStats">
-                <div class="fk-stat fk-stat--todo"><span class="fk-stat__n" id="fkStatTodo">—</span><span class="fk-stat__l">Por hacer</span></div>
-                <div class="fk-stat fk-stat--progress"><span class="fk-stat__n" id="fkStatProgress">—</span><span class="fk-stat__l">En proceso</span></div>
-                <div class="fk-stat fk-stat--done"><span class="fk-stat__n" id="fkStatDone">—</span><span class="fk-stat__l">Hechas</span></div>
-                <div class="fk-stat fk-stat--overdue"><span class="fk-stat__n" id="fkStatOverdue">—</span><span class="fk-stat__l">Vencidas</span></div>
+              <div class="fk-stats fk-stats--traffic" id="fkTrafficStats" role="group" aria-label="Semáforo de actividades">
+                <button type="button" class="fk-stat fk-stat--btn fk-stat--todo" data-fk-traffic-jump="todo" title="Ver por hacer">
+                  <span class="fk-stat__n" id="fkStatTodo">—</span><span class="fk-stat__l">Por hacer</span>
+                </button>
+                <button type="button" class="fk-stat fk-stat--btn fk-stat--progress" data-fk-traffic-jump="in_progress" title="Ver en proceso">
+                  <span class="fk-stat__n" id="fkStatProgress">—</span><span class="fk-stat__l">En proceso</span>
+                </button>
+                <button type="button" class="fk-stat fk-stat--btn fk-stat--done" data-fk-traffic-jump="done" title="Ver hechas">
+                  <span class="fk-stat__n" id="fkStatDone">—</span><span class="fk-stat__l">Hechas</span>
+                </button>
+                <button type="button" class="fk-stat fk-stat--btn fk-stat--overdue" data-fk-traffic-jump="overdue" title="Ver vencidas">
+                  <span class="fk-stat__n" id="fkStatOverdue">—</span><span class="fk-stat__l">Vencidas</span>
+                </button>
               </div>
-              <p class="fk-lead">Know Your Activities. <span class="fk-sales">SALES</span> — pasa el cursor en un pin para ver el cliente; clic abre sus actividades.</p>
+              <p class="fk-dash-traffic-hint">Toca un semáforo para ver esas actividades.</p>
+              <div class="fk-dash-cta">
+                <button type="button" class="fk-btn fk-btn--cta" id="fkNewActivityBtn">+ Nueva actividad</button>
+                <p class="fk-dash-cta__hint">Visita, llamada, WhatsApp, cotización… regístrala ya.</p>
+              </div>
+              <p class="fk-lead">Know Your Activities. <span class="fk-sales">SALES</span> — en el mapa: hover = nombre · clic = actividades del cliente.</p>
             </div>
             <div class="fk-dash__map card-map">
               <div class="fk-map-head">
@@ -259,14 +272,63 @@
                 <label for="fkCustAddress">Dirección</label>
                 <input id="fkCustAddress">
               </div>
-              <div class="fk-row">
-                <div class="fk-field">
-                  <label for="fkCustLat">Latitud</label>
-                  <input id="fkCustLat" type="number" step="any" placeholder="ej. 20.67">
+              <div class="fk-coords" id="fkCoordsBlock">
+                <div class="fk-coords__head">
+                  <h3>Ubicación en mapa</h3>
+                  <div class="fk-coords__modes" role="tablist" aria-label="Formato de coordenadas">
+                    <button type="button" class="fk-coords__mode is-on" data-fk-coord-mode="decimal">Decimal</button>
+                    <button type="button" class="fk-coords__mode" data-fk-coord-mode="dms">Grados ′ ″</button>
+                  </div>
                 </div>
-                <div class="fk-field">
-                  <label for="fkCustLng">Longitud</label>
-                  <input id="fkCustLng" type="number" step="any" placeholder="ej. -103.35">
+                <p class="fk-muted fk-coords__hint">Escribe en decimal o en grados/minutos/segundos (N/S · E/O). Toca el mapa para marcar o arrastra el pin.</p>
+                <div class="fk-coords__grid">
+                  <div class="fk-coords__fields">
+                    <div class="fk-coords__pane is-on" data-fk-coord-pane="decimal">
+                      <div class="fk-row">
+                        <div class="fk-field">
+                          <label for="fkCustLat">Latitud</label>
+                          <input id="fkCustLat" type="text" inputmode="decimal" placeholder="ej. 20.67" autocomplete="off">
+                        </div>
+                        <div class="fk-field">
+                          <label for="fkCustLng">Longitud</label>
+                          <input id="fkCustLng" type="text" inputmode="decimal" placeholder="ej. -103.35" autocomplete="off">
+                        </div>
+                      </div>
+                    </div>
+                    <div class="fk-coords__pane" data-fk-coord-pane="dms" hidden>
+                      <div class="fk-dms">
+                        <div class="fk-dms__label">Latitud</div>
+                        <div class="fk-dms__row">
+                          <input id="fkLatDeg" type="number" min="0" max="90" step="1" placeholder="°" aria-label="Grados latitud">
+                          <input id="fkLatMin" type="number" min="0" max="59" step="1" placeholder="′" aria-label="Minutos latitud">
+                          <input id="fkLatSec" type="number" min="0" max="59.999" step="any" placeholder="″" aria-label="Segundos latitud">
+                          <select id="fkLatHem" aria-label="Hemisferio latitud">
+                            <option value="N">N</option>
+                            <option value="S">S</option>
+                          </select>
+                        </div>
+                        <div class="fk-dms__label">Longitud</div>
+                        <div class="fk-dms__row">
+                          <input id="fkLngDeg" type="number" min="0" max="180" step="1" placeholder="°" aria-label="Grados longitud">
+                          <input id="fkLngMin" type="number" min="0" max="59" step="1" placeholder="′" aria-label="Minutos longitud">
+                          <input id="fkLngSec" type="number" min="0" max="59.999" step="any" placeholder="″" aria-label="Segundos longitud">
+                          <select id="fkLngHem" aria-label="Hemisferio longitud">
+                            <option value="O" selected>O</option>
+                            <option value="W">W</option>
+                            <option value="E">E</option>
+                          </select>
+                        </div>
+                      </div>
+                    </div>
+                    <div class="fk-coords__actions">
+                      <button type="button" class="fk-btn fk-btn--ghost fk-btn--tiny" id="fkCoordsLocate">Usar mi ubicación</button>
+                      <button type="button" class="fk-btn fk-btn--ghost fk-btn--tiny" id="fkCoordsClear">Quitar pin</button>
+                    </div>
+                    <p class="fk-coords__status" id="fkCoordsStatus">Sin punto aún.</p>
+                  </div>
+                  <div class="fk-coords__mapwrap">
+                    <div id="fkCustMap" class="fk-cust-map" role="region" aria-label="Mapa para ubicar cliente"></div>
+                  </div>
                 </div>
               </div>
               <div class="fk-field">
@@ -287,40 +349,66 @@
             <span id="fkActivityFilterText">Filtrado por cliente</span>
             <button type="button" class="fk-btn fk-btn--ghost fk-btn--tiny" id="fkActivityFilterClear">Quitar filtro</button>
           </div>
-          <div class="fk-card fk-card--flat">
-            <h2>Registrar / asignar actividad</h2>
-            <p class="fk-muted">Categoría + semáforo + fecha/hora. Si es Venta, puedes poner estimado (dinero y/o volumen) y si está pendiente o concretada.</p>
+          <div class="fk-act-tabs" role="tablist" aria-label="Actividades">
+            <button type="button" class="fk-act-tab is-on" role="tab" id="fkActTabNew" aria-selected="true" aria-controls="fkActPaneNew" data-fk-act-tab="new">Nueva</button>
+            <button type="button" class="fk-act-tab" role="tab" id="fkActTabCal" aria-selected="false" aria-controls="fkActPaneCal" data-fk-act-tab="cal">Calendario</button>
+            <button type="button" class="fk-act-tab" role="tab" id="fkActTabList" aria-selected="false" aria-controls="fkActPaneList" data-fk-act-tab="list">
+              Agenda
+              <span class="fk-act-tab__count" id="fkActTabCount">0</span>
+            </button>
+          </div>
+          <div class="fk-card fk-card--flat fk-act-pane is-on" id="fkActPaneNew" role="tabpanel" aria-labelledby="fkActTabNew" data-fk-act-pane="new">
+            <h2>Registrar actividad</h2>
+            <p class="fk-muted">Elige categoría, pasa el semáforo y guarda. Si es Venta, aparecen montos abajo.</p>
             <form id="fkActivityForm" class="fk-form">
-              <div class="fk-row">
-                <div class="fk-field">
-                  <label for="fkActCustomer">Cliente / prospecto</label>
-                  <select id="fkActCustomer">
-                    <option value="">— Sin ficha —</option>
-                  </select>
+              <div class="fk-field">
+                <label for="fkActCustomer">Cliente / prospecto</label>
+                <select id="fkActCustomer">
+                  <option value="">— Sin ficha —</option>
+                </select>
+              </div>
+              <div class="fk-field">
+                <label for="fkActCategory">¿Qué actividad deseas registrar? *</label>
+                <select id="fkActCategory" required></select>
+              </div>
+              <div class="fk-field">
+                <span class="fk-label">Estado de la actividad (semáforo) *</span>
+                <div class="fk-semaforo" id="fkSemaforo" role="radiogroup" aria-label="Semáforo de actividad">
+                  <button type="button" class="fk-semaforo__btn is-on" data-fk-semaforo="todo" aria-pressed="true">
+                    <span class="fk-semaforo__dot fk-semaforo__dot--todo" aria-hidden="true"></span>
+                    Por hacer
+                  </button>
+                  <button type="button" class="fk-semaforo__btn" data-fk-semaforo="in_progress" aria-pressed="false">
+                    <span class="fk-semaforo__dot fk-semaforo__dot--progress" aria-hidden="true"></span>
+                    En proceso
+                  </button>
+                  <button type="button" class="fk-semaforo__btn" data-fk-semaforo="done" aria-pressed="false">
+                    <span class="fk-semaforo__dot fk-semaforo__dot--done" aria-hidden="true"></span>
+                    Realizada
+                  </button>
                 </div>
-                <div class="fk-field">
-                  <label for="fkActCategory">Categoría *</label>
-                  <select id="fkActCategory" required></select>
-                </div>
+                <select id="fkActTraffic" class="fk-sr-only" tabindex="-1" aria-hidden="true">
+                  <option value="todo" selected>Por hacer</option>
+                  <option value="in_progress">En proceso</option>
+                  <option value="done">Hecha</option>
+                </select>
               </div>
               <div class="fk-row">
                 <div class="fk-field">
-                  <label for="fkActTraffic">Semáforo *</label>
-                  <select id="fkActTraffic">
-                    <option value="todo">Por hacer</option>
-                    <option value="in_progress">En proceso</option>
-                    <option value="done">Hecha</option>
-                  </select>
-                </div>
-                <div class="fk-field">
-                  <label for="fkActMedium">Medio</label>
+                  <label for="fkActMedium">Medio de interacción</label>
                   <select id="fkActMedium">
-                    <option value="in_person">Presencial</option>
+                    <option value="in_person" selected>Presencial</option>
                     <option value="whatsapp">WhatsApp</option>
                     <option value="phone">Llamada</option>
                     <option value="email">Correo</option>
                     <option value="video">Videollamada</option>
-                    <option value="other" selected>Otro</option>
+                    <option value="other">Otro</option>
+                  </select>
+                </div>
+                <div class="fk-field">
+                  <label for="fkActAssignee">Asignar a</label>
+                  <select id="fkActAssignee">
+                    <option value="">Yo</option>
                   </select>
                 </div>
               </div>
@@ -330,23 +418,17 @@
                   <input id="fkActDate" type="date" required>
                 </div>
                 <div class="fk-field">
-                  <label for="fkActTime">Hora</label>
+                  <label for="fkActTime">Hora (opcional)</label>
                   <input id="fkActTime" type="time">
-                </div>
-                <div class="fk-field">
-                  <label for="fkActAssignee">Asignar a (equipo)</label>
-                  <select id="fkActAssignee">
-                    <option value="">Yo</option>
-                  </select>
                 </div>
               </div>
               <div class="fk-field">
                 <label for="fkActTitle">Título / objetivo</label>
-                <input id="fkActTitle" placeholder="Ej. Seguimiento cotización aguacate">
+                <input id="fkActTitle" placeholder="Ej. Desarrollo de portafolio">
               </div>
               <div class="fk-field">
                 <label for="fkActComments">Comentarios *</label>
-                <textarea id="fkActComments" rows="3" required></textarea>
+                <textarea id="fkActComments" rows="3" required placeholder="Describe la actividad, avances o acuerdos…"></textarea>
               </div>
               <div id="fkSaleFields" class="fk-sale-box" hidden>
                 <h3>Estimado de venta</h3>
@@ -391,19 +473,172 @@
               <button class="fk-btn fk-btn--inline" type="submit">Guardar actividad</button>
             </form>
           </div>
-          <div class="fk-card fk-card--flat">
-            <h2>Agenda / listado</h2>
-            <div id="fkActivityList" class="fk-list">Selecciona una empresa.</div>
+          <div class="fk-card fk-card--flat fk-act-pane" id="fkActPaneCal" role="tabpanel" aria-labelledby="fkActTabCal" data-fk-act-pane="cal" hidden>
+            <div class="fk-agenda-head">
+              <div>
+                <h2>Calendario</h2>
+                <p class="fk-muted">Toca un día para ver y pasar el semáforo de esas actividades.</p>
+              </div>
+              <button type="button" class="fk-btn fk-btn--inline fk-btn--agenda-new" id="fkCalNewBtn">+ Actividad</button>
+            </div>
+            <div class="fk-traffic-board fk-traffic-board--cal" id="fkCalTrafficBoard" role="group" aria-label="Resumen del mes">
+              <button type="button" class="fk-tboard fk-tboard--all is-on" data-fk-cal-traffic="all">
+                <span class="fk-tboard__n" id="fkCalTotal">0</span>
+                <span class="fk-tboard__l">Totales</span>
+              </button>
+              <button type="button" class="fk-tboard fk-tboard--todo" data-fk-cal-traffic="todo">
+                <span class="fk-tboard__n" id="fkCalTodo">0</span>
+                <span class="fk-tboard__l">Por hacer</span>
+              </button>
+              <button type="button" class="fk-tboard fk-tboard--progress" data-fk-cal-traffic="in_progress">
+                <span class="fk-tboard__n" id="fkCalProgress">0</span>
+                <span class="fk-tboard__l">En proceso</span>
+              </button>
+              <button type="button" class="fk-tboard fk-tboard--done" data-fk-cal-traffic="done">
+                <span class="fk-tboard__n" id="fkCalDone">0</span>
+                <span class="fk-tboard__l">Realizadas</span>
+              </button>
+            </div>
+            <div class="fk-cal">
+              <div class="fk-cal__toolbar">
+                <button type="button" class="fk-btn fk-btn--ghost fk-btn--tiny" id="fkCalPrev" aria-label="Mes anterior">‹</button>
+                <h3 class="fk-cal__month" id="fkCalMonthLabel">—</h3>
+                <button type="button" class="fk-btn fk-btn--ghost fk-btn--tiny" id="fkCalNext" aria-label="Mes siguiente">›</button>
+                <button type="button" class="fk-btn fk-btn--ghost fk-btn--tiny" id="fkCalToday">Hoy</button>
+              </div>
+              <div class="fk-cal__weekdays" aria-hidden="true">
+                <span>Lun</span><span>Mar</span><span>Mié</span><span>Jue</span><span>Vie</span><span>Sáb</span><span>Dom</span>
+              </div>
+              <div class="fk-cal__grid" id="fkCalGrid"></div>
+            </div>
+            <div class="fk-cal-day">
+              <div class="fk-cal-day__head">
+                <h3 id="fkCalDayTitle">Actividades del día</h3>
+                <button type="button" class="fk-cal-day__add" id="fkCalDayAdd">+ Agregar</button>
+              </div>
+              <div id="fkCalDayList" class="fk-cal-day__list">Elige un día en el calendario.</div>
+            </div>
+          </div>
+
+          <div class="fk-card fk-card--flat fk-act-pane" id="fkActPaneList" role="tabpanel" aria-labelledby="fkActTabList" data-fk-act-pane="list" hidden>
+            <div class="fk-agenda-head">
+              <div>
+                <h2>Agenda</h2>
+                <p class="fk-muted">Toca un semáforo para filtrar. Cambia el estado en la fila.</p>
+              </div>
+              <button type="button" class="fk-btn fk-btn--inline fk-btn--agenda-new" id="fkAgendaNewBtn">+ Nueva actividad</button>
+            </div>
+            <div class="fk-traffic-board" id="fkTrafficBoard" role="group" aria-label="Filtro por semáforo">
+              <button type="button" class="fk-tboard fk-tboard--all is-on" data-fk-traffic-filter="all">
+                <span class="fk-tboard__n" id="fkBoardTotal">0</span>
+                <span class="fk-tboard__l">Totales</span>
+              </button>
+              <button type="button" class="fk-tboard fk-tboard--todo" data-fk-traffic-filter="todo">
+                <span class="fk-tboard__n" id="fkBoardTodo">0</span>
+                <span class="fk-tboard__l">Por hacer</span>
+              </button>
+              <button type="button" class="fk-tboard fk-tboard--progress" data-fk-traffic-filter="in_progress">
+                <span class="fk-tboard__n" id="fkBoardProgress">0</span>
+                <span class="fk-tboard__l">En proceso</span>
+              </button>
+              <button type="button" class="fk-tboard fk-tboard--done" data-fk-traffic-filter="done">
+                <span class="fk-tboard__n" id="fkBoardDone">0</span>
+                <span class="fk-tboard__l">Hechas</span>
+              </button>
+              <button type="button" class="fk-tboard fk-tboard--overdue" data-fk-traffic-filter="overdue">
+                <span class="fk-tboard__n" id="fkBoardOverdue">0</span>
+                <span class="fk-tboard__l">Vencidas</span>
+              </button>
+            </div>
+            <div id="fkActivityList" class="fk-list fk-list--agenda">Selecciona una empresa.</div>
           </div>
         </section>
       </div>
     </div>
   </div>
 
+  <div id="fkActEditModal" class="fk-modal" hidden>
+    <div class="fk-modal__backdrop" data-fk-edit-close="1"></div>
+    <div class="fk-modal__sheet" role="dialog" aria-modal="true" aria-labelledby="fkActEditTitle">
+      <header class="fk-modal__head">
+        <div>
+          <p class="fk-modal__kicker">Actividad viva</p>
+          <h2 id="fkActEditTitle">Editar actividad</h2>
+        </div>
+        <button type="button" class="fk-btn fk-btn--ghost fk-btn--tiny" data-fk-edit-close="1">Cerrar</button>
+      </header>
+      <p class="fk-muted fk-modal__lead">Pasa el semáforo o edita los datos. Las actividades cambian con el tiempo.</p>
+      <form id="fkActEditForm" class="fk-form">
+        <div class="fk-field">
+          <span class="fk-label">Semáforo</span>
+          <div class="fk-semaforo" id="fkEditSemaforo" role="radiogroup" aria-label="Semáforo">
+            <button type="button" class="fk-semaforo__btn is-on" data-fk-edit-semaforo="todo" aria-pressed="true">
+              <span class="fk-semaforo__dot fk-semaforo__dot--todo" aria-hidden="true"></span>Por hacer
+            </button>
+            <button type="button" class="fk-semaforo__btn" data-fk-edit-semaforo="in_progress" aria-pressed="false">
+              <span class="fk-semaforo__dot fk-semaforo__dot--progress" aria-hidden="true"></span>En proceso
+            </button>
+            <button type="button" class="fk-semaforo__btn" data-fk-edit-semaforo="done" aria-pressed="false">
+              <span class="fk-semaforo__dot fk-semaforo__dot--done" aria-hidden="true"></span>Realizada
+            </button>
+          </div>
+          <input type="hidden" id="fkEditTraffic" value="todo">
+        </div>
+        <div class="fk-field">
+          <label for="fkEditCustomer">Cliente / prospecto</label>
+          <select id="fkEditCustomer"></select>
+        </div>
+        <div class="fk-field">
+          <label for="fkEditCategory">Categoría *</label>
+          <select id="fkEditCategory" required></select>
+        </div>
+        <div class="fk-row">
+          <div class="fk-field">
+            <label for="fkEditMedium">Medio</label>
+            <select id="fkEditMedium">
+              <option value="in_person">Presencial</option>
+              <option value="whatsapp">WhatsApp</option>
+              <option value="phone">Llamada</option>
+              <option value="email">Correo</option>
+              <option value="video">Videollamada</option>
+              <option value="other">Otro</option>
+            </select>
+          </div>
+          <div class="fk-field">
+            <label for="fkEditAssignee">Responsable</label>
+            <select id="fkEditAssignee"></select>
+          </div>
+        </div>
+        <div class="fk-row">
+          <div class="fk-field">
+            <label for="fkEditDate">Fecha *</label>
+            <input id="fkEditDate" type="date" required>
+          </div>
+          <div class="fk-field">
+            <label for="fkEditTime">Hora</label>
+            <input id="fkEditTime" type="time">
+          </div>
+        </div>
+        <div class="fk-field">
+          <label for="fkEditTitle">Título / objetivo</label>
+          <input id="fkEditTitle" placeholder="Ej. Desarrollo de portafolio">
+        </div>
+        <div class="fk-field">
+          <label for="fkEditComments">Comentarios / avances *</label>
+          <textarea id="fkEditComments" rows="4" required placeholder="Actualiza avances, acuerdos o siguiente paso…"></textarea>
+        </div>
+        <div class="fk-modal__actions">
+          <button type="button" class="fk-btn fk-btn--ghost" data-fk-edit-close="1">Cancelar</button>
+          <button type="submit" class="fk-btn fk-btn--inline" id="fkEditSaveBtn">Guardar cambios</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
   <script src="../supabase-config.js"></script>
-  <script src="fieldkya-data.js?v=2"></script>
-  <script src="fieldkya-gate.js?v=9"></script>
+  <script src="fieldkya-data.js?v=4"></script>
+  <script src="fieldkya-gate.js?v=18"></script>
 </body>
 </html>

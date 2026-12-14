@@ -138,7 +138,9 @@ BEGIN
   IF p_org_id IS NULL THEN
     RAISE EXCEPTION 'organization_id required';
   END IF;
-  IF NOT (public.is_admin_user() OR public.fieldkya_is_org_admin(p_org_id)) THEN
+  -- Cualquier integrante activo puede sembrar defaults (idempotente).
+  -- Así el vendedor no se queda con el select de categoría vacío.
+  IF NOT (public.is_admin_user() OR public.fieldkya_is_org_member(p_org_id)) THEN
     RAISE EXCEPTION 'not allowed';
   END IF;
 

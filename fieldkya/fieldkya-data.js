@@ -253,8 +253,14 @@
   async function ensureCategories(sb, orgId) {
     var cats = await listCategories(sb, orgId);
     if (cats.length) return cats;
-    await seedDefaultCategories(sb, orgId);
-    return listCategories(sb, orgId);
+    try {
+      await seedDefaultCategories(sb, orgId);
+    } catch (e) {
+      // Org nueva sin seed: admin/vendedor sin permiso antiguo; reintentar lectura
+      console.warn('FieldKYA seed categorías:', e && e.message ? e.message : e);
+    }
+    cats = await listCategories(sb, orgId);
+    return cats;
   }
 
   async function listActivities(sb, orgId) {
@@ -316,6 +322,40 @@
     return res.data;
   }
 
+  async function updateActivity(sb, activityId, row) {
+    if (!activityId) throw new Error('Falta la actividad.');
+    var payload = {
+      customer_id: row.customer_id || null,
+      category_id: row.category_id,
+      traffic_status: row.traffic_status || 'todo',
+      interaction_medium: row.interaction_medium || 'other',
+      title: String(row.title || '').trim(),
+      comments: String(row.comments || '').trim(),
+      activity_date: row.activity_date || new Date().toISOString().slice(0, 10),
+      activity_time: row.activity_time || null,
+      responsible_user_id: row.responsible_user_id,
+      sale_amount: row.sale_amount === '' || row.sale_amount == null ? null : Number(row.sale_amount),
+      sale_currency: row.sale_currency || 'USD',
+      sale_volume: row.sale_volume === '' || row.sale_volume == null ? null : Number(row.sale_volume),
+      sale_volume_unit: String(row.sale_volume_unit || '').trim(),
+      sale_commercial_status: row.sale_commercial_status || null
+    };
+    if (!payload.category_id) throw new Error('Elige una categoría.');
+    if (!payload.responsible_user_id) throw new Error('Falta el responsable.');
+    if (!payload.title && !payload.comments) {
+      throw new Error('Pon un título o un comentario.');
+    }
+    if (!payload.title) payload.title = payload.comments.slice(0, 80);
+    var res = await sb
+      .from('fieldkya_activities')
+      .update(payload)
+      .eq('id', activityId)
+      .select('id')
+      .single();
+    if (res.error) throw new Error(errMsg(res));
+    return res.data;
+  }
+
   global.FieldKYAData = {
     listOrganizations: listOrganizations,
     createOrganization: createOrganization,
@@ -337,6 +377,7 @@
     ensureCategories: ensureCategories,
     listActivities: listActivities,
     createActivity: createActivity,
-    updateActivityTraffic: updateActivityTraffic
+    updateActivityTraffic: updateActivityTraffic,
+    updateActivity: updateActivity
   };
 })(typeof window !== 'undefined' ? window : globalThis);
