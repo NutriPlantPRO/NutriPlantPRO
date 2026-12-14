@@ -2,6 +2,10 @@
   'use strict';
 
   var ADMIN_EMAIL = 'admin@nutriplantpro.com';
+  /** Representante de ejemplo para “Probar vista” (cartera demo). */
+  var DEMO_SELLER_EMAIL = 'j.jesus.avila@outlook.com';
+  var PREVIEW_KEY = 'np-fieldkya-preview-role';
+  var PREVIEW_SELLER_KEY = 'np-fieldkya-preview-seller';
   var STORAGE_KEY = 'np-fieldkya-auth';
   var ORG_KEY = 'np-fieldkya-org';
 
@@ -31,6 +35,8 @@
     mapMarkers: null,
     mapLayers: null,
     mapBase: 'streets',
+    actMap: null,
+    actMapMarkers: null,
     custMap: null,
     custMarker: null,
     coordSyncing: false,
@@ -179,13 +185,37 @@
     return r === 'platform' || r === 'admin' || r === 'coordinator';
   }
 
+  function memberEmail(m) {
+    return String((m && (m.invited_email || m.email)) || '')
+      .trim()
+      .toLowerCase();
+  }
+
+  function findMemberByEmail(email) {
+    var want = String(email || '')
+      .trim()
+      .toLowerCase();
+    if (!want) return null;
+    var members = state.members || [];
+    for (var i = 0; i < members.length; i += 1) {
+      if (memberEmail(members[i]) === want) return members[i];
+    }
+    return null;
+  }
+
   function ensurePreviewSeller() {
     if (!(state.isPlatformAdmin && state.previewRole === 'seller')) return;
-    if (state.previewSellerId) return;
-    var uid = state.user && state.user.id;
     var members = state.members || [];
-    if (uid && members.some(function (m) { return m.user_id === uid; })) {
-      state.previewSellerId = uid;
+    if (state.previewSellerId) {
+      var still = members.some(function (m) {
+        return m.user_id === state.previewSellerId;
+      });
+      if (still) return;
+      state.previewSellerId = '';
+    }
+    var demo = findMemberByEmail(DEMO_SELLER_EMAIL);
+    if (demo) {
+      state.previewSellerId = demo.user_id;
       return;
     }
     var seller = null;
@@ -200,7 +230,93 @@
       return;
     }
     if (members.length) state.previewSellerId = members[0].user_id;
-    else if (uid) state.previewSellerId = uid;
+    else if (state.user) state.previewSellerId = state.user.id;
+  }
+
+  function persistPreview() {
+    try {
+      sessionStorage.setItem(PREVIEW_KEY, state.previewRole || '');
+      sessionStorage.setItem(PREVIEW_SELLER_KEY, state.previewSellerId || '');
+    } catch (e) { /* ignore */ }
+  }
+
+  function restorePreview() {
+    if (!state.isPlatformAdmin) {
+      state.previewRole = '';
+      state.previewSellerId = '';
+      return;
+    }
+    try {
+      var role = sessionStorage.getItem(PREVIEW_KEY) || '';
+      var sid = sessionStorage.getItem(PREVIEW_SELLER_KEY) || '';
+      if (role === 'org_admin' || role === 'seller' || role === '') {
+        state.previewRole = role;
+      }
+      if (state.previewRole === 'seller' && sid) state.previewSellerId = sid;
+    } catch (e) { /* ignore */ }
+  }
+
+  function applyPreviewChange(opts) {
+    opts = opts || {};
+    persistPreview();
+    if (state.previewRole === 'seller') {
+      ensurePreviewSeller();
+      state.agendaScope = 'mine';
+      state.ownerFilterId = null;
+    }
+    applyRoleUi();
+    renderHome();
+    renderCustomers();
+    fillActivitySelects();
+    renderActivities();
+    renderStats();
+    renderCustomerMap();
+    renderDashCategories();
+    var calPane = $('fkActPaneCal');
+    if (calPane && !calPane.hidden) renderCalendar();
+    document.body.classList.toggle('fk-role-platform', roleInActiveOrg() === 'platform');
+    document.body.classList.toggle('fk-role-org-admin', roleInActiveOrg() === 'admin');
+    document.body.classList.toggle('fk-role-seller', roleInActiveOrg() === 'seller');
+    var appMsg = $('fkAppMsg');
+    if (opts.silent) return;
+    if (state.previewRole === 'seller') {
+      var who = personDisplayName(previewSellerUserId());
+      var emailHint = '';
+      var m = (state.members || []).find(function (x) {
+        return x.user_id === previewSellerUserId();
+      });
+      if (m && memberEmail(m)) emailHint = ' (' + memberEmail(m) + ')';
+      if (!findMemberByEmail(DEMO_SELLER_EMAIL)) {
+        showMsg(
+          appMsg,
+          'warn',
+          'Vista representante: menú y cartera filtrados. No encontré ' +
+            DEMO_SELLER_EMAIL +
+            ' en esta empresa — elige la cartera en el segundo menú o cambia de empresa.'
+        );
+      } else {
+        showMsg(
+          appMsg,
+          'ok',
+          'Vista representante' +
+            (who ? ': ' + who : '') +
+            emailHint +
+            '. Solo ves su cartera y su agenda.'
+        );
+      }
+    } else if (state.previewRole === 'org_admin') {
+      showMsg(
+        appMsg,
+        'ok',
+        'Vista admin de empresa: Equipo + todos los clientes/actividades de la empresa activa. Sin panel de todas las empresas NutriPlant.'
+      );
+    } else {
+      showMsg(
+        appMsg,
+        'ok',
+        'Vista Admin NutriPlant: puedes ver y cambiar entre todas las empresas contratadas.'
+      );
+    }
   }
 
   function previewSellerUserId() {
@@ -287,12 +403,43 @@
     document.querySelectorAll('[data-fk-scope="team"]').forEach(function (btn) {
       btn.hidden = isSeller;
     });
+    document.querySelectorAll('.fk-ops-scope--admin, .fk-ctrl--admin, .fk-field--admin').forEach(function (el) {
+      el.hidden = isSeller;
+    });
+    var ownerSel = $('fkActFilterOwner');
+    if (ownerSel) {
+      ownerSel.hidden = isSeller;
+      if (isSeller) ownerSel.value = '';
+    }
+    var assigneeWrap = $('fkActAssigneeWrap');
+    if (assigneeWrap) assigneeWrap.hidden = isSeller;
+    var editAssignee = $('fkEditAssignee');
+    if (editAssignee) {
+      var editWrap = editAssignee.closest('.fk-field');
+      if (editWrap) editWrap.hidden = isSeller;
+      editAssignee.hidden = isSeller;
+    }
+    var filtersToggle = $('fkActFiltersToggle');
+    if (filtersToggle) filtersToggle.hidden = isSeller;
+    var filterMore = $('fkActFilterMore');
+    if (filterMore && isSeller) {
+      filterMore.hidden = true;
+      if (filtersToggle) {
+        filtersToggle.classList.remove('is-on');
+        filtersToggle.setAttribute('aria-expanded', 'false');
+      }
+    }
+    var dayLabel = $('fkOpsDayLabel');
+    if (dayLabel) {
+      dayLabel.textContent = isSeller ? 'Mi agenda' : state.agendaScope === 'team' ? 'Agenda del equipo' : 'Mi agenda';
+    }
     if (isSeller && state.agendaScope === 'team') {
       state.agendaScope = 'mine';
       document.querySelectorAll('[data-fk-scope]').forEach(function (b) {
         b.classList.toggle('is-on', b.getAttribute('data-fk-scope') === 'mine');
       });
     }
+    if (isSeller) state.ownerFilterId = null;
     var statsWrap = $('fkStats');
     document.querySelectorAll('[data-fk-admin-stat]').forEach(function (el) {
       el.hidden = isSeller;
@@ -315,13 +462,30 @@
     if (!chip) return;
     var role = roleInActiveOrg();
     var txt = '';
-    if (role === 'platform') txt = 'Vista: Admin NutriPlant';
-    else if (role === 'admin') txt = 'Vista: Admin de empresa';
-    else if (role === 'coordinator') txt = 'Vista: Coordinador';
-    else if (role === 'seller') {
+    chip.classList.remove('fk-view-chip--platform', 'fk-view-chip--admin', 'fk-view-chip--seller');
+    if (role === 'platform') {
+      txt = 'Modo: Admin NutriPlant (todas las empresas)';
+      chip.classList.add('fk-view-chip--platform');
+    } else if (role === 'admin') {
+      txt = 'Modo: Admin de empresa (solo esta empresa)';
+      chip.classList.add('fk-view-chip--admin');
+    } else if (role === 'coordinator') {
+      txt = 'Modo: Coordinador';
+      chip.classList.add('fk-view-chip--admin');
+    } else if (role === 'seller') {
       var who = personDisplayName(previewSellerUserId() || (state.user && state.user.id));
-      txt = 'Vista: Representante' + (who && who !== '—' ? ' · ' + who : '');
-    } else txt = 'Vista: FieldKYA SALES';
+      var m = (state.members || []).find(function (x) {
+        return x.user_id === previewSellerUserId();
+      });
+      var em = m ? memberEmail(m) : '';
+      txt =
+        'Modo: Representante' +
+        (who && who !== '—' ? ' · ' + who : '') +
+        (em ? ' · ' + em : '');
+      chip.classList.add('fk-view-chip--seller');
+    } else {
+      txt = 'FieldKYA SALES';
+    }
     chip.hidden = !txt;
     chip.textContent = txt;
   }
@@ -334,37 +498,57 @@
     var show = state.isPlatformAdmin && state.previewRole === 'seller';
     sel.hidden = !show;
     if (sellerLabel) sellerLabel.hidden = !show;
+    if (roleSel) roleSel.value = state.previewRole || '';
     if (!show) return;
     ensurePreviewSeller();
     var me = state.user && state.user.id;
+    var demo = findMemberByEmail(DEMO_SELLER_EMAIL);
     var opts = '';
-    if (me) {
-      opts +=
-        '<option value="' +
-        esc(me) +
-        '"' +
-        (state.previewSellerId === me ? ' selected' : '') +
-        '>Mi cuenta (representante)</option>';
-    }
-    (state.members || []).forEach(function (m) {
-      if (me && m.user_id === me) return;
+    var added = {};
+    function addOpt(m, label) {
+      if (!m || !m.user_id || added[m.user_id]) return;
+      added[m.user_id] = true;
       opts +=
         '<option value="' +
         esc(m.user_id) +
         '"' +
         (m.user_id === state.previewSellerId ? ' selected' : '') +
         '>' +
-        esc(m.invited_email || m.user_id) +
+        esc(label) +
+        '</option>';
+    }
+    if (demo) {
+      addOpt(
+        demo,
+        'Ejemplo · ' +
+          (personDisplayName(demo.user_id) || 'Jesús') +
+          ' · ' +
+          DEMO_SELLER_EMAIL
+      );
+    }
+    (state.members || []).forEach(function (m) {
+      if (me && m.user_id === me) return;
+      var label =
+        (personDisplayName(m.user_id) || 'Integrante') +
+        (memberEmail(m) ? ' · ' + memberEmail(m) : '') +
         ' (' +
-        esc(roleLabel(m.role)) +
-        ')</option>';
+        roleLabel(m.role) +
+        ')';
+      addOpt(m, label);
     });
+    if (me && !added[me]) {
+      opts +=
+        '<option value="' +
+        esc(me) +
+        '"' +
+        (state.previewSellerId === me ? ' selected' : '') +
+        '>Mi cuenta NutriPlant (no es cartera real de vendedor)</option>';
+    }
     if (!opts) {
-      opts = '<option value="">Sin miembros en la empresa</option>';
+      opts = '<option value="">Sin miembros en esta empresa</option>';
     }
     sel.innerHTML = opts;
     if (state.previewSellerId) sel.value = state.previewSellerId;
-    if (roleSel) roleSel.value = state.previewRole || '';
   }
 
   function fillCustomerOwnerSelect() {
@@ -418,7 +602,7 @@
       pane.classList.toggle('is-on', on);
       pane.hidden = !on;
     });
-    if (tab === 'list') renderActivities();
+    if (tab === 'list' && (state.actView || 'cards') !== 'map') renderActivities();
     if (tab === 'cal') renderCalendar();
   }
 
@@ -457,9 +641,14 @@
   }
 
   function activitiesForDate(iso) {
+    var day = activityDateKey(iso);
     return activityBaseList().filter(function (a) {
-      return a.activity_date === iso && activityMatchesTraffic(a, state.calendarTrafficFilter);
+      return activityDateKey(a.activity_date) === day && activityMatchesTraffic(a, activeTrafficFilter());
     });
+  }
+
+  function activeTrafficFilter() {
+    return state.trafficFilter || state.calendarTrafficFilter || 'all';
   }
 
   function activityTrafficKey(a) {
@@ -555,6 +744,7 @@
 
   function renderCalendar() {
     ensureCalendarState();
+    syncOpsAndCalendarDates({ from: 'cal' });
     var label = $('fkCalMonthLabel');
     var grid = $('fkCalGrid');
     var weekdays = $('fkCalWeekdays');
@@ -564,13 +754,16 @@
     });
     if (weekdays) weekdays.hidden = mode === 'day';
 
+    var traffic = activeTrafficFilter();
     var allActs = activityBaseList().filter(function (a) {
-      return a.activity_date && activityMatchesTraffic(a, state.calendarTrafficFilter || 'all');
+      return activityDateKey(a.activity_date) && activityMatchesTraffic(a, traffic);
     });
     var byDay = {};
     allActs.forEach(function (a) {
-      if (!byDay[a.activity_date]) byDay[a.activity_date] = [];
-      byDay[a.activity_date].push(a);
+      var key = activityDateKey(a.activity_date);
+      if (!key) return;
+      if (!byDay[key]) byDay[key] = [];
+      byDay[key].push(a);
     });
     Object.keys(byDay).forEach(function (k) {
       byDay[k].sort(function (a, b) {
@@ -578,14 +771,11 @@
       });
     });
 
-    var monthActs = allActs.filter(function (a) {
-      var p = String(a.activity_date).split('-');
-      return (
-        Number(p[0]) === state.calendarMonth.getFullYear() &&
-        Number(p[1]) === state.calendarMonth.getMonth() + 1
-      );
+    var periodActs = periodScopedList(activityBaseList()).filter(function (a) {
+      return activityMatchesTraffic(a, traffic);
     });
-    var counts = trafficBucketCounts(monthActs);
+    var counts = trafficBucketCounts(periodActs);
+    renderTrafficBoard(counts);
     var setN = function (id, n) {
       var el = $(id);
       if (el) el.textContent = String(n);
@@ -816,20 +1006,44 @@
       (pageInfo.pages > 1 ? pagerHtml('cal', pageInfo) : '');
   }
 
+  function resetActForm(opts) {
+    opts = opts || {};
+    var form = $('fkActivityForm');
+    if (form) form.reset();
+    if ($('fkActTitle')) $('fkActTitle').value = '';
+    if ($('fkActComments')) $('fkActComments').value = '';
+    if ($('fkActTime')) $('fkActTime').value = '';
+    if ($('fkActAssignee')) $('fkActAssignee').value = '';
+    if ($('fkSaleAmount')) $('fkSaleAmount').value = '';
+    if ($('fkSaleVolume')) $('fkSaleVolume').value = '';
+    if ($('fkSaleUnit')) $('fkSaleUnit').value = '';
+    if ($('fkSaleStatus')) $('fkSaleStatus').value = '';
+    if ($('fkSaleCurrency')) $('fkSaleCurrency').value = 'USD';
+    setSemaforo('todo');
+    if ($('fkActMedium')) $('fkActMedium').value = 'in_person';
+    syncTrafficSelectStyle();
+    fillActivitySelects();
+    if ($('fkActDate')) {
+      $('fkActDate').value = opts.date || state.opsDate || todayIso();
+    }
+    if ($('fkActCustomer')) {
+      if (opts.customerId) $('fkActCustomer').value = opts.customerId;
+      else if (state.activityFilterCustomerId && !opts.skipCustomer) {
+        $('fkActCustomer').value = state.activityFilterCustomerId;
+      } else {
+        $('fkActCustomer').value = '';
+      }
+    }
+    toggleSaleFields();
+  }
+
   function openActSheet(opts) {
     opts = opts || {};
     var sheet = $('fkActSheet');
     if (!sheet) return;
+    resetActForm(opts);
     sheet.hidden = false;
     document.body.classList.add('fk-sheet-open');
-    if ($('fkActDate')) {
-      $('fkActDate').value = opts.date || state.opsDate || todayIso();
-    }
-    if (opts.customerId && $('fkActCustomer')) {
-      $('fkActCustomer').value = opts.customerId;
-    } else if (state.activityFilterCustomerId && $('fkActCustomer') && !opts.skipCustomer) {
-      $('fkActCustomer').value = state.activityFilterCustomerId;
-    }
     setTimeout(function () {
       var title = $('fkActTitle');
       if (title) title.focus();
@@ -840,6 +1054,7 @@
     var sheet = $('fkActSheet');
     if (sheet) sheet.hidden = true;
     document.body.classList.remove('fk-sheet-open');
+    resetActForm({ date: state.opsDate || todayIso(), skipCustomer: true });
   }
 
   function goToNewActivityOnDate(iso) {
@@ -919,15 +1134,25 @@
   function setTrafficFilter(filter, opts) {
     opts = opts || {};
     state.trafficFilter = filter || 'all';
+    state.calendarTrafficFilter = state.trafficFilter;
     state.agendaPage = 1;
     document.querySelectorAll('[data-fk-traffic-filter]').forEach(function (btn) {
       btn.classList.toggle('is-on', btn.getAttribute('data-fk-traffic-filter') === state.trafficFilter);
     });
-    renderActivities();
+    document.querySelectorAll('[data-fk-cal-traffic]').forEach(function (btn) {
+      btn.classList.toggle('is-on', btn.getAttribute('data-fk-cal-traffic') === state.trafficFilter);
+    });
     if (opts.openAgenda) {
       openPanel('actividades');
-      openActivityTab('list');
+      if ((state.actView || 'cards') === 'cal') {
+        /* keep calendar */
+      } else if ((state.actView || 'cards') === 'map') {
+        /* keep map */
+      } else {
+        openActivityTab('list');
+      }
     }
+    refreshActiveOpsView();
   }
 
   function jumpToTraffic(filter) {
@@ -961,17 +1186,23 @@
   }
 
   function openPanel(name) {
+    var mapRedirect = name === 'mapa';
+    if (mapRedirect) name = 'actividades';
     document.querySelectorAll('[data-fk-panel]').forEach(function (btn) {
-      btn.classList.toggle('is-on', btn.getAttribute('data-fk-panel') === name);
+      var panel = btn.getAttribute('data-fk-panel');
+      btn.classList.toggle('is-on', panel === name || (mapRedirect && panel === 'mapa'));
     });
     document.querySelectorAll('#fkBottomNav [data-fk-panel]').forEach(function (btn) {
-      btn.classList.toggle('is-on', btn.getAttribute('data-fk-panel') === name);
+      var panel = btn.getAttribute('data-fk-panel');
+      btn.classList.toggle('is-on', panel === name || (mapRedirect && panel === 'mapa'));
     });
     document.querySelectorAll('[data-fk-panel-view]').forEach(function (el) {
       el.classList.toggle('is-on', el.getAttribute('data-fk-panel-view') === name);
     });
     var title = $('fkPanelTitle');
-    if (title) title.textContent = TITLES[name] || name;
+    if (title) title.textContent = mapRedirect ? (TITLES.mapa || 'Mapa') : TITLES[name] || name;
+    var barCta = $('fkOpsNewAct');
+    if (barCta) barCta.hidden = name !== 'actividades' && name !== 'inicio';
     if (name === 'inicio') {
       renderHome();
       setTimeout(function () {
@@ -980,9 +1211,14 @@
       }, 40);
     }
     if (name === 'actividades') {
-      if (state.actView === 'live') state.actView = 'cards';
-      renderActivityFilterBanner();
-      setActView(state.actView || 'cards');
+      if (mapRedirect) {
+        renderActivityFilterBanner();
+        setActView('map');
+      } else {
+        if (state.actView === 'live') state.actView = 'cards';
+        renderActivityFilterBanner();
+        setActView(state.actView || 'cards');
+      }
     }
     if (name === 'clientes') {
       setTimeout(function () {
@@ -1303,6 +1539,90 @@
     locateBtn.addEventListener('click', function () {
       goToMyLocation();
     });
+  }
+
+  function ensureActMap() {
+    var el = $('fkActMap');
+    if (!el || !window.L) return null;
+    if (state.actMap) {
+      setTimeout(function () {
+        try { state.actMap.invalidateSize(); } catch (e) { /* ignore */ }
+      }, 50);
+      return state.actMap;
+    }
+    state.actMap = window.L.map(el, {
+      zoomControl: false,
+      attributionControl: true
+    }).setView([23.6, -102.5], 5);
+    window.L.control.zoom({ position: 'bottomleft' }).addTo(state.actMap);
+    window.L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      attribution: '&copy; OpenStreetMap'
+    }).addTo(state.actMap);
+    state.actMapMarkers = window.L.layerGroup().addTo(state.actMap);
+    setTimeout(function () {
+      try { state.actMap.invalidateSize(); } catch (e) { /* ignore */ }
+    }, 80);
+    return state.actMap;
+  }
+
+  function renderActOpsMap() {
+    ensureActMap();
+    if (!state.actMap || !state.actMapMarkers || !window.L) return;
+    state.actMapMarkers.clearLayers();
+    var traffic = activeTrafficFilter();
+    var matchingCust = {};
+    activityBaseList().forEach(function (a) {
+      if (!a.customer_id || !activityMatchesTraffic(a, traffic)) return;
+      if (traffic !== 'done' && a.traffic_status === 'done' && traffic !== 'all') return;
+      matchingCust[a.customer_id] = true;
+    });
+    var withCoords = visibleCustomers().filter(function (c) {
+      if (c.lat == null || c.lng == null || isNaN(Number(c.lat)) || isNaN(Number(c.lng))) return false;
+      if (traffic === 'all') return true;
+      return !!matchingCust[c.id];
+    });
+    if (!withCoords.length) {
+      state.actMap.setView([23.6, -102.5], 5);
+      return;
+    }
+    var bounds = [];
+    withCoords.forEach(function (c) {
+      var lat = Number(c.lat);
+      var lng = Number(c.lng);
+      bounds.push([lat, lng]);
+      var marker = window.L.marker([lat, lng]);
+      var custActs = activitiesForCustomer(c.id)
+        .filter(function (a) {
+          return activityMatchesTraffic(a, traffic);
+        })
+        .slice(0, 5);
+      var actsHtml = custActs.length
+        ? '<ul class="fk-map-popup__acts">' +
+          custActs
+            .map(function (a) {
+              return (
+                '<li><button type="button" data-fk-drawer="' +
+                esc(a.id) +
+                '">' +
+                esc(a.title || ((categoryMeta(a.category_id) && categoryMeta(a.category_id).name) || 'Actividad')) +
+                '</button></li>'
+              );
+            })
+            .join('') +
+          '</ul>'
+        : '<p class="fk-muted">Sin actividades en este filtro</p>';
+      marker.bindPopup(
+        '<div class="fk-map-popup"><strong>' + esc(c.name) + '</strong>' + actsHtml + '</div>'
+      );
+      state.actMapMarkers.addLayer(marker);
+    });
+    try {
+      state.actMap.fitBounds(bounds, { padding: [28, 28], maxZoom: 12 });
+    } catch (e) { /* ignore */ }
+    setTimeout(function () {
+      try { state.actMap.invalidateSize(); } catch (e2) { /* ignore */ }
+    }, 100);
   }
 
   function ensureMap() {
@@ -1787,10 +2107,8 @@
     }
     renderActivityFilterBanner();
     renderClientActResume();
-    renderActivities();
+    refreshActiveOpsView();
     renderDashCategories();
-    var calPane = $('fkActPaneCal');
-    if (calPane && !calPane.hidden) renderCalendar();
     if (opts.message) {
       var parts = [];
       if (state.activityFilterCustomerId) {
@@ -1898,7 +2216,7 @@
         '"' +
         (m.user_id === current ? ' selected' : '') +
         '>' +
-        esc(m.invited_email || m.user_id) +
+        esc(personDisplayName(m.user_id) || m.invited_email || m.user_id) +
         '</option>';
     });
     sel.innerHTML = opts;
@@ -2000,8 +2318,8 @@
     });
     if (hint) {
       hint.textContent = withCoords.length
-        ? withCoords.length + ' ubicación(es). Hover = nombre · clic = actividades.'
-        : 'Sin coordenadas aún. Pon lat/lng al dar de alta el cliente.';
+        ? withCoords.length + (withCoords.length === 1 ? ' cliente en el mapa' : ' clientes en el mapa')
+        : 'Aún no hay clientes con ubicación';
     }
     if (!withCoords.length) {
       state.map.setView([23.6, -102.5], 5);
@@ -2127,19 +2445,17 @@
 
   function formatActDate(iso) {
     if (!iso) return '—';
-    var p = String(iso).split('-');
-    if (p.length !== 3) return esc(iso);
+    var key = activityDateKey(iso);
+    var p = key.split('-');
+    if (p.length !== 3 || !p[0] || !p[1] || !p[2]) return esc(String(iso));
     return p[2] + '/' + p[1] + '/' + p[0];
   }
 
   function isOverdue(a) {
     if (!a || a.traffic_status === 'done') return false;
-    if (!a.activity_date) return false;
-    var today = new Date();
-    var y = today.getFullYear();
-    var m = String(today.getMonth() + 1).padStart(2, '0');
-    var d = String(today.getDate()).padStart(2, '0');
-    return a.activity_date < (y + '-' + m + '-' + d);
+    var day = activityDateKey(a.activity_date);
+    if (!day) return false;
+    return day < todayIso();
   }
 
   function customerName(id) {
@@ -2226,25 +2542,34 @@
     }).join('');
   }
 
+  function prettyPersonName(raw) {
+    var s = String(raw || '').trim();
+    if (!s) return '';
+    if (s.indexOf('@') !== -1) {
+      var local = s.split('@')[0].replace(/[._]+/g, ' ');
+      return local.replace(/\b\w/g, function (ch) {
+        return ch.toUpperCase();
+      });
+    }
+    return s;
+  }
+
   function personDisplayName(userId) {
     if (!userId) return '—';
+    if (state.user && userId === state.user.id) {
+      var meta = state.user.user_metadata || {};
+      var selfName = meta.full_name || meta.name || prettyPersonName(state.user.email);
+      if (selfName) return selfName;
+    }
     var m = (state.members || []).find(function (x) {
       return x.user_id === userId;
     });
     if (m) {
-      if (m.invited_email) return m.invited_email;
       if (m.full_name) return m.full_name;
+      if (m.display_name) return m.display_name;
+      if (m.invited_email) return prettyPersonName(m.invited_email);
     }
-    if (state.user && userId === state.user.id) {
-      var meta = state.user.user_metadata || {};
-      return (
-        meta.full_name ||
-        meta.name ||
-        state.user.email ||
-        'Usuario actual'
-      );
-    }
-    return String(userId).slice(0, 8) + '…';
+    return 'Integrante';
   }
 
   function memberLabel(userId) {
@@ -2542,9 +2867,17 @@
     var box = $('fkActivityList');
     var countEl = $('fkActTabCount');
     var base = activityBaseList();
-    var counts = trafficBucketCounts(base);
+    var boardSource = periodScopedList(base);
+    var counts = trafficBucketCounts(boardSource);
     renderTrafficBoard(counts);
-    if (countEl) countEl.textContent = String(activityListCount());
+    renderOpsDateLabel();
+    if (countEl) {
+      countEl.textContent = String(
+        periodScopedList(base).filter(function (a) {
+          return activityMatchesTraffic(a, activeTrafficFilter());
+        }).length
+      );
+    }
     ensurePreviewSeller();
     var emptyMsg = null;
     if (!state.paso3Ok) {
@@ -2561,20 +2894,30 @@
     }
     var list = emptyMsg
       ? []
-      : base.filter(function (a) {
-          return activityMatchesTraffic(a, state.trafficFilter);
+      : dayScopedList(base).filter(function (a) {
+          return activityMatchesTraffic(a, activeTrafficFilter());
         });
     if (!emptyMsg && !list.length) {
       state.agendaPage = 1;
-      emptyMsg = 'No hay actividades en este semáforo. Toca Totales para ver todas.';
+      if (opsDateFilterApplies() && activeTrafficFilter() !== 'all') {
+        emptyMsg =
+          'Sin actividades en este semáforo el ' +
+          formatOpsDateLong(state.opsDate || todayIso()) +
+          '. Toca Totales o cambia de día.';
+      } else if (opsDateFilterApplies()) {
+        emptyMsg =
+          'Sin actividades el ' +
+          formatOpsDateLong(state.opsDate || todayIso()) +
+          '. Usa las flechas o Hoy para ver otro día.';
+      } else {
+        emptyMsg = 'No hay actividades en este semáforo. Toca Totales para ver todas.';
+      }
     }
+    syncActWorkspace(list, emptyMsg);
+    if ((state.actView || 'cards') !== 'table') return;
+    if (!box) return;
     if (emptyMsg) {
-      if (box) box.innerHTML = '<p class="fk-muted">' + esc(emptyMsg) + '</p>';
-      syncActWorkspace([]);
-      return;
-    }
-    if (!box) {
-      syncActWorkspace(list);
+      box.innerHTML = '<p class="fk-muted">' + esc(emptyMsg) + '</p>';
       return;
     }
     var pageInfo = paginateList(list, state.agendaPage, state.pageSize);
@@ -2640,13 +2983,128 @@
         '</table>' +
       '</div>' +
       (pageInfo.pages > 1 ? pagerHtml('agenda', pageInfo) : '');
-    syncActWorkspace(list);
+  }
+
+  function activityDateKey(v) {
+    if (v == null || v === '') return '';
+    if (v instanceof Date && !isNaN(v.getTime())) {
+      return isoFromParts(v.getFullYear(), v.getMonth() + 1, v.getDate());
+    }
+    var s = String(v).trim();
+    if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+    var parsed = new Date(s);
+    if (!isNaN(parsed.getTime()) && /^\d/.test(s)) {
+      return isoFromParts(parsed.getFullYear(), parsed.getMonth() + 1, parsed.getDate());
+    }
+    return '';
+  }
+
+  function opsDateFilterApplies() {
+    var view = state.actView || 'cards';
+    return view === 'cards' || view === 'table' || view === 'kanban';
+  }
+
+  function opsDayBarVisible() {
+    var view = state.actView || 'cards';
+    return opsDateFilterApplies() || view === 'cal';
+  }
+
+  function syncOpsAndCalendarDates(opts) {
+    opts = opts || {};
+    if (!state.opsDate) state.opsDate = todayIso();
+    ensureCalendarState();
+    if (opts.from === 'ops') {
+      state.calendarSelectedDate = activityDateKey(state.opsDate) || todayIso();
+      var p = state.calendarSelectedDate.split('-');
+      if (p.length === 3) {
+        state.calendarMonth = new Date(Number(p[0]), Number(p[1]) - 1, 1);
+      }
+    } else if (opts.from === 'cal') {
+      state.opsDate = activityDateKey(state.calendarSelectedDate) || state.opsDate || todayIso();
+    } else {
+      if (!state.calendarSelectedDate) state.calendarSelectedDate = state.opsDate;
+      if (!state.opsDate) state.opsDate = state.calendarSelectedDate;
+    }
+  }
+
+  function dayScopedList(list) {
+    var src = list || activityBaseList();
+    if (!state.opsDate) state.opsDate = todayIso();
+    var day = activityDateKey(state.opsDate);
+    if (!day) return src;
+    return src.filter(function (a) {
+      return activityDateKey(a.activity_date) === day;
+    });
+  }
+
+  function periodScopedList(list) {
+    var src = list || activityBaseList();
+    var view = state.actView || 'cards';
+    if (view === 'cal') {
+      ensureCalendarState();
+      var mode = state.calMode || 'month';
+      if (mode === 'day') {
+        var day = activityDateKey(state.calendarSelectedDate || state.opsDate);
+        return src.filter(function (a) {
+          return activityDateKey(a.activity_date) === day;
+        });
+      }
+      if (mode === 'week') {
+        var start = weekStartMonday(state.calendarSelectedDate || state.opsDate || todayIso());
+        var end = new Date(start.getFullYear(), start.getMonth(), start.getDate() + 6);
+        var from = isoFromParts(start.getFullYear(), start.getMonth() + 1, start.getDate());
+        var to = isoFromParts(end.getFullYear(), end.getMonth() + 1, end.getDate());
+        return src.filter(function (a) {
+          var k = activityDateKey(a.activity_date);
+          return k && k >= from && k <= to;
+        });
+      }
+      var y = state.calendarMonth.getFullYear();
+      var m = state.calendarMonth.getMonth() + 1;
+      return src.filter(function (a) {
+        var p = activityDateKey(a.activity_date).split('-');
+        return p.length === 3 && Number(p[0]) === y && Number(p[1]) === m;
+      });
+    }
+    if (view === 'map' || view === 'live') return src;
+    return dayScopedList(src);
   }
 
   function filteredAgendaList() {
-    return activityBaseList().filter(function (a) {
-      return activityMatchesTraffic(a, state.trafficFilter);
+    return dayScopedList().filter(function (a) {
+      return activityMatchesTraffic(a, activeTrafficFilter());
     });
+  }
+
+  function refreshActiveOpsView() {
+    var view = state.actView || 'cards';
+    renderOpsDateLabel();
+    if (view === 'cal') {
+      openActivityTab('cal');
+      return;
+    }
+    if (view === 'live') {
+      renderLiveFeed();
+      return;
+    }
+    if (view === 'map') {
+      openActivityTab('list');
+      syncActWorkspace([], null);
+      renderTrafficBoard(trafficBucketCounts(periodScopedList(activityBaseList())));
+      setTimeout(function () {
+        ensureActMap();
+        renderActOpsMap();
+      }, 40);
+      return;
+    }
+    openActivityTab('list');
+  }
+
+  function refreshOpsAgenda() {
+    if (!state.opsDate) state.opsDate = todayIso();
+    state.agendaPage = 1;
+    syncOpsAndCalendarDates({ from: 'ops' });
+    refreshActiveOpsView();
   }
 
   function setActView(view) {
@@ -2658,9 +3116,12 @@
       btn.classList.toggle('is-on', btn.getAttribute('data-fk-act-view') === state.actView);
     });
     if (state.actView === 'cal') {
+      syncOpsAndCalendarDates({ from: 'ops' });
       openActivityTab('cal');
       renderCalendar();
+      renderOpsDateLabel();
     } else if (state.actView === 'live') {
+      renderOpsDateLabel();
       renderLiveFeed();
       if (currentPanelName() !== 'live') {
         document.querySelectorAll('[data-fk-panel]').forEach(function (btn) {
@@ -2672,29 +3133,60 @@
         var title = $('fkPanelTitle');
         if (title) title.textContent = TITLES.live;
       }
+    } else if (state.actView === 'map') {
+      openActivityTab('list');
+      syncActWorkspace([], null);
+      renderOpsDateLabel();
+      var baseMap = activityBaseList();
+      renderTrafficBoard(trafficBucketCounts(periodScopedList(baseMap)));
+      setTimeout(function () {
+        ensureActMap();
+        renderActOpsMap();
+      }, 40);
     } else {
       openActivityTab('list');
       renderActivities();
     }
   }
 
-  function syncActWorkspace(fullList) {
+  function syncActWorkspace(fullList, emptyMsg) {
     var list = fullList || filteredAgendaList();
     var cards = $('fkActCards');
     var kanban = $('fkActKanban');
     var table = $('fkActivityList');
     var mapWrap = $('fkActMapWrap');
     var view = state.actView || 'cards';
-    if (cards) cards.hidden = view !== 'cards';
-    if (kanban) kanban.hidden = view !== 'kanban';
-    if (table) table.hidden = view !== 'table';
-    if (mapWrap) mapWrap.hidden = view !== 'map';
-    if (view === 'cards') renderSmartCards(list);
-    if (view === 'kanban') renderActKanban(list);
-    if (view === 'map') {
-      /* mapa principal en inicio; aquí mensaje + saltar */
-      if (mapWrap && !mapWrap._hint) {
-        mapWrap._hint = true;
+    if (cards) {
+      cards.hidden = view !== 'cards';
+      cards.classList.toggle('is-active-view', view === 'cards');
+      if (view !== 'cards') cards.innerHTML = '';
+    }
+    if (kanban) {
+      kanban.hidden = view !== 'kanban';
+      kanban.classList.toggle('is-active-view', view === 'kanban');
+      if (view !== 'kanban') kanban.innerHTML = '';
+    }
+    if (table) {
+      table.hidden = view !== 'table';
+      table.classList.toggle('is-active-view', view === 'table');
+      if (view !== 'table') table.innerHTML = '';
+    }
+    if (mapWrap) {
+      mapWrap.hidden = view !== 'map';
+      mapWrap.classList.toggle('is-active-view', view === 'map');
+    }
+    if (view === 'cards') {
+      if (emptyMsg) {
+        if (cards) cards.innerHTML = '<p class="fk-muted">' + esc(emptyMsg) + '</p>';
+      } else {
+        renderSmartCards(list);
+      }
+    }
+    if (view === 'kanban') {
+      if (emptyMsg) {
+        if (kanban) kanban.innerHTML = '<p class="fk-muted">' + esc(emptyMsg) + '</p>';
+      } else {
+        renderActKanban(list);
       }
     }
     renderOpsDateLabel();
@@ -2706,7 +3198,10 @@
     var pageInfo = paginateList(list || [], state.agendaPage, state.pageSize);
     state.agendaPage = pageInfo.page;
     if (!pageInfo.total) {
-      box.innerHTML = '<p class="fk-muted">Sin actividades con estos filtros.</p>';
+      box.innerHTML =
+        '<p class="fk-muted">Sin actividades el ' +
+        esc(formatOpsDateLong(state.opsDate || todayIso())) +
+        '.</p>';
       return;
     }
     box.innerHTML =
@@ -2735,7 +3230,10 @@
               '">' +
                 '<div class="fk-smart-card__top">' +
                   '<span class="fk-smart-card__cat">' +
-                  esc(cat ? cat.name : 'Actividad') +
+                    '<span class="fk-cat-ico ' +
+                    categoryIcon(cat && cat.code) +
+                    '" aria-hidden="true"></span>' +
+                    esc(cat ? cat.name : 'Actividad') +
                   '</span>' +
                   '<span class="fk-badge fk-badge--traffic fk-badge--' +
                   trafficClass +
@@ -2750,11 +3248,15 @@
                 esc(title) +
                 '</div>' +
                 '<div class="fk-smart-card__meta">' +
-                  '<span>' +
+                  '<span class="fk-smart-card__meta-item"><span class="fk-mini-ico fk-mini-ico--date" aria-hidden="true"></span>' +
                   formatActDate(a.activity_date) +
-                  (time ? ' · ' + esc(time) : '') +
                   '</span>' +
-                  '<span>' +
+                  (time
+                    ? '<span class="fk-smart-card__meta-item"><span class="fk-mini-ico fk-mini-ico--time" aria-hidden="true"></span>' +
+                      esc(time) +
+                      '</span>'
+                    : '') +
+                  '<span class="fk-smart-card__meta-item">' +
                   esc(mediumLabel(a.interaction_medium)) +
                   '</span>' +
                 '</div>' +
@@ -2762,23 +3264,43 @@
                 esc(personDisplayName(a.responsible_user_id)) +
                 '</div>' +
                 (c && c.address
-                  ? '<div class="fk-smart-card__loc">' + esc(c.address) + '</div>'
+                  ? '<div class="fk-smart-card__loc"><span class="fk-mini-ico fk-mini-ico--pin" aria-hidden="true"></span>' +
+                    esc(c.address) +
+                    '</div>'
                   : '') +
               '</button>' +
               '<div class="fk-smart-card__foot">' +
                 (c && c.lat != null && c.lng != null
-                  ? '<a class="fk-btn fk-btn--ghost fk-btn--tiny" href="https://www.google.com/maps/dir/?api=1&destination=' +
+                  ? '<a class="fk-card-action" href="https://www.google.com/maps/dir/?api=1&destination=' +
                     encodeURIComponent(c.lat + ',' + c.lng) +
-                    '" target="_blank" rel="noopener">Ruta</a>'
+                    '" target="_blank" rel="noopener"><span class="fk-mini-ico fk-mini-ico--pin" aria-hidden="true"></span>Ruta</a>'
                   : '') +
                 (c && c.phone
-                  ? '<a class="fk-btn fk-btn--ghost fk-btn--tiny" href="tel:' +
+                  ? '<a class="fk-card-action" href="tel:' +
                     esc(c.phone) +
-                    '">Llamar</a>'
+                    '"><span class="fk-mini-ico fk-mini-ico--phone" aria-hidden="true"></span>Llamar</a>'
                   : '') +
-                '<button type="button" class="fk-btn fk-btn--ghost fk-btn--tiny" data-fk-mark-done="' +
+                '<button type="button" class="fk-card-action fk-card-action--done" data-fk-mark-done="' +
                 esc(a.id) +
                 '">Realizada</button>' +
+                '<div class="fk-card-more">' +
+                  '<button type="button" class="fk-card-more__btn" data-fk-card-menu="' +
+                  esc(a.id) +
+                  '" aria-label="Más acciones" aria-expanded="false">⋮</button>' +
+                  '<div class="fk-card-more__menu" hidden>' +
+                    '<button type="button" data-fk-open-activity="' +
+                    esc(a.id) +
+                    '">Editar</button>' +
+                    '<button type="button" data-fk-drawer="' +
+                    esc(a.id) +
+                    '">Ver detalle</button>' +
+                    (a.customer_id
+                      ? '<button type="button" data-fk-edit-customer="' +
+                        esc(a.customer_id) +
+                        '">Ficha cliente</button>'
+                      : '') +
+                  '</div>' +
+                '</div>' +
               '</div>' +
             '</article>'
           );
@@ -2912,20 +3434,52 @@
     if (modal) modal.hidden = true;
   }
 
+  function formatOpsDateLong(iso) {
+    var p = String(iso || '').split('-');
+    if (p.length !== 3) return formatActDate(iso);
+    var d = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]));
+    if (isNaN(d.getTime())) return formatActDate(iso);
+    return d.toLocaleDateString('es-MX', {
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric'
+    });
+  }
+
   function renderOpsDateLabel() {
     var el = $('fkOpsDateLabel');
-    if (!el) return;
+    var bar = $('fkOpsDayBar');
     if (!state.opsDate) state.opsDate = todayIso();
-    el.textContent = formatActDate(state.opsDate);
+    if (el) el.textContent = formatOpsDateLong(state.opsDate);
+    if (bar) {
+      bar.hidden = !opsDayBarVisible();
+      bar.classList.toggle('is-today', activityDateKey(state.opsDate) === todayIso());
+    }
+    var dayLabel = $('fkOpsDayLabel');
+    if (dayLabel) {
+      var isSeller = roleInActiveOrg() === 'seller';
+      dayLabel.textContent = isSeller
+        ? 'Mi agenda'
+        : state.agendaScope === 'team'
+          ? 'Agenda del equipo'
+          : 'Mi agenda';
+    }
   }
 
   function shiftOpsDate(delta) {
     if (!state.opsDate) state.opsDate = todayIso();
-    var p = String(state.opsDate).split('-');
+    var p = activityDateKey(state.opsDate).split('-');
     var d = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]));
     d.setDate(d.getDate() + delta);
     state.opsDate = isoFromParts(d.getFullYear(), d.getMonth() + 1, d.getDate());
-    renderOpsDateLabel();
+    syncOpsAndCalendarDates({ from: 'ops' });
+    refreshOpsAgenda();
+  }
+
+  function goOpsDateToday() {
+    state.opsDate = todayIso();
+    syncOpsAndCalendarDates({ from: 'ops' });
+    refreshOpsAgenda();
   }
 
   function renderHome() {
@@ -2952,6 +3506,29 @@
     renderLiveFeed();
   }
 
+  function homeActRowHtml(a, opts) {
+    opts = opts || {};
+    var time = a.activity_time ? String(a.activity_time).slice(0, 5) : '—';
+    var when = opts.showDate ? formatActDate(a.activity_date) + (time !== '—' ? ' · ' + time : '') : time;
+    return (
+      '<button type="button" class="fk-home-row" data-fk-drawer="' +
+      esc(a.id) +
+      '">' +
+        '<span class="fk-home-row__time">' +
+        esc(when) +
+        '</span>' +
+        '<span class="fk-home-row__main">' +
+          '<strong>' +
+          esc(customerName(a.customer_id) || 'Sin cliente') +
+          '</strong>' +
+          '<span>' +
+          esc(a.title || ((categoryMeta(a.category_id) && categoryMeta(a.category_id).name) || 'Actividad')) +
+          '</span>' +
+        '</span>' +
+      '</button>'
+    );
+  }
+
   function renderHomeToday() {
     var box = $('fkHomeTodayList');
     if (!box) return;
@@ -2964,32 +3541,32 @@
         return String(a.activity_time || '').localeCompare(String(b.activity_time || ''));
       });
     if (!list.length) {
-      box.innerHTML = '<p class="fk-muted">Sin actividades para hoy. Programa una desde Actividades.</p>';
+      var upcoming = visibleActivities()
+        .filter(function (a) {
+          return a.activity_date && a.activity_date > today && a.traffic_status !== 'done';
+        })
+        .sort(function (a, b) {
+          var d = String(a.activity_date).localeCompare(String(b.activity_date));
+          if (d) return d;
+          return String(a.activity_time || '').localeCompare(String(b.activity_time || ''));
+        })
+        .slice(0, 5);
+      if (!upcoming.length) {
+        box.innerHTML =
+          '<p class="fk-muted">Sin actividades para hoy.</p>' +
+          '<button type="button" class="fk-btn fk-btn--ghost fk-btn--tiny" data-fk-panel-jump="actividades">Programar actividad</button>';
+        return;
+      }
+      box.innerHTML =
+        '<p class="fk-home-next__label">Sin actividades para hoy. Próximos compromisos:</p>' +
+        upcoming.map(function (a) {
+          return homeActRowHtml(a, { showDate: true });
+        }).join('');
       return;
     }
-    box.innerHTML = list
-      .slice(0, 6)
-      .map(function (a) {
-        var time = a.activity_time ? String(a.activity_time).slice(0, 5) : '—';
-        return (
-          '<button type="button" class="fk-home-row" data-fk-drawer="' +
-          esc(a.id) +
-          '">' +
-            '<span class="fk-home-row__time">' +
-            esc(time) +
-            '</span>' +
-            '<span class="fk-home-row__main">' +
-              '<strong>' +
-              esc(a.title || ((categoryMeta(a.category_id) && categoryMeta(a.category_id).name) || 'Actividad')) +
-              '</strong>' +
-              '<span>' +
-              esc(customerName(a.customer_id)) +
-              '</span>' +
-            '</span>' +
-          '</button>'
-        );
-      })
-      .join('');
+    box.innerHTML = list.slice(0, 6).map(function (a) {
+      return homeActRowHtml(a);
+    }).join('');
   }
 
   function renderSmartPending() {
@@ -3205,7 +3782,7 @@
     if (stProgress) stProgress.textContent = ready ? String(c.progress) : '—';
     if (stDone) stDone.textContent = ready ? String(c.done) : '—';
     if (stOverdue) stOverdue.textContent = ready ? String(c.overdue) : '—';
-    renderTrafficBoard(trafficBucketCounts(activityBaseList()));
+    /* El semáforo de Actividades lo actualiza renderActivities (con filtro de día). */
     renderDashCategories();
     renderHome();
   }
@@ -3307,9 +3884,14 @@
     state.isPlatformAdmin = !!access.platform;
     state.isAdmin = !!access.platform;
     state.memberships = access.memberships || [];
+    restorePreview();
     showApp();
     openPanel('inicio');
     await refreshAll();
+    if (state.isPlatformAdmin && state.previewRole) {
+      ensurePreviewSeller();
+      applyPreviewChange({ silent: true });
+    }
     return true;
   }
 
@@ -3501,7 +4083,9 @@
       d.setDate(d.getDate() + days);
       state.calendarSelectedDate = isoFromParts(d.getFullYear(), d.getMonth() + 1, d.getDate());
       state.calendarMonth = new Date(d.getFullYear(), d.getMonth(), 1);
+      syncOpsAndCalendarDates({ from: 'cal' });
       renderCalendar();
+      renderOpsDateLabel();
     }
     var calPrev = $('fkCalPrev');
     if (calPrev) {
@@ -3515,7 +4099,16 @@
             state.calendarMonth.getMonth() - 1,
             1
           );
+          var anchor = state.calendarSelectedDate || todayIso();
+          var ap = anchor.split('-');
+          state.calendarSelectedDate = isoFromParts(
+            state.calendarMonth.getFullYear(),
+            state.calendarMonth.getMonth() + 1,
+            Math.min(Number(ap[2]) || 1, 28)
+          );
+          syncOpsAndCalendarDates({ from: 'cal' });
           renderCalendar();
+          renderOpsDateLabel();
         }
       });
     }
@@ -3531,7 +4124,16 @@
             state.calendarMonth.getMonth() + 1,
             1
           );
+          var anchorN = state.calendarSelectedDate || todayIso();
+          var an = anchorN.split('-');
+          state.calendarSelectedDate = isoFromParts(
+            state.calendarMonth.getFullYear(),
+            state.calendarMonth.getMonth() + 1,
+            Math.min(Number(an[2]) || 1, 28)
+          );
+          syncOpsAndCalendarDates({ from: 'cal' });
           renderCalendar();
+          renderOpsDateLabel();
         }
       });
     }
@@ -3541,13 +4143,17 @@
         var now = new Date();
         state.calendarMonth = new Date(now.getFullYear(), now.getMonth(), 1);
         state.calendarSelectedDate = todayIso();
+        syncOpsAndCalendarDates({ from: 'cal' });
         renderCalendar();
+        renderOpsDateLabel();
       });
     }
     document.querySelectorAll('[data-fk-cal-mode]').forEach(function (btn) {
       btn.addEventListener('click', function () {
         state.calMode = btn.getAttribute('data-fk-cal-mode') || 'month';
+        syncOpsAndCalendarDates({ from: 'cal' });
         renderCalendar();
+        renderOpsDateLabel();
       });
     });
     var calGrid = $('fkCalGrid');
@@ -3572,15 +4178,19 @@
           e.preventDefault();
           e.stopPropagation();
           state.calendarSelectedDate = more.getAttribute('data-fk-cal-day-open');
+          syncOpsAndCalendarDates({ from: 'cal' });
           state.calMode = 'day';
           renderCalendar();
+          renderOpsDateLabel();
           return;
         }
         var dayBtn = e.target.closest('[data-fk-cal-day]');
         if (!dayBtn) return;
         state.calendarSelectedDate = dayBtn.getAttribute('data-fk-cal-day');
+        syncOpsAndCalendarDates({ from: 'cal' });
         state.calDayPage = 1;
         renderCalendar();
+        renderOpsDateLabel();
       });
       calGrid.addEventListener('dragstart', function (e) {
         var chip = e.target.closest('[data-fk-cal-chip]');
@@ -3627,9 +4237,7 @@
     }
     document.querySelectorAll('[data-fk-cal-traffic]').forEach(function (btn) {
       btn.addEventListener('click', function () {
-        state.calendarTrafficFilter = btn.getAttribute('data-fk-cal-traffic') || 'all';
-        state.calDayPage = 1;
-        renderCalendar();
+        setTrafficFilter(btn.getAttribute('data-fk-cal-traffic') || 'all');
       });
     });
     var calDayList = $('fkCalDayList');
@@ -3696,7 +4304,7 @@
       actSearch.addEventListener('input', function () {
         state.activitySearch = actSearch.value || '';
         state.agendaPage = 1;
-        renderActivities();
+        refreshActiveOpsView();
         renderActivityFilterBanner();
       });
     }
@@ -3711,21 +4319,56 @@
         document.querySelectorAll('[data-fk-scope]').forEach(function (b) {
           b.classList.toggle('is-on', b === btn);
         });
-        renderActivities();
+        refreshActiveOpsView();
         renderStats();
       });
     });
     var opsPrev = $('fkOpsDatePrev');
     var opsNext = $('fkOpsDateNext');
     var opsToday = $('fkOpsDateToday');
-    if (opsPrev) opsPrev.addEventListener('click', function () { shiftOpsDate(-1); });
-    if (opsNext) opsNext.addEventListener('click', function () { shiftOpsDate(1); });
-    if (opsToday) {
-      opsToday.addEventListener('click', function () {
-        state.opsDate = todayIso();
-        renderOpsDateLabel();
+    if (opsPrev) {
+      opsPrev.addEventListener('click', function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        shiftOpsDate(-1);
       });
     }
+    if (opsNext) {
+      opsNext.addEventListener('click', function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        shiftOpsDate(1);
+      });
+    }
+    if (opsToday) {
+      opsToday.addEventListener('click', function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        goOpsDateToday();
+      });
+    }
+    document.addEventListener('click', function (e) {
+      var menuBtn = e.target.closest('[data-fk-card-menu]');
+      if (menuBtn) {
+        e.preventDefault();
+        e.stopPropagation();
+        var wrap = menuBtn.closest('.fk-card-more');
+        var menu = wrap && wrap.querySelector('.fk-card-more__menu');
+        document.querySelectorAll('.fk-card-more__menu').forEach(function (m) {
+          if (m !== menu) m.hidden = true;
+        });
+        if (menu) {
+          menu.hidden = !menu.hidden;
+          menuBtn.setAttribute('aria-expanded', menu.hidden ? 'false' : 'true');
+        }
+        return;
+      }
+      if (!e.target.closest('.fk-card-more')) {
+        document.querySelectorAll('.fk-card-more__menu').forEach(function (m) {
+          m.hidden = true;
+        });
+      }
+    });
     document.querySelectorAll('[data-fk-panel-jump]').forEach(function (btn) {
       btn.addEventListener('click', function () {
         var panel = btn.getAttribute('data-fk-panel-jump');
@@ -3881,6 +4524,11 @@
         state.orgId = orgSelect.value || null;
         try { localStorage.setItem(ORG_KEY, state.orgId || ''); } catch (e) { /* ignore */ }
         await refreshAll();
+        if (state.isPlatformAdmin && state.previewRole === 'seller') {
+          state.previewSellerId = '';
+          ensurePreviewSeller();
+          applyPreviewChange({ silent: true });
+        }
       });
     }
 
@@ -3894,26 +4542,8 @@
           state.previewSellerId = '';
           ensurePreviewSeller();
         }
-        applyRoleUi();
-        renderCustomers();
-        fillActivitySelects();
-        renderActivities();
-        renderStats();
-        renderCustomerMap();
-        var calPane = $('fkActPaneCal');
-        if (calPane && !calPane.hidden) renderCalendar();
-        var appMsg = $('fkAppMsg');
-        if (state.previewRole === 'seller') {
-          showMsg(
-            appMsg,
-            'warn',
-            'Vista vendedor: solo Inicio, Clientes y Actividades. El segundo menú elige de quién es la cartera.'
-          );
-        } else if (state.previewRole === 'org_admin') {
-          showMsg(appMsg, 'warn', 'Vista admin empresa: Equipo + todos los clientes/actividades de su empresa.');
-        } else {
-          hideMsg(appMsg);
-        }
+        applyPreviewChange();
+        openPanel(currentPanelName() === 'empresas' && state.previewRole ? 'inicio' : currentPanelName());
       });
     }
     var previewSeller = $('fkPreviewSeller');
@@ -3921,13 +4551,7 @@
       previewSeller.addEventListener('change', function () {
         state.previewSellerId = previewSeller.value || '';
         if (!state.previewSellerId) ensurePreviewSeller();
-        renderCustomers();
-        fillActivitySelects();
-        renderActivities();
-        renderStats();
-        renderCustomerMap();
-        var calPane = $('fkActPaneCal');
-        if (calPane && !calPane.hidden) renderCalendar();
+        applyPreviewChange();
       });
     }
 
@@ -4437,9 +5061,14 @@
           state.isPlatformAdmin = !!access.platform;
           state.isAdmin = !!access.platform;
           state.memberships = access.memberships || [];
+          restorePreview();
           showApp();
           openPanel('inicio');
           await refreshAll();
+          if (state.isPlatformAdmin && state.previewRole) {
+            ensurePreviewSeller();
+            applyPreviewChange({ silent: true });
+          }
         } catch (err) {
           showMsg(loginMsg, 'warn', 'No se pudo entrar. Intenta de nuevo.');
         } finally {
@@ -4455,6 +5084,13 @@
         state.isAdmin = false;
         state.isPlatformAdmin = false;
         state.memberships = [];
+        state.previewRole = '';
+        state.previewSellerId = '';
+        try {
+          sessionStorage.removeItem(PREVIEW_KEY);
+          sessionStorage.removeItem(PREVIEW_SELLER_KEY);
+        } catch (e2) { /* ignore */ }
+        document.body.classList.remove('fk-role-platform', 'fk-role-org-admin', 'fk-role-seller');
         showGate();
       });
     }
