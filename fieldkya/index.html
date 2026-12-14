@@ -15,7 +15,7 @@
   <meta name="robots" content="noindex">
   <link rel="canonical" href="https://nutriplantpro.com/fieldkya">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
-  <link rel="stylesheet" href="fieldkya.css?v=57">
+  <link rel="stylesheet" href="fieldkya.css?v=62">
 </head>
 <body class="fk-body">
   <header class="fk-top" id="fkTopGate">
@@ -60,12 +60,10 @@
           <div class="fk-nav__sep" data-fk-nav-group="ops" role="separator" aria-hidden="true"></div>
           <button type="button" class="fk-nav__btn" data-fk-panel="actividades"><span class="fk-ico fk-ico--act" aria-hidden="true"></span><span class="fk-lbl">Actividades</span></button>
           <button type="button" class="fk-nav__btn" data-fk-panel="clientes"><span class="fk-ico fk-ico--cust" aria-hidden="true"></span><span class="fk-lbl">Clientes</span></button>
-          <button type="button" class="fk-nav__btn" data-fk-panel="mapa"><span class="fk-ico fk-ico--map" aria-hidden="true"></span><span class="fk-lbl">Mapa</span></button>
           <div class="fk-nav__sep" data-fk-nav-group="com" role="separator" aria-hidden="true"></div>
           <button type="button" class="fk-nav__btn" data-fk-panel="oportunidades"><span class="fk-ico fk-ico--opp" aria-hidden="true"></span><span class="fk-lbl">Oportunidades</span></button>
           <button type="button" class="fk-nav__btn" data-fk-panel="inteligencia"><span class="fk-ico fk-ico--intel" aria-hidden="true"></span><span class="fk-lbl">Inteligencia</span></button>
           <div class="fk-nav__sep" data-fk-nav-group="colab" role="separator" aria-hidden="true"></div>
-          <button type="button" class="fk-nav__btn" data-fk-panel="live"><span class="fk-ico fk-ico--live" aria-hidden="true"></span><span class="fk-lbl">Live</span></button>
           <button type="button" class="fk-nav__btn" data-fk-panel="equipo"><span class="fk-ico fk-ico--team" aria-hidden="true"></span><span class="fk-lbl">Equipo</span></button>
           <div class="fk-nav__sep" data-fk-nav-group="admin" role="separator" aria-hidden="true"></div>
           <button type="button" class="fk-nav__btn" data-fk-panel="empresas"><span class="fk-ico fk-ico--org" aria-hidden="true"></span><span class="fk-lbl">Empresa</span></button>
@@ -138,7 +136,6 @@
               <div class="fk-home-card fk-home-card--map">
                 <div class="fk-home-card__head">
                   <h3>Mapa de clientes</h3>
-                  <button type="button" class="fk-btn fk-btn--ghost fk-btn--tiny" id="fkHomeMapExpand" data-fk-panel-jump="actividades" data-fk-act-view-jump="map">Ampliar mapa</button>
                 </div>
                 <p class="fk-muted fk-map-hint" id="fkMapHint">Toca un marcador para ver pendientes.</p>
                 <div class="fk-map-wrap fk-map-wrap--compact">
@@ -156,13 +153,6 @@
               <div class="fk-home-card">
                 <div class="fk-home-card__head"><h3>Pendientes inteligentes</h3></div>
                 <div id="fkHomeSmart" class="fk-smart-list">Analizando…</div>
-              </div>
-              <div class="fk-home-card">
-                <div class="fk-home-card__head">
-                  <h3><span class="fk-live-dot" aria-hidden="true"></span> Live del equipo</h3>
-                  <button type="button" class="fk-btn fk-btn--ghost fk-btn--tiny" data-fk-panel-jump="live">Ver más</button>
-                </div>
-                <div id="fkHomeLive" class="fk-home-list">Los avances del equipo aparecerán aquí.</div>
               </div>
             </div>
             <div class="fk-home-cats">
@@ -371,7 +361,7 @@
               <div id="fkCustHistoryList" class="fk-timeline">Sin actividades aún.</div>
             </div>
             <div class="fk-cust-pane" id="fkCustPaneOpp" data-fk-cust-pane="opp" hidden>
-              <p class="fk-muted">Oportunidades de este cliente aparecerán aquí (pipeline comercial).</p>
+              <p class="fk-muted">Reservado: oportunidades de este cliente. Por ahora usa Actividades y la línea de tiempo.</p>
             </div>
             <div class="fk-cust-pane" id="fkCustPaneMap" data-fk-cust-pane="map" hidden>
               <div class="fk-coords" id="fkCoordsBlock">
@@ -452,23 +442,23 @@
             <input id="fkActSearch" class="fk-ctrl" type="search" placeholder="Buscar…" autocomplete="off">
             <select id="fkActFilterCustomer" class="fk-ctrl" title="Cliente"><option value="">Cliente</option></select>
             <select id="fkActFilterCategory" class="fk-ctrl" title="Categoría"><option value="">Categoría</option></select>
-            <select id="fkActFilterOwner" class="fk-ctrl fk-ctrl--admin" title="Responsable" hidden><option value="">Responsable</option></select>
-            <button type="button" class="fk-ctrl fk-ctrl--btn" id="fkActFiltersToggle" aria-expanded="false">Filtros</button>
+            <button type="button" class="fk-ctrl fk-ctrl--btn fk-ctrl--admin" id="fkActFiltersToggle" aria-expanded="false" hidden>Filtros</button>
             <button type="button" class="fk-ctrl fk-ctrl--btn" id="fkActivityFilterClear" hidden>Quitar</button>
           </div>
-          <div class="fk-act-filter-more" id="fkActFilterMore" hidden>
-            <div class="fk-ops-scope fk-ops-scope--admin" role="tablist" aria-label="Alcance" hidden>
+          <div class="fk-act-filter-more fk-act-filter-more--admin" id="fkActFilterMore" hidden>
+            <div class="fk-ops-scope fk-ops-scope--admin" role="tablist" aria-label="Alcance">
               <button type="button" class="fk-ops-scope__btn is-on" data-fk-scope="mine">Mi agenda</button>
               <button type="button" class="fk-ops-scope__btn" data-fk-scope="team">Mi equipo</button>
             </div>
+            <select id="fkActFilterOwner" class="fk-ctrl fk-ctrl--admin" title="Responsable" hidden>
+              <option value="">Responsable</option>
+            </select>
           </div>
           <div class="fk-ops-views" role="tablist" aria-label="Vista">
             <button type="button" class="fk-ops-view is-on" data-fk-act-view="cards">Tarjetas</button>
             <button type="button" class="fk-ops-view" data-fk-act-view="cal">Calendario</button>
             <button type="button" class="fk-ops-view" data-fk-act-view="table">Agenda</button>
             <button type="button" class="fk-ops-view" data-fk-act-view="kanban">Kanban</button>
-            <button type="button" class="fk-ops-view" data-fk-act-view="map">Mapa</button>
-            <button type="button" class="fk-ops-view fk-ops-view--desk" data-fk-act-view="live">Live</button>
           </div>
           <div class="fk-ops-daybar" id="fkOpsDayBar">
             <span class="fk-ops-daybar__label" id="fkOpsDayLabel">Mi agenda</span>
@@ -526,45 +516,28 @@
               <div id="fkActCards" class="fk-smart-cards"></div>
               <div id="fkActKanban" class="fk-kanban" hidden></div>
               <div id="fkActivityList" class="fk-list fk-list--agenda" hidden>Selecciona una empresa.</div>
-              <div id="fkActMapWrap" class="fk-act-map-wrap" hidden>
-                <div id="fkActMap" class="fk-map fk-map--ops" role="region" aria-label="Mapa de actividades"></div>
-              </div>
             </div>
           </div>
         </section>
 
-        <section class="fk-panel" data-fk-panel-view="mapa">
-          <div class="fk-card fk-card--flat">
-            <h2>Mapa operativo</h2>
-            <p class="fk-muted">Visitas, clientes cercanos y rutas. Usa Actividades → vista Mapa para filtrar por semáforo y categoría.</p>
-            <button type="button" class="fk-btn fk-btn--inline" data-fk-panel-jump="actividades" data-fk-act-view-jump="map">Abrir en Actividades</button>
-          </div>
-        </section>
         <section class="fk-panel" data-fk-panel-view="oportunidades">
           <div class="fk-card fk-card--flat">
-            <h2>Oportunidades comerciales</h2>
-            <p class="fk-muted">Pipeline: Prospección → Diagnóstico → Demostración → Cotización → Negociación → Ganada/Perdida.</p>
-            <div id="fkOppKanban" class="fk-kanban fk-kanban--opp">
-              <div class="fk-kanban__col" data-opp="prospect"><h3>Prospección</h3><div class="fk-kanban__body"><p class="fk-muted">Próximamente: oportunidades agrupadas.</p></div></div>
-              <div class="fk-kanban__col" data-opp="diag"><h3>Diagnóstico</h3><div class="fk-kanban__body"></div></div>
-              <div class="fk-kanban__col" data-opp="demo"><h3>Demostración</h3><div class="fk-kanban__body"></div></div>
-              <div class="fk-kanban__col" data-opp="quote"><h3>Cotización</h3><div class="fk-kanban__body"></div></div>
-              <div class="fk-kanban__col" data-opp="nego"><h3>Negociación</h3><div class="fk-kanban__body"></div></div>
-              <div class="fk-kanban__col" data-opp="won"><h3>Ganada / Perdida</h3><div class="fk-kanban__body"></div></div>
-            </div>
+            <h2>Oportunidades</h2>
+            <p class="fk-muted">Aquí irá el seguimiento de negocios por cliente (cuando lo definamos). Por ahora el día a día está en Actividades.</p>
           </div>
         </section>
         <section class="fk-panel" data-fk-panel-view="inteligencia">
           <div class="fk-card fk-card--flat">
             <h2>Inteligencia</h2>
-            <p class="fk-muted">Alertas y recomendaciones por empresa. Por ahora usa Pendientes inteligentes en Inicio.</p>
-            <div id="fkIntelSmart" class="fk-smart-list"></div>
-          </div>
-        </section>
-        <section class="fk-panel" data-fk-panel-view="live">
-          <div class="fk-card fk-card--flat">
-            <div class="fk-home-card__head"><h3><span class="fk-live-dot"></span> Live del equipo</h3></div>
-            <div id="fkLiveFeed" class="fk-live-feed">Comparte avances, fotos y resultados. El feed se irá alimentando de actividades realizadas.</div>
+            <p class="fk-muted">Resumen de resultados y recomendaciones a partir de lo que ya registraste (reglas automáticas; sin IA al inicio).</p>
+            <ul class="fk-muted fk-intel-preview">
+              <li><strong>Inicio</strong> — qué hacer hoy.</li>
+              <li><strong>Actividades</strong> — organizar y registrar el trabajo.</li>
+              <li><strong>Oportunidades</strong> — negocios en desarrollo.</li>
+              <li><strong>Inteligencia</strong> — qué resultados llevas y qué mejorar.</li>
+            </ul>
+            <p class="fk-muted">Pendiente de desarrollo: el vendedor verá su resumen; el admin, el de su equipo; Admin NutriPlant, el de cualquier empresa.</p>
+            <div id="fkIntelSmart" class="fk-smart-list" hidden></div>
           </div>
         </section>
         <section class="fk-panel" data-fk-panel-view="config">
@@ -838,7 +811,7 @@
     <button type="button" class="fk-bottom-nav__btn is-on" data-fk-panel="inicio"><span class="fk-ico fk-ico--home"></span><span>Inicio</span></button>
     <button type="button" class="fk-bottom-nav__btn" data-fk-panel="actividades"><span class="fk-ico fk-ico--act"></span><span>Agenda</span></button>
     <button type="button" class="fk-bottom-nav__fab" id="fkBottomNew" aria-label="Nueva actividad"><span class="fk-bottom-nav__plus"></span></button>
-    <button type="button" class="fk-bottom-nav__btn" data-fk-panel="mapa"><span class="fk-ico fk-ico--map"></span><span>Mapa</span></button>
+    <button type="button" class="fk-bottom-nav__btn" data-fk-panel="clientes"><span class="fk-ico fk-ico--cust"></span><span>Clientes</span></button>
     <button type="button" class="fk-bottom-nav__btn" id="fkBottomMore" aria-haspopup="true"><span class="fk-ico fk-ico--more"></span><span>Más</span></button>
   </nav>
   <div id="fkMoreSheet" class="fk-more-sheet" hidden>
@@ -847,7 +820,6 @@
       <button type="button" data-fk-panel="clientes">Clientes</button>
       <button type="button" data-fk-panel="oportunidades">Oportunidades</button>
       <button type="button" data-fk-panel="inteligencia">Inteligencia</button>
-      <button type="button" data-fk-panel="live">Live</button>
       <button type="button" data-fk-panel="equipo">Equipo</button>
       <button type="button" data-fk-panel="empresas">Empresa</button>
       <button type="button" data-fk-panel="config">Configuración</button>
@@ -859,6 +831,6 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
   <script src="../supabase-config.js"></script>
   <script src="fieldkya-data.js?v=5"></script>
-  <script src="fieldkya-gate.js?v=57"></script>
+  <script src="fieldkya-gate.js?v=62"></script>
 </body>
 </html>

@@ -35,8 +35,6 @@
     mapMarkers: null,
     mapLayers: null,
     mapBase: 'streets',
-    actMap: null,
-    actMapMarkers: null,
     custMap: null,
     custMarker: null,
     coordSyncing: false,
@@ -67,10 +65,8 @@
     equipo: 'Equipo',
     clientes: 'Clientes',
     actividades: 'Actividades',
-    mapa: 'Mapa',
     oportunidades: 'Oportunidades',
     inteligencia: 'Inteligencia',
-    live: 'Live',
     config: 'Configuración'
   };
 
@@ -388,8 +384,11 @@
       btn.hidden = !showEquipo;
       btn.setAttribute('aria-hidden', showEquipo ? 'false' : 'true');
     });
-    document.querySelectorAll('[data-fk-panel="oportunidades"], [data-fk-panel="inteligencia"], [data-fk-panel="live"]').forEach(function (btn) {
+    document.querySelectorAll('[data-fk-panel="oportunidades"], [data-fk-panel="inteligencia"]').forEach(function (btn) {
       btn.hidden = false;
+    });
+    document.querySelectorAll('[data-fk-panel="live"]').forEach(function (btn) {
+      btn.hidden = true;
     });
     document.querySelectorAll('[data-fk-panel="config"]').forEach(function (btn) {
       btn.hidden = isSeller;
@@ -403,13 +402,16 @@
     document.querySelectorAll('[data-fk-scope="team"]').forEach(function (btn) {
       btn.hidden = isSeller;
     });
-    document.querySelectorAll('.fk-ops-scope--admin, .fk-ctrl--admin, .fk-field--admin').forEach(function (el) {
+    document.querySelectorAll('.fk-ctrl--admin, .fk-field--admin').forEach(function (el) {
       el.hidden = isSeller;
     });
     var ownerSel = $('fkActFilterOwner');
     if (ownerSel) {
       ownerSel.hidden = isSeller;
-      if (isSeller) ownerSel.value = '';
+      if (isSeller) {
+        ownerSel.value = '';
+        state.ownerFilterId = null;
+      }
     }
     var assigneeWrap = $('fkActAssigneeWrap');
     if (assigneeWrap) assigneeWrap.hidden = isSeller;
@@ -420,14 +422,16 @@
       editAssignee.hidden = isSeller;
     }
     var filtersToggle = $('fkActFiltersToggle');
-    if (filtersToggle) filtersToggle.hidden = isSeller;
     var filterMore = $('fkActFilterMore');
-    if (filterMore && isSeller) {
-      filterMore.hidden = true;
-      if (filtersToggle) {
+    if (filtersToggle) {
+      filtersToggle.hidden = isSeller;
+      if (isSeller) {
         filtersToggle.classList.remove('is-on');
         filtersToggle.setAttribute('aria-expanded', 'false');
       }
+    }
+    if (filterMore && isSeller) {
+      filterMore.hidden = true;
     }
     var dayLabel = $('fkOpsDayLabel');
     if (dayLabel) {
@@ -602,7 +606,7 @@
       pane.classList.toggle('is-on', on);
       pane.hidden = !on;
     });
-    if (tab === 'list' && (state.actView || 'cards') !== 'map') renderActivities();
+    if (tab === 'list') renderActivities();
     if (tab === 'cal') renderCalendar();
   }
 
@@ -1144,13 +1148,7 @@
     });
     if (opts.openAgenda) {
       openPanel('actividades');
-      if ((state.actView || 'cards') === 'cal') {
-        /* keep calendar */
-      } else if ((state.actView || 'cards') === 'map') {
-        /* keep map */
-      } else {
-        openActivityTab('list');
-      }
+      if ((state.actView || 'cards') !== 'cal') openActivityTab('list');
     }
     refreshActiveOpsView();
   }
@@ -1186,21 +1184,18 @@
   }
 
   function openPanel(name) {
-    var mapRedirect = name === 'mapa';
-    if (mapRedirect) name = 'actividades';
+    if (name === 'mapa' || name === 'live') name = 'inicio';
     document.querySelectorAll('[data-fk-panel]').forEach(function (btn) {
-      var panel = btn.getAttribute('data-fk-panel');
-      btn.classList.toggle('is-on', panel === name || (mapRedirect && panel === 'mapa'));
+      btn.classList.toggle('is-on', btn.getAttribute('data-fk-panel') === name);
     });
     document.querySelectorAll('#fkBottomNav [data-fk-panel]').forEach(function (btn) {
-      var panel = btn.getAttribute('data-fk-panel');
-      btn.classList.toggle('is-on', panel === name || (mapRedirect && panel === 'mapa'));
+      btn.classList.toggle('is-on', btn.getAttribute('data-fk-panel') === name);
     });
     document.querySelectorAll('[data-fk-panel-view]').forEach(function (el) {
       el.classList.toggle('is-on', el.getAttribute('data-fk-panel-view') === name);
     });
     var title = $('fkPanelTitle');
-    if (title) title.textContent = mapRedirect ? (TITLES.mapa || 'Mapa') : TITLES[name] || name;
+    if (title) title.textContent = TITLES[name] || name;
     var barCta = $('fkOpsNewAct');
     if (barCta) barCta.hidden = name !== 'actividades' && name !== 'inicio';
     if (name === 'inicio') {
@@ -1211,22 +1206,15 @@
       }, 40);
     }
     if (name === 'actividades') {
-      if (mapRedirect) {
-        renderActivityFilterBanner();
-        setActView('map');
-      } else {
-        if (state.actView === 'live') state.actView = 'cards';
-        renderActivityFilterBanner();
-        setActView(state.actView || 'cards');
-      }
+      if (state.actView === 'live' || state.actView === 'map') state.actView = 'cards';
+      renderActivityFilterBanner();
+      setActView(state.actView || 'cards');
     }
     if (name === 'clientes') {
       setTimeout(function () {
         ensureCustMap();
       }, 60);
     }
-    if (name === 'live') renderLiveFeed();
-    if (name === 'inteligencia') renderSmartPending();
   }
 
   function parseNum(v) {
@@ -1539,90 +1527,6 @@
     locateBtn.addEventListener('click', function () {
       goToMyLocation();
     });
-  }
-
-  function ensureActMap() {
-    var el = $('fkActMap');
-    if (!el || !window.L) return null;
-    if (state.actMap) {
-      setTimeout(function () {
-        try { state.actMap.invalidateSize(); } catch (e) { /* ignore */ }
-      }, 50);
-      return state.actMap;
-    }
-    state.actMap = window.L.map(el, {
-      zoomControl: false,
-      attributionControl: true
-    }).setView([23.6, -102.5], 5);
-    window.L.control.zoom({ position: 'bottomleft' }).addTo(state.actMap);
-    window.L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      maxZoom: 19,
-      attribution: '&copy; OpenStreetMap'
-    }).addTo(state.actMap);
-    state.actMapMarkers = window.L.layerGroup().addTo(state.actMap);
-    setTimeout(function () {
-      try { state.actMap.invalidateSize(); } catch (e) { /* ignore */ }
-    }, 80);
-    return state.actMap;
-  }
-
-  function renderActOpsMap() {
-    ensureActMap();
-    if (!state.actMap || !state.actMapMarkers || !window.L) return;
-    state.actMapMarkers.clearLayers();
-    var traffic = activeTrafficFilter();
-    var matchingCust = {};
-    activityBaseList().forEach(function (a) {
-      if (!a.customer_id || !activityMatchesTraffic(a, traffic)) return;
-      if (traffic !== 'done' && a.traffic_status === 'done' && traffic !== 'all') return;
-      matchingCust[a.customer_id] = true;
-    });
-    var withCoords = visibleCustomers().filter(function (c) {
-      if (c.lat == null || c.lng == null || isNaN(Number(c.lat)) || isNaN(Number(c.lng))) return false;
-      if (traffic === 'all') return true;
-      return !!matchingCust[c.id];
-    });
-    if (!withCoords.length) {
-      state.actMap.setView([23.6, -102.5], 5);
-      return;
-    }
-    var bounds = [];
-    withCoords.forEach(function (c) {
-      var lat = Number(c.lat);
-      var lng = Number(c.lng);
-      bounds.push([lat, lng]);
-      var marker = window.L.marker([lat, lng]);
-      var custActs = activitiesForCustomer(c.id)
-        .filter(function (a) {
-          return activityMatchesTraffic(a, traffic);
-        })
-        .slice(0, 5);
-      var actsHtml = custActs.length
-        ? '<ul class="fk-map-popup__acts">' +
-          custActs
-            .map(function (a) {
-              return (
-                '<li><button type="button" data-fk-drawer="' +
-                esc(a.id) +
-                '">' +
-                esc(a.title || ((categoryMeta(a.category_id) && categoryMeta(a.category_id).name) || 'Actividad')) +
-                '</button></li>'
-              );
-            })
-            .join('') +
-          '</ul>'
-        : '<p class="fk-muted">Sin actividades en este filtro</p>';
-      marker.bindPopup(
-        '<div class="fk-map-popup"><strong>' + esc(c.name) + '</strong>' + actsHtml + '</div>'
-      );
-      state.actMapMarkers.addLayer(marker);
-    });
-    try {
-      state.actMap.fitBounds(bounds, { padding: [28, 28], maxZoom: 12 });
-    } catch (e) { /* ignore */ }
-    setTimeout(function () {
-      try { state.actMap.invalidateSize(); } catch (e2) { /* ignore */ }
-    }, 100);
   }
 
   function ensureMap() {
@@ -2413,7 +2317,8 @@
   function restoreActView() {
     try {
       var v = localStorage.getItem('np-fieldkya-act-view');
-      if (v && /^(cards|cal|kanban|table|map|live)$/.test(v)) state.actView = v;
+      if (v && /^(cards|cal|kanban|table)$/.test(v)) state.actView = v;
+      if (v === 'map' || v === 'live') state.actView = 'cards';
     } catch (e) { /* ignore */ }
     if (isMobileUi() && (state.actView === 'table' || state.actView === 'kanban')) {
       state.actView = 'cards';
@@ -3066,7 +2971,6 @@
         return p.length === 3 && Number(p[0]) === y && Number(p[1]) === m;
       });
     }
-    if (view === 'map' || view === 'live') return src;
     return dayScopedList(src);
   }
 
@@ -3081,20 +2985,6 @@
     renderOpsDateLabel();
     if (view === 'cal') {
       openActivityTab('cal');
-      return;
-    }
-    if (view === 'live') {
-      renderLiveFeed();
-      return;
-    }
-    if (view === 'map') {
-      openActivityTab('list');
-      syncActWorkspace([], null);
-      renderTrafficBoard(trafficBucketCounts(periodScopedList(activityBaseList())));
-      setTimeout(function () {
-        ensureActMap();
-        renderActOpsMap();
-      }, 40);
       return;
     }
     openActivityTab('list');
@@ -3120,30 +3010,8 @@
       openActivityTab('cal');
       renderCalendar();
       renderOpsDateLabel();
-    } else if (state.actView === 'live') {
-      renderOpsDateLabel();
-      renderLiveFeed();
-      if (currentPanelName() !== 'live') {
-        document.querySelectorAll('[data-fk-panel]').forEach(function (btn) {
-          btn.classList.toggle('is-on', btn.getAttribute('data-fk-panel') === 'live');
-        });
-        document.querySelectorAll('[data-fk-panel-view]').forEach(function (el) {
-          el.classList.toggle('is-on', el.getAttribute('data-fk-panel-view') === 'live');
-        });
-        var title = $('fkPanelTitle');
-        if (title) title.textContent = TITLES.live;
-      }
-    } else if (state.actView === 'map') {
-      openActivityTab('list');
-      syncActWorkspace([], null);
-      renderOpsDateLabel();
-      var baseMap = activityBaseList();
-      renderTrafficBoard(trafficBucketCounts(periodScopedList(baseMap)));
-      setTimeout(function () {
-        ensureActMap();
-        renderActOpsMap();
-      }, 40);
     } else {
+      if (state.actView === 'map' || state.actView === 'live') state.actView = 'cards';
       openActivityTab('list');
       renderActivities();
     }
@@ -3154,8 +3022,8 @@
     var cards = $('fkActCards');
     var kanban = $('fkActKanban');
     var table = $('fkActivityList');
-    var mapWrap = $('fkActMapWrap');
     var view = state.actView || 'cards';
+    if (view === 'map') view = 'cards';
     if (cards) {
       cards.hidden = view !== 'cards';
       cards.classList.toggle('is-active-view', view === 'cards');
@@ -3170,10 +3038,6 @@
       table.hidden = view !== 'table';
       table.classList.toggle('is-active-view', view === 'table');
       if (view !== 'table') table.innerHTML = '';
-    }
-    if (mapWrap) {
-      mapWrap.hidden = view !== 'map';
-      mapWrap.classList.toggle('is-active-view', view === 'map');
     }
     if (view === 'cards') {
       if (emptyMsg) {
@@ -3503,7 +3367,6 @@
     }
     renderHomeToday();
     renderSmartPending();
-    renderLiveFeed();
   }
 
   function homeActRowHtml(a, opts) {
@@ -3648,44 +3511,12 @@
           .join('')
       : '<p class="fk-muted">Sin alertas por ahora. Buen ritmo.</p>';
     if (box) box.innerHTML = html;
-    if (intel) intel.innerHTML = html;
+    /* Inteligencia = resumen de resultados (pendiente); no reutilizar las alertas de Inicio. */
+    if (intel) intel.innerHTML = '';
   }
 
   function renderLiveFeed() {
-    var home = $('fkHomeLive');
-    var feed = $('fkLiveFeed');
-    var done = visibleActivities()
-      .filter(function (a) {
-        return a.traffic_status === 'done';
-      })
-      .slice()
-      .sort(function (a, b) {
-        return String(b.activity_date || '').localeCompare(String(a.activity_date || ''));
-      })
-      .slice(0, 8);
-    var html = done.length
-      ? done
-          .map(function (a) {
-            return (
-              '<article class="fk-live-item">' +
-                '<div class="fk-live-item__who">' +
-                esc(personDisplayName(a.responsible_user_id)) +
-                ' · ' +
-                formatActDate(a.activity_date) +
-                '</div>' +
-                '<div class="fk-live-item__text">' +
-                esc(a.title || a.comments || 'Actividad realizada') +
-                ' · ' +
-                esc(customerName(a.customer_id)) +
-                '</div>' +
-                '<div class="fk-live-item__react">Reaccionar · Comentar</div>' +
-              '</article>'
-            );
-          })
-          .join('')
-      : '<p class="fk-muted">Cuando el equipo marque actividades como hechas, verás el Live aquí.</p>';
-    if (home) home.innerHTML = html;
-    if (feed) feed.innerHTML = html;
+    /* Live retirado del producto por ahora. */
   }
 
   function fillEditSelects() {
@@ -4375,8 +4206,7 @@
         var view = btn.getAttribute('data-fk-act-view-jump');
         openPanel(panel);
         if (panel === 'actividades' && view) setActView(view);
-        if (panel === 'live') renderLiveFeed();
-        if (panel === 'inteligencia') renderSmartPending();
+        if (panel === 'inteligencia') { /* resumen pendiente */ }
       });
     });
     var dashCats = $('fkDashCats');

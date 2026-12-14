@@ -3283,6 +3283,14 @@ body.fk-role-org-admin .fk-side {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 10px;
 }
+.fk-intel-preview {
+  margin: 12px 0;
+  padding-left: 1.15rem;
+  line-height: 1.45;
+}
+.fk-intel-preview li {
+  margin: 0 0 6px;
+}
 @keyframes fkFade {
   from { opacity: 0; }
   to { opacity: 1; }
