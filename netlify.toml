@@ -119,6 +119,12 @@
   to = "/applicate/index.html"
   status = 200
 
+# FieldKYA — CRM técnico-comercial (prelanzamiento)
+[[redirects]]
+  from = "/fieldkya"
+  to = "/fieldkya/index.html"
+  status = 200
+
 # AirCI — Crop Intelligence (panel admin interno)
 [[redirects]]
   from = "/airCI"

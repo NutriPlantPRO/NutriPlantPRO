@@ -655,6 +655,39 @@
       background: #f8fafc;
     }
     .ws-viz svg { display: block; width: 100%; height: auto; }
+    .ws-player {
+      margin-top: 10px;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: #fff;
+    }
+    .ws-player .ws-h3 { margin: 0 0 6px; }
+    .ws-player-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+    .ws-player-row .ws-range { flex: 1 1 140px; margin: 0; }
+    .ws-player-meta {
+      font-size: 13px;
+      font-weight: 700;
+      color: #0f172a;
+      min-width: 7.5rem;
+    }
+    .ws-player .ws-actions { margin-top: 8px; }
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
     .ws-width-out {
       text-align: center;
       font-size: 13px;
@@ -1153,23 +1186,6 @@
             </div>
           </div>
         </div>
-
-        <div class="ws-card" style="margin-top:10px;">
-          <h3 class="ws-h3">Tiempo de riego</h3>
-          <label for="wsTime" style="font-size:11px;font-weight:600;color:#475569;">Horas</label>
-          <div id="wsTimeLab" style="font-size:13px;font-weight:700;margin:2px 0 6px;">3.00 h · 3 h 00 min</div>
-          <input class="ws-range" id="wsTime" type="range" min="0" max="12" step="0.01" value="3" />
-          <div class="ws-actions">
-            <button type="button" class="btn-sm" id="wsPlay">Reproducir</button>
-            <button type="button" class="btn-sm" id="wsReset">Reiniciar</button>
-            <select id="wsSpeed" class="btn-sm" style="padding:6px 8px;">
-              <option value="1">1×</option>
-              <option value="2" selected>2×</option>
-              <option value="5">5×</option>
-              <option value="10">10×</option>
-            </select>
-          </div>
-        </div>
       </div>
 
       <div>
@@ -1177,6 +1193,24 @@
           <svg id="wsSvg" viewBox="0 0 360 320" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Perfil de humedecimiento esquemático"></svg>
           <div class="ws-width-out" id="wsWidthOut">Diámetro estimado: —</div>
           <p class="hint" id="wsVizLegend" style="margin:6px 0 0;">Leyenda: línea amarilla = objetivo · naranja = límite radicular · sombreado naranja = exceso equivalente de reposición</p>
+        </div>
+        <div class="ws-player" id="wsPlayer">
+          <h3 class="ws-h3">Tiempo de riego</h3>
+          <div class="ws-player-row">
+            <label for="wsTime" class="sr-only">Horas de riego</label>
+            <div id="wsTimeLab" class="ws-player-meta">3.00 h · 3 h 00 min</div>
+            <input class="ws-range" id="wsTime" type="range" min="0" max="12" step="0.01" value="3" aria-label="Tiempo de riego" />
+          </div>
+          <div class="ws-actions">
+            <button type="button" class="btn-sm" id="wsPlay">Reproducir</button>
+            <button type="button" class="btn-sm" id="wsReset">Reiniciar</button>
+            <select id="wsSpeed" class="btn-sm" style="padding:6px 8px;" aria-label="Velocidad de reproducción">
+              <option value="1">1×</option>
+              <option value="2" selected>2×</option>
+              <option value="5">5×</option>
+              <option value="10">10×</option>
+            </select>
+          </div>
         </div>
         <div class="ws-kpis">
           <div class="ws-kpi">
@@ -1230,8 +1264,8 @@
 
   <script src="assets/np-free-local-persist.js"></script>
   <script src="assets/np-soil-water-bridge.js?v=20260801n"></script>
-  <script src="assets/np-wetting-sim-core.js?v=20261212wet34"></script>
-  <script src="assets/np-wetting-sim-ui.js?v=20261212wet34"></script>
+  <script src="assets/np-wetting-sim-core.js?v=20261212wet35"></script>
+  <script src="assets/np-wetting-sim-ui.js?v=20261212wet35"></script>
   <script>
     function refreshParticleSizes() {
       var UI = window.NpWaterClimateUI;

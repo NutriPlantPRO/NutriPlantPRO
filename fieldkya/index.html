@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>FieldKYA · Know Your Activities. SALES</title>
+  <meta name="theme-color" content="#0A205F">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="FieldKYA">
+  <script src="../assets/np-prefs-bootstrap.js"></script>
+  <script defer src="../assets/np-prefs.js"></script>
+  <script defer src="../assets/np-i18n.js?v=20261214fieldkya2"></script>
+  <link rel="icon" type="image/png" href="../assets/Logo%20FieldKYA.png">
+  <meta name="description" content="FieldKYA by NutriPlant PRO — Know Your Activities. SALES">
+  <meta name="robots" content="noindex">
+  <link rel="canonical" href="https://nutriplantpro.com/fieldkya">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+  <link rel="stylesheet" href="fieldkya.css?v=7">
+</head>
+<body class="fk-body">
+  <header class="fk-top" id="fkTopGate">
+    <img class="fk-top__logo" src="../assets/Logo%20FieldKYA.png" alt="FieldKYA by NutriPlant PRO">
+    <a class="fk-top__back" href="/" data-i18n="auth.fieldkya_soon_back">Volver a NutriPlant PRO</a>
+  </header>
+
+  <div id="fkGate" class="fk-gate">
+    <section class="fk-card">
+      <h1 data-i18n="auth.login_title">Iniciar sesión</h1>
+      <p class="fk-lead" data-i18n="auth.fieldkya_login_lead">Correo y contraseña. El acceso público abre próximamente.</p>
+      <p class="fk-tagline">Know Your Activities. <span class="fk-sales">SALES</span></p>
+      <div id="fkLoginMsg" class="fk-msg" role="status"></div>
+      <form id="fkLoginForm">
+        <div class="fk-field">
+          <label for="fkLoginEmail" data-i18n="auth.email">Correo electrónico</label>
+          <input id="fkLoginEmail" name="email" type="email" autocomplete="username" required>
+        </div>
+        <div class="fk-field">
+          <label for="fkLoginPass" data-i18n="auth.password">Contraseña</label>
+          <input id="fkLoginPass" name="password" type="password" autocomplete="current-password" required>
+        </div>
+        <button class="fk-btn" type="submit" id="fkLoginBtn" data-i18n="auth.login_action">Entrar</button>
+      </form>
+      <p class="fk-login-foot">
+        <span data-i18n="auth.no_account">¿No tienes cuenta?</span>
+        <button type="button" class="fk-login-foot__link" id="fkOpenReg" data-i18n="auth.register_link">Crear cuenta</button>
+      </p>
+    </section>
+  </div>
+
+  <div id="fkApp" class="fk-app">
+    <div class="fk-shell">
+      <aside class="fk-side" id="fkSide" aria-label="Menú FieldKYA">
+        <button type="button" class="fk-side__brand" id="fkSideBrand" aria-label="FieldKYA menú"></button>
+        <p class="fk-side__tag"><span class="fk-lbl">Know Your Activities. <span class="fk-sales">SALES</span></span></p>
+        <nav class="fk-nav">
+          <button type="button" class="fk-nav__btn is-on" data-fk-panel="inicio"><span class="fk-ico" aria-hidden="true">⌂</span><span class="fk-lbl">Inicio</span></button>
+          <button type="button" class="fk-nav__btn" data-fk-panel="empresas"><span class="fk-ico" aria-hidden="true">▣</span><span class="fk-lbl">Empresas</span></button>
+          <button type="button" class="fk-nav__btn" data-fk-panel="equipo"><span class="fk-ico" aria-hidden="true">☰</span><span class="fk-lbl">Equipo</span></button>
+          <button type="button" class="fk-nav__btn" data-fk-panel="clientes"><span class="fk-ico" aria-hidden="true">●</span><span class="fk-lbl">Clientes</span></button>
+          <button type="button" class="fk-nav__btn" data-fk-panel="actividades"><span class="fk-ico" aria-hidden="true">▶</span><span class="fk-lbl">Actividades</span></button>
+        </nav>
+        <button type="button" class="fk-side__out" id="fkLogoutBtn">
+          <span class="fk-ico" aria-hidden="true">↪</span>
+          <span class="fk-lbl">Salir</span>
+        </button>
+      </aside>
+
+      <div class="fk-content">
+        <header class="fk-content__bar">
+          <div>
+            <p class="fk-content__kicker">FieldKYA by NutriPlant PRO</p>
+            <h1 class="fk-content__title" id="fkPanelTitle">Inicio</h1>
+          </div>
+          <div class="fk-org-switch" id="fkOrgSwitchWrap" hidden>
+            <label for="fkOrgSelect">Empresa activa</label>
+            <select id="fkOrgSelect"></select>
+          </div>
+        </header>
+
+        <div id="fkAppMsg" class="fk-msg" role="status"></div>
+
+        <section class="fk-panel is-on" data-fk-panel-view="inicio">
+          <div class="fk-dash">
+            <div class="fk-dash__left">
+              <div class="fk-stats" id="fkStats">
+                <div class="fk-stat"><span class="fk-stat__n" id="fkStatOrgs">—</span><span class="fk-stat__l">Empresas</span></div>
+                <div class="fk-stat"><span class="fk-stat__n" id="fkStatMembers">—</span><span class="fk-stat__l">Integrantes</span></div>
+                <div class="fk-stat"><span class="fk-stat__n" id="fkStatCustomers">—</span><span class="fk-stat__l">Clientes / prospectos</span></div>
+              </div>
+              <div class="fk-stats fk-stats--traffic" id="fkTrafficStats">
+                <div class="fk-stat fk-stat--todo"><span class="fk-stat__n" id="fkStatTodo">—</span><span class="fk-stat__l">Por hacer</span></div>
+                <div class="fk-stat fk-stat--progress"><span class="fk-stat__n" id="fkStatProgress">—</span><span class="fk-stat__l">En proceso</span></div>
+                <div class="fk-stat fk-stat--done"><span class="fk-stat__n" id="fkStatDone">—</span><span class="fk-stat__l">Hechas</span></div>
+                <div class="fk-stat fk-stat--overdue"><span class="fk-stat__n" id="fkStatOverdue">—</span><span class="fk-stat__l">Vencidas</span></div>
+              </div>
+              <p class="fk-lead">Know Your Activities. <span class="fk-sales">SALES</span> — pasa el cursor en un pin para ver el cliente; clic abre sus actividades.</p>
+            </div>
+            <div class="fk-dash__map card-map">
+              <div class="fk-map-head">
+                <h2>Mapa de clientes</h2>
+                <p class="fk-muted" id="fkMapHint">Clientes con lat/lng en la ficha.</p>
+              </div>
+              <div class="fk-map-wrap">
+                <div id="fkMapBasemap" class="fk-map-basemap" role="group" aria-label="Tipo de mapa">
+                  <button type="button" class="is-on" data-fk-basemap="streets" title="Mapa de calles">Calles</button>
+                  <button type="button" data-fk-basemap="satellite" title="Imagen satelital">Satélite</button>
+                  <button type="button" data-fk-basemap="topo" title="Relieve / topografía">Relieve</button>
+                </div>
+                <div id="fkMap" class="fk-map" role="region" aria-label="Mapa de ubicaciones de clientes"></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="fk-panel" data-fk-panel-view="empresas">
+          <div class="fk-card fk-card--flat">
+            <h2>Nueva empresa</h2>
+            <form id="fkOrgForm" class="fk-form">
+              <div class="fk-row">
+                <div class="fk-field">
+                  <label for="fkOrgName">Nombre comercial *</label>
+                  <input id="fkOrgName" required>
+                </div>
+                <div class="fk-field">
+                  <label for="fkOrgLegal">Razón social</label>
+                  <input id="fkOrgLegal">
+                </div>
+              </div>
+              <div class="fk-row">
+                <div class="fk-field">
+                  <label for="fkOrgCountry">País</label>
+                  <input id="fkOrgCountry" value="México">
+                </div>
+                <div class="fk-field">
+                  <label for="fkOrgTaxLabel">Etiqueta ID fiscal</label>
+                  <input id="fkOrgTaxLabel" value="RFC" placeholder="RFC, NIT, RUC…">
+                </div>
+                <div class="fk-field">
+                  <label for="fkOrgSeats">Asientos (cupo)</label>
+                  <input id="fkOrgSeats" type="number" min="1" value="5">
+                </div>
+              </div>
+              <button class="fk-btn fk-btn--inline" type="submit">Crear empresa + licencia manual</button>
+            </form>
+          </div>
+          <div class="fk-card fk-card--flat">
+            <h2>Empresas</h2>
+            <div id="fkOrgList" class="fk-list">Cargando…</div>
+          </div>
+        </section>
+
+        <section class="fk-panel" data-fk-panel-view="equipo">
+          <div class="fk-card fk-card--flat">
+            <h2>Agregar integrante</h2>
+            <p class="fk-muted">Debe existir ya en NutriPlant (`profiles`). Elige rol y empresa activa.</p>
+            <form id="fkMemberForm" class="fk-form">
+              <div class="fk-row">
+                <div class="fk-field">
+                  <label for="fkMemberEmail">Correo *</label>
+                  <input id="fkMemberEmail" type="email" required>
+                </div>
+                <div class="fk-field">
+                  <label for="fkMemberRole">Rol</label>
+                  <select id="fkMemberRole">
+                    <option value="seller">Vendedor / ingeniero</option>
+                    <option value="coordinator">Coordinador</option>
+                    <option value="admin">Administrador</option>
+                  </select>
+                </div>
+              </div>
+              <button class="fk-btn fk-btn--inline" type="submit">Agregar al equipo</button>
+            </form>
+          </div>
+          <div class="fk-card fk-card--flat">
+            <h2>Integrantes</h2>
+            <div id="fkMemberList" class="fk-list">Selecciona una empresa.</div>
+          </div>
+        </section>
+
+        <section class="fk-panel" data-fk-panel-view="clientes">
+          <div class="fk-card fk-card--flat">
+            <h2>Alta de cliente / prospecto</h2>
+            <form id="fkCustomerForm" class="fk-form">
+              <div class="fk-row">
+                <div class="fk-field">
+                  <label for="fkCustClass">Clasificación *</label>
+                  <select id="fkCustClass">
+                    <option value="prospect">Prospecto</option>
+                    <option value="client">Cliente</option>
+                  </select>
+                </div>
+                <div class="fk-field">
+                  <label for="fkCustType">Tipo de negocio</label>
+                  <select id="fkCustType">
+                    <option value="producer">Productor</option>
+                    <option value="agri_company">Empresa agrícola</option>
+                    <option value="distributor">Distribuidor</option>
+                    <option value="trader">Comercializadora</option>
+                    <option value="nursery">Vivero</option>
+                    <option value="consultant">Consultor</option>
+                    <option value="producer_assoc">Asociación</option>
+                    <option value="other" selected>Otro</option>
+                  </select>
+                </div>
+              </div>
+              <div class="fk-field">
+                <label for="fkCustName">Nombre de empresa *</label>
+                <input id="fkCustName" required>
+              </div>
+              <div class="fk-row">
+                <div class="fk-field">
+                  <label for="fkCustTax">RFC / clave</label>
+                  <input id="fkCustTax">
+                </div>
+                <div class="fk-field">
+                  <label for="fkCustPhone">Teléfono</label>
+                  <input id="fkCustPhone" type="tel">
+                </div>
+                <div class="fk-field">
+                  <label for="fkCustEmail">Correo</label>
+                  <input id="fkCustEmail" type="email">
+                </div>
+              </div>
+              <div class="fk-row">
+                <div class="fk-field">
+                  <label for="fkCustKeyName">Persona clave</label>
+                  <input id="fkCustKeyName">
+                </div>
+                <div class="fk-field">
+                  <label for="fkCustKeyRole">Puesto</label>
+                  <input id="fkCustKeyRole" placeholder="Dueño, gerente…">
+                </div>
+              </div>
+              <div class="fk-field">
+                <label for="fkCustAddress">Dirección</label>
+                <input id="fkCustAddress">
+              </div>
+              <div class="fk-row">
+                <div class="fk-field">
+                  <label for="fkCustLat">Latitud</label>
+                  <input id="fkCustLat" type="number" step="any" placeholder="ej. 20.67">
+                </div>
+                <div class="fk-field">
+                  <label for="fkCustLng">Longitud</label>
+                  <input id="fkCustLng" type="number" step="any" placeholder="ej. -103.35">
+                </div>
+              </div>
+              <div class="fk-field">
+                <label for="fkCustNotes">Notas del vendedor (horarios, gustos, interés)</label>
+                <textarea id="fkCustNotes" rows="3"></textarea>
+              </div>
+              <button class="fk-btn fk-btn--inline" type="submit">Guardar ficha</button>
+            </form>
+          </div>
+          <div class="fk-card fk-card--flat">
+            <h2>Cartera</h2>
+            <div id="fkCustomerList" class="fk-list">Selecciona una empresa.</div>
+          </div>
+        </section>
+
+        <section class="fk-panel" data-fk-panel-view="actividades">
+          <div class="fk-filter-banner" id="fkActivityFilterBanner" hidden>
+            <span id="fkActivityFilterText">Filtrado por cliente</span>
+            <button type="button" class="fk-btn fk-btn--ghost fk-btn--tiny" id="fkActivityFilterClear">Quitar filtro</button>
+          </div>
+          <div class="fk-card fk-card--flat">
+            <h2>Registrar / asignar actividad</h2>
+            <p class="fk-muted">Categoría + semáforo + fecha/hora. Si es Venta, puedes poner estimado (dinero y/o volumen) y si está pendiente o concretada.</p>
+            <form id="fkActivityForm" class="fk-form">
+              <div class="fk-row">
+                <div class="fk-field">
+                  <label for="fkActCustomer">Cliente / prospecto</label>
+                  <select id="fkActCustomer">
+                    <option value="">— Sin ficha —</option>
+                  </select>
+                </div>
+                <div class="fk-field">
+                  <label for="fkActCategory">Categoría *</label>
+                  <select id="fkActCategory" required></select>
+                </div>
+              </div>
+              <div class="fk-row">
+                <div class="fk-field">
+                  <label for="fkActTraffic">Semáforo *</label>
+                  <select id="fkActTraffic">
+                    <option value="todo">Por hacer</option>
+                    <option value="in_progress">En proceso</option>
+                    <option value="done">Hecha</option>
+                  </select>
+                </div>
+                <div class="fk-field">
+                  <label for="fkActMedium">Medio</label>
+                  <select id="fkActMedium">
+                    <option value="in_person">Presencial</option>
+                    <option value="whatsapp">WhatsApp</option>
+                    <option value="phone">Llamada</option>
+                    <option value="email">Correo</option>
+                    <option value="video">Videollamada</option>
+                    <option value="other" selected>Otro</option>
+                  </select>
+                </div>
+              </div>
+              <div class="fk-row">
+                <div class="fk-field">
+                  <label for="fkActDate">Fecha *</label>
+                  <input id="fkActDate" type="date" required>
+                </div>
+                <div class="fk-field">
+                  <label for="fkActTime">Hora</label>
+                  <input id="fkActTime" type="time">
+                </div>
+                <div class="fk-field">
+                  <label for="fkActAssignee">Asignar a (equipo)</label>
+                  <select id="fkActAssignee">
+                    <option value="">Yo</option>
+                  </select>
+                </div>
+              </div>
+              <div class="fk-field">
+                <label for="fkActTitle">Título / objetivo</label>
+                <input id="fkActTitle" placeholder="Ej. Seguimiento cotización aguacate">
+              </div>
+              <div class="fk-field">
+                <label for="fkActComments">Comentarios *</label>
+                <textarea id="fkActComments" rows="3" required></textarea>
+              </div>
+              <div id="fkSaleFields" class="fk-sale-box" hidden>
+                <h3>Estimado de venta</h3>
+                <div class="fk-row">
+                  <div class="fk-field">
+                    <label for="fkSaleAmount">Monto</label>
+                    <input id="fkSaleAmount" type="number" step="0.01" min="0">
+                  </div>
+                  <div class="fk-field">
+                    <label for="fkSaleCurrency">Moneda</label>
+                    <select id="fkSaleCurrency">
+                      <option value="USD">USD</option>
+                      <option value="MXN">MXN</option>
+                    </select>
+                  </div>
+                  <div class="fk-field">
+                    <label for="fkSaleVolume">Volumen</label>
+                    <input id="fkSaleVolume" type="number" step="0.01" min="0">
+                  </div>
+                  <div class="fk-field">
+                    <label for="fkSaleUnit">Unidad</label>
+                    <select id="fkSaleUnit">
+                      <option value="">—</option>
+                      <option value="t">Toneladas</option>
+                      <option value="L">Litros</option>
+                      <option value="gal">Galones</option>
+                      <option value="kg">kg</option>
+                    </select>
+                  </div>
+                  <div class="fk-field">
+                    <label for="fkSaleStatus">Estado del negocio</label>
+                    <select id="fkSaleStatus">
+                      <option value="">—</option>
+                      <option value="planning">Planeación</option>
+                      <option value="pending_close">Pendiente de cerrar</option>
+                      <option value="closed">Concretada</option>
+                      <option value="lost">No concretada</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+              <button class="fk-btn fk-btn--inline" type="submit">Guardar actividad</button>
+            </form>
+          </div>
+          <div class="fk-card fk-card--flat">
+            <h2>Agenda / listado</h2>
+            <div id="fkActivityList" class="fk-list">Selecciona una empresa.</div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <script src="../supabase-config.js"></script>
+  <script src="fieldkya-data.js?v=2"></script>
+  <script src="fieldkya-gate.js?v=6"></script>
+</body>
+</html>

@@ -1253,7 +1253,9 @@
     max-height: none !important;
   }
 
-  .login-applicate-teaser {
+  .login-sibling-row,
+  .login-applicate-teaser,
+  .login-fieldkya-teaser {
     height: auto !important;
     min-height: 0 !important;
     max-height: none !important;
@@ -2181,18 +2183,28 @@
   text-align: center;
 }
 
-/* Applicate compacto bajo ChatGPT. */
-.login-applicate-teaser {
+/* Applicate + FieldKYA: fila a mitades bajo ChatGPT. */
+.login-sibling-row {
+  display: flex;
+  flex-direction: row;
+  align-items: stretch;
+  gap: 10px;
+  width: 100%;
+  box-sizing: border-box;
+}
+.login-applicate-teaser,
+.login-fieldkya-teaser {
   display: flex;
   flex-direction: row;
   align-items: center;
-  gap: 12px;
-  flex: 0 0 auto;
+  gap: 10px;
+  flex: 1 1 0;
+  min-width: 0;
   height: auto;
   min-height: 0;
   max-height: none;
   margin: 0;
-  padding: 10px 12px;
+  padding: 10px 10px;
   border-radius: 14px;
   text-decoration: none;
   color: inherit;
@@ -2202,21 +2214,31 @@
   box-shadow: 0 8px 24px rgba(15, 23, 42, 0.05);
   transition: border-color 0.15s ease;
 }
+.login-fieldkya-teaser {
+  border-color: #0B3EA8;
+}
 .login-applicate-teaser:hover,
 .login-applicate-teaser:focus-visible {
   border-color: #166534;
   outline: none;
 }
-.login-applicate-teaser__logo {
+.login-fieldkya-teaser:hover,
+.login-fieldkya-teaser:focus-visible {
+  border-color: #14B8A6;
+  outline: none;
+}
+.login-applicate-teaser__logo,
+.login-fieldkya-teaser__logo {
   flex-shrink: 0;
-  height: 40px;
+  height: 36px;
   width: auto;
-  max-width: 46%;
+  max-width: 42%;
   object-fit: contain;
   object-position: left center;
   display: block;
 }
-.login-applicate-teaser__copy {
+.login-applicate-teaser__copy,
+.login-fieldkya-teaser__copy {
   flex: 1;
   min-width: 0;
   display: flex;
@@ -2224,25 +2246,39 @@
   justify-content: center;
   gap: 1px;
 }
-.login-applicate-teaser__kicker {
+.login-applicate-teaser__kicker,
+.login-fieldkya-teaser__kicker {
   margin: 0;
-  font-size: 10px;
+  font-size: 9px;
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
   color: #166534;
   line-height: 1.15;
 }
-.login-applicate-teaser__soon {
+.login-fieldkya-teaser__kicker {
+  color: #0B3EA8;
+}
+.login-applicate-teaser__soon,
+.login-fieldkya-teaser__soon {
   margin: 0;
-  font-size: 14px;
+  font-size: 12px;
   font-weight: 800;
-  line-height: 1.1;
+  line-height: 1.15;
   color: #1e3a8a;
 }
-.login-applicate-teaser__when {
+.login-fieldkya-teaser__soon {
+  color: #0A205F;
+}
+.login-fieldkya-teaser__sales {
+  color: #0B3EA8;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+}
+.login-applicate-teaser__when,
+.login-fieldkya-teaser__when {
   margin: 0;
-  font-size: 10px;
+  font-size: 9px;
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -2251,6 +2287,12 @@
 }
 .login-applicate-teaser__line {
   display: none;
+}
+
+@media (max-width: 420px) {
+  .login-sibling-row {
+    flex-direction: column;
+  }
 }
 
 @media (min-width: 700px) {
@@ -2292,16 +2334,25 @@
   .login-chatgpt-teaser__hint {
     font-size: 0.7rem;
   }
-  .login-applicate-teaser--compact {
+  .login-applicate-teaser--compact,
+  .login-fieldkya-teaser--compact {
     min-height: 0;
     padding: 10px 12px;
   }
-  .login-applicate-teaser__logo {
+  .login-applicate-teaser__logo,
+  .login-fieldkya-teaser__logo {
     height: 40px;
     max-width: 40%;
   }
-  .login-applicate-teaser__soon {
-    font-size: 14px;
+  .login-applicate-teaser__soon,
+  .login-fieldkya-teaser__soon {
+    font-size: 13px;
+  }
+  .login-applicate-teaser__kicker,
+  .login-fieldkya-teaser__kicker,
+  .login-applicate-teaser__when,
+  .login-fieldkya-teaser__when {
+    font-size: 10px;
   }
 }
 

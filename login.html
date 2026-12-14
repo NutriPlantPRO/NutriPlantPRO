@@ -6,7 +6,7 @@
   <title data-i18n="auth.document_title">NutriPlant PRO — Iniciar sesión</title>
   <script src="assets/np-prefs-bootstrap.js"></script>
   <script defer src="assets/np-prefs.js"></script>
-  <script defer src="assets/np-i18n.js?v=20261210commTitle"></script>
+  <script defer src="assets/np-i18n.js?v=20261214fieldkya"></script>
   <script defer src="assets/np-units-core.js?v=20260914u2"></script>
   
   <!-- Iconos: escritorio + iOS / acceso directo -->
@@ -37,7 +37,7 @@
   
   <!-- Cel apilado; Fold abierto / tablet / laptop en 2 columnas -->
   <link rel="stylesheet" href="dashboard.css?v=4" />
-  <link rel="stylesheet" href="auth.css?v=20261210commTitle" />
+  <link rel="stylesheet" href="auth.css?v=20261214fieldkyaSales" />
   <link rel="stylesheet" href="assets/np-community-pro.css?v=20261210editTA" />
   <script src="app-config.js"></script>
   <script src="subscription-config.js"></script>
@@ -321,26 +321,48 @@
           <p class="login-chatgpt-teaser__hint" data-i18n="auth.chatgpt_teaser_hint">Instálalo una vez y úsalo con @NutriPlant PRO en el chat.</p>
         </a>
 
-        <a
-          class="login-applicate-teaser login-applicate-teaser--compact"
-          href="/applicate/"
-          data-i18n-aria-label="auth.applicate_teaser_aria"
-          aria-label="Applicate, registro gratis, próximamente"
-        >
-          <img
-            src="assets/Applicate Logo.png"
-            alt="Applicate"
-            class="login-applicate-teaser__logo"
-            width="160"
-            height="48"
-            decoding="async"
-          />
-          <div class="login-applicate-teaser__copy">
-            <p class="login-applicate-teaser__kicker" data-i18n="auth.applicate_teaser_kicker">Capacitaciones y formación</p>
-            <p class="login-applicate-teaser__soon" data-i18n="auth.applicate_teaser_soon">Registro gratis</p>
-            <p class="login-applicate-teaser__when" data-i18n="auth.applicate_teaser_when">Próximamente</p>
-          </div>
-        </a>
+        <div class="login-sibling-row" role="group" aria-label="Applicate y FieldKYA">
+          <a
+            class="login-applicate-teaser login-applicate-teaser--compact"
+            href="/applicate/"
+            data-i18n-aria-label="auth.applicate_teaser_aria"
+            aria-label="Applicate, registro gratis, próximamente"
+          >
+            <img
+              src="assets/Applicate Logo.png"
+              alt="Applicate"
+              class="login-applicate-teaser__logo"
+              width="160"
+              height="48"
+              decoding="async"
+            />
+            <div class="login-applicate-teaser__copy">
+              <p class="login-applicate-teaser__kicker" data-i18n="auth.applicate_teaser_kicker">Capacitaciones y formación</p>
+              <p class="login-applicate-teaser__soon" data-i18n="auth.applicate_teaser_soon">Registro gratis</p>
+              <p class="login-applicate-teaser__when" data-i18n="auth.applicate_teaser_when">Próximamente</p>
+            </div>
+          </a>
+          <a
+            class="login-fieldkya-teaser login-fieldkya-teaser--compact"
+            href="/fieldkya/"
+            data-i18n-aria-label="auth.fieldkya_teaser_aria"
+            aria-label="FieldKYA, Know Your Activities. SALES, próximamente"
+          >
+            <img
+              src="assets/Logo%20FieldKYA.png"
+              alt="FieldKYA"
+              class="login-fieldkya-teaser__logo"
+              width="160"
+              height="48"
+              decoding="async"
+            />
+            <div class="login-fieldkya-teaser__copy">
+              <p class="login-fieldkya-teaser__kicker" data-i18n="auth.fieldkya_teaser_kicker">Gestión técnico-comercial</p>
+              <p class="login-fieldkya-teaser__soon">Know Your Activities. <span class="login-fieldkya-teaser__sales">SALES</span></p>
+              <p class="login-fieldkya-teaser__when" data-i18n="auth.fieldkya_teaser_when">Próximamente</p>
+            </div>
+          </a>
+        </div>
       </div>
 
       <aside class="login-social-panel auth-card" aria-label="Redes sociales NutriPlant PRO" data-i18n-aria-label="auth.social_aria">
@@ -3465,7 +3487,7 @@
         </div>
       </div>
       <div class="modal-body">
-        <iframe id="soilWaterTextureToolFrame" src="agua-disponible-textura-suelo-free.html?v=20261212wet34" title="Agua en suelo y textura" data-i18n-title="dashboard.tool_soil_water"></iframe>
+        <iframe id="soilWaterTextureToolFrame" src="agua-disponible-textura-suelo-free.html?v=20261212wet35" title="Agua en suelo y textura" data-i18n-title="dashboard.tool_soil_water"></iframe>
       </div>
     </div>
   </div>
@@ -5587,6 +5609,26 @@
           var promoStack = document.querySelector('.login-promo-stack');
           var chatgptTeaser = document.querySelector('.login-chatgpt-teaser');
           var applicateTeaser = document.querySelector('.login-applicate-teaser');
+          var fieldkyaTeaser = document.querySelector('.login-fieldkya-teaser');
+          var siblingRow = document.querySelector('.login-sibling-row');
+          function clearSiblingTeasers() {
+            if (siblingRow) {
+              siblingRow.style.height = '';
+              siblingRow.style.minHeight = '';
+              siblingRow.style.maxHeight = '';
+            }
+            if (applicateTeaser) {
+              applicateTeaser.style.height = '';
+              applicateTeaser.style.minHeight = '';
+              applicateTeaser.style.maxHeight = '';
+              applicateTeaser.style.removeProperty('--ap-logo');
+            }
+            if (fieldkyaTeaser) {
+              fieldkyaTeaser.style.height = '';
+              fieldkyaTeaser.style.minHeight = '';
+              fieldkyaTeaser.style.maxHeight = '';
+            }
+          }
           if (window.innerWidth < 700) {
             root.style.minHeight = '';
             root.style.maxHeight = '';
@@ -5601,12 +5643,7 @@
               chatgptTeaser.style.minHeight = '';
               chatgptTeaser.style.maxHeight = '';
             }
-            if (applicateTeaser) {
-              applicateTeaser.style.height = '';
-              applicateTeaser.style.minHeight = '';
-              applicateTeaser.style.maxHeight = '';
-              applicateTeaser.style.removeProperty('--ap-logo');
-            }
+            clearSiblingTeasers();
             clearEmbedHeights();
             if (root.querySelector('[data-social-tab="facebook"].active')) fitFacebookFeed();
             return;
@@ -5629,12 +5666,7 @@
             promoStack.style.minHeight = '';
             promoStack.style.maxHeight = '';
           }
-          if (applicateTeaser) {
-            applicateTeaser.style.height = '';
-            applicateTeaser.style.minHeight = '';
-            applicateTeaser.style.maxHeight = '';
-            applicateTeaser.style.removeProperty('--ap-logo');
-          }
+          clearSiblingTeasers();
           if (chatgptTeaser) {
             chatgptTeaser.style.height = '';
             chatgptTeaser.style.minHeight = '';

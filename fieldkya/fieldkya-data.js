@@ -1,0 +1,342 @@
+(function (global) {
+  'use strict';
+
+  function errMsg(res, fallback) {
+    if (res && res.error && res.error.message) return res.error.message;
+    return fallback || 'Error de datos';
+  }
+
+  async function listOrganizations(sb) {
+    var res = await sb
+      .from('fieldkya_organizations')
+      .select('id, name, legal_name, country, tax_id_label, status, seat_limit, created_at')
+      .is('deleted_at', null)
+      .order('created_at', { ascending: false });
+    if (res.error) throw new Error(errMsg(res));
+    return res.data || [];
+  }
+
+  async function createOrganization(sb, row, userId) {
+    var payload = {
+      name: String(row.name || '').trim(),
+      legal_name: String(row.legal_name || '').trim(),
+      country: String(row.country || '').trim(),
+      tax_id_label: String(row.tax_id_label || 'RFC').trim() || 'RFC',
+      status: 'active',
+      seat_limit: Math.max(1, parseInt(row.seat_limit, 10) || 1),
+      created_by: userId || null
+    };
+    if (!payload.name) throw new Error('El nombre de la empresa es obligatorio.');
+    var res = await sb.from('fieldkya_organizations').insert(payload).select('id').single();
+    if (res.error) throw new Error(errMsg(res));
+    return res.data;
+  }
+
+  async function ensureAdminMembership(sb, orgId, userId) {
+    var existing = await sb
+      .from('fieldkya_memberships')
+      .select('id, role, status')
+      .eq('organization_id', orgId)
+      .eq('user_id', userId)
+      .maybeSingle();
+    if (existing.error) throw new Error(errMsg(existing));
+    if (existing.data) {
+      var patch = { role: 'admin', status: 'active', deleted_at: null };
+      var upd = await sb.from('fieldkya_memberships').update(patch).eq('id', existing.data.id).select('id').single();
+      if (upd.error) throw new Error(errMsg(upd));
+      return upd.data;
+    }
+    var ins = await sb
+      .from('fieldkya_memberships')
+      .insert({
+        organization_id: orgId,
+        user_id: userId,
+        role: 'admin',
+        status: 'active'
+      })
+      .select('id')
+      .single();
+    if (ins.error) throw new Error(errMsg(ins));
+    return ins.data;
+  }
+
+  async function createLicense(sb, orgId, seats, userId) {
+    var res = await sb
+      .from('fieldkya_licenses')
+      .insert({
+        organization_id: orgId,
+        seats: Math.max(1, parseInt(seats, 10) || 1),
+        status: 'manual',
+        setup_fee_usd: 399,
+        seat_price_usd: 59,
+        starts_at: new Date().toISOString(),
+        created_by: userId || null,
+        note: 'Activación manual / piloto'
+      })
+      .select('id')
+      .single();
+    if (res.error) throw new Error(errMsg(res));
+    return res.data;
+  }
+
+  async function listMemberships(sb, orgId) {
+    var res = await sb
+      .from('fieldkya_memberships')
+      .select('id, organization_id, user_id, role, status, invited_email, created_at')
+      .eq('organization_id', orgId)
+      .is('deleted_at', null)
+      .order('created_at', { ascending: false });
+    if (res.error) throw new Error(errMsg(res));
+    return res.data || [];
+  }
+
+  async function findProfileByEmail(sb, email) {
+    var e = String(email || '').trim().toLowerCase();
+    if (!e) return null;
+    var res = await sb.from('profiles').select('id, email, full_name').ilike('email', e).maybeSingle();
+    if (res.error) throw new Error(errMsg(res));
+    return res.data || null;
+  }
+
+  async function addMembership(sb, orgId, userId, role, invitedEmail, invitedBy) {
+    var res = await sb
+      .from('fieldkya_memberships')
+      .upsert(
+        {
+          organization_id: orgId,
+          user_id: userId,
+          role: role || 'seller',
+          status: 'active',
+          invited_email: invitedEmail || null,
+          invited_by: invitedBy || null,
+          deleted_at: null
+        },
+        { onConflict: 'organization_id,user_id' }
+      )
+      .select('id')
+      .single();
+    if (res.error) throw new Error(errMsg(res));
+    return res.data;
+  }
+
+  async function listCustomers(sb, orgId) {
+    var res = await sb
+      .from('fieldkya_customers')
+      .select(
+        'id, organization_id, owner_user_id, commercial_class, business_type, commercial_status, name, tax_id, phone, email, key_person_name, lat, lng, created_at'
+      )
+      .eq('organization_id', orgId)
+      .is('deleted_at', null)
+      .order('created_at', { ascending: false });
+    if (res.error) throw new Error(errMsg(res));
+    return res.data || [];
+  }
+
+  async function createCustomer(sb, row) {
+    var payload = {
+      organization_id: row.organization_id,
+      owner_user_id: row.owner_user_id,
+      commercial_class: row.commercial_class || 'prospect',
+      business_type: row.business_type || 'other',
+      commercial_status: row.commercial_status || (row.commercial_class === 'client' ? 'active' : 'prospect'),
+      name: String(row.name || '').trim(),
+      tax_id: String(row.tax_id || '').trim(),
+      phone: String(row.phone || '').trim(),
+      whatsapp: String(row.whatsapp || '').trim(),
+      email: String(row.email || '').trim(),
+      country: String(row.country || '').trim(),
+      state: String(row.state || '').trim(),
+      municipality: String(row.municipality || '').trim(),
+      locality: String(row.locality || '').trim(),
+      address: String(row.address || '').trim(),
+      lat: row.lat === '' || row.lat == null ? null : Number(row.lat),
+      lng: row.lng === '' || row.lng == null ? null : Number(row.lng),
+      key_person_name: String(row.key_person_name || '').trim(),
+      key_person_role: String(row.key_person_role || '').trim(),
+      seller_notes: String(row.seller_notes || '').trim()
+    };
+    if (!payload.name) throw new Error('El nombre del cliente/prospecto es obligatorio.');
+    if (!payload.organization_id) throw new Error('Falta la empresa.');
+    if (!payload.owner_user_id) throw new Error('Falta el responsable.');
+    var res = await sb.from('fieldkya_customers').insert(payload).select('id').single();
+    if (res.error) throw new Error(errMsg(res));
+    return res.data;
+  }
+
+  async function listContacts(sb, customerId) {
+    var res = await sb
+      .from('fieldkya_contacts')
+      .select('id, customer_id, contact_type, full_name, title, phone, email, notes, created_at')
+      .eq('customer_id', customerId)
+      .is('deleted_at', null)
+      .order('created_at', { ascending: false });
+    if (res.error) throw new Error(errMsg(res));
+    return res.data || [];
+  }
+
+  async function addContact(sb, row) {
+    var payload = {
+      customer_id: row.customer_id,
+      organization_id: row.organization_id,
+      contact_type: row.contact_type || 'other',
+      full_name: String(row.full_name || '').trim(),
+      title: String(row.title || '').trim(),
+      phone: String(row.phone || '').trim(),
+      whatsapp: String(row.whatsapp || '').trim(),
+      email: String(row.email || '').trim(),
+      notes: String(row.notes || '').trim()
+    };
+    if (!payload.full_name) throw new Error('El nombre del contacto es obligatorio.');
+    var res = await sb.from('fieldkya_contacts').insert(payload).select('id').single();
+    if (res.error) throw new Error(errMsg(res));
+    return res.data;
+  }
+
+  async function tablesReady(sb) {
+    var res = await sb.from('fieldkya_organizations').select('id').limit(1);
+    if (res.error) {
+      var msg = String(res.error.message || '');
+      if (/does not exist|schema cache|relation/i.test(msg)) return false;
+      throw new Error(errMsg(res));
+    }
+    return true;
+  }
+
+  async function customersTableReady(sb) {
+    var res = await sb.from('fieldkya_customers').select('id').limit(1);
+    if (res.error) {
+      var msg = String(res.error.message || '');
+      if (/does not exist|schema cache|relation/i.test(msg)) return false;
+      throw new Error(errMsg(res));
+    }
+    return true;
+  }
+
+  async function activitiesTableReady(sb) {
+    var res = await sb.from('fieldkya_activities').select('id').limit(1);
+    if (res.error) {
+      var msg = String(res.error.message || '');
+      if (/does not exist|schema cache|relation/i.test(msg)) return false;
+      throw new Error(errMsg(res));
+    }
+    return true;
+  }
+
+  async function seedDefaultCategories(sb, orgId) {
+    var res = await sb.rpc('fieldkya_seed_default_categories', { p_org_id: orgId });
+    if (res.error) throw new Error(errMsg(res));
+    return res.data;
+  }
+
+  async function listCategories(sb, orgId) {
+    var res = await sb
+      .from('fieldkya_activity_categories')
+      .select('id, organization_id, code, name, color_hex, sort_order, active')
+      .eq('organization_id', orgId)
+      .eq('active', true)
+      .order('sort_order', { ascending: true });
+    if (res.error) throw new Error(errMsg(res));
+    return res.data || [];
+  }
+
+  async function listSubcategories(sb, categoryId) {
+    var res = await sb
+      .from('fieldkya_activity_subcategories')
+      .select('id, category_id, code, name, sort_order, active')
+      .eq('category_id', categoryId)
+      .eq('active', true)
+      .order('sort_order', { ascending: true });
+    if (res.error) throw new Error(errMsg(res));
+    return res.data || [];
+  }
+
+  async function ensureCategories(sb, orgId) {
+    var cats = await listCategories(sb, orgId);
+    if (cats.length) return cats;
+    await seedDefaultCategories(sb, orgId);
+    return listCategories(sb, orgId);
+  }
+
+  async function listActivities(sb, orgId) {
+    var res = await sb
+      .from('fieldkya_activities')
+      .select(
+        'id, organization_id, customer_id, category_id, subcategory_id, traffic_status, interaction_medium, title, comments, activity_date, activity_time, responsible_user_id, assigned_by, sale_amount, sale_currency, sale_volume, sale_volume_unit, sale_commercial_status, created_at'
+      )
+      .eq('organization_id', orgId)
+      .is('deleted_at', null)
+      .order('activity_date', { ascending: false })
+      .limit(100);
+    if (res.error) throw new Error(errMsg(res));
+    return res.data || [];
+  }
+
+  async function createActivity(sb, row) {
+    var payload = {
+      organization_id: row.organization_id,
+      customer_id: row.customer_id || null,
+      category_id: row.category_id,
+      subcategory_id: row.subcategory_id || null,
+      traffic_status: row.traffic_status || 'todo',
+      interaction_medium: row.interaction_medium || 'other',
+      title: String(row.title || '').trim(),
+      comments: String(row.comments || '').trim(),
+      result_text: String(row.result_text || '').trim(),
+      activity_date: row.activity_date || new Date().toISOString().slice(0, 10),
+      activity_time: row.activity_time || null,
+      responsible_user_id: row.responsible_user_id,
+      assigned_by: row.assigned_by || null,
+      created_by: row.created_by || row.responsible_user_id || null,
+      sale_amount: row.sale_amount === '' || row.sale_amount == null ? null : Number(row.sale_amount),
+      sale_currency: row.sale_currency || 'USD',
+      sale_volume: row.sale_volume === '' || row.sale_volume == null ? null : Number(row.sale_volume),
+      sale_volume_unit: String(row.sale_volume_unit || '').trim(),
+      sale_commercial_status: row.sale_commercial_status || null
+    };
+    if (!payload.organization_id) throw new Error('Falta la empresa.');
+    if (!payload.category_id) throw new Error('Elige una categoría.');
+    if (!payload.responsible_user_id) throw new Error('Falta el responsable.');
+    if (!payload.title && !payload.comments) {
+      throw new Error('Pon un título o un comentario.');
+    }
+    if (!payload.title) payload.title = payload.comments.slice(0, 80);
+    var res = await sb.from('fieldkya_activities').insert(payload).select('id').single();
+    if (res.error) throw new Error(errMsg(res));
+    return res.data;
+  }
+
+  async function updateActivityTraffic(sb, activityId, trafficStatus) {
+    var res = await sb
+      .from('fieldkya_activities')
+      .update({ traffic_status: trafficStatus })
+      .eq('id', activityId)
+      .select('id')
+      .single();
+    if (res.error) throw new Error(errMsg(res));
+    return res.data;
+  }
+
+  global.FieldKYAData = {
+    listOrganizations: listOrganizations,
+    createOrganization: createOrganization,
+    ensureAdminMembership: ensureAdminMembership,
+    createLicense: createLicense,
+    listMemberships: listMemberships,
+    findProfileByEmail: findProfileByEmail,
+    addMembership: addMembership,
+    listCustomers: listCustomers,
+    createCustomer: createCustomer,
+    listContacts: listContacts,
+    addContact: addContact,
+    tablesReady: tablesReady,
+    customersTableReady: customersTableReady,
+    activitiesTableReady: activitiesTableReady,
+    seedDefaultCategories: seedDefaultCategories,
+    listCategories: listCategories,
+    listSubcategories: listSubcategories,
+    ensureCategories: ensureCategories,
+    listActivities: listActivities,
+    createActivity: createActivity,
+    updateActivityTraffic: updateActivityTraffic
+  };
+})(typeof window !== 'undefined' ? window : globalThis);
