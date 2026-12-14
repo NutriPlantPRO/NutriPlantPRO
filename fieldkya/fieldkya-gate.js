@@ -51,6 +51,8 @@
     activitySearch: '',
     ownerFilterId: null,
     custTab: 'timeline',
+    custHistoryShown: 10,
+    homeAgendaScope: 'today',
     drawerActivityId: null,
     calMode: 'month',
     intelPeriod: 'month',
@@ -2236,9 +2238,17 @@
     return (list || []).slice().sort(compareByAgendaDate);
   }
 
+  /**
+   * Historial / resumen: inverso de agenda.
+   * Arriba = sin fecha + fechas más nuevas / futuras · Abajo = más antiguas.
+   */
+  function sortByHistoryDate(list) {
+    return sortByAgendaDate(list).reverse();
+  }
+
   function activitiesForCustomer(customerId) {
     if (!customerId) return [];
-    return sortByAgendaDate(
+    return sortByHistoryDate(
       (visibleActivities() || []).filter(function (a) {
         return a.customer_id === customerId;
       })
@@ -2248,7 +2258,7 @@
   function summarizeCustomerActivities(list) {
     var counts = trafficBucketCounts(list || []);
     var byCat = {};
-    sortByAgendaDate(list || []).forEach(function (a) {
+    sortByHistoryDate(list || []).forEach(function (a) {
       var cat = categoryMeta(a.category_id);
       var key = (cat && cat.id) || a.category_id || '_none';
       if (!byCat[key]) {
@@ -2386,8 +2396,8 @@
       panel.innerHTML = '';
       return;
     }
-    /* Misma fecha + semáforo que el tablero / tarjetas, orden por fecha de agenda. */
-    var list = sortByAgendaDate(
+    /* Resumen: sin fecha / más nuevas arriba (igual que historial del cliente). */
+    var list = sortByHistoryDate(
       dayScopedList(activityBaseList()).filter(function (a) {
         return activityMatchesTraffic(a, activeTrafficFilter());
       })
@@ -2469,7 +2479,8 @@
     }
   }
 
-  function renderCustomerHistory(customerId) {
+  function renderCustomerHistory(customerId, opts) {
+    opts = opts || {};
     var wrap = $('fkCustHistory');
     var box = $('fkCustHistoryList');
     var journey = $('fkCustHistoryJourney');
@@ -2477,6 +2488,7 @@
     var agendaBtn = $('fkCustHistoryAgenda');
     if (!wrap || !box) return;
     if (!customerId) {
+      state.custHistoryShown = 10;
       box.textContent = 'Sin actividades aún.';
       if (journey) {
         journey.hidden = true;
@@ -2494,7 +2506,12 @@
       agendaBtn.hidden = false;
       agendaBtn.setAttribute('data-customer-id', customerId);
     }
-    var list = activitiesForCustomer(customerId);
+    if (!opts.keepPage) state.custHistoryShown = 10;
+    var rawList = (visibleActivities() || []).filter(function (a) {
+      return a.customer_id === customerId;
+    });
+    /* Timeline: más nuevo/futuro/sin fecha arriba; viejo abajo. */
+    var list = sortByHistoryDate(rawList);
     var cust = (state.customers || []).find(function (x) {
       return x.id === customerId;
     });
@@ -2517,9 +2534,10 @@
       resume.innerHTML = renderActResumeHtml(list, (cust && cust.name) || 'Cliente');
     }
 
+    /* Recorrido: primera aparición en el tiempo (antiguo → reciente). */
     var seenCats = {};
     var journeyBits = [];
-    list.forEach(function (a) {
+    sortByAgendaDate(rawList).forEach(function (a) {
       var cat = categoryMeta(a.category_id);
       var key = (cat && cat.id) || a.category_id || 'x';
       if (seenCats[key]) return;
@@ -2554,9 +2572,13 @@
         '</div>';
     }
 
+    var pageSize = 10;
+    var shown = Math.min(Math.max(Number(state.custHistoryShown) || pageSize, pageSize), list.length);
+    state.custHistoryShown = shown;
+    var page = list.slice(0, shown);
     var html = '';
     var lastMonth = null;
-    list.forEach(function (a, idx) {
+    page.forEach(function (a, idx) {
       var monthKey = timelineMonthKey(a.activity_date);
       if (monthKey !== lastMonth) {
         lastMonth = monthKey;
@@ -2573,10 +2595,11 @@
       var time = a.activity_time ? String(a.activity_time).slice(0, 5) : '';
       var title = a.title || (a.comments ? String(a.comments).slice(0, 90) : 'Actividad');
       var parts = timelineDayParts(a.activity_date);
-      var isLast = idx === list.length - 1;
+      var isFirst = idx === 0;
+      var isPageLast = idx === page.length - 1;
       html +=
         '<article class="fk-timeline__item' +
-        (isLast ? ' is-latest' : '') +
+        (isFirst ? ' is-latest' : '') +
         '" data-fk-open-activity="' +
         esc(a.id) +
         '" tabindex="0" role="button" title="Abrir actividad">' +
@@ -2595,7 +2618,7 @@
           esc(color) +
           '" aria-hidden="true">' +
             '<span class="fk-timeline__dot"></span>' +
-            (isLast ? '' : '<span class="fk-timeline__line"></span>') +
+            (isPageLast && shown >= list.length ? '' : '<span class="fk-timeline__line"></span>') +
           '</div>' +
           '<div class="fk-timeline__card">' +
             '<div class="fk-timeline__top">' +
@@ -2616,11 +2639,21 @@
             '<div class="fk-timeline__meta">' +
             esc(mediumLabel(a.interaction_medium)) +
             (time ? ' · ' + esc(time) : '') +
-            (isLast ? ' · <strong>Más reciente</strong>' : '') +
+            (isFirst ? ' · <strong>Más reciente</strong>' : '') +
             '</div>' +
           '</div>' +
         '</article>';
     });
+    if (shown < list.length) {
+      html +=
+        '<div class="fk-timeline__more">' +
+          '<button type="button" class="fk-btn fk-btn--ghost" id="fkCustHistoryMore" data-customer-id="' +
+          esc(customerId) +
+          '">Ver más antiguas · ' +
+          (list.length - shown) +
+          ' restantes</button>' +
+        '</div>';
+    }
     box.innerHTML = html;
   }
 
@@ -2965,26 +2998,52 @@
       var lng = Number(c.lng);
       bounds.push([lat, lng]);
       var marker = window.L.marker([lat, lng]);
-      var custActs = activitiesForCustomer(c.id)
-        .filter(function (a) {
-          return a.traffic_status !== 'done';
+      var pendingAll = sortByAgendaDate(
+        (visibleActivities() || []).filter(function (a) {
+          return a.customer_id === c.id && (a.traffic_status || '') !== 'done';
         })
-        .slice(0, 3);
+      );
+      var custActs = pendingAll.slice(0, 3);
       var actsHtml = custActs.length
-        ? '<ul class="fk-map-popup__acts">' +
+        ? '<p class="fk-map-popup__kicker">Próximas por hacer' +
+          (pendingAll.length > 3 ? ' · ' + pendingAll.length : '') +
+          '</p>' +
+          '<ul class="fk-map-popup__acts">' +
           custActs
             .map(function (a) {
+              var full =
+                a.title ||
+                (a.comments ? String(a.comments).replace(/\s+/g, ' ').trim().slice(0, 80) : '') ||
+                (categoryMeta(a.category_id) && categoryMeta(a.category_id).name) ||
+                'Actividad';
+              var short = String(full).length > 48 ? String(full).slice(0, 46).trim() + '…' : full;
+              var when = activityDateKey(a.activity_date)
+                ? formatActDate(a.activity_date)
+                : 'Sin fecha';
+              var overdue = isOverdue(a);
               return (
                 '<li><button type="button" data-fk-drawer="' +
                 esc(a.id) +
+                '" title="' +
+                esc(full) +
                 '">' +
-                esc(a.title || (categoryMeta(a.category_id) && categoryMeta(a.category_id).name) || 'Actividad') +
+                  '<span class="fk-map-popup__act-when' +
+                  (overdue ? ' is-overdue' : '') +
+                  '">' +
+                  esc(when) +
+                  '</span>' +
+                  '<span class="fk-map-popup__act-txt">' +
+                  esc(short) +
+                  '</span>' +
                 '</button></li>'
               );
             })
             .join('') +
-          '</ul>'
-        : '<p class="fk-muted">Sin pendientes</p>';
+          '</ul>' +
+          (pendingAll.length > 3
+            ? '<p class="fk-map-popup__more">+' + (pendingAll.length - 3) + ' más en historial</p>'
+            : '')
+        : '<p class="fk-muted fk-map-popup__empty">Sin pendientes por hacer</p>';
       var tip =
         '<div class="fk-map-tooltip">' + esc(c.name) + '</div>' +
         '<div>' + esc(c.commercial_class === 'client' ? 'Cliente' : 'Prospecto') +
@@ -2997,7 +3056,9 @@
       });
       marker.bindPopup(
         '<div class="fk-map-popup">' +
-          '<strong>' +
+          '<strong class="fk-map-popup__name" title="' +
+          esc(c.name) +
+          '">' +
           esc(c.name) +
           '</strong>' +
           actsHtml +
@@ -3010,7 +3071,7 @@
             '">Historial</button>' +
           '</div>' +
         '</div>',
-        { maxWidth: 260 }
+        { maxWidth: 340, minWidth: 260, className: 'fk-leaflet-popup' }
       );
       state.mapMarkers.addLayer(marker);
     });
@@ -4589,8 +4650,12 @@
   function homeActRowHtml(a, opts) {
     opts = opts || {};
     var time = a.activity_time ? String(a.activity_time).slice(0, 5) : '—';
-    var when = opts.showDate ? formatActDate(a.activity_date) + (time !== '—' ? ' · ' + time : '') : time;
-    var done = (a.traffic_status || '') === 'done';
+    var undated = !activityDateKey(a.activity_date);
+    var when = undated
+      ? 'Sin fecha'
+      : opts.showDate
+        ? formatActDate(a.activity_date) + (time !== '—' ? ' · ' + time : '')
+        : time;
     return (
       '<article class="fk-home-row" data-activity-id="' +
       esc(a.id) +
@@ -4610,53 +4675,125 @@
             '</span>' +
           '</span>' +
         '</button>' +
-        (done
-          ? '<span class="fk-home-row__done-badge">Realizada</span>'
-          : '<button type="button" class="fk-btn fk-btn--cta fk-home-row__done" data-fk-mark-done="' +
-            esc(a.id) +
-            '">Marcar realizada</button>') +
+        '<button type="button" class="fk-btn fk-btn--cta fk-home-row__done" data-fk-mark-done="' +
+        esc(a.id) +
+        '">Marcar realizada</button>' +
       '</article>'
     );
+  }
+
+  function homeAgendaRangeEnd(scope, today) {
+    var p = String(today || todayIso()).split('-');
+    var y = Number(p[0]);
+    var m = Number(p[1]);
+    var d = Number(p[2]);
+    if (scope === 'today') return today;
+    if (scope === 'week') {
+      var start = weekStartMonday(today);
+      var end = new Date(start.getFullYear(), start.getMonth(), start.getDate() + 6);
+      return isoFromParts(end.getFullYear(), end.getMonth() + 1, end.getDate());
+    }
+    if (scope === 'month') {
+      var last = new Date(y, m, 0).getDate();
+      return isoFromParts(y, m, last);
+    }
+    return null;
+  }
+
+  function homeAgendaTitle(scope) {
+    if (scope === 'week') return 'Mi agenda · semana';
+    if (scope === 'month') return 'Mi agenda · mes';
+    if (scope === 'all') return 'Mi agenda · pendiente';
+    return 'Mi agenda · hoy';
+  }
+
+  function homeAgendaHint(scope) {
+    if (scope === 'week') return 'Lo que resta de esta semana (sin realizadas ni días pasados).';
+    if (scope === 'month') return 'Lo que resta de este mes (sin realizadas ni días pasados).';
+    if (scope === 'all') return 'Todo lo pendiente por hacer (incluye sin agendar).';
+    return 'Pendientes de hoy (sin las ya realizadas).';
+  }
+
+  function setHomeAgendaScope(scope) {
+    if (scope !== 'today' && scope !== 'week' && scope !== 'month' && scope !== 'all') scope = 'today';
+    state.homeAgendaScope = scope;
+    document.querySelectorAll('[data-fk-home-agenda]').forEach(function (btn) {
+      var on = btn.getAttribute('data-fk-home-agenda') === scope;
+      btn.classList.toggle('is-on', on);
+      btn.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+    var title = $('fkHomeAgendaTitle');
+    if (title) title.textContent = homeAgendaTitle(scope);
+    var hint = $('fkHomeAgendaHint');
+    if (hint) hint.textContent = homeAgendaHint(scope);
+    renderHomeToday();
+  }
+
+  function homeOpenActivitiesList() {
+    var today = todayIso();
+    var scope = state.homeAgendaScope || 'today';
+    var end = homeAgendaRangeEnd(scope, today);
+    return visibleActivities()
+      .filter(function (a) {
+        if ((a.traffic_status || '') === 'done') return false;
+        var key = activityDateKey(a.activity_date);
+        if (scope === 'all') {
+          if (!key) return true;
+          return key >= today;
+        }
+        if (!key) return false;
+        if (key < today) return false;
+        if (scope === 'today') return key === today;
+        return key <= end;
+      })
+      .sort(function (a, b) {
+        var ka = activityDateKey(a.activity_date) || '9999-99-99';
+        var kb = activityDateKey(b.activity_date) || '9999-99-99';
+        if (ka !== kb) return ka.localeCompare(kb);
+        return String(a.activity_time || '').localeCompare(String(b.activity_time || ''));
+      });
   }
 
   function renderHomeToday() {
     var box = $('fkHomeTodayList');
     if (!box) return;
-    var today = todayIso();
-    var list = visibleActivities()
-      .filter(function (a) {
-        return a.activity_date === today;
-      })
-      .sort(function (a, b) {
-        return String(a.activity_time || '').localeCompare(String(b.activity_time || ''));
-      });
+    var scope = state.homeAgendaScope || 'today';
+    var title = $('fkHomeAgendaTitle');
+    if (title) title.textContent = homeAgendaTitle(scope);
+    var hint = $('fkHomeAgendaHint');
+    if (hint) hint.textContent = homeAgendaHint(scope);
+    document.querySelectorAll('[data-fk-home-agenda]').forEach(function (btn) {
+      var on = btn.getAttribute('data-fk-home-agenda') === scope;
+      btn.classList.toggle('is-on', on);
+      btn.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+    var list = homeOpenActivitiesList();
+    var showDate = scope !== 'today';
+    var limit = scope === 'today' ? 8 : 10;
     if (!list.length) {
-      var upcoming = visibleActivities()
-        .filter(function (a) {
-          return a.activity_date && a.activity_date > today && a.traffic_status !== 'done';
-        })
-        .sort(function (a, b) {
-          var d = String(a.activity_date).localeCompare(String(b.activity_date));
-          if (d) return d;
-          return String(a.activity_time || '').localeCompare(String(b.activity_time || ''));
-        })
-        .slice(0, 5);
-      if (!upcoming.length) {
-        box.innerHTML =
-          '<p class="fk-muted">Sin actividades para hoy.</p>' +
-          '<button type="button" class="fk-btn fk-btn--ghost fk-btn--tiny" data-fk-panel-jump="actividades">Programar actividad</button>';
-        return;
-      }
+      var emptyMsg =
+        scope === 'today'
+          ? 'Nada pendiente para hoy.'
+          : scope === 'week'
+            ? 'Nada pendiente en lo que resta de la semana.'
+            : scope === 'month'
+              ? 'Nada pendiente en lo que resta del mes.'
+              : 'Nada pendiente por hacer.';
       box.innerHTML =
-        '<p class="fk-home-next__label">Sin actividades para hoy. Próximos compromisos:</p>' +
-        upcoming.map(function (a) {
-          return homeActRowHtml(a, { showDate: true });
-        }).join('');
+        '<p class="fk-muted">' +
+        emptyMsg +
+        '</p>' +
+        '<button type="button" class="fk-btn fk-btn--ghost fk-btn--tiny" data-fk-panel-jump="actividades">Programar actividad</button>';
       return;
     }
-    box.innerHTML = list.slice(0, 6).map(function (a) {
-      return homeActRowHtml(a);
-    }).join('');
+    box.innerHTML = list.slice(0, limit).map(function (a) {
+      return homeActRowHtml(a, { showDate: showDate });
+    }).join('') +
+      (list.length > limit
+        ? '<button type="button" class="fk-btn fk-btn--ghost fk-btn--tiny" id="fkHomeAgendaMore" data-fk-panel-jump="actividades">Ver ' +
+          (list.length - limit) +
+          ' más en agenda</button>'
+        : '');
   }
 
   function renderSmartPending() {
@@ -4788,6 +4925,24 @@
     }
   }
 
+  /** Métricas: montos largos en forma corta (1M, 250K) para que quepan. */
+  function formatMoneyIntelCompact(amount, currency) {
+    var n = Number(amount);
+    if (!isFinite(n)) n = 0;
+    var cur = currency === 'MXN' ? 'MXN' : 'USD';
+    var abs = Math.abs(n);
+    var sign = n < 0 ? '-' : '';
+    if (abs >= 1000000) {
+      var m = abs / 1000000;
+      return sign + cur + ' ' + (m >= 10 || m === Math.floor(m) ? String(Math.round(m)) : m.toFixed(1)) + 'M';
+    }
+    if (abs >= 10000) {
+      var k = abs / 1000;
+      return sign + cur + ' ' + (k === Math.floor(k) ? String(Math.round(k)) : k.toFixed(1)) + 'K';
+    }
+    return formatMoneyIntel(n, cur);
+  }
+
   function daysBetweenIso(fromIso, toIso) {
     var a = activityDateKey(fromIso).split('-');
     var b = activityDateKey(toIso || todayIso()).split('-');
@@ -4881,6 +5036,12 @@
       if (sum.MXN) parts.push(formatMoneyIntel(sum.MXN, 'MXN'));
       return parts.join(' + ');
     }
+    function moneyPhraseCompact(sum) {
+      var parts = [];
+      if (sum.USD) parts.push(formatMoneyIntelCompact(sum.USD, 'USD'));
+      if (sum.MXN) parts.push(formatMoneyIntelCompact(sum.MXN, 'MXN'));
+      return parts.join(' + ');
+    }
     var pendingSum = sumSale(pendingClose);
     var closedSum = sumSale(closed);
     var collectSum = sumSale(collections);
@@ -4934,18 +5095,30 @@
 
     /* Solo métricas con valor > 0 (nada de ceros de adorno). */
     var metrics = [];
-    function pushMetric(n, label) {
+    function pushMetric(n, label, opts) {
       if (!n) return;
-      metrics.push({ n: String(n), label: label });
+      metrics.push({
+        n: String(n),
+        label: label,
+        money: !!(opts && opts.money)
+      });
     }
     pushMetric(monthActs.length, 'Actividades');
     pushMetric(Object.keys(clients).length, 'Clientes atendidos');
     pushMetric(quotes.length, 'Cotizaciones');
-    if (estimatedMoney) metrics.push({ n: estimatedMoney, label: 'Ventas estimadas' });
-    if (closedMoney) metrics.push({ n: closedMoney, label: 'Ventas logradas' });
-    else pushMetric(closed.length, 'Ventas logradas');
-    if (collectMoney) metrics.push({ n: collectMoney, label: 'Cobranza / recuperación' });
-    else pushMetric(collections.length, 'Cobranza');
+    if (estimatedMoney) {
+      pushMetric(moneyPhraseCompact(estimatedSum) || estimatedMoney, 'Ventas estimadas', {
+        money: true
+      });
+    }
+    if (closedMoney) {
+      pushMetric(moneyPhraseCompact(closedSum) || closedMoney, 'Ventas logradas', { money: true });
+    } else pushMetric(closed.length, 'Ventas logradas');
+    if (collectMoney) {
+      pushMetric(moneyPhraseCompact(collectSum) || collectMoney, 'Cobranza / recuperación', {
+        money: true
+      });
+    } else pushMetric(collections.length, 'Cobranza');
     pushMetric(pendingClose.length, 'Ventas por cerrar');
     pushMetric(achieved.length, 'Objetivos logrados');
     pushMetric(missed.length, 'Objetivos no logrados');
@@ -5154,7 +5327,11 @@
       ? report.metrics
           .map(function (m) {
             return (
-              '<div class="fk-intel-metric"><span class="fk-intel-metric__n">' +
+              '<div class="fk-intel-metric' +
+              (m.money ? ' fk-intel-metric--money' : '') +
+              '" title="' +
+              esc(m.n) +
+              '"><span class="fk-intel-metric__n">' +
               esc(m.n) +
               '</span><span class="fk-intel-metric__l">' +
               esc(m.label) +
@@ -5548,6 +5725,11 @@
         setActView('cards');
       });
     }
+    document.querySelectorAll('[data-fk-home-agenda]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        setHomeAgendaScope(btn.getAttribute('data-fk-home-agenda') || 'today');
+      });
+    });
     var opsNew = $('fkOpsNewAct');
     if (opsNew) {
       opsNew.addEventListener('click', function () {
@@ -6129,15 +6311,6 @@
         });
       }
     });
-    document.querySelectorAll('[data-fk-panel-jump]').forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        var panel = btn.getAttribute('data-fk-panel-jump');
-        var view = btn.getAttribute('data-fk-act-view-jump');
-        openPanel(panel);
-        if (panel === 'actividades' && view) setActView(view);
-        if (panel === 'inteligencia') { /* resumen pendiente */ }
-      });
-    });
     var dashCats = $('fkDashCats');
     if (dashCats) {
       dashCats.addEventListener('click', function (e) {
@@ -6148,8 +6321,14 @@
     }
     document.addEventListener('click', function (e) {
       var jump = e.target.closest('[data-fk-panel-jump]');
-      if (jump && !jump._fkBound) {
-        /* handled above for static nodes; dynamic ok via this */
+      if (jump) {
+        var panelJump = jump.getAttribute('data-fk-panel-jump');
+        var viewJump = jump.getAttribute('data-fk-act-view-jump');
+        if (panelJump) {
+          openPanel(panelJump);
+          if (panelJump === 'actividades' && viewJump) setActView(viewJump);
+          else if (panelJump === 'actividades') setActView('cards');
+        }
       }
       var drawerBtn = e.target.closest('[data-fk-drawer]');
       if (drawerBtn) {
@@ -6514,6 +6693,19 @@
       custHistoryAgenda.addEventListener('click', function () {
         var id = custHistoryAgenda.getAttribute('data-customer-id') || state.editingCustomerId;
         if (id) openCustomerActivities(id);
+      });
+    }
+    var custHistoryList = $('fkCustHistoryList');
+    if (custHistoryList) {
+      custHistoryList.addEventListener('click', function (e) {
+        var more = e.target.closest('#fkCustHistoryMore');
+        if (!more) return;
+        e.preventDefault();
+        e.stopPropagation();
+        var id = more.getAttribute('data-customer-id') || state.editingCustomerId;
+        if (!id) return;
+        state.custHistoryShown = (Number(state.custHistoryShown) || 10) + 10;
+        renderCustomerHistory(id, { keepPage: true });
       });
     }
     var custPaneActsBtn = $('fkCustPaneActsBtn');

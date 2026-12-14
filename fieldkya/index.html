@@ -15,7 +15,7 @@
   <meta name="robots" content="noindex">
   <link rel="canonical" href="https://nutriplantpro.com/fieldkya">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
-  <link rel="stylesheet" href="fieldkya.css?v=113">
+  <link rel="stylesheet" href="fieldkya.css?v=119">
 </head>
 <body class="fk-body">
   <header class="fk-top" id="fkTopGate">
@@ -138,9 +138,16 @@
             <div class="fk-home__grid fk-home__grid--priority">
               <div class="fk-home-card">
                 <div class="fk-home-card__head">
-                  <h3>Mi agenda de hoy</h3>
+                  <h3 id="fkHomeAgendaTitle">Mi agenda</h3>
                   <button type="button" class="fk-btn fk-btn--ghost fk-btn--tiny" id="fkOpenActivitiesBtn">Ver agenda completa</button>
                 </div>
+                <div class="fk-home-agenda-scopes" id="fkHomeAgendaScopes" role="tablist" aria-label="Periodo de agenda">
+                  <button type="button" class="fk-home-agenda-scope is-on" data-fk-home-agenda="today" role="tab" aria-selected="true">Hoy</button>
+                  <button type="button" class="fk-home-agenda-scope" data-fk-home-agenda="week" role="tab" aria-selected="false">Semana</button>
+                  <button type="button" class="fk-home-agenda-scope" data-fk-home-agenda="month" role="tab" aria-selected="false">Mes</button>
+                  <button type="button" class="fk-home-agenda-scope" data-fk-home-agenda="all" role="tab" aria-selected="false">Todo</button>
+                </div>
+                <p class="fk-muted fk-home-agenda-hint" id="fkHomeAgendaHint">Lo que resta por hacer (sin las ya realizadas).</p>
                 <div id="fkHomeTodayList" class="fk-home-list">Cargando…</div>
               </div>
               <div class="fk-home-card fk-home-card--map">
@@ -363,7 +370,7 @@
               <div class="fk-list-head">
                 <div>
                   <h3>Línea de tiempo con este cliente</h3>
-                  <p class="fk-muted">Cómo va la relación en el tiempo: de lo primero a lo más reciente (prospectar → demo → seguimiento → venta…).</p>
+                  <p class="fk-muted">Sin fecha y lo más nuevo arriba; lo antiguo abajo. El recorrido resume el camino del cliente.</p>
                 </div>
                 <button type="button" class="fk-btn fk-btn--ghost fk-btn--tiny" id="fkCustHistoryAgenda" hidden>Ver en agenda</button>
               </div>
@@ -999,6 +1006,6 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
   <script src="../supabase-config.js"></script>
   <script src="fieldkya-data.js?v=7"></script>
-  <script src="fieldkya-gate.js?v=113"></script>
+  <script src="fieldkya-gate.js?v=119"></script>
 </body>
 </html>

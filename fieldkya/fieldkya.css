@@ -1854,6 +1854,12 @@ body.fk-role-org-admin .fk-side {
   margin-top: 4px;
   padding-bottom: 8px;
 }
+.fk-timeline__more {
+  display: flex;
+  justify-content: center;
+  padding: 14px 0 6px;
+  margin-left: 76px;
+}
 .fk-timeline__month {
   margin: 10px 0 8px;
   padding: 4px 0 4px 76px;
@@ -2697,6 +2703,32 @@ body.fk-role-org-admin .fk-side {
   margin: 0;
   font-size: 0.98rem;
   color: var(--fk-navy);
+}
+.fk-home-agenda-scopes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 6px;
+}
+.fk-home-agenda-scope {
+  border: 1px solid rgba(10, 32, 95, 0.12);
+  background: #fff;
+  font: inherit;
+  font-size: 0.74rem;
+  font-weight: 700;
+  padding: 5px 10px;
+  border-radius: 999px;
+  cursor: pointer;
+  color: #475569;
+}
+.fk-home-agenda-scope.is-on {
+  background: var(--fk-navy);
+  border-color: var(--fk-navy);
+  color: #fff;
+}
+.fk-home-agenda-hint {
+  margin: 0 0 8px;
+  font-size: 0.72rem;
 }
 .fk-home-list,
 .fk-smart-list,
@@ -4500,20 +4532,33 @@ body.fk-role-org-admin .fk-side {
 }
 .fk-intel-metrics {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
   gap: 8px;
 }
 .fk-intel-metric {
+  min-width: 0;
+  overflow: hidden;
   background: rgba(10, 32, 95, 0.03);
   border-radius: 12px;
   padding: 10px 12px;
 }
+.fk-intel-metric--money {
+  grid-column: span 1;
+  min-width: 0;
+}
 .fk-intel-metric__n {
   display: block;
-  font-size: 1.2rem;
+  font-size: clamp(0.82rem, 2.4vw, 1.15rem);
   font-weight: 800;
   color: var(--fk-navy);
-  line-height: 1.15;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  max-width: 100%;
+}
+.fk-intel-metric--money .fk-intel-metric__n {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
 }
 .fk-intel-metric__l {
   display: block;
@@ -4521,6 +4566,7 @@ body.fk-role-org-admin .fk-side {
   font-size: 0.72rem;
   font-weight: 700;
   color: var(--fk-muted);
+  line-height: 1.25;
 }
 .fk-intel-recs {
   display: flex;
@@ -4560,34 +4606,106 @@ body.fk-role-org-admin .fk-side {
 .fk-more-sheet {
   display: none;
 }
+.fk-leaflet-popup .leaflet-popup-content-wrapper {
+  border-radius: 14px;
+  box-shadow: 0 10px 28px rgba(10, 32, 95, 0.16);
+}
+.fk-leaflet-popup .leaflet-popup-content {
+  margin: 12px 14px;
+  min-width: 240px;
+  max-width: 320px;
+}
+.fk-map-popup {
+  min-width: 0;
+  max-width: 320px;
+}
+.fk-map-popup__name {
+  display: block;
+  font-size: 1rem;
+  font-weight: 800;
+  color: var(--fk-navy);
+  line-height: 1.25;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fk-map-popup__kicker {
+  margin: 8px 0 0;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--fk-muted);
+}
+.fk-map-popup__empty {
+  margin: 8px 0;
+  font-size: 0.8rem;
+}
+.fk-map-popup__more {
+  margin: 4px 0 0;
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--fk-muted);
+}
 .fk-map-popup__actions {
   display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 8px;
+  flex-wrap: nowrap;
+  gap: 8px;
+  margin-top: 10px;
 }
 .fk-map-popup__actions .fk-btn {
   width: auto;
-  flex: 1 1 auto;
+  flex: 1 1 0;
   min-width: 0;
+  justify-content: center;
 }
 .fk-map-popup__acts {
   list-style: none;
-  margin: 8px 0;
+  margin: 10px 0 0;
   padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.fk-map-popup__acts li {
+  min-width: 0;
 }
 .fk-map-popup__acts button {
   appearance: none;
   border: 0;
   background: #f1f5f9;
   width: 100%;
+  max-width: 100%;
+  display: grid;
+  grid-template-columns: 4.6rem minmax(0, 1fr);
+  gap: 8px;
+  align-items: center;
   text-align: left;
-  padding: 6px 8px;
-  border-radius: 6px;
-  margin-bottom: 4px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  margin: 0;
   cursor: pointer;
   font: inherit;
-  font-size: 0.8rem;
+  color: #334155;
+  box-sizing: border-box;
+}
+.fk-map-popup__act-when {
+  font-size: 0.68rem;
+  font-weight: 800;
+  color: var(--fk-muted);
+  white-space: nowrap;
+}
+.fk-map-popup__act-when.is-overdue {
+  color: #991b1b;
+}
+.fk-map-popup__act-txt {
+  display: block;
+  min-width: 0;
+  font-size: 0.82rem;
+  font-weight: 650;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .fk-smart-card__client {
   font-size: 1rem;
