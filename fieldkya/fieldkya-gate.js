@@ -50,7 +50,7 @@
     opsDate: null,
     activitySearch: '',
     ownerFilterId: null,
-    custTab: 'info',
+    custTab: 'timeline',
     drawerActivityId: null,
     calMode: 'month',
     intelPeriod: 'month',
@@ -1294,8 +1294,6 @@
     if ($('fkActTime')) $('fkActTime').value = '';
     if ($('fkActAssignee')) $('fkActAssignee').value = '';
     if ($('fkSaleAmount')) $('fkSaleAmount').value = '';
-    if ($('fkSaleVolume')) $('fkSaleVolume').value = '';
-    if ($('fkSaleUnit')) $('fkSaleUnit').value = '';
     if ($('fkSaleStatus')) $('fkSaleStatus').value = '';
     if ($('fkSaleCurrency')) $('fkSaleCurrency').value = 'USD';
     setSemaforo('todo');
@@ -1871,6 +1869,7 @@
     if (!opts.fromMap) {
       state.custMap.setView([lat, lng], Math.max(state.custMap.getZoom(), 14));
     }
+    syncCustRouteButton();
   }
 
   function clearCustomerPoint() {
@@ -1881,6 +1880,7 @@
       try { state.custMap.removeLayer(state.custMarker); } catch (e) { /* ignore */ }
       state.custMarker = null;
     }
+    syncCustRouteButton();
   }
 
   function syncFromDecimalInputs() {
@@ -1889,6 +1889,7 @@
     var lng = parseNum($('fkCustLng') && $('fkCustLng').value);
     if (!isFinite(lat) || !isFinite(lng)) {
       setCoordStatus(NaN, NaN);
+      syncCustRouteButton();
       return;
     }
     setCustomerPoint(lat, lng);
@@ -2006,6 +2007,13 @@
       clearBtn._fkBound = true;
       clearBtn.addEventListener('click', clearCustomerPoint);
     }
+    var addr = $('fkCustAddress');
+    if (addr && !addr._fkRouteBound) {
+      addr._fkRouteBound = true;
+      addr.addEventListener('change', syncCustRouteButton);
+      addr.addEventListener('blur', syncCustRouteButton);
+    }
+    syncCustRouteButton();
   }
 
   function setMapBasemap(key) {
@@ -2063,6 +2071,7 @@
     if (!el || !window.L) return null;
     if (state.map) {
       bindMapLocateBtn();
+      bindMapPopupActions();
       setTimeout(function () {
         try { state.map.invalidateSize(); } catch (e) { /* ignore */ }
       }, 50);
@@ -2105,11 +2114,63 @@
     setMapBasemap('streets');
 
     bindMapLocateBtn();
+    bindMapPopupActions();
 
     setTimeout(function () {
       try { state.map.invalidateSize(); } catch (e) { /* ignore */ }
     }, 80);
     return state.map;
+  }
+
+  /** Clicks del popup de Leaflet no siempre llegan a document; se escuchan en el mapa. */
+  function bindMapPopupActions() {
+    var el = $('fkMap');
+    if (!el || el._fkPopupActionsBound) return;
+    el._fkPopupActionsBound = true;
+    el.addEventListener(
+      'click',
+      function (e) {
+        var ficha = e.target.closest('[data-fk-edit-customer]');
+        if (ficha) {
+          e.preventDefault();
+          e.stopPropagation();
+          var cid = ficha.getAttribute('data-fk-edit-customer');
+          if (state.map) {
+            try {
+              state.map.closePopup();
+            } catch (err) { /* ignore */ }
+          }
+          openCustomerEditor(cid);
+          return;
+        }
+        var hist = e.target.closest('[data-fk-open-customer-history]');
+        if (hist) {
+          e.preventDefault();
+          e.stopPropagation();
+          var hid = hist.getAttribute('data-fk-open-customer-history');
+          if (state.map) {
+            try {
+              state.map.closePopup();
+            } catch (err2) { /* ignore */ }
+          }
+          openCustomerHistory(hid);
+          return;
+        }
+        var drawer = e.target.closest('[data-fk-drawer]');
+        if (drawer) {
+          e.preventDefault();
+          e.stopPropagation();
+          var aid = drawer.getAttribute('data-fk-drawer');
+          if (state.map) {
+            try {
+              state.map.closePopup();
+            } catch (err3) { /* ignore */ }
+          }
+          openActivityDrawer(aid);
+        }
+      },
+      true
+    );
   }
 
   function goToMyLocation() {
@@ -2155,28 +2216,39 @@
     );
   }
 
+  /** Fecha de agenda: próxima primero · sin fecha al final · luego hora. */
+  function compareByAgendaDate(a, b) {
+    var da = activityDateKey(a && a.activity_date) || '';
+    var db = activityDateKey(b && b.activity_date) || '';
+    if (!da && !db) {
+      return String((a && a.created_at) || '').localeCompare(String((b && b.created_at) || ''));
+    }
+    if (!da) return 1;
+    if (!db) return -1;
+    if (da !== db) return da.localeCompare(db);
+    var ta = String((a && a.activity_time) || '');
+    var tb = String((b && b.activity_time) || '');
+    if (ta !== tb) return ta.localeCompare(tb);
+    return String((a && a.created_at) || '').localeCompare(String((b && b.created_at) || ''));
+  }
+
+  function sortByAgendaDate(list) {
+    return (list || []).slice().sort(compareByAgendaDate);
+  }
+
   function activitiesForCustomer(customerId) {
     if (!customerId) return [];
-    return (visibleActivities() || [])
-      .filter(function (a) {
+    return sortByAgendaDate(
+      (visibleActivities() || []).filter(function (a) {
         return a.customer_id === customerId;
       })
-      .slice()
-      .sort(function (a, b) {
-        var da = String(a.activity_date || '');
-        var db = String(b.activity_date || '');
-        if (da !== db) return da.localeCompare(db);
-        var ta = String(a.activity_time || '');
-        var tb = String(b.activity_time || '');
-        return ta.localeCompare(tb);
-      });
+    );
   }
 
   function summarizeCustomerActivities(list) {
     var counts = trafficBucketCounts(list || []);
     var byCat = {};
-    var order = [];
-    (list || []).forEach(function (a) {
+    sortByAgendaDate(list || []).forEach(function (a) {
       var cat = categoryMeta(a.category_id);
       var key = (cat && cat.id) || a.category_id || '_none';
       if (!byCat[key]) {
@@ -2184,19 +2256,25 @@
           key: key,
           name: cat ? cat.name : 'Sin categoría',
           color: (cat && cat.color_hex) || '#64748b',
+          sortOrder: cat && cat.sort_order != null ? Number(cat.sort_order) : 999,
           count: 0,
           items: []
         };
-        order.push(key);
       }
       byCat[key].count += 1;
       byCat[key].items.push(a);
     });
-    return {
-      counts: counts,
-      categories: order.map(function (k) {
+    var categories = Object.keys(byCat)
+      .map(function (k) {
         return byCat[k];
       })
+      .sort(function (a, b) {
+        if (a.sortOrder !== b.sortOrder) return a.sortOrder - b.sortOrder;
+        return String(a.name || '').localeCompare(String(b.name || ''), 'es');
+      });
+    return {
+      counts: counts,
+      categories: categories
     };
   }
 
@@ -2208,37 +2286,40 @@
       ? summary.categories
           .map(function (cat) {
             var items = cat.items
-              .slice()
-              .reverse()
-              .slice(0, 6)
+              .slice(0, 5)
               .map(function (a) {
                 var overdue = isOverdue(a);
-                var trafficClass = overdue ? 'overdue' : a.traffic_status;
-                var title = a.title || (a.comments ? String(a.comments).slice(0, 48) : 'Actividad');
+                var trafficClass = overdue ? 'overdue' : a.traffic_status || 'todo';
+                var raw = a.title || (a.comments ? String(a.comments).slice(0, 36) : 'Actividad');
+                var title = raw.length > 34 ? raw.slice(0, 32).trim() + '…' : raw;
+                var statusTxt = overdue ? 'Vencida' : trafficLabel(a.traffic_status);
                 return (
-                  '<div class="fk-act-resume__act" data-activity-id="' +
+                  '<button type="button" class="fk-act-resume__row fk-act-resume__row--' +
+                  esc(trafficClass) +
+                  '" data-fk-open-activity="' +
                   esc(a.id) +
-                  '">' +
-                    '<button type="button" class="fk-act-resume__act-main" data-fk-open-activity="' +
-                    esc(a.id) +
-                    '" title="Abrir">' +
-                      '<span class="fk-act-resume__act-date">' +
-                      formatActDate(a.activity_date) +
-                      '</span>' +
-                      '<span class="fk-act-resume__act-title">' +
-                      esc(title) +
-                      (a.customer_id ? ' · ' + esc(customerName(a.customer_id)) : '') +
-                      '</span>' +
-                      (overdue
-                        ? '<span class="fk-badge fk-badge--traffic fk-badge--overdue">Vencida</span>'
-                        : '') +
-                    '</button>' +
-                    quickSemaforoHtml(a, { compact: true }) +
-                    resultActionHtml(a) +
-                  '</div>'
+                  '" title="Abrir actividad">' +
+                    '<span class="fk-act-resume__act-date">' +
+                    formatActDate(a.activity_date) +
+                    '</span>' +
+                    '<span class="fk-act-resume__act-title">' +
+                    esc(title) +
+                    '</span>' +
+                    '<span class="fk-act-resume__pill fk-act-resume__pill--' +
+                    esc(trafficClass) +
+                    '">' +
+                    esc(statusTxt) +
+                    '</span>' +
+                  '</button>'
                 );
               })
               .join('');
+            if (cat.count > 5) {
+              items +=
+                '<p class="fk-act-resume__more">+' +
+                (cat.count - 5) +
+                ' más en agenda</p>';
+            }
             return (
               '<div class="fk-act-resume__cat" style="--fk-cat:' +
               esc(cat.color) +
@@ -2270,7 +2351,7 @@
             '<h3 class="fk-act-resume__title">' +
             esc(name) +
             '</h3>' +
-            '<p class="fk-muted">Toca una actividad para abrirla.</p>' +
+            '<p class="fk-muted fk-act-resume__hint">Vista compacta · toca una fila para abrir</p>' +
           '</div>' +
           '<div class="fk-act-resume__stats" aria-label="Totales">' +
             '<div class="fk-act-resume__stat"><strong>' +
@@ -2305,10 +2386,12 @@
       panel.innerHTML = '';
       return;
     }
-    /* Misma fecha + semáforo que el tablero / tarjetas, para no contradecir. */
-    var list = dayScopedList(activityBaseList()).filter(function (a) {
-      return activityMatchesTraffic(a, activeTrafficFilter());
-    });
+    /* Misma fecha + semáforo que el tablero / tarjetas, orden por fecha de agenda. */
+    var list = sortByAgendaDate(
+      dayScopedList(activityBaseList()).filter(function (a) {
+        return activityMatchesTraffic(a, activeTrafficFilter());
+      })
+    );
     var titleParts = [];
     var kicker = 'Resumen';
     if (state.activityFilterCustomerId) {
@@ -2355,7 +2438,7 @@
   }
 
   function setCustTab(tab) {
-    state.custTab = tab || 'info';
+    state.custTab = tab || (state.editingCustomerId ? 'timeline' : 'info');
     var editing = !!state.editingCustomerId;
     var tabs = $('fkCustTabs');
     if (tabs) tabs.hidden = !editing;
@@ -2381,6 +2464,7 @@
         try {
           if (state.custMap) state.custMap.invalidateSize();
         } catch (e) { /* ignore */ }
+        syncCustRouteButton();
       }, 80);
     }
   }
@@ -2917,12 +3001,14 @@
           esc(c.name) +
           '</strong>' +
           actsHtml +
-          '<button type="button" class="fk-btn fk-btn--ghost fk-btn--tiny" data-fk-edit-customer="' +
-          esc(c.id) +
-          '">Ficha</button> ' +
-          '<button type="button" class="fk-btn fk-btn--ghost fk-btn--tiny" data-fk-open-customer-acts="' +
-          esc(c.id) +
-          '">Agenda</button>' +
+          '<div class="fk-map-popup__actions">' +
+            '<button type="button" class="fk-btn fk-btn--ghost fk-btn--tiny" data-fk-edit-customer="' +
+            esc(c.id) +
+            '">Ficha</button>' +
+            '<button type="button" class="fk-btn fk-btn--ghost fk-btn--tiny" data-fk-open-customer-history="' +
+            esc(c.id) +
+            '">Historial</button>' +
+          '</div>' +
         '</div>',
         { maxWidth: 260 }
       );
@@ -3046,17 +3132,83 @@
     );
   }
 
+  /** Botones Ruta en la ficha (Info + Ubicación): mismo Maps que en tarjetas. */
+  function syncCustRouteButton() {
+    var saved = null;
+    if (state.editingCustomerId) {
+      saved = (state.customers || []).find(function (x) {
+        return x.id === state.editingCustomerId;
+      });
+    }
+    var latEl = $('fkCustLat');
+    var lngEl = $('fkCustLng');
+    var addrEl = $('fkCustAddress');
+    var lat = parseNum(latEl && latEl.value);
+    var lng = parseNum(lngEl && lngEl.value);
+    var c = {
+      lat: isFinite(lat) ? lat : saved && saved.lat,
+      lng: isFinite(lng) ? lng : saved && saved.lng,
+      address:
+        (addrEl && String(addrEl.value || '').trim()) ||
+        (saved && saved.address) ||
+        ''
+    };
+    var url = mapsRouteUrl(c);
+    ['fkCustRouteMaps', 'fkCustRouteMapsInfo'].forEach(function (id) {
+      var btn = $(id);
+      if (!btn) return;
+      if (!url) {
+        btn.hidden = true;
+        btn.removeAttribute('href');
+        return;
+      }
+      btn.hidden = false;
+      btn.href = url;
+    });
+  }
+
+  async function refreshAfterTrafficChange() {
+    var d = data();
+    if (!d || !state.client || !state.orgId || !state.paso3Ok) {
+      renderActivities();
+      renderStats();
+      return;
+    }
+    try {
+      state.activities = await d.listActivities(state.client, state.orgId);
+    } catch (e) {
+      /* keep optimistic local state */
+    }
+    if (state.editingCustomerId) renderCustomerHistory(state.editingCustomerId);
+    renderClientActResume();
+    renderActivities();
+    renderStats();
+    var calPane = $('fkActPaneCal');
+    if (calPane && !calPane.hidden) renderCalendar();
+  }
+
   async function applyActivityTraffic(activityId, status) {
     var d = data();
     var appMsg = $('fkAppMsg');
     if (!d || !state.client || !activityId || !status) return false;
+    var act = (state.activities || []).find(function (x) {
+      return x.id === activityId;
+    });
+    var prev = act ? act.traffic_status : null;
+    if (act) act.traffic_status = status;
+    if (status === 'done') openHowModal(activityId);
+    renderActivities();
+    renderStats();
     try {
       await d.updateActivityTraffic(state.client, activityId, status);
       showMsg(appMsg, 'ok', 'Semáforo actualizado.');
-      await refreshAll();
-      if (status === 'done') openHowModal(activityId);
+      await refreshAfterTrafficChange();
       return true;
     } catch (err) {
+      if (act) act.traffic_status = prev || 'todo';
+      if (status === 'done') closeHowModal();
+      renderActivities();
+      renderStats();
       showMsg(appMsg, 'err', err.message || 'No se pudo actualizar');
       return false;
     }
@@ -3311,7 +3463,7 @@
     if (title) title.textContent = editing ? 'Ficha del cliente' : 'Alta de cliente / prospecto';
     if (hint) {
       hint.textContent = editing
-        ? 'Cliente seleccionado. Usa las pestañas: Info, Actividades, Historial, Oportunidades y Ubicación.'
+        ? 'Cliente seleccionado. Empieza por Historial; luego Actividades y Oportunidades. Info y Ubicación están al final.'
         : 'El representante da de alta los suyos. El admin de la empresa (o NutriPlant) también puede darlos de alta y asignarlos a quien los atiende.';
     }
     if (submit) submit.textContent = editing ? 'Guardar cambios' : 'Guardar ficha';
@@ -3335,7 +3487,7 @@
       btn.setAttribute('aria-expanded', 'true');
     }
     syncCustomerFormMode();
-    setCustTab(state.editingCustomerId ? state.custTab || 'info' : 'info');
+    setCustTab(state.editingCustomerId ? state.custTab || 'timeline' : 'info');
     if (opts.scroll !== false && card.scrollIntoView) {
       setTimeout(function () {
         card.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -3378,7 +3530,7 @@
   function fillCustomerForm(c) {
     if (!c) return;
     state.editingCustomerId = c.id;
-    state.custTab = state.custTab || 'info';
+    state.custTab = state.custTab || 'timeline';
     if ($('fkCustClass')) $('fkCustClass').value = c.commercial_class || 'prospect';
     if ($('fkCustType')) $('fkCustType').value = c.business_type || 'other';
     if ($('fkCustOwner')) $('fkCustOwner').value = c.owner_user_id || '';
@@ -3398,7 +3550,7 @@
     syncCustomerFormMode();
     renderCustomerHistory(c.id);
     renderCustomerOpportunities(c.id);
-    setCustTab(state.custTab || 'info');
+    setCustTab(state.custTab || 'timeline');
   }
 
   function openCustomerEditor(customerId, opts) {
@@ -3411,10 +3563,10 @@
       return;
     }
     openPanel('clientes');
-    state.custTab = opts.tab === 'timeline' ? 'timeline' : 'info';
+    state.custTab = opts.tab || 'timeline';
     fillCustomerForm(c);
     openCustomerFormPanel({ focusName: false });
-    if (opts.tab === 'timeline') {
+    if (state.custTab === 'timeline') {
       setCustTab('timeline');
       var hist = $('fkCustHistory');
       if (hist && hist.scrollIntoView) {
@@ -3578,13 +3730,70 @@
     toggleSaleFields();
   }
 
-  function toggleSaleFields() {
-    var cat = $('fkActCategory');
-    var box = $('fkSaleFields');
-    if (!cat || !box) return;
+  function catCodeFromSelect(selId) {
+    var cat = $(selId);
+    if (!cat || cat.selectedIndex < 0) return '';
     var opt = cat.options[cat.selectedIndex];
-    var code = opt ? opt.getAttribute('data-code') : '';
-    box.hidden = code !== 'sale';
+    return opt ? opt.getAttribute('data-code') || '' : '';
+  }
+
+  function activityCatCode() {
+    return catCodeFromSelect('fkActCategory');
+  }
+
+  function syncMoneyBox(opts) {
+    opts = opts || {};
+    var box = $(opts.boxId);
+    if (!box) return;
+    var code = catCodeFromSelect(opts.catId);
+    var isSale = code === 'sale';
+    var isCollect = code === 'collection' || code === 'cobranza';
+    box.hidden = !(isSale || isCollect);
+    box.classList.toggle('fk-sale-box--collect', isCollect);
+    var title = $(opts.titleId);
+    var amountLabel = $(opts.amountLabelId);
+    var statusWrap = $(opts.statusWrapId);
+    var hint = $(opts.hintId);
+    if (title) title.textContent = isCollect ? 'Cobranza · saldo' : 'Estimado de venta';
+    if (amountLabel) {
+      amountLabel.textContent = isCollect ? 'Saldo' : 'Monto estimado';
+    }
+    if (statusWrap) statusWrap.hidden = !isSale;
+    if (hint) hint.hidden = !isSale;
+  }
+
+  function toggleSaleFields() {
+    syncMoneyBox({
+      boxId: 'fkSaleFields',
+      catId: 'fkActCategory',
+      titleId: 'fkSaleBoxTitle',
+      amountLabelId: 'fkSaleAmountLabel',
+      statusWrapId: 'fkSaleStatusWrap',
+      hintId: 'fkSaleHint'
+    });
+  }
+
+  function toggleEditSaleFields() {
+    syncMoneyBox({
+      boxId: 'fkEditSaleFields',
+      catId: 'fkEditCategory',
+      titleId: 'fkEditSaleBoxTitle',
+      amountLabelId: 'fkEditSaleAmountLabel',
+      statusWrapId: 'fkEditSaleStatusWrap',
+      hintId: 'fkEditSaleHint'
+    });
+  }
+
+  function closeCardMenus() {
+    document.querySelectorAll('.fk-card-more__menu').forEach(function (m) {
+      m.hidden = true;
+    });
+    document.querySelectorAll('.fk-smart-card.is-menu-open').forEach(function (c) {
+      c.classList.remove('is-menu-open');
+    });
+    document.querySelectorAll('[data-fk-card-menu]').forEach(function (btn) {
+      btn.setAttribute('aria-expanded', 'false');
+    });
   }
 
   function renderTrafficBoard(counts) {
@@ -3635,9 +3844,11 @@
     }
     var list = emptyMsg
       ? []
-      : dayScopedList(base).filter(function (a) {
-          return activityMatchesTraffic(a, activeTrafficFilter());
-        });
+      : sortByAgendaDate(
+          dayScopedList(base).filter(function (a) {
+            return activityMatchesTraffic(a, activeTrafficFilter());
+          })
+        );
     if (!emptyMsg && !list.length) {
       state.agendaPage = 1;
       if (state.agendaUnscheduled) {
@@ -3661,6 +3872,8 @@
         emptyMsg = 'No hay actividades en este semáforo. Toca Totales para ver todas.';
       }
     }
+    if (emptyMsg) setAgendaListCount(0);
+    else setAgendaListCount(list.length);
     syncActWorkspace(list, emptyMsg);
     if ((state.actView || 'cards') !== 'table') return;
     if (!box) return;
@@ -3916,11 +4129,25 @@
     renderOpsDateLabel();
   }
 
+  function setAgendaListCount(n) {
+    var el = $('fkOpsDayCount');
+    if (!el) return;
+    var total = Number(n) || 0;
+    if (!total) {
+      el.textContent = '';
+      el.hidden = true;
+      return;
+    }
+    el.hidden = false;
+    el.textContent = total + (total === 1 ? ' actividad' : ' actividades');
+  }
+
   function renderSmartCards(list) {
     var box = $('fkActCards');
     if (!box) return;
     var pageInfo = paginateList(list || [], state.agendaPage, state.pageSize);
     state.agendaPage = pageInfo.page;
+    setAgendaListCount(pageInfo.total);
     if (!pageInfo.total) {
       box.innerHTML =
         '<p class="fk-muted">' +
@@ -4032,10 +4259,13 @@
           );
         })
         .join('');
+    /* El conteo va en la daybar; paginador solo si hay más de una página. */
     box.innerHTML =
-      '<div class="fk-smart-cards__pager">' +
-      pagerHtml('agenda', pageInfo, { always: true }) +
-      '</div>' +
+      (pageInfo.pages > 1
+        ? '<div class="fk-smart-cards__pager">' +
+          pagerHtml('agenda', pageInfo) +
+          '</div>'
+        : '') +
       '<div class="fk-smart-cards__grid">' +
       cardsHtml +
       '</div>';
@@ -4175,6 +4405,17 @@
     state.drawerActivityId = null;
   }
 
+  function syncHowFollowUi() {
+    var form = $('fkHowForm');
+    var wrap = $('fkHowDateWrap');
+    var dateEl = $('fkHowDate');
+    if (!form || !wrap) return;
+    var followEl = form.querySelector('input[name="fkHowFollow"]:checked');
+    var mode = followEl ? followEl.value : 'no';
+    wrap.hidden = mode !== 'date';
+    if (mode === 'date' && dateEl && !dateEl.value) dateEl.value = todayIso();
+  }
+
   function openHowModal(activityId) {
     var modal = $('fkHowModal');
     var form = $('fkHowForm');
@@ -4186,6 +4427,7 @@
       $('fkHowResult').value = activityResultNote(a) || String((a && a.result_text) || '');
     }
     if ($('fkHowNext')) $('fkHowNext').value = '';
+    if ($('fkHowDate')) $('fkHowDate').value = todayIso();
     if (form) {
       var objRadios = form.querySelectorAll('input[name="fkHowObjective"]');
       objRadios.forEach(function (r) {
@@ -4196,6 +4438,7 @@
       var followNo = form.querySelector('input[name="fkHowFollow"][value="no"]');
       if (followNo) followNo.checked = true;
     }
+    syncHowFollowUi();
     var title = $('fkHowTitle');
     if (title) title.textContent = activityResultNote(a) ? 'Qué se realizó' : 'Actividad realizada';
     if (modal) modal.hidden = false;
@@ -4586,11 +4829,21 @@
       var cat = categoryMeta(a.category_id);
       return cat && cat.code === 'sale';
     });
+    var collections = monthActs.filter(function (a) {
+      var cat = categoryMeta(a.category_id);
+      return cat && (cat.code === 'collection' || cat.code === 'cobranza');
+    });
     var pendingClose = sales.filter(function (a) {
       return a.sale_commercial_status === 'pending_close' || a.sale_commercial_status === 'planning';
     });
+    /* Logradas = solo concretadas. No mezclar cobranza ni “hecha” sin estado. */
     var closed = sales.filter(function (a) {
-      return a.sale_commercial_status === 'closed' || (a.traffic_status === 'done' && a.sale_amount);
+      return a.sale_commercial_status === 'closed';
+    });
+    var estimatedSales = sales.filter(function (a) {
+      var st = a.sale_commercial_status;
+      if (st === 'closed' || st === 'lost') return false;
+      return Number(a.sale_amount) > 0;
     });
     var doneMonth = monthActs.filter(function (a) {
       return a.traffic_status === 'done';
@@ -4609,6 +4862,19 @@
       });
       return byCur;
     }
+    function sumOppEst(list) {
+      var byCur = { USD: 0, MXN: 0 };
+      (list || []).forEach(function (o) {
+        var n = Number(o.estimated_amount);
+        if (!n) return;
+        var cur = o.currency === 'MXN' ? 'MXN' : 'USD';
+        byCur[cur] += n;
+      });
+      return byCur;
+    }
+    function addMoney(a, b) {
+      return { USD: (a.USD || 0) + (b.USD || 0), MXN: (a.MXN || 0) + (b.MXN || 0) };
+    }
     function moneyPhrase(sum) {
       var parts = [];
       if (sum.USD) parts.push(formatMoneyIntel(sum.USD, 'USD'));
@@ -4617,8 +4883,10 @@
     }
     var pendingSum = sumSale(pendingClose);
     var closedSum = sumSale(closed);
+    var collectSum = sumSale(collections);
     var pendingMoney = moneyPhrase(pendingSum);
     var closedMoney = moneyPhrase(closedSum);
+    var collectMoney = moneyPhrase(collectSum);
     var quoteDays = state.cfgQuoteFollowDays || 7;
     var staleQuoteDays = Math.max(quoteDays, 7);
     var today = todayIso();
@@ -4660,6 +4928,9 @@
         else openOpps.push(o);
       });
     }
+    var oppEstSum = sumOppEst(openOpps);
+    var estimatedSum = addMoney(sumSale(estimatedSales), oppEstSum);
+    var estimatedMoney = moneyPhrase(estimatedSum);
 
     /* Solo métricas con valor > 0 (nada de ceros de adorno). */
     var metrics = [];
@@ -4670,9 +4941,12 @@
     pushMetric(monthActs.length, 'Actividades');
     pushMetric(Object.keys(clients).length, 'Clientes atendidos');
     pushMetric(quotes.length, 'Cotizaciones');
+    if (estimatedMoney) metrics.push({ n: estimatedMoney, label: 'Ventas estimadas' });
+    if (closedMoney) metrics.push({ n: closedMoney, label: 'Ventas logradas' });
+    else pushMetric(closed.length, 'Ventas logradas');
+    if (collectMoney) metrics.push({ n: collectMoney, label: 'Cobranza / recuperación' });
+    else pushMetric(collections.length, 'Cobranza');
     pushMetric(pendingClose.length, 'Ventas por cerrar');
-    if (closedMoney) metrics.push({ n: closedMoney, label: 'Ventas concretadas' });
-    else pushMetric(closed.length, 'Ventas concretadas');
     pushMetric(achieved.length, 'Objetivos logrados');
     pushMetric(missed.length, 'Objetivos no logrados');
     pushMetric(openOpps.length, 'Oportunidades abiertas');
@@ -4700,6 +4974,9 @@
         'generaste ' + quotes.length + (quotes.length === 1 ? ' cotización' : ' cotizaciones')
       );
     }
+    if (estimatedMoney) {
+      facts.push('hay ventas estimadas por ' + estimatedMoney);
+    }
     if (pendingClose.length) {
       facts.push(
         'tienes ' +
@@ -4711,8 +4988,17 @@
     if (closed.length || closedMoney) {
       facts.push(
         closedMoney
-          ? 'concretaste ventas por ' + closedMoney
-          : 'concretaste ' + closed.length + (closed.length === 1 ? ' venta' : ' ventas')
+          ? 'lograste ventas por ' + closedMoney
+          : 'lograste ' + closed.length + (closed.length === 1 ? ' venta' : ' ventas')
+      );
+    }
+    if (collectMoney) {
+      facts.push('recuperaste en cobranza ' + collectMoney);
+    } else if (collections.length) {
+      facts.push(
+        'registraste ' +
+          collections.length +
+          (collections.length === 1 ? ' cobranza' : ' cobranzas')
       );
     }
     if (achieved.length || missed.length) {
@@ -4969,7 +5255,16 @@
     }
     if ($('fkEditTitle')) $('fkEditTitle').value = a.title || '';
     if ($('fkEditComments')) $('fkEditComments').value = a.comments || '';
+    if ($('fkEditSaleAmount')) {
+      $('fkEditSaleAmount').value =
+        a.sale_amount != null && a.sale_amount !== '' ? String(a.sale_amount) : '';
+    }
+    if ($('fkEditSaleCurrency')) $('fkEditSaleCurrency').value = a.sale_currency || 'USD';
+    if ($('fkEditSaleStatus')) {
+      $('fkEditSaleStatus').value = a.sale_commercial_status || '';
+    }
     setEditSemaforo(a.traffic_status || 'todo');
+    toggleEditSaleFields();
     var modal = $('fkActEditModal');
     if (modal) modal.hidden = false;
     setTimeout(function () {
@@ -5879,16 +6174,8 @@
         e.stopPropagation();
         (async function () {
           var id = markDone.getAttribute('data-fk-mark-done');
-          var d = data();
-          if (!d || !state.client || !id) return;
-          try {
-            await d.updateActivityTraffic(state.client, id, 'done');
-            await refreshAll();
-            openHowModal(id);
-            closeActivityDrawer();
-          } catch (err) {
-            showMsg($('fkAppMsg'), 'err', err.message || 'No se pudo marcar');
-          }
+          await applyActivityTraffic(id, 'done');
+          closeActivityDrawer();
         })();
         return;
       }
@@ -5934,13 +6221,20 @@
           setActView('cards');
         }
       }
-      var custBtn = e.target.closest('#fkDrawerActions [data-fk-edit-customer]');
+      var custBtn = e.target.closest('[data-fk-edit-customer]');
       if (custBtn) {
+        e.preventDefault();
+        e.stopPropagation();
+        closeCardMenus();
         closeActivityDrawer();
         openCustomerEditor(custBtn.getAttribute('data-fk-edit-customer'));
+        return;
       }
-      var editBtn = e.target.closest('#fkDrawerActions [data-fk-open-activity]');
+      var editBtn = e.target.closest('[data-fk-open-activity]');
       if (editBtn) {
+        e.preventDefault();
+        e.stopPropagation();
+        closeCardMenus();
         closeActivityDrawer();
         openActivityEditor(editBtn.getAttribute('data-fk-open-activity'));
       }
@@ -5959,6 +6253,7 @@
           howForm.querySelector('input[name="fkHowOpp"]:checked').value === 'yes';
         var followEl = howForm.querySelector('input[name="fkHowFollow"]:checked');
         var followMode = followEl ? followEl.value : 'no';
+        var followDate = $('fkHowDate') && String($('fkHowDate').value || '').trim();
         var d = data();
         if (!d || !state.client || !id || !result) {
           showMsg($('fkAppMsg'), 'warn', 'Escribe qué se realizó.');
@@ -5968,6 +6263,14 @@
           showMsg($('fkAppMsg'), 'warn', 'Indica si se logró o no el objetivo.');
           return;
         }
+        if (followMode === 'date' && !/^\d{4}-\d{2}-\d{2}$/.test(followDate || '')) {
+          showMsg($('fkAppMsg'), 'warn', 'Elige la fecha del seguimiento.');
+          return;
+        }
+        if ((followMode === 'date' || followMode === 'unscheduled') && !nextAction) {
+          showMsg($('fkAppMsg'), 'warn', 'Escribe qué sigue para crear la actividad.');
+          return;
+        }
         try {
           var a = (state.activities || []).find(function (x) {
             return x.id === id;
@@ -5975,6 +6278,9 @@
           if (!a) throw new Error('No encontré la actividad.');
           var baseComments = String(a.comments || '').replace(/(?:\n\n)?Resultado:\s*[\s\S]*$/i, '');
           var note = (baseComments ? baseComments + '\n\n' : '') + 'Resultado: ' + result;
+          if (followMode === 'no' && nextAction) {
+            note += '\nPróxima acción (sin seguimiento): ' + nextAction;
+          }
           var oppId = a.opportunity_id || null;
           if (createOpp && state.paso4Ok && a.customer_id) {
             var createdOpp = await d.createOpportunity(state.client, {
@@ -6019,7 +6325,7 @@
               title: followTitle,
               comments: nextAction ? 'Próxima acción: ' + nextAction : 'Seguimiento de: ' + result,
               unscheduled: followMode === 'unscheduled',
-              activity_date: followMode === 'date' ? todayIso() : null,
+              activity_date: followMode === 'date' ? followDate : null,
               responsible_user_id: a.responsible_user_id || state.user.id,
               created_by: state.user.id,
               opportunity_id: oppId
@@ -6032,8 +6338,8 @@
           if (followMode === 'date' || followMode === 'unscheduled') {
             okBits.push(
               followMode === 'unscheduled'
-                ? 'seguimiento sin agendar en Agenda'
-                : 'seguimiento con fecha en Agenda'
+                ? 'queda en Sin agendar'
+                : 'agendada con fecha'
             );
           }
           showMsg($('fkAppMsg'), 'ok', okBits.join(' · ') + '.');
@@ -6060,6 +6366,11 @@
     document.querySelectorAll('[data-fk-how-close]').forEach(function (el) {
       el.addEventListener('click', closeHowModal);
     });
+    if (howForm) {
+      howForm.querySelectorAll('input[name="fkHowFollow"]').forEach(function (r) {
+        r.addEventListener('change', syncHowFollowUi);
+      });
+    }
     var cfgSave = $('fkCfgSave');
     if (cfgSave) {
       cfgSave.addEventListener('click', function () {
@@ -6139,6 +6450,8 @@
 
     var actCat = $('fkActCategory');
     if (actCat) actCat.addEventListener('change', toggleSaleFields);
+    var editCat = $('fkEditCategory');
+    if (editCat) editCat.addEventListener('change', toggleEditSaleFields);
 
     var dateInput = $('fkActDate');
     if (dateInput && !dateInput.value) dateInput.value = todayIso();
@@ -6361,6 +6674,10 @@
         if (!d || !state.client || !state.user || !state.editingActivityId) return;
         try {
           var assignee = ($('fkEditAssignee') && $('fkEditAssignee').value) || state.user.id;
+          var editCode = catCodeFromSelect('fkEditCategory');
+          var isSale = editCode === 'sale';
+          var isCollect = editCode === 'collection' || editCode === 'cobranza';
+          var withMoney = isSale || isCollect;
           await d.updateActivity(state.client, state.editingActivityId, {
             customer_id: $('fkEditCustomer').value || null,
             category_id: $('fkEditCategory').value,
@@ -6370,7 +6687,18 @@
             comments: $('fkEditComments').value,
             activity_date: $('fkEditDate').value,
             activity_time: $('fkEditTime').value || null,
-            responsible_user_id: assignee
+            responsible_user_id: assignee,
+            sale_amount: withMoney
+              ? ($('fkEditSaleAmount') && $('fkEditSaleAmount').value) || null
+              : null,
+            sale_currency: withMoney
+              ? ($('fkEditSaleCurrency') && $('fkEditSaleCurrency').value) || 'USD'
+              : 'USD',
+            sale_volume: null,
+            sale_volume_unit: '',
+            sale_commercial_status: isSale
+              ? (($('fkEditSaleStatus') && $('fkEditSaleStatus').value) || null)
+              : null
           });
           closeActivityEditor();
           showMsg(appMsg, 'ok', 'Actividad actualizada.');
@@ -6570,8 +6898,10 @@
         try {
           var assignee = $('fkActAssignee').value || state.user.id;
           var assignedBy = assignee !== state.user.id ? state.user.id : null;
-          var catOpt = $('fkActCategory').options[$('fkActCategory').selectedIndex];
-          var isSale = catOpt && catOpt.getAttribute('data-code') === 'sale';
+          var catCode = activityCatCode();
+          var isSale = catCode === 'sale';
+          var isCollect = catCode === 'collection' || catCode === 'cobranza';
+          var withMoney = isSale || isCollect;
           var unscheduled = !!($('fkActUnscheduled') && $('fkActUnscheduled').checked);
           var savedDate = unscheduled ? null : $('fkActDate').value || todayIso();
           await d.createActivity(state.client, {
@@ -6588,10 +6918,10 @@
             responsible_user_id: assignee,
             assigned_by: assignedBy,
             created_by: state.user.id,
-            sale_amount: isSale ? $('fkSaleAmount').value : null,
-            sale_currency: isSale ? $('fkSaleCurrency').value : 'USD',
-            sale_volume: isSale ? $('fkSaleVolume').value : null,
-            sale_volume_unit: isSale ? $('fkSaleUnit').value : '',
+            sale_amount: withMoney ? $('fkSaleAmount').value : null,
+            sale_currency: withMoney ? $('fkSaleCurrency').value : 'USD',
+            sale_volume: null,
+            sale_volume_unit: '',
             sale_commercial_status: isSale ? ($('fkSaleStatus').value || null) : null
           });
           activityForm.reset();

@@ -15,7 +15,7 @@
   <meta name="robots" content="noindex">
   <link rel="canonical" href="https://nutriplantpro.com/fieldkya">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
-  <link rel="stylesheet" href="fieldkya.css?v=100">
+  <link rel="stylesheet" href="fieldkya.css?v=113">
 </head>
 <body class="fk-body">
   <header class="fk-top" id="fkTopGate">
@@ -278,10 +278,10 @@
               <button type="button" class="fk-btn fk-btn--ghost fk-btn--tiny" id="fkCustFormClose" title="Cerrar formulario">Cerrar</button>
             </div>
             <div class="fk-cust-tabs" id="fkCustTabs" role="tablist" aria-label="Ficha de cliente" hidden>
-              <button type="button" class="fk-cust-tab is-on" data-fk-cust-tab="info" role="tab" aria-selected="true">Info</button>
+              <button type="button" class="fk-cust-tab fk-cust-tab--history is-on" data-fk-cust-tab="timeline" role="tab" aria-selected="true">Historial</button>
               <button type="button" class="fk-cust-tab" data-fk-cust-tab="acts" role="tab" aria-selected="false">Actividades</button>
-              <button type="button" class="fk-cust-tab" data-fk-cust-tab="timeline" role="tab" aria-selected="false">Historial</button>
               <button type="button" class="fk-cust-tab" data-fk-cust-tab="opp" role="tab" aria-selected="false">Oportunidades</button>
+              <button type="button" class="fk-cust-tab fk-cust-tab--meta" data-fk-cust-tab="info" role="tab" aria-selected="false">Info</button>
               <button type="button" class="fk-cust-tab" data-fk-cust-tab="map" role="tab" aria-selected="false">Ubicación</button>
             </div>
             <form id="fkCustomerForm" class="fk-form" data-fk-cust-pane="info">
@@ -344,6 +344,7 @@
               <div class="fk-field">
                 <label for="fkCustAddress">Dirección</label>
                 <input id="fkCustAddress">
+                <a class="fk-cust-route-link" id="fkCustRouteMapsInfo" href="#" target="_blank" rel="noopener" hidden>Ruta en Google Maps →</a>
               </div>
               <div class="fk-field">
                 <label for="fkCustNotes">Notas del representante (horarios, gustos, interés)</label>
@@ -426,6 +427,7 @@
                     </div>
                     <div class="fk-coords__actions">
                       <button type="button" class="fk-btn fk-btn--ghost fk-btn--tiny" id="fkCoordsLocate">Usar mi ubicación</button>
+                      <a class="fk-btn fk-btn--ghost fk-btn--tiny" id="fkCustRouteMaps" href="#" target="_blank" rel="noopener" hidden>Ruta en Google Maps</a>
                       <button type="button" class="fk-btn fk-btn--ghost fk-btn--tiny" id="fkCoordsClear">Quitar pin</button>
                     </div>
                     <p class="fk-coords__status" id="fkCoordsStatus">Sin punto aún.</p>
@@ -491,7 +493,10 @@
             <button type="button" class="fk-ops-view" data-fk-act-view="kanban">Semáforo</button>
           </div>
           <div class="fk-ops-daybar" id="fkOpsDayBar">
-            <span class="fk-ops-daybar__label" id="fkOpsDayLabel">Mi agenda</span>
+            <div class="fk-ops-daybar__title">
+              <span class="fk-ops-daybar__label" id="fkOpsDayLabel">Mi agenda</span>
+              <span class="fk-ops-daybar__count" id="fkOpsDayCount" hidden></span>
+            </div>
             <div class="fk-ops-date">
               <button type="button" class="fk-ops-date__nav" id="fkOpsDatePrev" aria-label="Día anterior">‹</button>
               <span class="fk-ops-date__label" id="fkOpsDateLabel">—</span>
@@ -748,7 +753,34 @@
         </div>
         <div class="fk-field">
           <label for="fkEditComments">Comentarios / avances *</label>
-          <textarea id="fkEditComments" rows="4" required placeholder="Actualiza avances, acuerdos o siguiente paso…"></textarea>
+          <textarea id="fkEditComments" rows="4" required placeholder="Actualiza avances, productos, cantidades… (opcional)"></textarea>
+        </div>
+        <div id="fkEditSaleFields" class="fk-sale-box" hidden>
+          <h3 id="fkEditSaleBoxTitle">Estimado de venta</h3>
+          <div class="fk-row fk-row--2">
+            <div class="fk-field">
+              <label for="fkEditSaleAmount" id="fkEditSaleAmountLabel">Monto estimado</label>
+              <input id="fkEditSaleAmount" type="number" step="0.01" min="0">
+            </div>
+            <div class="fk-field">
+              <label for="fkEditSaleCurrency">Moneda</label>
+              <select id="fkEditSaleCurrency">
+                <option value="USD">USD</option>
+                <option value="MXN">MXN</option>
+              </select>
+            </div>
+          </div>
+          <div class="fk-field" id="fkEditSaleStatusWrap">
+            <label for="fkEditSaleStatus">Estado del negocio</label>
+            <select id="fkEditSaleStatus">
+              <option value="">—</option>
+              <option value="planning">Planeación</option>
+              <option value="pending_close">Pendiente de cerrar</option>
+              <option value="closed">Concretada</option>
+              <option value="lost">No concretada</option>
+            </select>
+          </div>
+          <p class="fk-muted fk-sale-box__hint" id="fkEditSaleHint">Productos, toneladas u otras cantidades → en Comentarios.</p>
         </div>
         <div class="fk-modal__actions">
           <button type="button" class="fk-btn fk-btn--ghost" data-fk-edit-close="1">Cancelar</button>
@@ -799,17 +831,21 @@
           </div>
         </div>
         <div class="fk-field fk-field--tight">
-          <label for="fkHowNext">Próxima acción (actividad en Agenda)</label>
-          <input id="fkHowNext" type="text" maxlength="200" placeholder="Qué sigue (opcional)…">
+          <label for="fkHowNext">Qué sigue (próxima acción)</label>
+          <input id="fkHowNext" type="text" maxlength="200" placeholder="Ej. llevar producto, llamar…">
         </div>
         <div class="fk-field fk-field--tight">
-          <span class="fk-how-label">Generar actividad de seguimiento</span>
-          <p class="fk-muted fk-how-hint">Hereda la misma categoría. Va a Agenda, no al pipeline.</p>
-          <div class="fk-how-chips fk-how-chips--wrap" role="radiogroup" aria-label="Seguimiento">
-            <label class="fk-how-chip"><input type="radio" name="fkHowFollow" value="no" checked><span>Solo anotar</span></label>
-            <label class="fk-how-chip"><input type="radio" name="fkHowFollow" value="date"><span>Nueva con fecha</span></label>
-            <label class="fk-how-chip"><input type="radio" name="fkHowFollow" value="unscheduled"><span>Nueva sin agendar</span></label>
+          <span class="fk-how-label">¿Cómo la dejas en Agenda?</span>
+          <p class="fk-muted fk-how-hint">Si ya sabes el día, pon fecha. Si aún no, queda en <strong>Sin agendar</strong>. Si no hay siguiente paso, elige Sin seguimiento.</p>
+          <div class="fk-how-chips fk-how-chips--wrap" role="radiogroup" aria-label="Cómo dejar la próxima acción">
+            <label class="fk-how-chip"><input type="radio" name="fkHowFollow" value="no" checked><span>Sin seguimiento</span></label>
+            <label class="fk-how-chip"><input type="radio" name="fkHowFollow" value="date"><span>Con fecha</span></label>
+            <label class="fk-how-chip"><input type="radio" name="fkHowFollow" value="unscheduled"><span>Sin fecha</span></label>
           </div>
+        </div>
+        <div class="fk-field fk-field--tight" id="fkHowDateWrap" hidden>
+          <label for="fkHowDate">Fecha del seguimiento</label>
+          <input id="fkHowDate" type="date">
         </div>
         <div class="fk-modal__actions fk-how-sheet__actions">
           <button type="button" class="fk-btn fk-btn--ghost" data-fk-how-close="1">Cerrar</button>
@@ -861,7 +897,6 @@
           <div class="fk-field">
             <label for="fkActDate">Fecha</label>
             <input id="fkActDate" type="date">
-            <label class="fk-check-inline"><input type="checkbox" id="fkActUnscheduled"> Sin agendar (sin fecha)</label>
           </div>
           <div class="fk-field">
             <label for="fkActTime">Hora</label>
@@ -874,6 +909,10 @@
             </select>
           </div>
         </div>
+        <label class="fk-check-inline" for="fkActUnscheduled">
+          <input type="checkbox" id="fkActUnscheduled">
+          <span>Sin agendar (sin fecha)</span>
+        </label>
         <div class="fk-act-block">
           <span class="fk-label">Semáforo *</span>
           <div class="fk-semaforo" id="fkSemaforo" role="radiogroup" aria-label="Semáforo de actividad">
@@ -898,13 +937,13 @@
         </div>
         <div class="fk-field">
           <label for="fkActComments">Comentarios</label>
-          <textarea id="fkActComments" rows="3" placeholder="Avances o acuerdos (opcional)…"></textarea>
+          <textarea id="fkActComments" rows="3" placeholder="Avances, productos, cantidades… (opcional)"></textarea>
         </div>
         <div id="fkSaleFields" class="fk-sale-box" hidden>
-          <h3>Estimado de venta</h3>
+          <h3 id="fkSaleBoxTitle">Estimado de venta</h3>
           <div class="fk-row fk-row--2">
             <div class="fk-field">
-              <label for="fkSaleAmount">Monto</label>
+              <label for="fkSaleAmount" id="fkSaleAmountLabel">Monto</label>
               <input id="fkSaleAmount" type="number" step="0.01" min="0">
             </div>
             <div class="fk-field">
@@ -915,23 +954,7 @@
               </select>
             </div>
           </div>
-          <div class="fk-row fk-row--2">
-            <div class="fk-field">
-              <label for="fkSaleVolume">Volumen</label>
-              <input id="fkSaleVolume" type="number" step="0.01" min="0">
-            </div>
-            <div class="fk-field">
-              <label for="fkSaleUnit">Unidad</label>
-              <select id="fkSaleUnit">
-                <option value="">—</option>
-                <option value="t">Toneladas</option>
-                <option value="L">Litros</option>
-                <option value="gal">Galones</option>
-                <option value="kg">kg</option>
-              </select>
-            </div>
-          </div>
-          <div class="fk-field">
+          <div class="fk-field" id="fkSaleStatusWrap">
             <label for="fkSaleStatus">Estado del negocio</label>
             <select id="fkSaleStatus">
               <option value="">—</option>
@@ -941,6 +964,7 @@
               <option value="lost">No concretada</option>
             </select>
           </div>
+          <p class="fk-muted fk-sale-box__hint" id="fkSaleHint">Productos, toneladas u otras cantidades → en Comentarios arriba.</p>
         </div>
         <div class="fk-modal__actions fk-act-sheet__foot">
           <button type="button" class="fk-btn fk-btn--ghost" data-fk-act-sheet-close="1">Cancelar</button>
@@ -975,6 +999,6 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
   <script src="../supabase-config.js"></script>
   <script src="fieldkya-data.js?v=7"></script>
-  <script src="fieldkya-gate.js?v=100"></script>
+  <script src="fieldkya-gate.js?v=113"></script>
 </body>
 </html>
