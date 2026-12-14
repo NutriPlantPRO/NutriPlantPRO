@@ -15,7 +15,7 @@
   <meta name="robots" content="noindex">
   <link rel="canonical" href="https://nutriplantpro.com/fieldkya">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
-  <link rel="stylesheet" href="fieldkya.css?v=89">
+  <link rel="stylesheet" href="fieldkya.css?v=94">
 </head>
 <body class="fk-body">
   <header class="fk-top" id="fkTopGate">
@@ -26,7 +26,7 @@
   <div id="fkGate" class="fk-gate">
     <section class="fk-card">
       <h1 data-i18n="auth.login_title">Iniciar sesión</h1>
-      <p class="fk-lead">Correo y contraseña. Entran admin NutriPlant, admin de empresa FieldKYA y vendedores invitados. Registro público: próximamente.</p>
+      <p class="fk-gate-soon" role="status">Registro público: <strong>próximamente</strong></p>
       <p class="fk-tagline">Know Your Activities. <span class="fk-sales">SALES</span></p>
       <div id="fkLoginMsg" class="fk-msg" role="status"></div>
       <form id="fkLoginForm">
@@ -371,7 +371,9 @@
               <div id="fkCustHistoryList" class="fk-timeline">Sin actividades aún.</div>
             </div>
             <div class="fk-cust-pane" id="fkCustPaneOpp" data-fk-cust-pane="opp" hidden>
-              <p class="fk-muted">Reservado: oportunidades de este cliente. Por ahora usa Actividades y la línea de tiempo.</p>
+              <p class="fk-muted">Oportunidades ligadas a este cliente. Ábrelas en el pipeline.</p>
+              <button type="button" class="fk-btn fk-btn--inline" id="fkCustPaneOppBtn">Ver en oportunidades</button>
+              <div id="fkCustOppList" class="fk-cust-opp-list"></div>
             </div>
             <div class="fk-cust-pane" id="fkCustPaneMap" data-fk-cust-pane="map" hidden>
               <div class="fk-coords" id="fkCoordsBlock">
@@ -964,6 +966,6 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
   <script src="../supabase-config.js"></script>
   <script src="fieldkya-data.js?v=6"></script>
-  <script src="fieldkya-gate.js?v=90"></script>
+  <script src="fieldkya-gate.js?v=94"></script>
 </body>
 </html>

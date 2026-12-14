@@ -66,7 +66,8 @@
     agendaShowAll: false,
     editingOpportunityId: null,
     oppPages: {},
-    oppPageSize: 10
+    oppPageSize: 10,
+    oppFilterCustomerId: null
   };
 
   var TITLES = {
@@ -1559,15 +1560,40 @@
     hideMsg(msg);
     fillOppCustomerSelect();
     var list = state.opportunities || [];
+    var filterCust = state.oppFilterCustomerId;
+    if (filterCust) {
+      list = list.filter(function (o) {
+        return o.customer_id === filterCust;
+      });
+    }
     var pageSize = state.oppPageSize || 10;
     if (!state.oppPages) state.oppPages = {};
+    var filterBar = '';
+    if (filterCust) {
+      var fc = (state.customers || []).find(function (x) {
+        return x.id === filterCust;
+      });
+      filterBar =
+        '<div class="fk-opp-filter-bar">' +
+          '<span>Filtrado: <strong>' +
+          esc((fc && fc.name) || 'cliente') +
+          '</strong></span>' +
+          '<button type="button" class="fk-btn fk-btn--ghost fk-btn--tiny" id="fkOppFilterClear">Quitar filtro</button>' +
+        '</div>';
+    }
     if (!list.length) {
       board.innerHTML =
-        '<p class="fk-muted">Sin oportunidades aún. Crea una o marca “Sí, crear una” al cerrar una actividad.</p>';
+        filterBar +
+        (filterCust
+          ? '<p class="fk-muted">Este cliente no tiene oportunidades aún.</p>'
+          : '<p class="fk-muted">Sin oportunidades aún. Crea una o marca “Sí, crear una” al cerrar una actividad.</p>');
       return;
     }
-    var scrollLeft = board.scrollLeft || 0;
-    board.innerHTML = oppStages()
+    var track =
+      document.getElementById('fkOppBoardTrack') ||
+      board.querySelector('.fk-opp-board__track');
+    var scrollLeft = track ? track.scrollLeft || 0 : 0;
+    var colsHtml = oppStages()
       .map(function (stage) {
         var items = list.filter(function (o) {
           return (o.stage || 'identified') === stage;
@@ -1586,12 +1612,15 @@
                 '</span></div>'
               : '';
         return (
-          '<div class="fk-opp-col" data-opp-stage="' +
+          '<div class="fk-opp-col fk-opp-col--' +
+          esc(stage) +
+          '" data-opp-stage="' +
           esc(stage) +
           '" data-opp-drop-stage="' +
           esc(stage) +
           '">' +
             '<h3>' +
+            '<span class="fk-opp-col__dot" aria-hidden="true"></span>' +
             esc(oppStageLabel(stage)) +
             ' <span>' +
             items.length +
@@ -1608,7 +1637,50 @@
         );
       })
       .join('');
-    board.scrollLeft = scrollLeft;
+    board.innerHTML =
+      filterBar +
+      '<div class="fk-opp-scroll" id="fkOppScroll">' +
+        '<button type="button" class="fk-opp-scroll__btn fk-opp-scroll__btn--prev" id="fkOppScrollPrev" aria-label="Ver etapas anteriores">‹</button>' +
+        '<div class="fk-opp-board__track" id="fkOppBoardTrack">' +
+        colsHtml +
+        '</div>' +
+        '<button type="button" class="fk-opp-scroll__btn fk-opp-scroll__btn--next" id="fkOppScrollNext" aria-label="Ver más etapas">›</button>' +
+      '</div>' +
+      '<p class="fk-opp-scroll-hint">Desliza o usa ‹ › · hay más etapas a los lados</p>';
+    var trackEl = document.getElementById('fkOppBoardTrack');
+    if (trackEl) {
+      trackEl.scrollLeft = scrollLeft;
+      bindOppBoardScroll(trackEl);
+      syncOppBoardScroll(trackEl);
+    }
+  }
+
+  function syncOppBoardScroll(track) {
+    var shell = $('fkOppScroll');
+    var prev = $('fkOppScrollPrev');
+    var next = $('fkOppScrollNext');
+    if (!track || !shell) return;
+    var max = Math.max(0, track.scrollWidth - track.clientWidth);
+    var left = track.scrollLeft || 0;
+    var eps = 4;
+    var canLeft = left > eps;
+    var canRight = left < max - eps;
+    shell.classList.toggle('has-left', canLeft);
+    shell.classList.toggle('has-right', canRight);
+    shell.classList.toggle('is-scrollable', max > eps);
+    if (prev) prev.disabled = !canLeft;
+    if (next) next.disabled = !canRight;
+  }
+
+  function bindOppBoardScroll(track) {
+    if (!track || track._fkOppScrollBound) return;
+    track._fkOppScrollBound = true;
+    track.addEventListener('scroll', function () {
+      syncOppBoardScroll(track);
+    }, { passive: true });
+    window.addEventListener('resize', function () {
+      syncOppBoardScroll(track);
+    });
   }
 
   function parseNum(v) {
@@ -2237,6 +2309,9 @@
         el.hidden = name !== state.custTab;
       }
     });
+    if (editing && state.custTab === 'opp') {
+      renderCustomerOpportunities(state.editingCustomerId);
+    }
     if ((!editing || state.custTab === 'map') && !document.hidden) {
       setTimeout(function () {
         ensureCustMap();
@@ -2452,6 +2527,84 @@
     openPanel('actividades');
     openActivityTab('list');
     setActivityCustomerFilter(customerId, { message: true });
+  }
+
+  function openCustomerOpportunities(customerId) {
+    state.oppFilterCustomerId = customerId || null;
+    openPanel('oportunidades');
+    renderOportunidades();
+    var c = (state.customers || []).find(function (x) {
+      return x.id === customerId;
+    });
+    showMsg(
+      $('fkOppMsg') || $('fkAppMsg'),
+      'ok',
+      c ? 'Oportunidades de ' + (c.name || 'cliente') : 'Oportunidades del cliente'
+    );
+  }
+
+  function clearOppCustomerFilter() {
+    state.oppFilterCustomerId = null;
+    renderOportunidades();
+    hideMsg($('fkOppMsg'));
+  }
+
+  function opportunitiesForCustomer(customerId) {
+    if (!customerId) return [];
+    return (state.opportunities || []).filter(function (o) {
+      return o.customer_id === customerId;
+    });
+  }
+
+  function renderCustomerOpportunities(customerId) {
+    var box = $('fkCustOppList');
+    var btn = $('fkCustPaneOppBtn');
+    if (!box) return;
+    if (!customerId) {
+      box.innerHTML = '<p class="fk-muted">Selecciona un cliente.</p>';
+      if (btn) btn.hidden = true;
+      return;
+    }
+    if (btn) btn.hidden = false;
+    if (!state.paso4Ok) {
+      box.innerHTML =
+        '<p class="fk-muted">Corre el SQL Paso 4 para activar oportunidades.</p>';
+      return;
+    }
+    var list = opportunitiesForCustomer(customerId);
+    if (!list.length) {
+      box.innerHTML =
+        '<p class="fk-muted">Sin oportunidades aún. Crea una en el pipeline o al cerrar una actividad.</p>';
+      return;
+    }
+    box.innerHTML =
+      '<ul class="fk-cust-opp-list__ul">' +
+      list
+        .slice(0, 12)
+        .map(function (o) {
+          return (
+            '<li class="fk-cust-opp-list__item">' +
+              '<button type="button" class="fk-cust-opp-list__btn" data-fk-jump-opp="' +
+              esc(o.id) +
+              '">' +
+                '<strong>' +
+                esc(o.name) +
+                '</strong>' +
+                '<span>' +
+                esc(oppStageLabel(o.stage)) +
+                (o.next_action ? ' · ' + esc(o.next_action) : '') +
+                '</span>' +
+              '</button>' +
+            '</li>'
+          );
+        })
+        .join('') +
+      '</ul>' +
+      (list.length > 12
+        ? '<p class="fk-muted fk-cust-opp-list__more">+' +
+          (list.length - 12) +
+          ' más en el pipeline</p>'
+        : '');
   }
 
   function openCategoryActivities(categoryId) {
@@ -2782,13 +2935,12 @@
 
   function resultActionHtml(a) {
     if (!a || (a.traffic_status || 'todo') !== 'done') return '';
-    var has = !!activityResultNote(a);
     return (
       '<button type="button" class="fk-card-action fk-card-action--how" data-fk-how="' +
       esc(a.id) +
-      '">' +
-      (has ? 'Ver / editar qué pasó' : 'Qué pasó') +
-      '</button>'
+      '" title="' +
+      (activityResultNote(a) ? 'Ver / editar qué pasó' : 'Registrar qué pasó') +
+      '">Qué pasó</button>'
     );
   }
 
@@ -3184,6 +3336,7 @@
     }
     syncCustomerFormMode();
     renderCustomerHistory(c.id);
+    renderCustomerOpportunities(c.id);
     setCustTab(state.custTab || 'info');
   }
 
@@ -3313,9 +3466,14 @@
                       '</div>' +
                     '</td>' +
                     '<td class="fk-act-td fk-act-td--actions">' +
-                      '<button type="button" class="fk-cust-agenda-link" data-fk-open-customer-acts="' +
-                      esc(c.id) +
-                      '" title="Abrir agenda de este cliente">Agenda →</button>' +
+                      '<div class="fk-cust-jump">' +
+                        '<button type="button" class="fk-cust-agenda-link" data-fk-open-customer-acts="' +
+                        esc(c.id) +
+                        '" title="Abrir agenda de este cliente">Agenda →</button>' +
+                        '<button type="button" class="fk-cust-agenda-link" data-fk-open-customer-opps="' +
+                        esc(c.id) +
+                        '" title="Abrir oportunidades de este cliente">Oportunidades →</button>' +
+                      '</div>' +
                     '</td>' +
                   '</tr>'
                 );
@@ -3766,12 +3924,13 @@
                   : '') +
               '</button>' +
               '<div class="fk-smart-card__foot">' +
-                quickSemaforoHtml(a) +
+                quickSemaforoHtml(a, { compact: true }) +
+                '<div class="fk-smart-card__actions">' +
                 resultActionHtml(a) +
                 (a.traffic_status !== 'done'
                   ? '<button type="button" class="fk-card-action fk-card-action--done" data-fk-mark-done="' +
                     esc(a.id) +
-                    '">Marcar realizada</button>'
+                    '">Hecha</button>'
                   : '') +
                 routeActionHtml(c) +
                 (c && c.phone
@@ -3779,22 +3938,23 @@
                     esc(c.phone) +
                     '"><span class="fk-mini-ico fk-mini-ico--phone" aria-hidden="true"></span>Llamar</a>'
                   : '') +
-                '<div class="fk-card-more">' +
-                  '<button type="button" class="fk-card-more__btn" data-fk-card-menu="' +
-                  esc(a.id) +
-                  '" aria-label="Más acciones" aria-expanded="false">⋮</button>' +
-                  '<div class="fk-card-more__menu" hidden>' +
-                    '<button type="button" data-fk-open-activity="' +
+                  '<div class="fk-card-more">' +
+                    '<button type="button" class="fk-card-more__btn" data-fk-card-menu="' +
                     esc(a.id) +
-                    '">Editar</button>' +
-                    '<button type="button" data-fk-drawer="' +
-                    esc(a.id) +
-                    '">Ver detalle</button>' +
-                    (a.customer_id
-                      ? '<button type="button" data-fk-edit-customer="' +
-                        esc(a.customer_id) +
-                        '">Ficha cliente</button>'
-                      : '') +
+                    '" aria-label="Más acciones" aria-expanded="false">⋮</button>' +
+                    '<div class="fk-card-more__menu" hidden>' +
+                      '<button type="button" data-fk-open-activity="' +
+                      esc(a.id) +
+                      '">Editar</button>' +
+                      '<button type="button" data-fk-drawer="' +
+                      esc(a.id) +
+                      '">Ver detalle</button>' +
+                      (a.customer_id
+                        ? '<button type="button" data-fk-edit-customer="' +
+                          esc(a.customer_id) +
+                          '">Ficha cliente</button>'
+                        : '') +
+                    '</div>' +
                   '</div>' +
                 '</div>' +
               '</div>' +
@@ -5458,6 +5618,18 @@
     var oppBoard = $('fkOppBoard');
     if (oppBoard) {
       oppBoard.addEventListener('click', function (e) {
+        var scrollBtn = e.target.closest('#fkOppScrollPrev, #fkOppScrollNext');
+        if (scrollBtn) {
+          e.preventDefault();
+          var track = $('fkOppBoardTrack');
+          if (!track) return;
+          var delta = scrollBtn.id === 'fkOppScrollNext' ? 240 : -240;
+          track.scrollBy({ left: delta, behavior: 'smooth' });
+          setTimeout(function () {
+            syncOppBoardScroll(track);
+          }, 220);
+          return;
+        }
         var edit = e.target.closest('[data-fk-edit-opp]');
         if (!edit) return;
         e.preventDefault();
@@ -5865,6 +6037,13 @@
           openCustomerActivities(actsBtn.getAttribute('data-fk-open-customer-acts'));
           return;
         }
+        var oppsBtn = e.target.closest('[data-fk-open-customer-opps]');
+        if (oppsBtn) {
+          e.preventDefault();
+          e.stopPropagation();
+          openCustomerOpportunities(oppsBtn.getAttribute('data-fk-open-customer-opps'));
+          return;
+        }
         var selectEl = e.target.closest('[data-fk-select-customer]');
         if (selectEl) {
           e.preventDefault();
@@ -5914,10 +6093,31 @@
         if (state.editingCustomerId) openCustomerActivities(state.editingCustomerId);
       });
     }
+    var custPaneOppBtn = $('fkCustPaneOppBtn');
+    if (custPaneOppBtn) {
+      custPaneOppBtn.addEventListener('click', function () {
+        if (state.editingCustomerId) openCustomerOpportunities(state.editingCustomerId);
+      });
+    }
+    var custOppList = $('fkCustOppList');
+    if (custOppList) {
+      custOppList.addEventListener('click', function (e) {
+        var jump = e.target.closest('[data-fk-jump-opp]');
+        if (!jump) return;
+        e.preventDefault();
+        if (state.editingCustomerId) openCustomerOpportunities(state.editingCustomerId);
+      });
+    }
     document.querySelectorAll('[data-fk-cust-tab]').forEach(function (btn) {
       btn.addEventListener('click', function () {
         setCustTab(btn.getAttribute('data-fk-cust-tab') || 'info');
       });
+    });
+    document.addEventListener('click', function (e) {
+      var clearOpp = e.target.closest('#fkOppFilterClear');
+      if (!clearOpp) return;
+      e.preventDefault();
+      clearOppCustomerFilter();
     });
     var mapSaveHint = $('fkCustMapSaveHint');
     if (mapSaveHint) {
