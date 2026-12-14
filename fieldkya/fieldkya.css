@@ -322,6 +322,14 @@ body.fk-body {
   background: linear-gradient(135deg, var(--fk-blue), var(--fk-teal));
   color: #fff;
 }
+/* display:flex arriba gana a [hidden] del navegador */
+.fk-nav__btn[hidden],
+.fk-side__out[hidden],
+.fk-stat[hidden],
+.fk-preview select[hidden],
+.fk-preview label[hidden] {
+  display: none !important;
+}
 .fk-side__out {
   margin-top: auto;
 }
@@ -350,7 +358,7 @@ body.fk-body {
   align-items: stretch;
 }
 .fk-dash-cta--top {
-  margin-bottom: 12px;
+  margin-bottom: 14px;
 }
 .fk-btn--dash {
   width: auto;
@@ -358,6 +366,16 @@ body.fk-body {
   min-height: 46px;
   padding: 12px 16px;
   font-size: 0.95rem;
+}
+.fk-dash-cta .fk-btn--dash-main {
+  flex: 1 1 100%;
+  width: 100%;
+  min-height: 52px;
+  padding: 14px 20px;
+  font-size: 1.05rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  box-shadow: 0 10px 24px rgba(7, 26, 82, 0.22);
 }
 .fk-dash-cta .fk-btn--ghost {
   border-color: #93c5fd;
@@ -376,8 +394,8 @@ body.fk-body {
   box-shadow: 0 8px 20px rgba(11, 62, 168, 0.22);
 }
 .fk-dash-cta .fk-btn--cta {
-  width: auto;
-  box-shadow: 0 6px 16px rgba(7, 26, 82, 0.18);
+  width: 100%;
+  box-shadow: 0 10px 24px rgba(7, 26, 82, 0.22);
 }
 .fk-btn--cta:hover {
   filter: brightness(1.05);
@@ -497,13 +515,21 @@ body.fk-body {
   display: block;
   object-fit: contain;
 }
-/* Deja hueco al logo FieldKYA junto al zoom de Leaflet */
-.fk-map .leaflet-top.leaflet-left {
-  display: flex !important;
-  flex-direction: row !important;
-  flex-wrap: nowrap !important;
-  align-items: flex-start !important;
-  gap: 8px;
+.fk-map .leaflet-bottom.leaflet-left {
+  margin-bottom: 8px;
+  margin-left: 8px;
+}
+.fk-map .leaflet-control-zoom {
+  border: 0 !important;
+  box-shadow: 0 1px 5px rgba(0, 0, 0, 0.28) !important;
+  border-radius: 10px !important;
+  overflow: hidden;
+}
+.fk-cust-map .leaflet-control-zoom {
+  border: 0 !important;
+  box-shadow: 0 1px 5px rgba(0, 0, 0, 0.28) !important;
+  border-radius: 10px !important;
+  overflow: hidden;
 }
 .fk-filter-banner {
   display: flex;
@@ -1090,6 +1116,10 @@ body.fk-body {
   gap: 10px;
   margin-bottom: 14px;
 }
+.fk-stats--seller {
+  grid-template-columns: minmax(0, 1fr);
+  max-width: 280px;
+}
 .fk-stat {
   background: #fff;
   border: 1px solid #e2e8f0;
@@ -1098,6 +1128,10 @@ body.fk-body {
   display: flex;
   flex-direction: column;
   gap: 4px;
+}
+.fk-stat[hidden],
+.fk-stat.is-seller-hide {
+  display: none !important;
 }
 .fk-stat__n {
   font-size: 1.6rem;
@@ -1554,7 +1588,8 @@ body.fk-body {
 .fk-act-table {
   width: 100%;
   border-collapse: collapse;
-  min-width: 720px;
+  table-layout: fixed;
+  min-width: 680px;
   font-size: 0.9rem;
 }
 .fk-act-table thead th {
@@ -1562,7 +1597,7 @@ body.fk-body {
   top: 0;
   z-index: 1;
   text-align: left;
-  padding: 12px 14px;
+  padding: 12px 12px;
   background: var(--fk-navy);
   color: #fff;
   font-size: 0.72rem;
@@ -1579,12 +1614,12 @@ body.fk-body {
   background: #f8fbff;
 }
 .fk-act-td {
-  padding: 12px 14px;
+  padding: 12px 12px;
   vertical-align: top;
   color: #334155;
 }
 .fk-act-td--date {
-  width: 7.5rem;
+  width: 5.75rem;
   white-space: nowrap;
 }
 .fk-act-date {
@@ -1601,7 +1636,7 @@ body.fk-body {
   font-variant-numeric: tabular-nums;
 }
 .fk-act-td--cat {
-  width: 11.5rem;
+  width: 9.5rem;
 }
 .fk-act-cat {
   display: inline-flex;
@@ -1624,12 +1659,14 @@ body.fk-body {
   line-height: 1.3;
 }
 .fk-act-td--main {
-  min-width: 220px;
+  width: auto;
+  min-width: 0;
 }
 .fk-act-title {
   font-weight: 800;
   color: var(--fk-navy);
-  line-height: 1.3;
+  line-height: 1.35;
+  word-break: break-word;
 }
 .fk-act-sub {
   margin-top: 4px;
@@ -1648,13 +1685,14 @@ body.fk-body {
   font-size: 0.78rem;
   color: #475569;
   line-height: 1.4;
-  max-width: 42rem;
 }
 .fk-act-td--status {
-  width: 7.5rem;
+  width: 6.5rem;
 }
 .fk-act-td--actions {
-  width: 12rem;
+  width: 7.25rem;
+  padding-left: 8px;
+  padding-right: 8px;
 }
 .fk-traffic-actions {
   display: flex;
@@ -1887,21 +1925,23 @@ body.fk-body {
   font-weight: 800;
 }
 .fk-quick-semaforo {
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  gap: 6px;
+  justify-content: flex-start;
+  gap: 5px;
   margin-bottom: 6px;
 }
 .fk-quick-dot {
   appearance: none;
-  width: 16px;
-  height: 16px;
+  width: 14px;
+  height: 14px;
   border-radius: 50%;
   border: 2px solid #fff;
   box-shadow: 0 0 0 1.5px #cbd5e1;
   cursor: pointer;
   padding: 0;
   background: #94a3b8;
+  flex: 0 0 auto;
 }
 .fk-quick-dot--todo { background: #dc2626; }
 .fk-quick-dot--progress { background: #ea580c; }
@@ -1912,6 +1952,49 @@ body.fk-body {
 }
 .fk-act-edit-btn {
   display: inline-flex;
+  width: auto;
+  max-width: 100%;
+  padding: 5px 8px !important;
+  font-size: 0.72rem !important;
+  font-weight: 800;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.fk-pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 8px 0 12px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: #f4f7fb;
+  border: 1px solid #e2e8f0;
+}
+.fk-pager--simple {
+  justify-content: flex-start;
+}
+.fk-pager__info {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--fk-muted);
+}
+.fk-pager__btns {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.fk-pager__page {
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: var(--fk-navy);
+  min-width: 4.5rem;
+  text-align: center;
+}
+.fk-pager button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
 }
 .fk-modal[hidden] {
   display: none !important;

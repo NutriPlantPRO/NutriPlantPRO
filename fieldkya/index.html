@@ -15,7 +15,7 @@
   <meta name="robots" content="noindex">
   <link rel="canonical" href="https://nutriplantpro.com/fieldkya">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
-  <link rel="stylesheet" href="fieldkya.css?v=29">
+  <link rel="stylesheet" href="fieldkya.css?v=37">
 </head>
 <body class="fk-body">
   <header class="fk-top" id="fkTopGate">
@@ -57,7 +57,7 @@
           <button type="button" class="fk-nav__btn" data-fk-panel="empresas"><span class="fk-ico" aria-hidden="true">▣</span><span class="fk-lbl">Empresas</span></button>
           <button type="button" class="fk-nav__btn" data-fk-panel="equipo"><span class="fk-ico" aria-hidden="true">☰</span><span class="fk-lbl">Equipo</span></button>
           <button type="button" class="fk-nav__btn" data-fk-panel="clientes"><span class="fk-ico" aria-hidden="true">●</span><span class="fk-lbl">Clientes</span></button>
-          <button type="button" class="fk-nav__btn" data-fk-panel="actividades"><span class="fk-ico" aria-hidden="true">▶</span><span class="fk-lbl">Actividades</span></button>
+          <button type="button" class="fk-nav__btn" data-fk-panel="actividades" hidden><span class="fk-ico" aria-hidden="true">▶</span><span class="fk-lbl">Actividades</span></button>
         </nav>
         <button type="button" class="fk-side__out" id="fkLogoutBtn">
           <span class="fk-ico" aria-hidden="true">↪</span>
@@ -83,6 +83,7 @@
                 <option value="org_admin">Como admin empresa</option>
                 <option value="seller">Como vendedor</option>
               </select>
+              <label for="fkPreviewSeller" id="fkPreviewSellerLabel" hidden>Cartera de</label>
               <select id="fkPreviewSeller" hidden title="Cuenta cuya agenda/cartera verás">
                 <option value="">Yo (como vendedor)</option>
               </select>
@@ -96,13 +97,12 @@
           <div class="fk-dash">
             <div class="fk-dash__left">
               <div class="fk-dash-cta fk-dash-cta--top">
-                <button type="button" class="fk-btn fk-btn--ghost fk-btn--dash" id="fkOpenActivitiesBtn">Actividades</button>
-                <button type="button" class="fk-btn fk-btn--cta fk-btn--dash" id="fkNewActivityBtn">+ Nueva actividad</button>
+                <button type="button" class="fk-btn fk-btn--cta fk-btn--dash fk-btn--dash-main" id="fkOpenActivitiesBtn">Actividades</button>
               </div>
               <div class="fk-stats" id="fkStats">
-                <div class="fk-stat"><span class="fk-stat__n" id="fkStatOrgs">—</span><span class="fk-stat__l">Empresas</span></div>
-                <div class="fk-stat"><span class="fk-stat__n" id="fkStatMembers">—</span><span class="fk-stat__l">Integrantes</span></div>
-                <div class="fk-stat"><span class="fk-stat__n" id="fkStatCustomers">—</span><span class="fk-stat__l">Clientes / prospectos</span></div>
+                <div class="fk-stat" id="fkStatOrgsCard" data-fk-admin-stat="1"><span class="fk-stat__n" id="fkStatOrgs">—</span><span class="fk-stat__l">Empresas</span></div>
+                <div class="fk-stat" id="fkStatMembersCard" data-fk-admin-stat="1"><span class="fk-stat__n" id="fkStatMembers">—</span><span class="fk-stat__l">Integrantes</span></div>
+                <div class="fk-stat" id="fkStatCustomersCard"><span class="fk-stat__n" id="fkStatCustomers">—</span><span class="fk-stat__l">Clientes / prospectos</span></div>
               </div>
               <div class="fk-stats fk-stats--traffic" id="fkTrafficStats" role="group" aria-label="Semáforo de actividades">
                 <button type="button" class="fk-stat fk-stat--btn fk-stat--todo" data-fk-traffic-jump="todo" title="Ver por hacer">
@@ -527,7 +527,7 @@
                 <h2>Calendario</h2>
                 <p class="fk-muted">Toca un día para ver y pasar el semáforo de esas actividades.</p>
               </div>
-              <button type="button" class="fk-btn fk-btn--inline fk-btn--agenda-new" id="fkCalNewBtn">+ Actividad</button>
+              <button type="button" class="fk-btn fk-btn--inline fk-btn--agenda-new" id="fkCalNewBtn">+ Nueva actividad</button>
             </div>
             <div class="fk-traffic-board fk-traffic-board--cal" id="fkCalTrafficBoard" role="group" aria-label="Resumen del mes">
               <button type="button" class="fk-tboard fk-tboard--all is-on" data-fk-cal-traffic="all">
@@ -687,6 +687,6 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
   <script src="../supabase-config.js"></script>
   <script src="fieldkya-data.js?v=5"></script>
-  <script src="fieldkya-gate.js?v=29"></script>
+  <script src="fieldkya-gate.js?v=37"></script>
 </body>
 </html>
