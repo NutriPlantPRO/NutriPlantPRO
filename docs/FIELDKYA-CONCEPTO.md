@@ -21,7 +21,7 @@ Este archivo es la fuente de la idea. El producto se construye cuando estas deci
 | Página `/fieldkya` | **Prelanzamiento.** Login; solo `admin@nutriplantpro.com` (o `profiles.is_admin`) entra. |
 | Registro y empresas | **No** (registro público bloqueado; empresas después). |
 | Suscripción PayPal | **No.** Al final. Montos base §25. |
-| Tablas, permisos, Live, mapa | Pasos **1–3 hechos (2026-12-14).** UI: menú lateral desplegable (como Applicate) + Empresas / Equipo / Clientes / Actividades + semáforo. Live/mapa después. |
+| Tablas, permisos, Live, mapa | Pasos **1–3 hechos.** Mismo panel FieldKYA por rol (alcance distinto). Login: NutriPlant admin + admin empresa + vendedor invitado. Alta de vendedores/clientes: admin empresa y NutriPlant (asignable a vendedor). Admin NutriPlant: filtro global. Live completo después. |
 
 NutriPlant PRO, Applicate y sus cobros actuales se quedan como están.
 

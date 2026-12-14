@@ -15,7 +15,7 @@
   <meta name="robots" content="noindex">
   <link rel="canonical" href="https://nutriplantpro.com/fieldkya">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
-  <link rel="stylesheet" href="fieldkya.css?v=7">
+  <link rel="stylesheet" href="fieldkya.css?v=9">
 </head>
 <body class="fk-body">
   <header class="fk-top" id="fkTopGate">
@@ -26,7 +26,7 @@
   <div id="fkGate" class="fk-gate">
     <section class="fk-card">
       <h1 data-i18n="auth.login_title">Iniciar sesión</h1>
-      <p class="fk-lead" data-i18n="auth.fieldkya_login_lead">Correo y contraseña. El acceso público abre próximamente.</p>
+      <p class="fk-lead">Correo y contraseña. Entran admin NutriPlant, admin de empresa FieldKYA y vendedores invitados. Registro público: próximamente.</p>
       <p class="fk-tagline">Know Your Activities. <span class="fk-sales">SALES</span></p>
       <div id="fkLoginMsg" class="fk-msg" role="status"></div>
       <form id="fkLoginForm">
@@ -71,9 +71,22 @@
             <p class="fk-content__kicker">FieldKYA by NutriPlant PRO</p>
             <h1 class="fk-content__title" id="fkPanelTitle">Inicio</h1>
           </div>
-          <div class="fk-org-switch" id="fkOrgSwitchWrap" hidden>
-            <label for="fkOrgSelect">Empresa activa</label>
-            <select id="fkOrgSelect"></select>
+          <div class="fk-bar-tools">
+            <div class="fk-org-switch" id="fkOrgSwitchWrap" hidden>
+              <label for="fkOrgSelect">Empresa activa</label>
+              <select id="fkOrgSelect"></select>
+            </div>
+            <div class="fk-preview" id="fkPreviewWrap" hidden>
+              <label for="fkPreviewRole">Probar vista</label>
+              <select id="fkPreviewRole" title="Solo desarrollo / superadmin">
+                <option value="">Admin NutriPlant (real)</option>
+                <option value="org_admin">Como admin empresa</option>
+                <option value="seller">Como vendedor</option>
+              </select>
+              <select id="fkPreviewSeller" hidden title="Vendedor a simular">
+                <option value="">Elegir vendedor…</option>
+              </select>
+            </div>
           </div>
         </header>
 
@@ -101,10 +114,13 @@
                 <p class="fk-muted" id="fkMapHint">Clientes con lat/lng en la ficha.</p>
               </div>
               <div class="fk-map-wrap">
-                <div id="fkMapBasemap" class="fk-map-basemap" role="group" aria-label="Tipo de mapa">
-                  <button type="button" class="is-on" data-fk-basemap="streets" title="Mapa de calles">Calles</button>
-                  <button type="button" data-fk-basemap="satellite" title="Imagen satelital">Satélite</button>
-                  <button type="button" data-fk-basemap="topo" title="Relieve / topografía">Relieve</button>
+                <div class="fk-map-tools">
+                  <button type="button" id="fkMapLocate" class="fk-map-locate" title="Ir a mi ubicación" aria-label="Ir a mi ubicación">Mi ubicación</button>
+                  <div id="fkMapBasemap" class="fk-map-basemap" role="group" aria-label="Tipo de mapa">
+                    <button type="button" class="is-on" data-fk-basemap="streets" title="Mapa de calles">Calles</button>
+                    <button type="button" data-fk-basemap="satellite" title="Imagen satelital">Satélite</button>
+                    <button type="button" data-fk-basemap="topo" title="Relieve / topografía">Relieve</button>
+                  </div>
                 </div>
                 <div id="fkMap" class="fk-map" role="region" aria-label="Mapa de ubicaciones de clientes"></div>
               </div>
@@ -113,8 +129,9 @@
         </section>
 
         <section class="fk-panel" data-fk-panel-view="empresas">
-          <div class="fk-card fk-card--flat">
+          <div class="fk-card fk-card--flat" id="fkOrgCreateCard">
             <h2>Nueva empresa</h2>
+            <p class="fk-muted">Solo superadmin NutriPlant (piloto / activación manual).</p>
             <form id="fkOrgForm" class="fk-form">
               <div class="fk-row">
                 <div class="fk-field">
@@ -150,9 +167,9 @@
         </section>
 
         <section class="fk-panel" data-fk-panel-view="equipo">
-          <div class="fk-card fk-card--flat">
-            <h2>Agregar integrante</h2>
-            <p class="fk-muted">Debe existir ya en NutriPlant (`profiles`). Elige rol y empresa activa.</p>
+          <div class="fk-card fk-card--flat" id="fkMemberCreateCard">
+            <h2>Agregar / dar de alta integrante</h2>
+            <p class="fk-muted">El admin de la empresa (o NutriPlant) invita vendedores. Debe existir ya en NutriPlant (`profiles`). Empresa activa arriba.</p>
             <form id="fkMemberForm" class="fk-form">
               <div class="fk-row">
                 <div class="fk-field">
@@ -180,6 +197,7 @@
         <section class="fk-panel" data-fk-panel-view="clientes">
           <div class="fk-card fk-card--flat">
             <h2>Alta de cliente / prospecto</h2>
+            <p class="fk-muted">El vendedor da de alta los suyos. El admin de la empresa (o NutriPlant) también puede darlos de alta y asignarlos a un vendedor.</p>
             <form id="fkCustomerForm" class="fk-form">
               <div class="fk-row">
                 <div class="fk-field">
@@ -200,6 +218,12 @@
                     <option value="consultant">Consultor</option>
                     <option value="producer_assoc">Asociación</option>
                     <option value="other" selected>Otro</option>
+                  </select>
+                </div>
+                <div class="fk-field" id="fkCustOwnerWrap" hidden>
+                  <label for="fkCustOwner">Asignar a vendedor</label>
+                  <select id="fkCustOwner">
+                    <option value="">Yo</option>
                   </select>
                 </div>
               </div>
@@ -380,6 +404,6 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
   <script src="../supabase-config.js"></script>
   <script src="fieldkya-data.js?v=2"></script>
-  <script src="fieldkya-gate.js?v=6"></script>
+  <script src="fieldkya-gate.js?v=9"></script>
 </body>
 </html>

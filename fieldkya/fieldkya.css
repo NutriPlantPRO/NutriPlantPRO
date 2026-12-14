@@ -375,11 +375,38 @@ body.fk-body {
   background: #e2e8f0;
   border: 1px solid #cbd5e1;
 }
-.fk-map-basemap {
+.fk-map-tools {
   position: absolute;
   z-index: 500;
   top: 10px;
   right: 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+}
+.fk-map-locate {
+  appearance: none;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.96);
+  color: #0A205F;
+  font: inherit;
+  font-weight: 800;
+  font-size: 12px;
+  padding: 7px 12px;
+  cursor: pointer;
+  box-shadow: 0 1px 5px rgba(0, 0, 0, 0.25);
+}
+.fk-map-locate:hover {
+  background: #eff6ff;
+  border-color: #93c5fd;
+}
+.fk-map-locate.is-busy {
+  opacity: 0.7;
+  cursor: wait;
+}
+.fk-map-basemap {
   display: flex;
   border: 1px solid #cbd5e1;
   border-radius: 10px;
@@ -486,6 +513,20 @@ body.fk-body {
   font-size: 1.45rem;
   color: var(--fk-navy);
 }
+.fk-bar-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: flex-end;
+  justify-content: flex-end;
+}
+.fk-preview {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: flex-end;
+}
+.fk-preview label,
 .fk-org-switch label {
   display: block;
   font-size: 0.75rem;
@@ -493,14 +534,18 @@ body.fk-body {
   color: var(--fk-muted);
   margin-bottom: 4px;
 }
+.fk-preview select,
 .fk-org-switch select {
-  min-width: 220px;
+  min-width: 180px;
   height: 40px;
   border: 1.5px solid #cbd5e1;
   border-radius: 10px;
   padding: 0 10px;
   font: inherit;
   background: #fff;
+}
+.fk-preview select {
+  min-width: 160px;
 }
 .fk-panel { display: none; }
 .fk-panel.is-on { display: block; }

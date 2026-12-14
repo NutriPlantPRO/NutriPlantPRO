@@ -29,6 +29,7 @@
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="../supabase-config.js"></script>
     <script src="../applicate/applicate-data.js?v=6"></script>
+    <script src="fieldkya-admin.js?v=2"></script>
     <script src="../auth-supabase.js?v=1762793900"></script>
     <script src="../nutriplant-access-pin.js"></script>
     <style>
@@ -2083,6 +2084,11 @@
                     <div class="stat-label">🎓 Ingresos Applicate</div>
                     <div class="stat-sub" style="margin-top:6px;font-size:12px;line-height:1.35;color:#64748b;">Suma del precio actual de cada curso vendido.</div>
                 </div>
+                <div class="stat-card" style="background:#eff6ff;">
+                    <div class="stat-number" id="fieldkyaOrgsCount">0</div>
+                    <div class="stat-label">📍 FieldKYA SALES · empresas</div>
+                    <div class="stat-sub" style="margin-top:6px;font-size:12px;line-height:1.35;color:#64748b;">Know Your Activities. Organizaciones activas.</div>
+                </div>
             </div>
             
             <div class="admin-sections">
@@ -2141,6 +2147,13 @@
                     <button class="btn-admin secondary" onclick="showApplicateAdmin('compras', event)">Compras / habilitaciones</button>
                     <button class="btn-admin secondary" onclick="showApplicateAdmin('exportar', event)">Exportar alumnos</button>
                     <a class="btn-admin secondary" href="../applicate/" style="display:inline-block;text-decoration:none;text-align:center;">Abrir Applicate</a>
+                </div>
+
+                <div class="admin-section">
+                    <h3 class="section-title">📍 FieldKYA SALES</h3>
+                    <p style="color: #64748b; font-size: 14px; margin-bottom: 10px;">Know Your Activities. CRM técnico-comercial. Como superadmin puedes ver <strong>todas</strong> las empresas o filtrar por empresa (admin FieldKYA y sus vendedores).</p>
+                    <button class="btn-admin" onclick="showFieldkyaAdmin(event)">Abrir panel FieldKYA SALES</button>
+                    <a class="btn-admin secondary" href="../fieldkya/" style="display:inline-block;text-decoration:none;text-align:center;">Abrir /fieldkya</a>
                 </div>
 
                 <div class="admin-section">
@@ -4788,6 +4801,9 @@
             document.getElementById('pendingSubscriptions').textContent = stats.pendingSubscriptions;
             if (typeof window.refreshApplicateStudentCount === 'function') {
                 window.refreshApplicateStudentCount();
+            }
+            if (typeof window.refreshFieldkyaOrgCount === 'function') {
+                window.refreshFieldkyaOrgCount();
             }
             // TU USO (CHAT ADMIN): Supabase cuenta en todos los equipos (mismo criterio que usuarios: estimado por petición)
             if (typeof window.getSupabaseClient === 'function') {
@@ -8899,6 +8915,15 @@
                 <button type="button" onclick="closeApplicateAdmin()" aria-label="Cerrar" style="background:none;border:none;font-size:28px;line-height:1;color:#64748b;cursor:pointer;padding:4px 12px;">×</button>
             </div>
             <div id="applicateAdminView" style="padding:0 20px 20px;"></div>
+        </div>
+    </div>
+
+    <div id="fieldkyaAdminModal" class="modal-overlay" style="display: none;" onclick="if (event.target === this) closeFieldkyaAdmin()">
+        <div class="data-viewer-modal-panel" style="max-width:1100px;">
+            <div style="display:flex;justify-content:flex-end;padding:8px 8px 0;">
+                <button type="button" onclick="closeFieldkyaAdmin()" aria-label="Cerrar" style="background:none;border:none;font-size:28px;line-height:1;color:#64748b;cursor:pointer;padding:4px 12px;">×</button>
+            </div>
+            <div id="fieldkyaAdminView" style="padding:0 20px 20px;"></div>
         </div>
     </div>
 

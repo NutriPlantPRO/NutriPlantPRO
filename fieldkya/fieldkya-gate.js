@@ -9,6 +9,8 @@
     client: null,
     user: null,
     isAdmin: false,
+    isPlatformAdmin: false,
+    memberships: [],
     orgs: [],
     orgId: null,
     members: [],
@@ -20,6 +22,8 @@
     mapMarkers: null,
     mapLayers: null,
     mapBase: 'streets',
+    previewRole: '',
+    previewSellerId: '',
     paso1Ok: false,
     paso2Ok: false,
     paso3Ok: false
@@ -96,7 +100,7 @@
     return String(email || '').trim().toLowerCase() === ADMIN_EMAIL;
   }
 
-  async function loadAdminFlag(client, user) {
+  async function loadPlatformAdmin(client, user) {
     if (!client || !user) return false;
     var email = user.email || '';
     try {
@@ -104,6 +108,126 @@
       if (res.data && isAdminProfile(res.data, res.data.email || email)) return true;
     } catch (e) { /* ignore */ }
     return isAdminProfile(null, email);
+  }
+
+  async function loadMyMemberships(client, user) {
+    if (!client || !user) return [];
+    var res = await client
+      .from('fieldkya_memberships')
+      .select('id, organization_id, user_id, role, status')
+      .eq('user_id', user.id)
+      .eq('status', 'active')
+      .is('deleted_at', null);
+    if (res.error) return [];
+    return res.data || [];
+  }
+
+  async function loadAccess(client, user) {
+    var platform = await loadPlatformAdmin(client, user);
+    var memberships = await loadMyMemberships(client, user);
+    return {
+      ok: !!(platform || (memberships && memberships.length)),
+      platform: platform,
+      memberships: memberships || []
+    };
+  }
+
+  function roleInActiveOrg() {
+    if (state.isPlatformAdmin && !state.previewRole) return 'platform';
+    if (state.isPlatformAdmin && state.previewRole === 'org_admin') return 'admin';
+    if (state.isPlatformAdmin && state.previewRole === 'seller') return 'seller';
+    if (!state.orgId) return null;
+    var m = state.memberships.find(function (x) {
+      return x.organization_id === state.orgId;
+    });
+    return m ? m.role : null;
+  }
+
+  function canManageTeam() {
+    var r = roleInActiveOrg();
+    return r === 'platform' || r === 'admin' || r === 'coordinator';
+  }
+
+  function previewSellerUserId() {
+    if (!(state.isPlatformAdmin && state.previewRole === 'seller')) return null;
+    return state.previewSellerId || null;
+  }
+
+  function visibleCustomers() {
+    var sid = previewSellerUserId();
+    if (!sid) return state.customers || [];
+    return (state.customers || []).filter(function (c) {
+      return c.owner_user_id === sid;
+    });
+  }
+
+  function visibleActivities() {
+    var sid = previewSellerUserId();
+    var list = state.activities || [];
+    if (!sid) return list;
+    var ownedIds = {};
+    visibleCustomers().forEach(function (c) {
+      ownedIds[c.id] = true;
+    });
+    return list.filter(function (a) {
+      return a.responsible_user_id === sid || (a.customer_id && ownedIds[a.customer_id]);
+    });
+  }
+
+  function applyRoleUi() {
+    var orgCreate = $('fkOrgCreateCard');
+    var memberCreate = $('fkMemberCreateCard');
+    var ownerWrap = $('fkCustOwnerWrap');
+    var previewWrap = $('fkPreviewWrap');
+    var realPlatform = !!(state.isPlatformAdmin && !state.previewRole);
+    if (orgCreate) orgCreate.hidden = !realPlatform;
+    if (memberCreate) memberCreate.hidden = !canManageTeam();
+    if (ownerWrap) ownerWrap.hidden = !canManageTeam();
+    if (previewWrap) previewWrap.hidden = !state.isPlatformAdmin;
+    fillPreviewSellerSelect();
+    fillCustomerOwnerSelect();
+  }
+
+  function fillPreviewSellerSelect() {
+    var sel = $('fkPreviewSeller');
+    var roleSel = $('fkPreviewRole');
+    if (!sel) return;
+    var show = state.isPlatformAdmin && state.previewRole === 'seller';
+    sel.hidden = !show;
+    if (!show) return;
+    var opts = '<option value="">Elegir vendedor…</option>';
+    (state.members || []).forEach(function (m) {
+      opts +=
+        '<option value="' +
+        esc(m.user_id) +
+        '"' +
+        (m.user_id === state.previewSellerId ? ' selected' : '') +
+        '>' +
+        esc(m.invited_email || m.user_id) +
+        ' (' +
+        esc(roleLabel(m.role)) +
+        ')</option>';
+    });
+    sel.innerHTML = opts;
+    if (roleSel) roleSel.value = state.previewRole || '';
+  }
+
+  function fillCustomerOwnerSelect() {
+    var sel = $('fkCustOwner');
+    if (!sel) return;
+    var opts = '<option value="">Yo</option>';
+    state.members.forEach(function (m) {
+      if (state.user && m.user_id === state.user.id) return;
+      opts +=
+        '<option value="' +
+        esc(m.user_id) +
+        '">' +
+        esc(m.invited_email || m.user_id) +
+        ' (' +
+        esc(roleLabel(m.role)) +
+        ')</option>';
+    });
+    sel.innerHTML = opts;
   }
 
   function showGate() {
@@ -186,10 +310,20 @@
     map._fkBrandLogoControl = ctrl;
   }
 
+  function bindMapLocateBtn() {
+    var locateBtn = $('fkMapLocate');
+    if (!locateBtn || locateBtn._fkBound) return;
+    locateBtn._fkBound = true;
+    locateBtn.addEventListener('click', function () {
+      goToMyLocation();
+    });
+  }
+
   function ensureMap() {
     var el = $('fkMap');
     if (!el || !window.L) return null;
     if (state.map) {
+      bindMapLocateBtn();
       setTimeout(function () {
         try { state.map.invalidateSize(); } catch (e) { /* ignore */ }
       }, 50);
@@ -230,10 +364,55 @@
     }
     setMapBasemap('streets');
 
+    bindMapLocateBtn();
+
     setTimeout(function () {
       try { state.map.invalidateSize(); } catch (e) { /* ignore */ }
     }, 80);
     return state.map;
+  }
+
+  function goToMyLocation() {
+    var btn = $('fkMapLocate');
+    var hint = $('fkMapHint');
+    ensureMap();
+    if (!state.map) return;
+    if (!navigator.geolocation) {
+      if (hint) hint.textContent = 'Tu navegador no permite ubicación.';
+      return;
+    }
+    if (btn) btn.classList.add('is-busy');
+    if (hint) hint.textContent = 'Buscando tu ubicación…';
+    navigator.geolocation.getCurrentPosition(
+      function (pos) {
+        if (btn) btn.classList.remove('is-busy');
+        var lat = pos.coords.latitude;
+        var lng = pos.coords.longitude;
+        state.map.setView([lat, lng], 15);
+        if (state._meMarker) {
+          try { state.map.removeLayer(state._meMarker); } catch (e) { /* ignore */ }
+        }
+        if (window.L) {
+          state._meMarker = window.L.circleMarker([lat, lng], {
+            radius: 9,
+            color: '#0B3EA8',
+            weight: 2,
+            fillColor: '#38bdf8',
+            fillOpacity: 0.9
+          })
+            .bindTooltip('Estás aquí', { permanent: false, direction: 'top' })
+            .addTo(state.map);
+        }
+        if (hint) hint.textContent = 'Centrado en tu ubicación.';
+      },
+      function (err) {
+        if (btn) btn.classList.remove('is-busy');
+        var msg = 'No se pudo obtener tu ubicación.';
+        if (err && err.code === 1) msg = 'Permite el acceso a la ubicación en el navegador.';
+        if (hint) hint.textContent = msg;
+      },
+      { enableHighAccuracy: true, timeout: 12000, maximumAge: 30000 }
+    );
   }
 
   function openCustomerActivities(customerId) {
@@ -275,7 +454,7 @@
       return;
     }
     state.mapMarkers.clearLayers();
-    var withCoords = (state.customers || []).filter(function (c) {
+    var withCoords = visibleCustomers().filter(function (c) {
       return c.lat != null && c.lng != null && !isNaN(Number(c.lat)) && !isNaN(Number(c.lng));
     });
     if (hint) {
@@ -435,11 +614,18 @@
       box.textContent = 'Selecciona o crea una empresa.';
       return;
     }
-    if (!state.customers.length) {
-      box.textContent = 'Sin clientes ni prospectos todavía.';
+    var customers = visibleCustomers();
+    if (state.previewRole === 'seller' && !state.previewSellerId) {
+      box.textContent = 'Elige un vendedor en «Probar vista» para ver su cartera.';
       return;
     }
-    box.innerHTML = state.customers.map(function (c) {
+    if (!customers.length) {
+      box.textContent = state.previewRole === 'seller'
+        ? 'Este vendedor aún no tiene clientes/prospectos asignados.'
+        : 'Sin clientes ni prospectos todavía.';
+      return;
+    }
+    box.innerHTML = customers.map(function (c) {
       var badge = c.commercial_class === 'client' ? 'client' : 'prospect';
       var label = c.commercial_class === 'client' ? 'Cliente' : 'Prospecto';
       return (
@@ -462,8 +648,9 @@
     var cust = $('fkActCustomer');
     var cat = $('fkActCategory');
     var assignee = $('fkActAssignee');
+    var customers = visibleCustomers();
     if (cust) {
-      cust.innerHTML = '<option value="">— Sin ficha —</option>' + state.customers.map(function (c) {
+      cust.innerHTML = '<option value="">— Sin ficha —</option>' + customers.map(function (c) {
         return '<option value="' + esc(c.id) + '">' + esc(c.name) + '</option>';
       }).join('');
     }
@@ -501,14 +688,20 @@
       box.textContent = 'Selecciona o crea una empresa.';
       return;
     }
-    var list = state.activities;
+    if (state.previewRole === 'seller' && !state.previewSellerId) {
+      box.textContent = 'Elige un vendedor en «Probar vista» para ver sus actividades.';
+      return;
+    }
+    var list = visibleActivities();
     if (state.activityFilterCustomerId) {
       list = list.filter(function (a) {
         return a.customer_id === state.activityFilterCustomerId;
       });
     }
-    if (!state.activities.length) {
-      box.textContent = 'Sin actividades todavía.';
+    if (!visibleActivities().length) {
+      box.textContent = state.previewRole === 'seller'
+        ? 'Este vendedor aún no tiene actividades.'
+        : 'Sin actividades todavía.';
       return;
     }
     if (!list.length) {
@@ -548,15 +741,17 @@
     var orgs = $('fkStatOrgs');
     var members = $('fkStatMembers');
     var customers = $('fkStatCustomers');
-    if (orgs) orgs.textContent = String(state.orgs.length);
+    var custCount = visibleCustomers().length;
+    var acts = visibleActivities();
+    if (orgs) orgs.textContent = state.previewRole === 'seller' ? '—' : String(state.orgs.length);
     if (members) members.textContent = state.orgId ? String(state.members.length) : '—';
-    if (customers) customers.textContent = state.orgId && state.paso2Ok ? String(state.customers.length) : '—';
+    if (customers) customers.textContent = state.orgId && state.paso2Ok ? String(custCount) : '—';
 
     var todo = 0;
     var progress = 0;
     var done = 0;
     var overdue = 0;
-    state.activities.forEach(function (a) {
+    acts.forEach(function (a) {
       if (a.traffic_status === 'done') done += 1;
       else if (isOverdue(a)) overdue += 1;
       else if (a.traffic_status === 'in_progress') progress += 1;
@@ -639,6 +834,7 @@
     renderMembers();
     renderCustomers();
     fillActivitySelects();
+    applyRoleUi();
     renderActivityFilterBanner();
     renderActivities();
     renderStats();
@@ -646,22 +842,24 @@
     renderCustomerMap();
   }
 
-  async function enterIfAdmin(client) {
+  async function enterIfAllowed(client) {
     var sessionRes = await client.auth.getSession();
     var session = sessionRes && sessionRes.data && sessionRes.data.session;
     if (!session || !session.user) {
       showGate();
       return false;
     }
-    var ok = await loadAdminFlag(client, session.user);
-    if (!ok) {
+    var access = await loadAccess(client, session.user);
+    if (!access.ok) {
       await client.auth.signOut();
       showGate();
       return false;
     }
     state.client = client;
     state.user = session.user;
-    state.isAdmin = true;
+    state.isPlatformAdmin = !!access.platform;
+    state.isAdmin = !!access.platform;
+    state.memberships = access.memberships || [];
     showApp();
     openPanel('inicio');
     await refreshAll();
@@ -731,6 +929,39 @@
         state.orgId = orgSelect.value || null;
         try { localStorage.setItem(ORG_KEY, state.orgId || ''); } catch (e) { /* ignore */ }
         await refreshAll();
+      });
+    }
+
+    var previewRole = $('fkPreviewRole');
+    if (previewRole) {
+      previewRole.addEventListener('change', function () {
+        state.previewRole = previewRole.value || '';
+        if (state.previewRole !== 'seller') state.previewSellerId = '';
+        applyRoleUi();
+        renderCustomers();
+        fillActivitySelects();
+        renderActivities();
+        renderStats();
+        renderCustomerMap();
+        var appMsg = $('fkAppMsg');
+        if (state.previewRole === 'seller') {
+          showMsg(appMsg, 'warn', 'Vista previa vendedor (solo UI). Prueba real = otra cuenta seller.');
+        } else if (state.previewRole === 'org_admin') {
+          showMsg(appMsg, 'warn', 'Vista previa admin empresa (solo UI).');
+        } else {
+          hideMsg(appMsg);
+        }
+      });
+    }
+    var previewSeller = $('fkPreviewSeller');
+    if (previewSeller) {
+      previewSeller.addEventListener('change', function () {
+        state.previewSellerId = previewSeller.value || '';
+        renderCustomers();
+        fillActivitySelects();
+        renderActivities();
+        renderStats();
+        renderCustomerMap();
       });
     }
 
@@ -842,9 +1073,13 @@
           return;
         }
         try {
+          var ownerId = state.user.id;
+          if (canManageTeam() && $('fkCustOwner') && $('fkCustOwner').value) {
+            ownerId = $('fkCustOwner').value;
+          }
           await d.createCustomer(state.client, {
             organization_id: state.orgId,
-            owner_user_id: state.user.id,
+            owner_user_id: ownerId,
             commercial_class: $('fkCustClass').value,
             business_type: $('fkCustType').value,
             name: $('fkCustName').value,
@@ -949,7 +1184,7 @@
     state.client = client;
 
     try {
-      await enterIfAdmin(client);
+      await enterIfAllowed(client);
     } catch (e) {
       showGate();
     }
@@ -968,22 +1203,24 @@
         try {
           var signed = await client.auth.signInWithPassword({ email: email, password: password });
           if (signed.error || !signed.data || !signed.data.user) {
-            showMsg(loginMsg, 'warn', t('auth.fieldkya_soon_login', 'FieldKYA abre próximamente.'));
+            showMsg(loginMsg, 'warn', 'No se pudo entrar. Revisa correo y contraseña.');
             return;
           }
-          var ok = await loadAdminFlag(client, signed.data.user);
-          if (!ok) {
+          var access = await loadAccess(client, signed.data.user);
+          if (!access.ok) {
             await client.auth.signOut();
-            showMsg(loginMsg, 'warn', t('auth.fieldkya_soon_login', 'FieldKYA abre próximamente.'));
+            showMsg(loginMsg, 'warn', 'Sin acceso FieldKYA. Te debe invitar el admin de una empresa o NutriPlant.');
             return;
           }
           state.user = signed.data.user;
-          state.isAdmin = true;
+          state.isPlatformAdmin = !!access.platform;
+          state.isAdmin = !!access.platform;
+          state.memberships = access.memberships || [];
           showApp();
           openPanel('inicio');
           await refreshAll();
         } catch (err) {
-          showMsg(loginMsg, 'warn', t('auth.fieldkya_soon_login', 'FieldKYA abre próximamente.'));
+          showMsg(loginMsg, 'warn', 'No se pudo entrar. Intenta de nuevo.');
         } finally {
           if (loginBtn) loginBtn.disabled = false;
         }
@@ -995,6 +1232,8 @@
         try { await client.auth.signOut(); } catch (e) { /* ignore */ }
         state.user = null;
         state.isAdmin = false;
+        state.isPlatformAdmin = false;
+        state.memberships = [];
         showGate();
       });
     }
