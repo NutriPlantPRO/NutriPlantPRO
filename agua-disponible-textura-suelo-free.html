@@ -1213,7 +1213,7 @@
         <p class="ws-foot-meta" id="wsFootMeta"></p>
         <details class="ws-method" id="wsMethod">
           <summary>¿Cómo se realizan los cálculos?</summary>
-          <p><strong>Goteo:</strong> W y Z con Schwartzman–Zur (1986): V (m³), Q y Ks (m/s) → W = 1.82 V<sup>0.22</sup> (Ks/Q)<sup>−0.17</sup>, Z = 2.54 V<sup>0.63</sup> (Ks/Q)<sup>0.45</sup>. Intervienen caudal, tiempo (V=Q·t) y Ks. CC/PMP/humedad no cambian la geometría. El SVG usa la misma escala en X e Y. Índice W/S y traslape/brecha son del diámetro máximo del perfil.</p>
+          <p><strong>Goteo:</strong> W y Z con Schwartzman–Zur (1986): V (m³), Q y Ks (m/s). La humedad inicial <em>no</em> cambia el contorno geométrico, pero sí el <strong>tiempo/volumen de reposición</strong>: agua neta ≈ volumen de suelo del semielipsoide a Zobjetivo × Δθ (CC/PMP/humedad), luego t = Vbruto/(Q·η). El SVG usa la misma escala en X e Y.</p>
           <p><strong>Microaspersión:</strong> un solo balance neto: A = π (D/2)² · (ángulo/360); Vneto = Q·t·η; Zeq = láminaNeta / (10·Δθ). «Simular tiempo objetivo», KPIs, comparador y optimizador usan la misma fórmula. Vista lateral: ancho = Ø de ficha. Vista superior = cobertura de un emisor. Traslape entre microaspersores queda fuera de alcance.</p>
           <p><strong>Ks vs infiltración:</strong> Ks alimenta solo el modelo de goteo; la infiltración básica se compara con la intensidad bruta media (Q/A) del microaspersor, sin descontar pérdidas dos veces.</p>
           <p><strong>Optimizador:</strong> clasifica caudales (cumple / parcial / no cumple / experimental / info insuficiente). Si cambia una entrada relevante, la tabla previa se invalida. Con «Exigir continuidad», un índice &lt; 1 no puede marcarse como Cumple.</p>
@@ -1279,8 +1279,8 @@
 
   <script src="assets/np-free-local-persist.js"></script>
   <script src="assets/np-soil-water-bridge.js?v=20260801n"></script>
-  <script src="assets/np-wetting-sim-core.js?v=20261212wet36"></script>
-  <script src="assets/np-wetting-sim-ui.js?v=20261212wet36"></script>
+  <script src="assets/np-wetting-sim-core.js?v=20261212wet37"></script>
+  <script src="assets/np-wetting-sim-ui.js?v=20261212wet37"></script>
   <script>
     function refreshParticleSizes() {
       var UI = window.NpWaterClimateUI;

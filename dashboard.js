@@ -5134,42 +5134,59 @@ function np_applySyncStatusBadge() {
   np_showHideSyncRefreshButton();
 }
 
-function np_isProjectOpenBlockedByCloudSync() {
+function np_isSupabaseDashboardUser() {
   var userId = localStorage.getItem('nutriplant_user_id');
-  var isSupabase = !!(userId && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(userId));
-  if (!isSupabase) return false;
-  var state = window._npProjectSyncState || { kind: 'idle', text: '' };
-  return window._npCloudRefreshInProgress === true ||
-    window._npStartupSyncRunning === true ||
-    window._np_cloud_bootstrap_in_progress === true ||
-    state.kind === 'syncing';
+  return !!(userId && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(userId));
+}
+
+function np_isCloudListConfirmed() {
+  return window._np_cloud_projects_cache_loaded === true;
+}
+
+/** Editar, duplicar y eliminar esperan una lista confirmada por la nube. Abrir no: al abrir se descarga ese proyecto o no se abre. */
+function np_isProjectOpenBlockedByCloudSync() {
+  if (!np_isSupabaseDashboardUser()) return false;
+  return !np_isCloudListConfirmed();
+}
+
+function np_projectIdFromCardButton(btn) {
+  var encoded = btn && btn.getAttribute ? (btn.getAttribute('data-id') || '') : '';
+  try { return decodeURIComponent(encoded); } catch (e) { return encoded; }
 }
 
 function np_applyProjectOpenButtonsState() {
-  var blocked = np_isProjectOpenBlockedByCloudSync();
+  var listUnconfirmed = np_isProjectOpenBlockedByCloudSync();
+  var openingMap = window._np_project_open_cloud_refresh_in_progress || {};
   document.querySelectorAll('#np-projects-list button[data-act]').forEach(function(btn) {
     if (!btn) return;
     var act = btn.getAttribute('data-act');
-    btn.disabled = blocked;
-    btn.style.opacity = blocked ? '0.65' : '1';
-    btn.style.cursor = blocked ? 'not-allowed' : 'pointer';
+    var pid = np_projectIdFromCardButton(btn);
     if (act === 'open') {
-      btn.textContent = blocked
+      var opening = !!(pid && openingMap[pid]);
+      btn.disabled = opening;
+      btn.style.opacity = opening ? '0.65' : '1';
+      btn.style.cursor = opening ? 'wait' : 'pointer';
+      btn.textContent = opening
         ? ('⏳ ' + dashboardT('dashboard.loading_cloud', 'Cargando nube...'))
         : dashboardT('common.open', 'Abrir');
-      btn.title = blocked
+      btn.title = opening
         ? dashboardT('dashboard.wait_open', 'Espera a que termine la actualización de la nube para abrir el proyecto.')
         : dashboardT('dashboard.open_project', 'Abrir proyecto');
-    } else if (act === 'edit') {
-      btn.title = blocked
+      return;
+    }
+    btn.disabled = listUnconfirmed;
+    btn.style.opacity = listUnconfirmed ? '0.65' : '1';
+    btn.style.cursor = listUnconfirmed ? 'not-allowed' : 'pointer';
+    if (act === 'edit') {
+      btn.title = listUnconfirmed
         ? dashboardT('dashboard.wait_edit', 'Espera a que termine la actualización de la nube para editar.')
         : dashboardT('common.edit', 'Editar');
     } else if (act === 'dup') {
-      btn.title = blocked
+      btn.title = listUnconfirmed
         ? dashboardT('dashboard.wait_dup', 'Espera a que termine la actualización de la nube para duplicar.')
         : dashboardT('common.duplicate', 'Duplicar');
     } else if (act === 'del') {
-      btn.title = blocked
+      btn.title = listUnconfirmed
         ? dashboardT('dashboard.wait_del', 'Espera a que termine la actualización de la nube para eliminar.')
         : dashboardT('common.delete', 'Eliminar');
     }
@@ -5237,6 +5254,44 @@ function np_showHideSyncRefreshButton() {
 }
 
 const NP_CLOUD_REFRESH_COOLDOWN_MS = 10000;
+const NP_CLOUD_RESTART_AFTER_MS = 1500;
+
+function np_cloudSyncAgeMs() {
+  var started = typeof window._npCloudSyncStartedAt === 'number' ? window._npCloudSyncStartedAt : 0;
+  if (!started) return 0;
+  return Date.now() - started;
+}
+
+function np_cloudSyncBusy() {
+  return window._npCloudRefreshInProgress === true || window._npStartupSyncRunning === true;
+}
+
+function np_armCloudSyncGuards(epoch) {
+  setTimeout(function() {
+    if ((window._npCloudSyncEpoch || 0) !== epoch) return;
+    var state = window._npProjectSyncState;
+    if (!state || state.kind !== 'syncing') return;
+    np_setProjectSyncStatus('syncing', dashboardT('dashboard.sync_slow', 'Sigue cargando… pulsa Actualizar con la nube para reintentar.'));
+  }, 8000);
+  setTimeout(function() {
+    if ((window._npCloudSyncEpoch || 0) !== epoch) return;
+    var state = window._npProjectSyncState;
+    var stillSyncing = !!(state && state.kind === 'syncing');
+    var stillBusy = np_cloudSyncBusy();
+    if (!stillSyncing && !stillBusy) return;
+    var sp = window.nutriplantSupabaseProjects;
+    if (sp && typeof sp.abortListFetch === 'function') {
+      try { sp.abortListFetch(); } catch (e) {}
+    }
+    window._npCloudSyncEpoch = (window._npCloudSyncEpoch || 0) + 1;
+    window._npCloudRefreshInProgress = false;
+    window._npStartupSyncRunning = false;
+    window._np_cloud_bootstrap_in_progress = false;
+    np_setProjectSyncStatus('error', dashboardT('dashboard.sync_err_timeout', 'La nube tardó demasiado. Pulsa Actualizar con la nube.'));
+    np_applyProjectOpenButtonsState();
+    np_updateCloudRefreshButtonState();
+  }, 70000);
+}
 function np_getCloudRefreshCooldownRemainingMs() {
   var lastAt = typeof window._npCloudRefreshLastAt === 'number' ? window._npCloudRefreshLastAt : 0;
   var elapsed = Date.now() - lastAt;
@@ -5245,10 +5300,11 @@ function np_getCloudRefreshCooldownRemainingMs() {
 function np_updateCloudRefreshButtonState() {
   var btn = document.getElementById('np-sync-refresh-btn');
   if (!btn) return;
-  var state = window._npProjectSyncState || { kind: 'idle', text: '' };
-  var inProgress = window._npCloudRefreshInProgress === true || state.kind === 'syncing';
+  var inProgress = np_cloudSyncBusy();
+  var age = np_cloudSyncAgeMs();
+  var restartReady = inProgress && age >= NP_CLOUD_RESTART_AFTER_MS;
   var cooldownRemaining = np_getCloudRefreshCooldownRemainingMs();
-  var blocked = inProgress || cooldownRemaining > 0;
+  var blocked = (inProgress && !restartReady) || (!inProgress && cooldownRemaining > 0);
   btn.disabled = blocked;
   btn.style.opacity = blocked ? '0.65' : '1';
   btn.style.cursor = blocked ? 'not-allowed' : 'pointer';
@@ -5256,7 +5312,12 @@ function np_updateCloudRefreshButtonState() {
     clearTimeout(window._npCloudRefreshBtnTimer);
     window._npCloudRefreshBtnTimer = null;
   }
-  if (!inProgress && cooldownRemaining > 0) {
+  if (inProgress && !restartReady) {
+    window._npCloudRefreshBtnTimer = setTimeout(function() {
+      window._npCloudRefreshBtnTimer = null;
+      np_updateCloudRefreshButtonState();
+    }, Math.max(200, NP_CLOUD_RESTART_AFTER_MS - age));
+  } else if (!inProgress && cooldownRemaining > 0) {
     window._npCloudRefreshBtnTimer = setTimeout(function() {
       window._npCloudRefreshBtnTimer = null;
       np_updateCloudRefreshButtonState();
@@ -5265,33 +5326,66 @@ function np_updateCloudRefreshButtonState() {
   np_applyCloudLegend();
 }
 
+function np_cloudSyncStatusFromError(msg) {
+  if (msg === 'NO_SESSION') return dashboardT('dashboard.sync_err_session', 'Sesión nube no lista');
+  if (msg === 'NO_CLIENT') return dashboardT('dashboard.sync_err_client', 'Cliente nube no disponible');
+  if (msg === 'TIMEOUT' || msg === 'ABORTED') return dashboardT('dashboard.sync_err_timeout', 'La nube tardó demasiado. Pulsa Actualizar con la nube.');
+  return dashboardT('dashboard.sync_err_connection', 'Error de conexión');
+}
+
 async function np_refreshFromCloud(options) {
   var opts = options || {};
   var forceRequested = opts.force === true;
+  var userInitiated = opts.userInitiated === true;
   var userId = localStorage.getItem('nutriplant_user_id');
   var isSupabase = !!(userId && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(userId));
   if (!isSupabase) return;
-  if (window._npCloudRefreshInProgress === true) return;
-  var cooldownRemaining = np_getCloudRefreshCooldownRemainingMs();
-  if (!forceRequested && cooldownRemaining > 0) {
-    if (typeof window.showMessage === 'function') {
-      window.showMessage('⏳ Espera ' + Math.ceil(cooldownRemaining / 1000) + 's antes de volver a actualizar desde la nube.', 'warning');
+  var busy = np_cloudSyncBusy();
+  if (busy) {
+    var age = np_cloudSyncAgeMs();
+    var allowRestart = userInitiated ? age >= NP_CLOUD_RESTART_AFTER_MS : age >= 20000;
+    if (!allowRestart) {
+      if (userInitiated && typeof window.showMessage === 'function') {
+        window.showMessage('⏳ La nube sigue cargando. Si no cambia, espera un momento y pulsa otra vez.', 'warning');
+      }
+      return;
     }
-    np_updateCloudRefreshButtonState();
-    return;
+    var spAbort = window.nutriplantSupabaseProjects;
+    if (spAbort && typeof spAbort.abortListFetch === 'function') {
+      try { spAbort.abortListFetch(); } catch (abortErr) {}
+    }
+    if (userInitiated && typeof window.showMessage === 'function') {
+      window.showMessage('Reintentando la descarga desde la nube…', 'warning');
+    }
+  } else {
+    var cooldownRemaining = np_getCloudRefreshCooldownRemainingMs();
+    if (!forceRequested && !userInitiated && cooldownRemaining > 0) {
+      if (typeof window.showMessage === 'function') {
+        window.showMessage('⏳ Espera ' + Math.ceil(cooldownRemaining / 1000) + 's antes de volver a actualizar desde la nube.', 'warning');
+      }
+      np_updateCloudRefreshButtonState();
+      return;
+    }
   }
+  window._npCloudSyncEpoch = (window._npCloudSyncEpoch || 0) + 1;
+  var epoch = window._npCloudSyncEpoch;
+  window._npCloudRefreshEpoch = epoch;
+  window._npCloudSyncStartedAt = Date.now();
   window._npCloudRefreshInProgress = true;
   np_updateCloudRefreshButtonState();
   np_setProjectSyncStatus('syncing', dashboardT('dashboard.sync_syncing', 'Sincronizando...'));
-  // Bloquear acciones de tarjetas inmediatamente durante refresh manual cloud.
   np_applyProjectOpenButtonsState();
+  np_armCloudSyncGuards(epoch);
+  function epochLive() { return (window._npCloudSyncEpoch || 0) === epoch; }
   try {
     await np_loadProjectsFromCloud();
+    if (!epochLive()) return;
     var cloudErr = window._np_cloud_projects_cache_error;
     if (cloudErr === 'NO_SESSION') {
       np_setProjectSyncStatus('idle', '');
       return;
     }
+    if (cloudErr === 'ABORTED') return;
     if (cloudErr) {
       throw new Error(typeof cloudErr === 'string' ? cloudErr : 'No se pudo conectar con la nube');
     }
@@ -5303,6 +5397,7 @@ async function np_refreshFromCloud(options) {
         console.warn('np_refreshCurrentProjectFromCloud:', refreshErr);
       }
     }
+    if (!epochLive()) return;
     var currentId = typeof np_getCurrentProjectId === 'function' ? np_getCurrentProjectId() : null;
     if (currentId) {
       window._np_last_cloud_refresh_project_id = currentId;
@@ -5317,23 +5412,24 @@ async function np_refreshFromCloud(options) {
     }
     np_setProjectSyncStatus('ok', dashboardT('dashboard.sync_synced', 'Sincronizado'));
   } catch (e) {
+    if (!epochLive()) return;
     console.warn('np_refreshFromCloud:', e);
     var msg = (e && e.message) ? String(e.message) : '';
-    if (msg === 'NO_SESSION') {
-      np_setProjectSyncStatus('error', dashboardT('dashboard.sync_err_session', 'Sesión nube no lista'));
-    } else if (msg === 'NO_CLIENT') {
-      np_setProjectSyncStatus('error', dashboardT('dashboard.sync_err_client', 'Cliente nube no disponible'));
-    } else {
-      np_setProjectSyncStatus('error', dashboardT('dashboard.sync_err_connection', 'Error de conexión'));
-    }
+    np_setProjectSyncStatus('error', np_cloudSyncStatusFromError(msg));
   } finally {
-    window._npCloudRefreshInProgress = false;
-    window._npCloudRefreshLastAt = Date.now();
-    np_updateCloudRefreshButtonState();
-    // Liberar bloqueo de acciones al finalizar refresh.
-    np_applyProjectOpenButtonsState();
+    if (window._npCloudRefreshEpoch === epoch) {
+      window._npCloudRefreshInProgress = false;
+      window._npCloudRefreshEpoch = 0;
+      if (epochLive()) {
+        window._npCloudRefreshLastAt = Date.now();
+        np_updateCloudRefreshButtonState();
+        np_applyProjectOpenButtonsState();
+      }
+    }
   }
+  if (!epochLive()) return;
   setTimeout(function() {
+    if ((window._npCloudSyncEpoch || 0) !== epoch) return;
     var s = window._npProjectSyncState;
     if (s && s.kind !== 'syncing') np_setProjectSyncStatus('idle', '');
     np_showHideSyncRefreshButton();
@@ -5395,9 +5491,7 @@ function np_initSyncRefreshButton() {
   if (!btn || btn.dataset.npSyncInit) return;
   btn.dataset.npSyncInit = '1';
   btn.addEventListener('click', function() {
-    if (window._npProjectSyncState && window._npProjectSyncState.kind === 'syncing') return;
-    if (window._npCloudRefreshInProgress === true) return;
-    np_refreshFromCloud({ force: true });
+    np_refreshFromCloud({ force: true, userInitiated: true });
   });
   np_showHideSyncRefreshButton();
 }
@@ -6864,7 +6958,7 @@ async function np_waitForStartupSync(maxMs) {
 async function np_openProjectById(id, options) {
   options = options || {};
   if (!id) return false;
-  if (np_isProjectOpenBlockedByCloudSync()) return false;
+  if (window._np_project_open_cloud_refresh_in_progress && window._np_project_open_cloud_refresh_in_progress[id]) return false;
 
   let p = np_getProject(id);
   const userId = localStorage.getItem('nutriplant_user_id');
@@ -6885,6 +6979,7 @@ async function np_openProjectById(id, options) {
   if (isSupabase) {
     if (!window._np_project_open_cloud_refresh_in_progress) window._np_project_open_cloud_refresh_in_progress = {};
     window._np_project_open_cloud_refresh_in_progress[id] = true;
+    np_applyProjectOpenButtonsState();
   }
   if (isSupabase) {
     const sp = window.nutriplantSupabaseProjects;
@@ -6955,6 +7050,7 @@ async function np_openProjectById(id, options) {
                     if (window._np_project_open_cloud_refresh_in_progress) {
                       delete window._np_project_open_cloud_refresh_in_progress[id];
                     }
+                    np_applyProjectOpenButtonsState();
                   } catch (e) {}
                   showMessage(
                     '⚠️ El almacenamiento del navegador está lleno: no cabe guardar este proyecto en la laptop (límite de localStorage). La descarga desde la nube sí llegó, pero no se pudo guardar en el equipo.\n\n' +
@@ -7031,6 +7127,7 @@ async function np_openProjectById(id, options) {
       if (window._np_project_open_cloud_refresh_in_progress) {
         delete window._np_project_open_cloud_refresh_in_progress[id];
       }
+      np_applyProjectOpenButtonsState();
     } catch (e) {}
     showMessage('⚠️ No se pudo descargar la versión de nube del proyecto. Revisa la conexión y vuelve a intentar.', 'warning');
     return false;
@@ -7068,6 +7165,7 @@ async function np_openProjectById(id, options) {
       if (window._np_project_open_cloud_refresh_in_progress) {
         delete window._np_project_open_cloud_refresh_in_progress[id];
       }
+      np_applyProjectOpenButtonsState();
     } catch (e) {}
   }
 }
@@ -7217,7 +7315,10 @@ function np_renderProjects(){
     let id = encodedId;
     try { id = decodeURIComponent(encodedId); } catch (e) {}
     const act = btn.getAttribute("data-act");
-    if (np_isProjectOpenBlockedByCloudSync() && (act === 'open' || act === 'edit' || act === 'dup' || act === 'del')) {
+    if (act !== 'open' && np_isProjectOpenBlockedByCloudSync()) {
+      return;
+    }
+    if (act === 'open' && window._np_project_open_cloud_refresh_in_progress && window._np_project_open_cloud_refresh_in_progress[id]) {
       return;
     }
 
@@ -8688,13 +8789,21 @@ async function np_loadProjectsFromCloud() {
   if (!userId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(userId)) return;
   const sp = window.nutriplantSupabaseProjects;
   if (!sp || !sp.fetchProjects) return;
+  var epoch = window._npCloudSyncEpoch || 0;
+  function cloudLoadStale() {
+    return (window._npCloudSyncEpoch || 0) !== epoch;
+  }
   try {
-    let list = await sp.fetchProjects();
+    let list = await sp.fetchProjects({ abortPrevious: true });
+    if (cloudLoadStale()) return;
     let fetchError = (typeof sp.getLastFetchProjectsError === 'function') ? sp.getLastFetchProjectsError() : null;
     // En algunos reloads la sesión tarda en estar lista; reintentar una vez.
+    if (fetchError === 'ABORTED') return;
     if (fetchError === 'NO_SESSION') {
       await new Promise(function(r) { setTimeout(r, 700); });
-      list = await sp.fetchProjects();
+      if (cloudLoadStale()) return;
+      list = await sp.fetchProjects({ abortPrevious: true });
+      if (cloudLoadStale()) return;
       fetchError = (typeof sp.getLastFetchProjectsError === 'function') ? sp.getLastFetchProjectsError() : null;
     }
     // En móvil puede ocurrir "lista vacía falsa" justo tras login aunque sí existan proyectos en nube.
@@ -8702,7 +8811,9 @@ async function np_loadProjectsFromCloud() {
     if (!fetchError && Array.isArray(list) && list.length === 0) {
       for (let attempt = 0; attempt < 2; attempt++) {
         await new Promise(function(r) { setTimeout(r, 900); });
-        const retryList = await sp.fetchProjects();
+        if (cloudLoadStale()) return;
+        const retryList = await sp.fetchProjects({ abortPrevious: true });
+        if (cloudLoadStale()) return;
         const retryErr = (typeof sp.getLastFetchProjectsError === 'function') ? sp.getLastFetchProjectsError() : null;
         if (!retryErr && Array.isArray(retryList) && retryList.length > 0) {
           list = retryList;
@@ -8714,6 +8825,8 @@ async function np_loadProjectsFromCloud() {
         }
       }
     }
+    if (cloudLoadStale()) return;
+    if (fetchError === 'ABORTED') return;
     if (fetchError === 'NO_SESSION') {
       window._np_cloud_projects_cache_error = 'NO_SESSION';
       return;
@@ -8722,6 +8835,7 @@ async function np_loadProjectsFromCloud() {
       throw new Error(fetchError);
     }
     // Solo proyectos que en la nube pertenecen a este usuario (por si RLS devuelve más)
+    if (cloudLoadStale()) return;
     const cloudIds = new Set((list || []).filter(p => p && p.user_id === userId).map(p => p.id).filter(Boolean));
     window._np_cloud_projects_cache = (list || []).map(p => ({
       id: p.id,
@@ -8791,13 +8905,18 @@ async function np_loadProjectsFromCloud() {
         }
       } catch (e) { console.warn('⚠️ Purga local tras carga nube:', e); }
     }
+    if (cloudLoadStale()) return;
     if (typeof np_renderProjects === 'function') np_renderProjects();
   } catch (e) {
+    if (cloudLoadStale()) return;
+    var failMsg = e && (e.message || String(e));
+    if (failMsg === 'ABORTED') return;
     console.warn('⚠️ np_loadProjectsFromCloud:', e);
-    window._np_cloud_projects_cache = [];
-    // Si hay error real de sesión/red, permitir fallback local temporal.
-    window._np_cloud_projects_cache_loaded = false;
-    window._np_cloud_projects_cache_error = e && (e.message || String(e));
+    var keepConfirmed = window._np_cloud_projects_cache_loaded === true && Array.isArray(window._np_cloud_projects_cache);
+    if (!keepConfirmed) {
+      window._np_cloud_projects_cache_loaded = false;
+    }
+    window._np_cloud_projects_cache_error = failMsg || 'FETCH_ERROR';
   }
 }
 
@@ -9129,33 +9248,67 @@ async function np_syncLocalProjectsAtStartup() {
   const sp = window.nutriplantSupabaseProjects;
   if (!sp || !sp.syncAllLocalProjectsToCloud) return;
 
+  window._npCloudSyncEpoch = (window._npCloudSyncEpoch || 0) + 1;
+  var epoch = window._npCloudSyncEpoch;
+  window._npStartupSyncEpoch = epoch;
+  window._npCloudSyncStartedAt = Date.now();
   window._npStartupSyncRunning = true;
   np_setProjectSyncStatus('syncing', dashboardT('dashboard.sync_loading', 'Cargando nube...'));
+  np_armCloudSyncGuards(epoch);
+  function epochLive() { return (window._npCloudSyncEpoch || 0) === epoch; }
   try {
-    // Estrategia multi-equipo: al iniciar sesión, primero bajar nube (fuente de verdad).
-    await np_loadProjectsFromCloud();
-    if (typeof np_renderProjects === 'function') np_renderProjects();
+    // Si el arranque ya confirmó la lista, no volver a bajar todos los proyectos antes de sincronizar.
+    if (window._np_cloud_projects_cache_loaded !== true || window._np_cloud_projects_cache_error) {
+      await np_loadProjectsFromCloud();
+      if (!epochLive()) return;
+      if (typeof np_renderProjects === 'function') np_renderProjects();
+    }
+    var cloudErr = window._np_cloud_projects_cache_error;
+    if (!epochLive()) return;
+    if (cloudErr === 'NO_SESSION') {
+      np_setProjectSyncStatus('idle', '');
+      return;
+    }
+    if (cloudErr === 'ABORTED') return;
+    if (cloudErr || window._np_cloud_projects_cache_loaded !== true) {
+      throw new Error(cloudErr || 'CLOUD_UNCONFIRMED');
+    }
 
-    // Luego subir SOLO proyectos locales que no existen aún en nube (evita pisar cambios de otro equipo).
+    // Subir SOLO proyectos locales que no existen aún en nube (no pisar cambios de otro equipo).
     const syncSummary = await sp.syncAllLocalProjectsToCloud({ silent: true, onlyMissingInCloud: true });
-    await np_loadProjectsFromCloud();
-    if (typeof np_renderProjects === 'function') np_renderProjects();
-
+    if (!epochLive()) return;
     const synced = syncSummary && typeof syncSummary.synced === 'number' ? syncSummary.synced : 0;
     if (synced > 0) {
+      await np_loadProjectsFromCloud();
+      if (!epochLive()) return;
+      if (typeof np_renderProjects === 'function') np_renderProjects();
       np_setProjectSyncStatus('ok', dashboardT('dashboard.sync_synced_n', 'Sincronizado ({n})', { n: synced }));
+    } else if (syncSummary && syncSummary.error && syncSummary.error !== 'EMPTY_UNCONFIRMED') {
+      throw new Error(syncSummary.error);
     } else {
       np_setProjectSyncStatus('ok', dashboardT('dashboard.sync_synced', 'Sincronizado'));
     }
   } catch (e) {
+    if (!epochLive()) return;
     console.warn('⚠️ np_syncLocalProjectsAtStartup:', e);
-    np_setProjectSyncStatus('error', dashboardT('dashboard.sync_err_generic', 'Error de sincronización'));
+    var msg = (e && e.message) ? String(e.message) : '';
+    if (msg === 'CLOUD_UNCONFIRMED' || msg === 'TIMEOUT' || msg === 'EMPTY_UNCONFIRMED') {
+      np_setProjectSyncStatus('error', dashboardT('dashboard.sync_err_timeout', 'La nube tardó demasiado. Pulsa Actualizar con la nube.'));
+    } else {
+      np_setProjectSyncStatus('error', np_cloudSyncStatusFromError(msg));
+    }
   } finally {
-    window._npStartupSyncRunning = false;
-    setTimeout(() => {
-      const state = window._npProjectSyncState;
-      if (state && state.kind !== 'syncing') np_setProjectSyncStatus('idle', '');
-    }, 5000);
+    if (window._npStartupSyncEpoch === epoch) {
+      window._npStartupSyncRunning = false;
+      window._npStartupSyncEpoch = 0;
+      if ((window._npCloudSyncEpoch || 0) === epoch) {
+        setTimeout(function() {
+          if ((window._npCloudSyncEpoch || 0) !== epoch) return;
+          const state = window._npProjectSyncState;
+          if (state && state.kind !== 'syncing') np_setProjectSyncStatus('idle', '');
+        }, 5000);
+      }
+    }
   }
 }
 

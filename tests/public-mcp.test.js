@@ -71,7 +71,10 @@ module.exports = [
       assert.ok(names.indexOf('lookup_free_tool') >= 0);
       assert.ok(names.indexOf('salt_from_meq') >= 0);
       assert.ok(names.indexOf('list_my_projects') >= 0);
-      ['subscription_roster', 'admin_stats', 'nutriplantAdminQuery', 'list_users'].forEach(function (bad) {
+      assert.ok(names.indexOf('list_my_farm_units') >= 0);
+      assert.ok(names.indexOf('summarize_my_farm') >= 0);
+      assert.ok(names.indexOf('list_my_farm_activities') >= 0);
+      ['subscription_roster', 'admin_stats', 'nutriplantAdminQuery', 'list_users', 'farm_overview'].forEach(function (bad) {
         assert.equal(names.indexOf(bad), -1);
       });
     }
@@ -82,13 +85,33 @@ module.exports = [
       var list = tools.toolsList();
       var free = list.find(function (t) { return t.name === 'salt_from_meq'; });
       var sub = list.find(function (t) { return t.name === 'list_my_projects'; });
+      var farm = list.find(function (t) { return t.name === 'summarize_my_farm'; });
       assert.ok(free);
       assert.ok(sub);
+      assert.ok(farm);
       assert.deepEqual(free.securitySchemes, [{ type: 'noauth' }]);
       assert.deepEqual(free._meta.securitySchemes, [{ type: 'noauth' }]);
       assert.equal(sub.securitySchemes[0].type, 'oauth2');
       assert.ok(sub.securitySchemes[0].scopes.indexOf('nutriplant.subscriber.read') >= 0);
       assert.equal(sub._meta.securitySchemes[0].type, 'oauth2');
+      assert.equal(farm.securitySchemes[0].type, 'oauth2');
+    }
+  },
+  {
+    name: 'Público: Farm computeSummary — venta pendiente + costo',
+    run: function () {
+      var farm = require('../netlify/functions/lib/public-mcp-farm.js');
+      var summary = farm.computeSummary(
+        [{ status: 'completed', cost_total: 20, category_id: 'c1' }],
+        [],
+        [{ net_income: 2500, collection_status: 'pending' }],
+        { c1: { code: 'otro', name: 'Otro' } }
+      );
+      assert.equal(summary.sold, 2500);
+      assert.equal(summary.collected, 0);
+      assert.equal(summary.pending, 2500);
+      assert.equal(summary.util_est, 2480);
+      assert.equal(summary.cost_total, 20);
     }
   },
   {
@@ -909,6 +932,25 @@ module.exports = [
       var parsed = JSON.parse(body.result.content[0].text);
       assert.equal(parsed.ok, true);
       assert.ok(parsed.dose.g_per_m3 > 100);
+    }
+  },
+  {
+    name: 'Público: summarize_my_farm sin sesión → challenge OAuth',
+    run: async function () {
+      var res = await handler(
+        mcpEvent('POST', {
+          jsonrpc: '2.0',
+          id: 'farm-oauth',
+          method: 'tools/call',
+          params: { name: 'summarize_my_farm', arguments: {} }
+        })
+      );
+      assert.equal(res.statusCode, 200);
+      assert.match(String(res.headers['WWW-Authenticate'] || ''), /oauth-protected-resource/);
+      assert.match(String(res.headers['WWW-Authenticate'] || ''), /insufficient_scope/);
+      var body = JSON.parse(res.body);
+      assert.equal(body.result.isError, true);
+      assert.match(String(body.result.content[0].text), /Conectar cuenta|sesión/i);
     }
   },
   {

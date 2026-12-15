@@ -136,13 +136,29 @@
     if (!sb) return { ok: false, data: [], error: 'Sin Supabase' };
     var q = sb
       .from('fieldkya_farm_supplies')
-      .select('id, name, brand, category, presentation, price, price_currency, quote_unit, notes')
+      .select(
+        'id, name, brand, category, presentation, price, price_currency, quote_unit, price_package_qty, notes'
+      )
       .is('deleted_at', null)
       .order('name', { ascending: true });
     if (userId) q = q.eq('user_id', userId);
     var res = await q;
-    if (res.error) return { ok: false, data: [], error: errMsg(res) };
-    return { ok: true, data: res.data || [] };
+    if (res.error) {
+      // Compat: sin columna price_package_qty (antes del Paso 4)
+      if (/price_package_qty|schema cache|column/i.test(res.error.message || '')) {
+        var q2 = sb
+          .from('fieldkya_farm_supplies')
+          .select('id, name, brand, category, presentation, price, price_currency, quote_unit, notes')
+          .is('deleted_at', null)
+          .order('name', { ascending: true });
+        if (userId) q2 = q2.eq('user_id', userId);
+        var res2 = await q2;
+        if (res2.error) return { ok: false, data: [], error: errMsg(res2) };
+        return { ok: true, data: res2.data || [], packageQtyOk: false };
+      }
+      return { ok: false, data: [], error: errMsg(res) };
+    }
+    return { ok: true, data: res.data || [], packageQtyOk: true };
   }
 
   async function createSupply(row) {
@@ -192,12 +208,24 @@
     if (!sb) return { ok: false, data: [], error: 'Sin Supabase' };
     var res = await sb
       .from('fieldkya_farm_activity_costs')
-      .select('id, activity_id, concept, amount, currency, supply_id, sort_order')
+      .select('id, activity_id, concept, amount, currency, supply_id, quantity, sort_order')
       .eq('activity_id', activityId)
       .is('deleted_at', null)
       .order('sort_order', { ascending: true });
-    if (res.error) return { ok: false, data: [], error: errMsg(res) };
-    return { ok: true, data: res.data || [] };
+    if (res.error) {
+      if (/quantity|schema cache|column/i.test(res.error.message || '')) {
+        var res2 = await sb
+          .from('fieldkya_farm_activity_costs')
+          .select('id, activity_id, concept, amount, currency, supply_id, sort_order')
+          .eq('activity_id', activityId)
+          .is('deleted_at', null)
+          .order('sort_order', { ascending: true });
+        if (res2.error) return { ok: false, data: [], error: errMsg(res2) };
+        return { ok: true, data: res2.data || [], quantityOk: false };
+      }
+      return { ok: false, data: [], error: errMsg(res) };
+    }
+    return { ok: true, data: res.data || [], quantityOk: true };
   }
 
   /** Soft-delete líneas viejas e inserta las nuevas. */
@@ -215,7 +243,7 @@
         return l && String(l.concept || '').trim() && Number(l.amount) >= 0;
       })
       .map(function (l, i) {
-        return {
+        var row = {
           activity_id: activityId,
           user_id: userId,
           concept: String(l.concept).trim(),
@@ -224,10 +252,25 @@
           supply_id: l.supply_id || null,
           sort_order: i * 10
         };
+        if (l.quantity != null && l.quantity !== '') row.quantity = Number(l.quantity);
+        return row;
       });
     if (!rows.length) return { ok: true, data: [] };
     var ins = await sb.from('fieldkya_farm_activity_costs').insert(rows).select('id');
-    if (ins.error) return { ok: false, error: errMsg(ins) };
+    if (ins.error) {
+      // Compat sin columna quantity
+      if (/quantity|schema cache|column/i.test(ins.error.message || '')) {
+        var rows2 = rows.map(function (r) {
+          var copy = Object.assign({}, r);
+          delete copy.quantity;
+          return copy;
+        });
+        var ins2 = await sb.from('fieldkya_farm_activity_costs').insert(rows2).select('id');
+        if (ins2.error) return { ok: false, error: errMsg(ins2) };
+        return { ok: true, data: ins2.data || [] };
+      }
+      return { ok: false, error: errMsg(ins) };
+    }
     return { ok: true, data: ins.data || [] };
   }
 

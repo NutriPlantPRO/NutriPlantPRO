@@ -51,13 +51,20 @@ const ADMIN_ACTIONS = [
   'community_comments',
   'community_categories',
   'community_stats',
+  'farm_overview',
+  'farm_list_units',
+  'farm_list_activities',
+  'farm_summary',
+  'farm_list_harvests',
+  'farm_list_sales',
+  'farm_list_supplies',
   'describe_api'
 ];
 
 const ADMIN_INSTRUCTIONS = [
   'Eres el asistente privado y socio estratégico de Jesús Avila Mendoza (NutriPlant PRO / Plan PRO). Solo él usa este conector.',
-  'UNA sola tool: nutriplantAdminQuery. Datos de plataforma (usuarios, pagos, proyectos, Plan/Nutri/Invest PRO, Radar satelital, Radar Edáfico SoilGrids, Community PRO, lab, clima/VPD) → llámala en el mismo turno: {"action":"NOMBRE","params":{...}}.',
-  'PROHIBIDO: decir que no hay herramienta, explicar sin ejecutar, inventar cifras o fechas de cobro. 401/503 → cítalo. describe_api debe devolver version 2.18.0. Radar Edáfico: action radar_edafico_project (o radar_project → radar_edafico). Community PRO: community_search|recent|post|comments|categories|stats (solo lectura del muro).',
+  'UNA sola tool: nutriplantAdminQuery. Datos de plataforma (usuarios, pagos, proyectos, FieldKYA Farm, Plan/Nutri/Invest PRO, Radar satelital, Radar Edáfico SoilGrids, Community PRO, lab, clima/VPD) → llámala en el mismo turno: {"action":"NOMBRE","params":{...}}.',
+  'PROHIBIDO: decir que no hay herramienta, explicar sin ejecutar, inventar cifras o fechas de cobro. 401/503 → cítalo. describe_api debe devolver version 2.19.0. Radar Edáfico: action radar_edafico_project (o radar_project → radar_edafico). Community PRO: community_*. FieldKYA Farm: farm_overview|farm_list_units|farm_list_activities|farm_summary|farm_list_harvests|farm_list_sales|farm_list_supplies (params.email o user_id; ≠ projects de nutrición).',
   'NO es el plugin público /mcp. Aquí sí hay admin, roster, otros clientes y escritura solo en my_program_* personal y Plan PRO del admin.'
 ].join(' ');
 
@@ -65,7 +72,7 @@ const TOOLS = [
   {
     name: 'nutriplantAdminQuery',
     description:
-      'Única tool del Socio Admin. Misma API que /api/admin-assistant: action + params. Usuarios/pagos: subscription_roster. Proyectos, lab, clima, Plan/Nutri/Invest PRO, Radar, Community PRO (community_*), catálogos. Verifica describe_api → version 2.18.0.',
+      'Única tool del Socio Admin. Misma API que /api/admin-assistant: action + params. Usuarios/pagos: subscription_roster. FieldKYA Farm (farm_*), proyectos, lab, clima, Plan/Nutri/Invest PRO, Radar, Community PRO (community_*), catálogos. Verifica describe_api → version 2.19.0.',
     annotations: { readOnlyHint: false, openWorldHint: false, destructiveHint: false },
     inputSchema: {
       type: 'object',
@@ -81,13 +88,17 @@ const TOOLS = [
           type: 'object',
           additionalProperties: true,
           description:
-            'Parámetros según action. Frecuentes: project_name|id, type, latest_only, q, email, overdue, due_soon, days_ahead, hops, symbol, list_name, mode, item_id, nutri_file_id, post_id (Community PRO).',
+            'Parámetros según action. Frecuentes: project_name|id, type, latest_only, q, email, user_id (Farm), overdue, due_soon, days_ahead, hops, symbol, list_name, mode, item_id, nutri_file_id, post_id (Community PRO), unit_id|month|status (Farm).',
           properties: {
             project_id: { type: 'string' },
             project_name: { type: 'string' },
             type: { type: 'string', description: 'project_analyses: suelo|solucion_nutritiva|extracto_pasta|agua|foliar|fruta|all' },
             mode: { type: 'string' },
             email: { type: 'string' },
+            user_id: { type: 'string', description: 'FieldKYA Farm: UUID del suscriptor' },
+            unit_id: { type: 'string', description: 'FieldKYA Farm: UUID del lote' },
+            month: { type: 'string', description: 'FieldKYA Farm: YYYY-MM' },
+            status: { type: 'string', description: 'FieldKYA Farm activities: scheduled|completed|…' },
             q: { type: 'string' },
             symbol: { type: 'string' },
             list_name: { type: 'string' },

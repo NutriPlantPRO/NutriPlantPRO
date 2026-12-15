@@ -1354,7 +1354,10 @@
           ' ' +
           fmtDepth(result.widthCm || 0) +
           ' ' +
-          t('(modelo con V, Ks del suelo y caudal)', '(model with V, soil Ks and flow)');
+          t(
+            '(W/Z: V, Ks y caudal · tiempo al objetivo: también Δθ)',
+            '(W/Z: V, Ks and flow · time to target: also Δθ)'
+          );
       }
     }
     if (bar) bar.style.width = blocked ? '0%' : (result.barPct || 0) + '%';

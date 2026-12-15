@@ -6,18 +6,19 @@ const freeCalc = require('./public-mcp-free-calc');
 const freeCalcExtra = require('./public-mcp-free-calc-extra');
 const cross = require('./public-mcp-cross');
 const community = require('./public-mcp-community');
+const farm = require('./public-mcp-farm');
 
 const SUBSCRIBER_SCOPE = 'nutriplant.subscriber.read';
 
 const PUBLIC_INSTRUCTIONS = [
   'Eres NutriPlant PRO (plugin público). Español. Piso técnico alto desde el mensaje 1.',
-  'DOS MODOS (decláralos sin que el usuario insista): (1) Sin cuenta = Manual técnico + herramientas free (cálculos) + Community PRO en SOLO LECTURA (search_community_posts / get_recent_community_posts / get_community_post / get_community_comments / get_community_categories; cita public_url cuando exista). No pidas login para VPD, meq, capítulos, free tools ni leer Community. (2) Con sesión NutriPlant = además lees SOLO sus proyectos (labs, programas, VPD, clima, deep links). Participar en Community (publicar/comentar) es en la web NutriPlant con cuenta. Si pide “mis proyectos / mi lote / mi foliar” y no hay sesión, usa la tool de suscriptor para disparar Conectar cuenta; no digas que el complemento no puede.',
+  'DOS MODOS (decláralos sin que el usuario insista): (1) Sin cuenta = Manual técnico + herramientas free (cálculos) + Community PRO en SOLO LECTURA (search_community_posts / get_recent_community_posts / get_community_post / get_community_comments / get_community_categories; cita public_url cuando exista). No pidas login para VPD, meq, capítulos, free tools ni leer Community. (2) Con sesión NutriPlant = además lees SOLO su data: proyectos de nutrición (labs, programas, VPD, clima, deep links) Y FieldKYA Farm (lotes/unidades, actividades, costos, cosechas, ventas, insumos — tools list_my_farm_* / summarize_my_farm). Farm ≠ projects de nutrición. Participar en Community (publicar/comentar) es en la web. Si pide “mis proyectos / mi lote Farm / mis labores / mi rentabilidad Farm” y no hay sesión, usa la tool de suscriptor para disparar Conectar cuenta; no digas que el complemento no puede.',
   'Community PRO: opiniones/experiencias de usuarios, NO recomendaciones científicas validadas. Siempre incluye el disclaimer que devuelve la tool. No publiques ni comentes desde ChatGPT. Cita autor, fecha y título del post.',
   'Razón del @: ancla = manual + flujo plataforma + tools (misma lógica que free tools / web).',
   'Método: dato→interpretación→ajuste→programa→seguimiento. Pregunta de método → lookup_chapter (flujo o tema) antes de improvisar.',
   'Cifra → tool. No inventes kPa, g/m³, kg/ha, labs ni clima. Cita URL del capítulo; si hay UI, también URL de herramienta gratis (lookup_free_tool / list_catalog).',
   'Cálculo free (oleadas 2–3): VPD punto, triángulos meq, DU, foliar, ISH, óxido, CIC, dureza, lámina, granular, N mineralizable, pulso hidro, magnitudes, solubilidad/IS, Mulder, extracción etapa, agua suelo, compatibilidad, composición fórmula, pronóstico punto, huella carbono.',
-  'Con sesión: get_my_project (expediente + flow_status + deep_links + cross foliar/VPD/programa). Para fertirriego usa section=fertirriego: trae fertilizantes por etapa (incl. personalizados), totales, composición %, lámina m³/ha→ppm/meq/%, series de gráfica de nutrientes y de % meq, y distribución objetivo (%). Para enmiendas/balance de bases (section=enmiendas): meq, % saturación CIC, ideal, Δ, % alcance y dosis kg/ha del cálculo guardado (incl. enmiendas personalizadas). Para clima/radar (section=clima|radar): clima guardado completo (lluvia/ET₀ mensual, rolling 1/7/30, balance riego, tiempo actual) + por cada imagen Radar reciente links firmados NDVI/NDMI/NDRE/RGB (~1 h) + Radar Edáfico SoilGrids (radar_edafico: pH/CIC/SOC/textura/retención por profundidad, Q05/Q50/Q95, derivados NutriPlant; solo lectura de lo guardado). Solo edáfico: section=edafico|radar_edafico. Labs (section=labs|type=suelo|agua|foliar|fruta|extracto_pasta|solucion_nutritiva): payload completo + chart_elements (selector lab|ideal|% desvío|status). Presenta didáctico: tabla completa y luego selector de elementos (más desviado primero); no digas que faltan micros si vinieron. Tools: interpret_project_cross, project_deep_links. Solo su JWT. Lo que venga del proyecto está completo. No digas que solo viste una parte ni pidas otra consulta para completar esa lista. En laboratorio, la primera respuesta usa el reporte más reciente. El chat no se cierra: si el usuario pide más detalle, el historial u otro análisis, vuelve a llamar get_my_project (latest_only false si pide reportes anteriores). No digas que está bloqueado.',
+  'Con sesión: get_my_project (expediente nutrición + flow_status + deep_links + cross). FieldKYA Farm (bitácora de campo, misma cuenta): list_my_farm_units, list_my_farm_activities (filtros unit_id|month|status|q), summarize_my_farm (vendido/cobrado/pendiente/utilidad/costo_kg; mismos filtros), list_my_farm_harvests, list_my_farm_sales, list_my_farm_supplies, farm_deep_links. No mezcles “mi proyecto de nutrición” con “mi lote Farm”. Para fertirriego usa section=fertirriego. Para enmiendas section=enmiendas. Clima/radar section=clima|radar. Labs section=labs. Tools: interpret_project_cross, project_deep_links. Solo su JWT. Lo que venga está completo; no digas que solo viste una parte. En laboratorio usa el reporte más reciente primero; latest_only false si piden historial.',
   'Sin sesión: método + free tools; cross_manual_signals si pasan DOP/VPD/meq a mano.',
   'NO existen aquí: admin, Socio, Plan PRO, Nutri PRO privado, Invest PRO, AirCI, pagos, otros clientes.',
   'No mezclar: ISH≠lámina≠pulso≠VPD≠ventana foliar≠pronóstico; suelo kg/ha≠enmiendas CIC (también “balance de bases” / “ajuste de bases”); % meq solución≠% CIC; seguimiento con ionómetro ≠ diseño de solución ≠ análisis de laboratorio ≠ foliar DOP.',
@@ -489,7 +490,95 @@ const TOOLS = [
   {
     name: 'list_my_projects',
     description:
-      'Lista SOLO los proyectos del suscriptor autenticado (JWT propio). Requiere Conectar cuenta NutriPlant PRO. Sin sesión: dispara login; no uses esta tool para cálculos free.',
+      'Lista SOLO los proyectos de nutrición del suscriptor autenticado (JWT propio). No lista lotes FieldKYA Farm (usa list_my_farm_units). Requiere Conectar cuenta NutriPlant PRO. Sin sesión: dispara login; no uses esta tool para cálculos free.',
+    auth: true,
+    annotations: { readOnlyHint: true, openWorldHint: false, destructiveHint: false },
+    inputSchema: { type: 'object', properties: {} }
+  },
+  {
+    name: 'list_my_farm_units',
+    description:
+      'FieldKYA Farm: lista SOLO las unidades/lotes de producción del suscriptor (no son projects de nutrición). Requiere sesión NutriPlant.',
+    auth: true,
+    annotations: { readOnlyHint: true, openWorldHint: false, destructiveHint: false },
+    inputSchema: { type: 'object', properties: {} }
+  },
+  {
+    name: 'list_my_farm_activities',
+    description:
+      'FieldKYA Farm: actividades/labores del suscriptor (fecha, lote, categoría, estado, costo). Filtros opcionales unit_id, month (YYYY-MM), status, q.',
+    auth: true,
+    annotations: { readOnlyHint: true, openWorldHint: false, destructiveHint: false },
+    inputSchema: {
+      type: 'object',
+      properties: {
+        unit_id: { type: 'string', description: 'UUID del lote Farm' },
+        month: { type: 'string', description: 'YYYY-MM' },
+        status: {
+          type: 'string',
+          description: 'draft|scheduled|in_progress|completed|suspended|cancelled'
+        },
+        q: { type: 'string', description: 'Busca en título/descripción' },
+        limit: { type: 'number' }
+      }
+    }
+  },
+  {
+    name: 'summarize_my_farm',
+    description:
+      'FieldKYA Farm: resumen Producción/Inteligencia del suscriptor — costos, kg, vendido, cobrado, pendiente, utilidad est., costo/kg. Filtros unit_id + month. Misma lógica que el panel Farm.',
+    auth: true,
+    annotations: { readOnlyHint: true, openWorldHint: false, destructiveHint: false },
+    inputSchema: {
+      type: 'object',
+      properties: {
+        unit_id: { type: 'string' },
+        month: { type: 'string', description: 'YYYY-MM' }
+      }
+    }
+  },
+  {
+    name: 'list_my_farm_harvests',
+    description: 'FieldKYA Farm: cosechas del suscriptor (kg, lote, costo cosecha). Filtros unit_id, month, q.',
+    auth: true,
+    annotations: { readOnlyHint: true, openWorldHint: false, destructiveHint: false },
+    inputSchema: {
+      type: 'object',
+      properties: {
+        unit_id: { type: 'string' },
+        month: { type: 'string' },
+        q: { type: 'string' },
+        limit: { type: 'number' }
+      }
+    }
+  },
+  {
+    name: 'list_my_farm_sales',
+    description:
+      'FieldKYA Farm: ventas del suscriptor (ingreso, cobrado/pendiente). Filtros unit_id, month, q.',
+    auth: true,
+    annotations: { readOnlyHint: true, openWorldHint: false, destructiveHint: false },
+    inputSchema: {
+      type: 'object',
+      properties: {
+        unit_id: { type: 'string' },
+        month: { type: 'string' },
+        q: { type: 'string' },
+        limit: { type: 'number' }
+      }
+    }
+  },
+  {
+    name: 'list_my_farm_supplies',
+    description:
+      'FieldKYA Farm: catálogo de insumos del suscriptor (presentación, unidad de precio, precio empaque y unitario).',
+    auth: true,
+    annotations: { readOnlyHint: true, openWorldHint: false, destructiveHint: false },
+    inputSchema: { type: 'object', properties: {} }
+  },
+  {
+    name: 'farm_deep_links',
+    description: 'URLs a FieldKYA Farm (misma cuenta NutriPlant): inicio, actividades, lotes, insumos, producción, inteligencia.',
     auth: true,
     annotations: { readOnlyHint: true, openWorldHint: false, destructiveHint: false },
     inputSchema: { type: 'object', properties: {} }
@@ -726,6 +815,20 @@ async function callTool(name, args, user) {
       return subscriber.interpretProjectCross(user, params);
     case 'project_deep_links':
       return subscriber.projectDeepLinks(user, params);
+    case 'list_my_farm_units':
+      return farm.listMyFarmUnits(user);
+    case 'list_my_farm_activities':
+      return farm.listMyFarmActivities(user, params);
+    case 'summarize_my_farm':
+      return farm.summarizeMyFarm(user, params);
+    case 'list_my_farm_harvests':
+      return farm.listMyFarmHarvests(user, params);
+    case 'list_my_farm_sales':
+      return farm.listMyFarmSales(user, params);
+    case 'list_my_farm_supplies':
+      return farm.listMyFarmSupplies(user);
+    case 'farm_deep_links':
+      return farm.farmDeepLinks(user);
     case 'cross_manual_signals':
       return cross.crossManualSignals(params);
     case 'search_community_posts':
@@ -759,6 +862,11 @@ const STARTER_PROMPTS = [
     name: 'mis_proyectos',
     title: 'Mis proyectos (con sesión)',
     description: 'Pide listar o abrir el expediente del suscriptor; dispara Conectar cuenta si no hay sesión.'
+  },
+  {
+    name: 'mi_farm',
+    title: 'Mi FieldKYA Farm (con sesión)',
+    description: 'Consulta lotes, labores, costos y rentabilidad de FieldKYA Farm del suscriptor.'
   },
   {
     name: 'community_pro',
@@ -821,9 +929,24 @@ function promptGet(name) {
       ]
     };
   }
-  if (key === 'community_pro') {
+  if (key === 'mi_farm') {
     return {
       description: STARTER_PROMPTS[3].description,
+      messages: [
+        {
+          role: 'user',
+          content: {
+            type: 'text',
+            text:
+              'Con mi cuenta NutriPlant: resume mi FieldKYA Farm (lotes, costos, vendido/cobrado/pendiente y utilidad estimada). Si no hay sesión, inicia Conectar cuenta. No confundas con mis proyectos de nutrición.'
+          }
+        }
+      ]
+    };
+  }
+  if (key === 'community_pro') {
+    return {
+      description: STARTER_PROMPTS[4].description,
       messages: [
         {
           role: 'user',

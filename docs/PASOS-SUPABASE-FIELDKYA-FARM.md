@@ -141,17 +141,14 @@ En la app: panel **Producción** → nueva cosecha / nueva venta. Resumen: kg, c
 
 ---
 
-## 8. Paso 4 — Inteligencia (sin SQL nuevo)
+## 8. Paso 4 — Insumos (cantidad) + Inteligencia
 
-No hay script SQL: agrega en la app con los datos de Pasos 1–3.
+**SQL:** `supabase-fieldkya-farm-paso4-insumos-cantidad.sql`  
+(columnas `price_package_qty` en insumos y `quantity` en costos de actividad — prorrateo: saco 25 kg a $500 → 5 kg = $100).
 
-En **Inteligencia**:
-- KPIs (actividades, kg, costos, ingresos, utilidad est.)
-- Barras: costos por categoría, estados, ingresos vs costos, cosecha por cultivo
-- Tabla resumen (incl. costo/kg y beneficio/costo si hay datos)
-- **Exportar CSV (Excel)** y **Imprimir / PDF** (diálogo de impresión del navegador)
-
-Filtros: los mismos de Inicio (unidad + periodo).
+En **Inteligencia** (misma lógica de totales que Producción, mismos filtros lote + periodo):
+- KPIs, costo/kg, margen por lote, banner «Costos incompletos»
+- Barras + tabla resumen + **Exportar CSV** / **Imprimir / PDF**
 
 **Al terminar de probar:** di “listo Paso 4 FieldKYA Farm”.
 

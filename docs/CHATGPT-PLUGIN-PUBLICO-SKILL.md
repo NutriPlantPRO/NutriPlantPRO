@@ -33,10 +33,13 @@ Inputs de punto/clima: coords o lugar o T/HR que él escriba; o link al mapa de 
 
 ## Modo con cuenta (si conectó NutriPlant)
 
-Además: solo **sus** proyectos (`list_my_projects` / `get_my_project`).  
-`get_my_project` entrega expediente legible: **labs**, **enmiendas / Balance de Bases** (meq, % saturación CIC, ideal K5/Ca75/Mg15, Δ, % alcance, dosis kg/ha y enmiendas personalizadas), **programas** (fertilizantes de catálogo y **personalizados** con composición %), **VPD**, **clima completo** (lluvia/ET₀ mensual, rolling, balance riego, tiempo actual), **Radar satelital** (links firmados NDVI/NDMI/NDRE/RGB por imagen ~1 h), **Radar Edáfico** (`radar_edafico` / `section=edafico`: SoilGrids guardado, Q50/Q05/Q95, derivados NutriPlant; no sustituye lab), **extracción**, `flow_status`, más **`deep_links`** al dashboard (`np_project` + `np_section`) y **`cross`** foliar↔VPD↔programa.  
-Tools dedicadas: `interpret_project_cross`, `project_deep_links`. Sin cuenta: `cross_manual_signals` si dictan DOP/VPD/meq.  
-Params útiles: `section`, `type`, `stage_index`, `latest_only`, `cross`. Nunca ajenos / admin / pagos.
+Además: solo **su** data.
+
+**Nutrición (projects):** `list_my_projects` / `get_my_project` — labs, enmiendas, programas, VPD, clima, Radar, Radar Edáfico, extracción, `flow_status`, `deep_links`, `cross`. Tools: `interpret_project_cross`, `project_deep_links`.
+
+**FieldKYA Farm:** `list_my_farm_units`, `list_my_farm_activities`, `summarize_my_farm`, `list_my_farm_harvests`, `list_my_farm_sales`, `list_my_farm_supplies`, `farm_deep_links`. Lote Farm ≠ proyecto de nutrición.
+
+Sin cuenta: `cross_manual_signals` si dictan DOP/VPD/meq. Nunca ajenos / admin / pagos.
 
 **No existen aquí:** panel admin, GPT Socio, Plan PRO, Nutri PRO privado, Invest PRO, **AirCI (AirCL)**, ni links de backoffice. Solo manual público + free tools + (si conectó) su dashboard de suscriptor.
 
@@ -72,7 +75,8 @@ Ej.: “VPD de 2, jitomate” → 2 kPa vs rango plataforma **0,5–1,5 kPa**; r
 Públicas (cálculo = catálogo free casi completo):  
 `lookup_chapter`, `lookup_free_tool`, `list_catalog`, `convert_nutrient_units`, `convert_oxide_elemental`, `convert_physical_units`, `calculate_vpd`, `calculate_vpd_at_point`, `interpret_context`, `salt_from_meq`, `meq_triangle_balance`, `calculate_irrigation_uniformity`, `classify_foliar_window`, `calculate_ish`, `soil_cic_balance`, `water_hardness`, `calculate_irrigation_balance`, `granular_mix_blend`, `calculate_n_mineralizable`, `calculate_hydro_pulse`, `lookup_solubility_is`, `mulder_interactions`, `distribute_extraction_by_stage`, `soil_available_water`, `fertilizer_compatibility`, `fertilizer_composition_from_formula`, `agroclimate_forecast_at_point`, `calculate_fertilizer_carbon`, `cross_manual_signals`.  
 
-Suscriptor: `list_my_projects`, `get_my_project` (expediente + `flow_status` + `deep_links` + `cross`), `interpret_project_cross`, `project_deep_links`.  
+Suscriptor (nutrición): `list_my_projects`, `get_my_project`, `interpret_project_cross`, `project_deep_links`.  
+Suscriptor (FieldKYA Farm): `list_my_farm_units`, `list_my_farm_activities`, `summarize_my_farm`, `list_my_farm_harvests`, `list_my_farm_sales`, `list_my_farm_supplies`, `farm_deep_links`.  
 Pública (cruce a mano): `cross_manual_signals`.
 
 Método → **`lookup_chapter`**. Guía UI → **`lookup_free_tool`**. Abrir módulo del predio → deep link del expediente / `project_deep_links`. Atlas / tabla periódica visual / CE→meq completo de hidro / **seguimiento con ionómetro** (`ionometro_seguimiento`, capítulo `seguimiento-ionometro`) / **Applicate** (capítulo `applicate-formacion`): capítulo + link si no hay tool dedicada.

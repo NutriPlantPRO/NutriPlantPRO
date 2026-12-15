@@ -28,6 +28,7 @@ const {
   createNutriProUploadTicket,
   readNutriProUploadTicketState
 } = require('./nutri-pro-upload');
+const farmMcp = require('./lib/public-mcp-farm');
 
 function nutriProPublicBaseUrl() {
   return (process.env.NUTRIPLANT_PUBLIC_URL || 'https://nutriplantpro.com').replace(/\/$/, '');
@@ -7676,6 +7677,63 @@ function mapCommunityPostAdmin(row, cats) {
   };
 }
 
+/** Resuelve usuario Farm para Socio Admin (email | user_id | q). */
+async function resolveFarmOwner(sb, params) {
+  params = params || {};
+  const userIdDirect = String(params.user_id || params.userId || '').trim();
+  if (userIdDirect) {
+    return { ok: true, user_id: userIdDirect, email: params.email || null };
+  }
+  const q = String(params.email || params.name || params.q || '').trim();
+  if (!q) {
+    return {
+      ok: false,
+      error: 'Indica params.email, params.user_id o params.q del suscriptor FieldKYA Farm.'
+    };
+  }
+  const profiles = await fetchProfiles(sb);
+  const qLc = q.toLowerCase();
+  const matches = (profiles || []).filter((u) => {
+    const email = (u.email || '').toLowerCase();
+    const name = (u.name || '').toLowerCase();
+    return email.includes(qLc) || name.includes(qLc) || email === qLc || String(u.id) === q;
+  });
+  if (!matches.length) {
+    return { ok: true, found: false, message: 'No se encontró usuario con ese criterio.' };
+  }
+  const user = matches[0];
+  return {
+    ok: true,
+    found: true,
+    user_id: user.id,
+    email: user.email || null,
+    name: user.name || null,
+    multiple_matches: matches.length > 1,
+    other_matches_count: matches.length > 1 ? matches.length - 1 : 0
+  };
+}
+
+async function handleFarmAction(sb, mode, params) {
+  const owner = await resolveFarmOwner(sb, params);
+  if (!owner.ok) return owner;
+  if (owner.found === false) return owner;
+  const data = await farmMcp.adminReadFarm(sb, owner.user_id, mode, params || {});
+  if (!data.ok) return data;
+  return Object.assign(
+    {
+      domain: 'fieldkya_farm',
+      owner: {
+        user_id: owner.user_id,
+        email: owner.email || null,
+        name: owner.name || null,
+        multiple_matches: !!owner.multiple_matches,
+        other_matches_count: owner.other_matches_count || 0
+      }
+    },
+    data
+  );
+}
+
 async function handleCommunityCategories(sb) {
   const { data, error } = await sb
     .from('community_categories')
@@ -7857,8 +7915,8 @@ async function handleCommunityStats(sb, params) {
 async function handleDescribeApi() {
   return {
     ok: true,
-    version: '2.18.0',
-    openapi_version: '2.18.0',
+    version: '2.19.0',
+    openapi_version: '2.19.0',
     chatgpt_tool: {
       operationId: 'nutriplantAdminQuery',
       note:
@@ -7898,7 +7956,19 @@ async function handleDescribeApi() {
       example_community_post: { action: 'community_post', params: { post_id: 'UUID' } },
       example_community_comments: { action: 'community_comments', params: { post_id: 'UUID' } },
       example_community_stats: { action: 'community_stats', params: { days: 7 } },
-      verify: 'Si describe_api devuelve version 2.18.0, el GPT tiene schema y token correctos.'
+      example_farm_overview: {
+        action: 'farm_overview',
+        params: { email: 'cliente@correo.com', month: '2026-12' }
+      },
+      example_farm_summary: {
+        action: 'farm_summary',
+        params: { email: 'cliente@correo.com', unit_id: 'UUID-opcional' }
+      },
+      example_farm_activities: {
+        action: 'farm_list_activities',
+        params: { email: 'cliente@correo.com', month: '2026-12', status: 'scheduled' }
+      },
+      verify: 'Si describe_api devuelve version 2.19.0, el GPT tiene schema y token correctos.'
     },
     mcp: {
       url: nutriProPublicBaseUrl() + '/mcp-admin',
@@ -7961,12 +8031,23 @@ async function handleDescribeApi() {
         'community_comments',
         'community_categories',
         'community_stats'
+      ],
+      fieldkya_farm: [
+        'farm_overview',
+        'farm_list_units',
+        'farm_list_activities',
+        'farm_summary',
+        'farm_list_harvests',
+        'farm_list_sales',
+        'farm_list_supplies'
       ]
     },
     usage:
-      'Suscriptores / cuándo pagaron / cuándo les toca: subscription_roster (lista compacta last_payment_date + next_payment_date; no inventar fechas). Totales: admin_stats. Un usuario: user_summary. Reportes laboratorio (nube): project_analyses. Clima: project_climate mode=saved|live|rainfall_refresh|rolling|all; project_vpd_live. Radar satelital: radar_project. Radar Edáfico (SoilGrids): radar_edafico_project (o radar_project.radar_edafico). AirCI: airci_list_sites / airci_site_detail / airci_save_layer (capa nombrada; no pisa copas). Plan PRO: plan_pro_*. Invest PRO: invest_pro_overview|holdings|lists (solo lectura; no inventar precios). Community PRO (muro suscriptores): community_search|recent|post|comments|categories|stats — solo lectura; opinions de usuarios, no doctrina.',
+      'Suscriptores / cuándo pagaron / cuándo les toca: subscription_roster (lista compacta last_payment_date + next_payment_date; no inventar fechas). Totales: admin_stats. Un usuario: user_summary. Reportes laboratorio (nube): project_analyses. Clima: project_climate mode=saved|live|rainfall_refresh|rolling|all; project_vpd_live. Radar satelital: radar_project. Radar Edáfico (SoilGrids): radar_edafico_project (o radar_project.radar_edafico). AirCI: airci_list_sites / airci_site_detail / airci_save_layer (capa nombrada; no pisa copas). Plan PRO: plan_pro_*. Invest PRO: invest_pro_overview|holdings|lists (solo lectura; no inventar precios). Community PRO (muro suscriptores): community_search|recent|post|comments|categories|stats — solo lectura; opinions de usuarios, no doctrina. FieldKYA Farm: farm_overview|farm_list_units|farm_list_activities|farm_summary|farm_list_harvests|farm_list_sales|farm_list_supplies (params.email o user_id; ≠ projects de nutrición).',
     community_pro_gpt:
       'Leer el muro Community PRO: community_search (q), community_recent, community_post (post_id; trae author_email), community_comments, community_categories, community_stats (days). include_deleted=true para ver soft-deleted. No publicar ni moderar desde aquí (moderación en dashboard). Ver docs/COMUNIDAD-PRO-PLAN.md.',
+    fieldkya_farm_gpt:
+      'Bitácora de campo FieldKYA Farm (misma cuenta NutriPlant, tablas fieldkya_farm_*). No son projects de nutrición. Acciones: farm_overview (lotes+resumen), farm_list_units, farm_list_activities (month/status/unit_id/q), farm_summary (vendido/cobrado/pendiente/utilidad/costo_kg), farm_list_harvests, farm_list_sales, farm_list_supplies. Siempre params.email o user_id del cliente. Solo lectura.',
     my_programs_gpt:
       'Escritura limitada y segura para laboratorio personal de Jesús: my_program_project_create/list/get/update. Solo opera proyectos del email admin configurado (default admin@nutriplantpro.com) marcados gptPersonalProgram=true y created_by_gpt=true. Nunca edita proyectos de suscriptores.',
     climate_gpt:
@@ -8036,6 +8117,13 @@ const HANDLERS = {
   community_post: (sb, p) => handleCommunityPost(sb, p || {}),
   community_comments: (sb, p) => handleCommunityComments(sb, p || {}),
   community_stats: (sb, p) => handleCommunityStats(sb, p || {}),
+  farm_overview: (sb, p) => handleFarmAction(sb, 'overview', p || {}),
+  farm_list_units: (sb, p) => handleFarmAction(sb, 'units', p || {}),
+  farm_list_activities: (sb, p) => handleFarmAction(sb, 'activities', p || {}),
+  farm_summary: (sb, p) => handleFarmAction(sb, 'summary', p || {}),
+  farm_list_harvests: (sb, p) => handleFarmAction(sb, 'harvests', p || {}),
+  farm_list_sales: (sb, p) => handleFarmAction(sb, 'sales', p || {}),
+  farm_list_supplies: (sb, p) => handleFarmAction(sb, 'supplies', p || {}),
   describe_api: () => handleDescribeApi()
 };
 
@@ -8045,9 +8133,9 @@ function getOpenApiSpec() {
     openapi: '3.1.0',
     info: {
       title: 'NutriPlant Admin Assistant',
-      version: '2.18.0',
+      version: '2.19.0',
       description:
-        'v2.18.0 — Community PRO: community_search|recent|post|comments|categories|stats. v2.17.0 — Radar Edáfico. v2.16.0 — AirCI capas. subscription_roster + Invest PRO + nutri_pro_file_inspect.'
+        'v2.19.0 — FieldKYA Farm: farm_overview|list_units|list_activities|summary|harvests|sales|supplies. v2.18.0 — Community PRO. v2.17.0 — Radar Edáfico. v2.16.0 — AirCI.'
     },
     servers: [{ url: 'https://nutriplantpro.com' }],
     paths: {
@@ -8056,7 +8144,7 @@ function getOpenApiSpec() {
           operationId: 'nutriplantAdminQuery',
           summary: 'Única Action ChatGPT — consulta NutriPlant, Plan PRO y Nutri PRO',
           description:
-            'Única Action ChatGPT. Body: action + params. Suscriptores/pagos: subscription_roster. Radar satelital: radar_project. Radar Edáfico: radar_edafico_project. Community PRO: community_*. AirCI: airci_*. Invest PRO: invest_pro_*. nutri_pro_ask → si falta contexto: nutri_pro_file_inspect. describe_api → version 2.18.0.',
+            'Única Action ChatGPT. Body: action + params. Suscriptores/pagos: subscription_roster. FieldKYA Farm: farm_*. Radar satelital: radar_project. Radar Edáfico: radar_edafico_project. Community PRO: community_*. AirCI: airci_*. Invest PRO: invest_pro_*. nutri_pro_ask → si falta contexto: nutri_pro_file_inspect. describe_api → version 2.19.0.',
           requestBody: {
             required: true,
             content: {

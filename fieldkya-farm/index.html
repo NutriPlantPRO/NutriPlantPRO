@@ -17,7 +17,7 @@
   <meta name="robots" content="noindex">
   <link rel="canonical" href="https://nutriplantpro.com/fieldkya-farm">
   <link rel="stylesheet" href="../fieldkya/fieldkya.css?v=124">
-  <link rel="stylesheet" href="farm.css?v=17">
+  <link rel="stylesheet" href="farm.css?v=18">
 </head>
 <body class="fk-body">
   <header class="fk-top" id="fkfTopGate">
@@ -118,6 +118,22 @@
                 </select>
               </div>
             </div>
+            <div class="fkf-home-priority" id="fkfHomePriority">
+              <div class="fk-home-card fkf-home-priority-card">
+                <div class="fk-home-card__head">
+                  <h3>Hoy <span class="fkf-home-priority-n" id="fkfHomeTodayN">0</span></h3>
+                  <button type="button" class="fk-btn fk-btn--ghost fk-btn--tiny" data-fkf-home-jump="today">Ver todas</button>
+                </div>
+                <div id="fkfHomeTodayList" class="fk-home-list">Cargando…</div>
+              </div>
+              <div class="fk-home-card fkf-home-priority-card fkf-home-priority-card--overdue">
+                <div class="fk-home-card__head">
+                  <h3>Vencidas <span class="fkf-home-priority-n" id="fkfHomeOverdueN">0</span></h3>
+                  <button type="button" class="fk-btn fk-btn--ghost fk-btn--tiny" data-fkf-home-jump="overdue">Ver todas</button>
+                </div>
+                <div id="fkfHomeOverdueList" class="fk-home-list">Cargando…</div>
+              </div>
+            </div>
             <div class="fk-home-chips" id="fkfTrafficStats" role="group" aria-label="Resumen">
               <button type="button" class="fk-chip fk-chip--units" data-fkf-jump="unidades"><span class="fk-chip__n" id="fkfStatUnits">—</span><span class="fk-chip__l">Lotes</span></button>
               <button type="button" class="fk-chip fk-chip--todo" data-fkf-traffic="scheduled"><span class="fk-chip__n" id="fkfStatTodo">—</span><span class="fk-chip__l">Por hacer</span></button>
@@ -160,6 +176,7 @@
             <div class="fkf-filters">
               <select id="fkfActStatusFilter" class="fkf-select">
                 <option value="">Todos los estados</option>
+                <option value="today">Hoy</option>
                 <option value="scheduled">Por hacer</option>
                 <option value="in_progress">En proceso</option>
                 <option value="completed">Realizadas</option>
@@ -278,10 +295,20 @@
               <div class="fk-row">
                 <div class="fk-field">
                   <label for="fkfSupPres">Presentación</label>
-                  <input id="fkfSupPres" maxlength="80" placeholder="Saco 25 kg, garrafa 5 L…">
+                  <input id="fkfSupPres" maxlength="80" placeholder="Saco, garrafa, caja…">
                 </div>
                 <div class="fk-field">
-                  <label for="fkfSupPrice">Precio</label>
+                  <label for="fkfSupPkgQty">Cantidad del empaque</label>
+                  <input id="fkfSupPkgQty" type="number" min="0" step="0.0001" placeholder="25">
+                </div>
+                <div class="fk-field">
+                  <label for="fkfSupUnit">Unidad de precio</label>
+                  <input id="fkfSupUnit" maxlength="20" placeholder="kg, L, pza…">
+                </div>
+              </div>
+              <div class="fk-row">
+                <div class="fk-field">
+                  <label for="fkfSupPrice">Precio del empaque</label>
                   <input id="fkfSupPrice" type="number" min="0" step="0.0001">
                 </div>
                 <div class="fk-field">
@@ -289,6 +316,7 @@
                   <select id="fkfSupCur"></select>
                 </div>
               </div>
+              <p class="fk-muted" style="font-size:0.8rem;margin:0 0 10px;">Ej.: saco de 25 kg a $500 → al usar 5 kg el costo = $100.</p>
               <button class="fk-btn fk-btn--inline" type="submit">Guardar insumo</button>
             </form>
           </div>
@@ -425,12 +453,27 @@
         <section class="fk-panel" data-fkf-panel-view="inteligencia">
           <div class="fk-card fk-card--flat fkf-intel-toolbar">
             <h2 style="margin:0;">Inteligencia</h2>
-            <p class="fk-muted" style="margin:6px 0 12px;">Usa los filtros de lote y periodo del Inicio. La IA de NutriPlant se conecta después.</p>
+            <p class="fk-muted" style="margin:6px 0 12px;">Filtros alineados con Producción. La IA de NutriPlant se conecta después.</p>
+            <div class="fkf-filters" style="margin-bottom:12px;">
+              <div class="fkf-filter">
+                <label class="fk-muted" for="fkfIntelFilterUnit">Lote</label>
+                <select id="fkfIntelFilterUnit" class="fkf-select">
+                  <option value="">Todos los lotes</option>
+                </select>
+              </div>
+              <div class="fkf-filter">
+                <label class="fk-muted" for="fkfIntelFilterMonth">Periodo</label>
+                <select id="fkfIntelFilterMonth" class="fkf-select" aria-label="Periodo inteligencia">
+                  <option value="">Todos los periodos</option>
+                </select>
+              </div>
+            </div>
             <div class="fkf-intel-actions">
               <button type="button" class="fk-btn fk-btn--inline" id="fkfExportCsv">Exportar CSV (Excel)</button>
               <button type="button" class="fk-btn fk-btn--ghost fk-btn--inline" id="fkfPrintReport">Imprimir / PDF</button>
             </div>
           </div>
+          <div id="fkfIntelIncomplete" class="fkf-intel-banner" hidden role="status">Costos incompletos</div>
           <div class="fk-card fk-card--flat" id="fkfIntelReport">
             <h3>Indicadores</h3>
             <div class="fk-home-chips" id="fkfIntelKpis" role="group" aria-label="KPIs"></div>
@@ -459,6 +502,22 @@
                   <tr>
                     <th>Concepto</th>
                     <th>Valor</th>
+                  </tr>
+                </thead>
+                <tbody></tbody>
+              </table>
+            </div>
+            <h3 style="margin-top:18px;">Margen por lote</h3>
+            <div class="fkf-table-wrap">
+              <table class="fkf-table" id="fkfIntelLotTable">
+                <thead>
+                  <tr>
+                    <th>Lote</th>
+                    <th>kg</th>
+                    <th>Ingresos</th>
+                    <th>Costos</th>
+                    <th>Margen</th>
+                    <th>Costo/kg</th>
                   </tr>
                 </thead>
                 <tbody></tbody>
@@ -506,7 +565,7 @@
         <div class="fk-field">
           <label for="fkfActUnit">Lote (opcional)</label>
           <select id="fkfActUnit">
-            <option value="">Sin lote / general</option>
+            <option value="">General</option>
           </select>
         </div>
         <div class="fk-field">
@@ -569,7 +628,7 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="../supabase-config.js"></script>
-  <script src="farm-data.js?v=5"></script>
-  <script src="farm-app.js?v=18"></script>
+  <script src="farm-data.js?v=6"></script>
+  <script src="farm-app.js?v=19"></script>
 </body>
 </html>

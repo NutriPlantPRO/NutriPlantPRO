@@ -141,7 +141,7 @@
     });
   }
 
-  /** V desde Z objetivo (m); despeje de Z = 2.54 V^0.63 (Ks/Q)^0.45 */
+  /** V desde Z objetivo (m); despeje de Z = 2.54 V^0.63 (Ks/Q)^0.45 — solo geometría SZ */
   function dripVolumeForDepth(opts) {
     var zObjCm = finite(opts.zObjCm, 0);
     var qLh = finite(opts.qLh, 0);
@@ -161,6 +161,67 @@
       volumeL: volumeL,
       timeH: volumeL / qLh,
       ok: Number.isFinite(volumeL) && volumeL >= 0
+    };
+  }
+
+  /**
+   * Tiempo/volumen de reposición en goteo: la humedad SÍ entra aquí.
+   * 1) Forma del bulbo a Zobjetivo con Schwartzman–Zur (W geométrico).
+   * 2) Volumen de suelo del semielipsoide × Δθ = agua neta a reponer.
+   * 3) Vbruto = Vneto / η → t = Vbruto / Q.
+   * W y Z dibujados con el V aplicado siguen siendo solo SZ (no dependen de θ).
+   */
+  function dripRefillForDepth(opts) {
+    var zObjCm = finite(opts.zObjCm, 0);
+    var qLh = finite(opts.qLh, 0);
+    var ksCmh = finite(opts.ksCmh, 0);
+    var dTheta = finite(opts.deltaThetaFrac, NaN);
+    var eff = clamp(finite(opts.efficiencyPct, 100), 0.0001, 100) / 100;
+    var geom = dripVolumeForDepth({ zObjCm: zObjCm, qLh: qLh, ksCmh: ksCmh });
+    if (!geom.ok) {
+      return {
+        volumeL: 0,
+        volumeNetL: 0,
+        timeH: 0,
+        timeGeomH: null,
+        volumeGeomL: null,
+        ok: false,
+        na: false
+      };
+    }
+    if (!(dTheta > 0)) {
+      return {
+        volumeL: 0,
+        volumeNetL: 0,
+        timeH: 0,
+        timeGeomH: geom.timeH,
+        volumeGeomL: geom.volumeL,
+        widthCm: null,
+        soilM3: null,
+        ok: true,
+        na: true
+      };
+    }
+    var bulbAtZ = dripBulbFromVolume({
+      volumeL: geom.volumeL,
+      qLh: qLh,
+      ksCmh: ksCmh
+    });
+    var soilM3 = bulbGeometricVolumeM3(bulbAtZ.widthM, cmToM(zObjCm));
+    var waterNetM3 = soilM3 * dTheta;
+    var volumeNetL = m3ToLiters(waterNetM3);
+    var volumeGrossL = volumeNetL / eff;
+    var timeH = qLh > 0 ? volumeGrossL / qLh : 0;
+    return {
+      volumeL: volumeGrossL,
+      volumeNetL: volumeNetL,
+      timeH: timeH,
+      timeGeomH: geom.timeH,
+      volumeGeomL: geom.volumeL,
+      widthCm: bulbAtZ.widthCm,
+      soilM3: soilM3,
+      ok: Number.isFinite(timeH) && timeH >= 0,
+      na: false
     };
   }
 
@@ -426,13 +487,42 @@
         };
       }
 
-      if (system === 'drip') {
-        var inv = dripVolumeForDepth({
-          zObjCm: zObj,
+      if (system === 'drip' && (probe.balanceBlocked || probe.notCalculable)) {
+        code = 'insufficient';
+        reasons.push(
+          'Reposición no calculable (CC, PMP o humedad faltante/inválida). No se clasifica ningún caudal como Cumple.'
+        );
+        return {
           qLh: q,
-          ksCmh: finite(opts.ksCmh, 0.5)
-        });
-        tTarget = inv.ok ? inv.timeH : null;
+          timeToTargetH: null,
+          depthAtTargetCm: null,
+          widthAtTargetCm: null,
+          volumeToTargetL: null,
+          continuityIndex: null,
+          experimental: system === 'drip' ? isExperimentalDrip(q) : false,
+          code: code,
+          reasons: reasons
+        };
+      }
+
+      if (system === 'drip') {
+        if (probe.noDeficit) {
+          tTarget = 0;
+        } else {
+          tTarget =
+            probe.timeToTargetH != null && Number.isFinite(probe.timeToTargetH)
+              ? probe.timeToTargetH
+              : null;
+          var refillRow = dripRefillForDepth({
+            zObjCm: zObj,
+            qLh: q,
+            ksCmh: finite(opts.ksCmh, 0.5),
+            deltaThetaFrac: finite(probe.deltaThetaFrac, 0),
+            efficiencyPct: finite(opts.efficiencyPct, 100)
+          });
+          if (refillRow.ok && !refillRow.na) tTarget = refillRow.timeH;
+          else if (refillRow.na) tTarget = 0;
+        }
       } else if (probe.noDeficit) {
         tTarget = 0;
       } else {
@@ -461,7 +551,10 @@
       if (tTarget == null || !Number.isFinite(tTarget)) {
         code = 'insufficient';
         reasons.push('No se pudo calcular tiempo al objetivo con los datos actuales.');
-      } else if (system === 'micro' && tTarget === 0 && (probe.noDeficit || (simAtTarget && simAtTarget.noDeficit))) {
+      } else if (
+        tTarget === 0 &&
+        (probe.noDeficit || (simAtTarget && simAtTarget.noDeficit))
+      ) {
         code = 'insufficient';
         reasons.push(
           'Sin déficit de reposición: no aplica evaluar caudales para un objetivo de humedecimiento.'
@@ -727,33 +820,68 @@
       }
       var vol = q * timeH;
       var bulb = dripBulbFromVolume({ volumeL: vol, qLh: q, ksCmh: ks });
-      var inv = dripVolumeForDepth({ zObjCm: zObj, qLh: q, ksCmh: ks });
+      var invGeom = dripVolumeForDepth({ zObjCm: zObj, qLh: q, ksCmh: ks });
+      var refill = dripRefillForDepth({
+        zObjCm: zObj,
+        qLh: q,
+        ksCmh: ks,
+        deltaThetaFrac: balanceBlocked ? NaN : dTheta,
+        efficiencyPct: eff
+      });
       var cont = continuityIndex(bulb.widthCm, spacing);
       var depth = bulb.depthCm;
-      var prog = progressPct(depth, zObj);
+      /* Avance: con balance válido usa reposición (V neto / V objetivo); si no, solo geometría Z */
+      var prog;
+      var remainingCm;
+      if (!balanceBlocked && !noDeficit && refill.ok && !refill.na && refill.volumeNetL > 0) {
+        var volNetApplied = vol * (eff / 100);
+        prog = (volNetApplied / refill.volumeNetL) * 100;
+        remainingCm = Math.max(0, zObj * (1 - Math.min(1, volNetApplied / refill.volumeNetL)));
+      } else {
+        prog = progressPct(depth, zObj);
+        remainingCm = Math.max(0, zObj - depth);
+      }
       out.qLh = q;
       out.ksCmh = ks;
       out.spacingCm = spacing;
       out.volumeL = vol;
       out.volumeGrossL = vol;
-      out.volumeNetL = vol;
+      out.volumeNetL = vol * (eff / 100);
       out.depthCm = depth;
       out.widthCm = bulb.widthCm;
       out.aspectWZ = depth > 0 ? bulb.widthCm / depth : null;
       out.geomVolM3 = bulbGeometricVolumeM3(bulb.widthM, bulb.depthM);
-      out.timeToTargetH = inv.ok ? inv.timeH : null;
-      out.volumeToTargetL = inv.ok ? inv.volumeL : null;
+      out.timeToTargetGeomH = invGeom.ok ? invGeom.timeH : null;
+      out.volumeToTargetGeomL = invGeom.ok ? invGeom.volumeL : null;
+      if (balanceBlocked) {
+        out.timeToTargetH = null;
+        out.volumeToTargetL = null;
+        out.notCalculable = true;
+      } else if (noDeficit) {
+        out.timeToTargetH = 0;
+        out.volumeToTargetL = 0;
+        out.notCalculable = false;
+      } else if (refill.ok && !refill.na) {
+        out.timeToTargetH = refill.timeH;
+        out.volumeToTargetL = refill.volumeL;
+        out.volumeToTargetNetL = refill.volumeNetL;
+        out.notCalculable = false;
+      } else {
+        out.timeToTargetH = invGeom.ok ? invGeom.timeH : null;
+        out.volumeToTargetL = invGeom.ok ? invGeom.volumeL : null;
+        out.notCalculable = false;
+      }
       out.continuity = cont;
       out.progressPct = prog;
       out.barPct = Math.min(100, prog);
       out.state = advanceState(prog, depth, zRoot);
       out.rootExcessCm = rootExcessCm(depth, zRoot);
       out.experimental = bulb.experimental;
-      out.remainingCm = Math.max(0, zObj - depth);
+      out.remainingCm = remainingCm;
       out.depthLabel = 'Profundidad empírica estimada';
       out.widthLabel = 'Diámetro estimado';
       out.modelVarsNote =
-        'Goteo (Schwartzman–Zur): intervienen V=Q×t, caudal Q y Ks. CC/PMP/humedad no cambian W ni Z.';
+        'Goteo: W y Z con Schwartzman–Zur (V=Q×t, Q, Ks). El tiempo al objetivo usa además Δθ (CC/PMP/humedad) sobre el volumen de suelo del bulbo a Zobjetivo.';
       if (bulb.experimental) {
         out.messages.push('Estimación experimental: requiere validación en campo.');
       }
@@ -761,6 +889,15 @@
         'Estimación empírica (Schwartzman–Zur). No es el frente húmedo medido en campo.'
       );
       out.messages.push(out.modelVarsNote);
+      if (!balanceBlocked && !noDeficit && refill.ok && !refill.na) {
+        out.messages.push(
+          'Tiempo de reposición con humedad inicial: Δθ ≈ ' +
+            (Math.round(dTheta * 10000) / 100) +
+            ' p.p. · t geométrico solo SZ ≈ ' +
+            (refill.timeGeomH != null ? hoursToHm(refill.timeGeomH).label : '—') +
+            '.'
+        );
+      }
       if (cont.index != null) {
         if (cont.status === 'overlap') {
           out.messages.push(
@@ -784,7 +921,12 @@
       }
       if (noDeficit) {
         out.messages.push(
-          'Sin déficit de reposición (humedad actual ≥ objetivo). El tiempo geométrico al objetivo sigue calculándose aparte.'
+          'Sin déficit de reposición (humedad actual ≥ objetivo). Tiempo de reposición = 0; el bulbo geométrico (SZ) sigue dependiendo solo de V, Q y Ks.'
+        );
+      }
+      if (balanceBlocked) {
+        out.messages.push(
+          'Tiempo de reposición no calculable hasta corregir CC, PMP y humedad. W/Z geométricos sí se estiman con el volumen aplicado.'
         );
       }
     } else {
@@ -937,6 +1079,7 @@
     dripBulbFromVolume: dripBulbFromVolume,
     dripBulbFromTime: dripBulbFromTime,
     dripVolumeForDepth: dripVolumeForDepth,
+    dripRefillForDepth: dripRefillForDepth,
     isExperimentalDrip: isExperimentalDrip,
     bulbGeometricVolumeM3: bulbGeometricVolumeM3,
     continuityIndex: continuityIndex,

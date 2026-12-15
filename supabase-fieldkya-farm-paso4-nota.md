@@ -1,7 +1,13 @@
 # FieldKYA Farm — Paso 4
 
-**No hay archivo `.sql`.**
+Corre en Supabase SQL Editor:
 
-El Paso 4 es solo UI en `/fieldkya-farm/` (panel Inteligencia): gráficas, tabla resumen, export CSV e imprimir/PDF.
+`supabase-fieldkya-farm-paso4-insumos-cantidad.sql`
 
-Requisitos: Pasos 1–3 ya corridos en Supabase.
+Agrega:
+- `fieldkya_farm_supplies.price_package_qty` — cantidad del empaque (ej. 25 kg)
+- `fieldkya_farm_activity_costs.quantity` — cantidad usada (para prorratear: precio ÷ empaque × usada)
+
+La UI de Inteligencia (gráficas, CSV, PDF) no requiere SQL extra; usa Pasos 1–3 + este Paso 4 para costos de insumos correctos.
+
+Requisitos: Pasos 1–3 ya corridos.

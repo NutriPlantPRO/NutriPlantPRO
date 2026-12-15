@@ -7,7 +7,7 @@ Marca madre: NutriPlant PRO
 Logotipo: el mismo archivo oficial `assets/Logo FieldKYA.png` (no rediseñar, no deformar, no cambiar proporciones). La palabra que acompaña al logo pasa de **SALES** a **FARM**.  
 Producto hermano, no una variante de ventas: FieldKYA Sales sigue siendo el CRM comercial.  
 Fecha de captura: 2026-12-14  
-Estado: **Pasos 1–4 listos (2026-12-14).** App `/fieldkya-farm/`, SQL 1–3 corridos, Paso 4 Inteligencia (CSV/PDF) sin SQL nuevo. Teams e IA después. Checklist: `docs/PASOS-SUPABASE-FIELDKYA-FARM.md`.
+Estado: **Pasos 1–4 listos.** App `/fieldkya-farm/`, SQL 1–4 (`paso4-insumos-cantidad`). Teams e IA después. Checklist: `docs/PASOS-SUPABASE-FIELDKYA-FARM.md`.
 
 Este archivo es la fuente de la idea. NutriPlant PRO y FieldKYA Sales no se alteran de oficio.
 
@@ -625,9 +625,9 @@ Las actividades se pueden leer junto al clima del periodo: VPD, precipitación, 
 
 ---
 
-# 16. Inteligencia artificial (después)
+# 16. Inteligencia artificial (ChatGPT — lectura)
 
-No entra en el primer corte. Cuando se conecte, será la IA de NutriPlant PRO y el complemento de ChatGPT, sobre datos reales del usuario y cálculos ya verificados por el sistema. No inventa cifras.
+Conectada en el complemento **NutriPlant PRO** (`/mcp`, tools `list_my_farm_*` / `summarize_my_farm`) y en **Socio Admin** (`farm_*` vía `nutriplantAdminQuery`). Misma cuenta NutriPlant; solo lectura; no inventa cifras. Cruce con programas/NDVI = oleada posterior.
 
 Ejemplos de pregunta:
 

@@ -89,10 +89,7 @@
     'Diciembre'
   ];
 
-  function fillMonthFilterSelect() {
-    var el = $('fkfFilterMonth');
-    if (!el) return;
-    var cur = el.value || state.filterMonth || monthValue();
+  function monthFilterOptionsHtml() {
     var opts = ['<option value="">Todos los periodos</option>'];
     var d = new Date();
     d.setDate(1);
@@ -104,13 +101,27 @@
       opts.push('<option value="' + val + '">' + label + '</option>');
       d.setMonth(d.getMonth() - 1);
     }
-    el.innerHTML = opts.join('');
+    return opts.join('');
+  }
+
+  function syncMonthFilterSelect(el) {
+    if (!el) return;
+    var cur = el.value || state.filterMonth || monthValue();
+    el.innerHTML = monthFilterOptionsHtml();
     if (cur && Array.prototype.some.call(el.options, function (o) { return o.value === cur; })) {
       el.value = cur;
     } else {
       el.value = monthValue();
     }
-    state.filterMonth = el.value;
+  }
+
+  function fillMonthFilterSelect() {
+    syncMonthFilterSelect($('fkfFilterMonth'));
+    syncMonthFilterSelect($('fkfIntelFilterMonth'));
+    var el = $('fkfFilterMonth');
+    if (el) state.filterMonth = el.value;
+    var intel = $('fkfIntelFilterMonth');
+    if (intel) intel.value = state.filterMonth || '';
   }
 
   function greet() {
@@ -241,6 +252,15 @@
     var f = state.actStatusFilter;
     if (f === 'overdue') {
       list = list.filter(isOverdue);
+    } else if (f === 'today') {
+      var today = todayISO();
+      list = list.filter(function (a) {
+        return (
+          a.activity_date === today &&
+          a.status !== 'completed' &&
+          a.status !== 'cancelled'
+        );
+      });
     } else if (f) {
       list = list.filter(function (a) {
         return a.status === f;
@@ -323,23 +343,56 @@
       .join('');
   }
 
-  function intelMetrics() {
+  function isHarvestCategory(categoryId) {
+    var c = catMeta(categoryId);
+    if (!c) return false;
+    var code = String(c.code || '').toLowerCase();
+    var name = String(c.name || '').toLowerCase();
+    return code === 'harvest' || code === 'cosecha' || name.indexOf('cosecha') !== -1;
+  }
+
+  /** Costos de cosecha que no están ya en una actividad de cosecha el mismo día/lote. */
+  function harvestCostExtra(hars, acts) {
+    var extra = 0;
+    (hars || []).forEach(function (h) {
+      var cost = Number(h.cost_harvest);
+      if (isNaN(cost) || cost <= 0) return;
+      var covered = (acts || []).some(function (a) {
+        if (!isHarvestCategory(a.category_id)) return false;
+        if (String(a.activity_date || '') !== String(h.harvest_date || '')) return false;
+        var au = a.unit_id || '';
+        var hu = h.unit_id || '';
+        if (au !== hu) return false;
+        var n = Number(a.cost_total);
+        return !isNaN(n) && n > 0;
+      });
+      if (!covered) extra += cost;
+    });
+    return extra;
+  }
+
+  function computeProductionMetrics() {
     var acts = filteredActivities();
     var hars = filterByUnitMonth(state.harvests, 'harvest_date');
     var sales = filterByUnitMonth(state.sales, 'sale_date');
-    var costSum = 0;
+    var activityCost = 0;
     var byCat = {};
     var byStatus = {};
+    var incomplete = false;
     acts.forEach(function (a) {
       var n = Number(a.cost_total);
       if (!isNaN(n) && n) {
-        costSum += n;
+        activityCost += n;
         var ck = catName(a.category_id);
         byCat[ck] = (byCat[ck] || 0) + n;
+      } else if (a.status === 'completed') {
+        incomplete = true;
       }
       var sk = STATUS_LABEL[a.status] || a.status;
       byStatus[sk] = (byStatus[sk] || 0) + 1;
     });
+    var harvestExtra = harvestCostExtra(hars, acts);
+    var costSum = activityCost + harvestExtra;
     var kg = 0;
     var byCrop = {};
     hars.forEach(function (h) {
@@ -349,33 +402,111 @@
         var crop = h.crop || 'Sin cultivo';
         byCrop[crop] = (byCrop[crop] || 0) + n;
       }
-    });
-    var income = 0;
-    var collected = 0;
-    sales.forEach(function (s) {
-      var n = Number(s.net_income != null ? s.net_income : s.gross_income);
-      if (!isNaN(n)) {
-        income += n;
-        if (s.collection_status === 'collected') collected += n;
+      if (n > 0) {
+        var harCost = Number(h.cost_harvest);
+        var hasHarCost = !isNaN(harCost) && harCost > 0;
+        var coveredByAct = (acts || []).some(function (a) {
+          return (
+            isHarvestCategory(a.category_id) &&
+            String(a.activity_date || '') === String(h.harvest_date || '') &&
+            (a.unit_id || '') === (h.unit_id || '') &&
+            Number(a.cost_total) > 0
+          );
+        });
+        if (!hasHarCost && !coveredByAct) incomplete = true;
       }
     });
+    var sold = 0;
+    var collected = 0;
+    sales.forEach(function (s) {
+      if (s.collection_status === 'cancelled') return;
+      var n = Number(s.net_income != null ? s.net_income : s.gross_income);
+      if (isNaN(n)) return;
+      sold += n;
+      if (s.collection_status === 'collected') collected += n;
+    });
+    var pending = sold - collected;
+    var util = sold - costSum;
+    var costPerKg = kg > 0 ? costSum / kg : null;
+    var byLot = {};
+    function lotKey(id) {
+      return id || '__general__';
+    }
+    function ensureLot(id) {
+      var k = lotKey(id);
+      if (!byLot[k]) {
+        byLot[k] = {
+          unitId: id || null,
+          title: id ? unitTitle(id) : 'General',
+          kg: 0,
+          income: 0,
+          cost: 0
+        };
+      }
+      return byLot[k];
+    }
+    acts.forEach(function (a) {
+      var row = ensureLot(a.unit_id);
+      var n = Number(a.cost_total);
+      if (!isNaN(n) && n) row.cost += n;
+    });
+    hars.forEach(function (h) {
+      var row = ensureLot(h.unit_id);
+      var n = Number(h.kg);
+      if (!isNaN(n)) row.kg += n;
+      var extra = harvestCostExtra([h], acts);
+      if (extra) row.cost += extra;
+    });
+    sales.forEach(function (s) {
+      if (s.collection_status === 'cancelled') return;
+      var row = ensureLot(s.unit_id);
+      var n = Number(s.net_income != null ? s.net_income : s.gross_income);
+      if (!isNaN(n)) row.income += n;
+    });
+    var lotRows = Object.keys(byLot)
+      .map(function (k) {
+        var r = byLot[k];
+        return {
+          unitId: r.unitId,
+          title: r.title,
+          kg: r.kg,
+          income: r.income,
+          cost: r.cost,
+          margin: r.income - r.cost,
+          costPerKg: r.kg > 0 ? r.cost / r.kg : null
+        };
+      })
+      .sort(function (a, b) {
+        return a.title.localeCompare(b.title, 'es');
+      });
     return {
       acts: acts,
       hars: hars,
       sales: sales,
+      activityCost: activityCost,
+      harvestExtra: harvestExtra,
       costSum: costSum,
-      income: income,
+      sold: sold,
+      income: sold,
       collected: collected,
-      util: income - costSum,
+      pending: pending,
+      util: util,
       kg: kg,
+      costPerKg: costPerKg,
+      incomplete: incomplete,
       byCat: byCat,
       byStatus: byStatus,
-      byCrop: byCrop
+      byCrop: byCrop,
+      lotRows: lotRows
     };
   }
 
+  function intelMetrics() {
+    return computeProductionMetrics();
+  }
+
   function renderIntel() {
-    var m = intelMetrics();
+    var m = computeProductionMetrics();
     var cur = state.prefs.preferred_currency || 'MXN';
     var fmt = function (n) {
       try {
@@ -384,6 +515,13 @@
         return String(Math.round(n * 100) / 100);
       }
     };
+    var banner = $('fkfIntelIncomplete');
+    if (banner) banner.hidden = !m.incomplete;
+    var intelUnit = $('fkfIntelFilterUnit');
+    var intelMonth = $('fkfIntelFilterMonth');
+    if (intelUnit) intelUnit.value = state.filterUnit || '';
+    if (intelMonth) intelMonth.value = state.filterMonth || '';
+
     var kpis = $('fkfIntelKpis');
     if (kpis) {
       kpis.innerHTML =
@@ -397,8 +535,8 @@
         escapeHtml(fmt(m.costSum)) +
         '</span><span class="fk-chip__l">Costos</span></div>' +
         '<div class="fk-chip fk-chip--progress"><span class="fk-chip__n">' +
-        escapeHtml(fmt(m.income)) +
-        '</span><span class="fk-chip__l">Ingresos</span></div>' +
+        escapeHtml(fmt(m.sold)) +
+        '</span><span class="fk-chip__l">Vendido</span></div>' +
         '<div class="fk-chip fk-chip--overdue"><span class="fk-chip__n">' +
         escapeHtml(fmt(m.util)) +
         '</span><span class="fk-chip__l">Utilidad est.</span></div>';
@@ -420,8 +558,9 @@
       });
     var moneyEntries = [
       { k: 'Costos', v: m.costSum },
-      { k: 'Ingresos', v: m.income },
-      { k: 'Cobrado', v: m.collected }
+      { k: 'Vendido', v: m.sold },
+      { k: 'Cobrado', v: m.collected },
+      { k: 'Pendiente', v: m.pending }
     ];
     var cropEntries = Object.keys(m.byCrop)
       .map(function (k) {
@@ -440,29 +579,54 @@
     if (tbody) {
       var rows = [
         ['Periodo filtro', state.filterMonth || 'Todos'],
-        ['Unidad filtro', state.filterUnit ? unitTitle(state.filterUnit) : 'Todas'],
+        ['Lote filtro', state.filterUnit ? unitTitle(state.filterUnit) : 'Todos'],
         ['Actividades', m.acts.length],
         ['Cosechas', m.hars.length],
         ['Ventas', m.sales.length],
         ['kg cosechados', m.kg],
-        ['Costos actividades', fmt(m.costSum)],
-        ['Ingresos netos', fmt(m.income)],
+        ['Costos actividades', fmt(m.activityCost)],
+        ['Costos cosecha (extra)', fmt(m.harvestExtra)],
+        ['Costos totales', fmt(m.costSum)],
+        ['Vendido', fmt(m.sold)],
         ['Cobrado', fmt(m.collected)],
+        ['Pendiente de cobro', fmt(m.pending)],
         ['Utilidad estimada', fmt(m.util)],
-        [
-          'Costo / kg (si hay cosecha)',
-          m.kg > 0 ? fmt(m.costSum / m.kg) : '—'
-        ],
-        [
-          'Relación beneficio/costo',
-          m.costSum > 0 ? (m.income / m.costSum).toFixed(2) : '—'
-        ]
+        ['Costo / kg cosechado', m.costPerKg != null ? fmt(m.costPerKg) : '—'],
+        ['Relación beneficio/costo', m.costSum > 0 ? (m.sold / m.costSum).toFixed(2) : '—'],
+        ['Costos incompletos', m.incomplete ? 'Sí' : 'No']
       ];
       tbody.innerHTML = rows
         .map(function (r) {
           return '<tr><td>' + escapeHtml(String(r[0])) + '</td><td>' + escapeHtml(String(r[1])) + '</td></tr>';
         })
         .join('');
+    }
+
+    var lotBody = document.querySelector('#fkfIntelLotTable tbody');
+    if (lotBody) {
+      if (!m.lotRows.length) {
+        lotBody.innerHTML = '<tr><td colspan="6">Sin datos en el filtro.</td></tr>';
+      } else {
+        lotBody.innerHTML = m.lotRows
+          .map(function (r) {
+            return (
+              '<tr><td>' +
+              escapeHtml(r.title) +
+              '</td><td>' +
+              r.kg.toLocaleString('es-MX', { maximumFractionDigits: 2 }) +
+              '</td><td>' +
+              escapeHtml(fmt(r.income)) +
+              '</td><td>' +
+              escapeHtml(fmt(r.cost)) +
+              '</td><td>' +
+              escapeHtml(fmt(r.margin)) +
+              '</td><td>' +
+              (r.costPerKg != null ? escapeHtml(fmt(r.costPerKg)) : '—') +
+              '</td></tr>'
+            );
+          })
+          .join('');
+      }
     }
   }
 
@@ -491,16 +655,26 @@
   }
 
   function exportIntelCsv() {
-    var m = intelMetrics();
+    var m = computeProductionMetrics();
     var rows = [['seccion', 'campo', 'valor']];
     rows.push(['resumen', 'periodo', state.filterMonth || 'todos']);
-    rows.push(['resumen', 'unidad', state.filterUnit ? unitTitle(state.filterUnit) : 'todas']);
+    rows.push(['resumen', 'lote', state.filterUnit ? unitTitle(state.filterUnit) : 'todos']);
     rows.push(['resumen', 'actividades', m.acts.length]);
     rows.push(['resumen', 'kg_cosecha', m.kg]);
-    rows.push(['resumen', 'costos', m.costSum]);
-    rows.push(['resumen', 'ingresos', m.income]);
+    rows.push(['resumen', 'costos_totales', m.costSum]);
+    rows.push(['resumen', 'vendido', m.sold]);
     rows.push(['resumen', 'cobrado', m.collected]);
+    rows.push(['resumen', 'pendiente', m.pending]);
     rows.push(['resumen', 'utilidad_est', m.util]);
+    rows.push(['resumen', 'costo_por_kg', m.costPerKg != null ? m.costPerKg : '']);
+    rows.push(['resumen', 'costos_incompletos', m.incomplete ? 'si' : 'no']);
+    m.lotRows.forEach(function (r) {
+      rows.push([
+        'margen_lote',
+        r.title,
+        [r.kg, r.income, r.cost, r.margin, r.costPerKg != null ? r.costPerKg : ''].join(' | ')
+      ]);
+    });
     m.acts.forEach(function (a) {
       rows.push([
         'actividad',
@@ -528,8 +702,40 @@
       concept: '',
       amount: '',
       currency: state.prefs.preferred_currency || 'MXN',
-      supply_id: ''
+      supply_id: '',
+      quantity: ''
     };
+  }
+
+  function findSupply(id) {
+    if (!id) return null;
+    return (
+      state.supplies.find(function (s) {
+        return s.id === id;
+      }) || null
+    );
+  }
+
+  /** Precio unitario = precio empaque / cantidad del empaque. */
+  function supplyUnitPrice(supply) {
+    if (!supply || supply.price == null) return null;
+    var pkg = Number(supply.price_package_qty);
+    var price = Number(supply.price);
+    if (isNaN(price)) return null;
+    if (!pkg || pkg <= 0) return price;
+    return price / pkg;
+  }
+
+  function recalcCostLineFromSupply(line) {
+    if (!line || !line.supply_id) return;
+    var supply = findSupply(line.supply_id);
+    if (!supply) return;
+    var unit = supplyUnitPrice(supply);
+    var qty = Number(line.quantity);
+    if (unit == null || isNaN(qty) || qty < 0) return;
+    line.amount = String(Math.round(unit * qty * 100) / 100);
+    if (supply.price_currency) line.currency = supply.price_currency;
+    if (!String(line.concept || '').trim()) line.concept = supply.name || '';
   }
 
   function syncCostTotalFromLines() {
@@ -580,26 +786,46 @@
       '<option value="">— Insumo —</option>' +
       state.supplies
         .map(function (s) {
-          return '<option value="' + s.id + '">' + escapeHtml(s.name) + '</option>';
+          var hint = '';
+          var unit = supplyUnitPrice(s);
+          if (unit != null) {
+            hint =
+              ' (' +
+              unit.toLocaleString('es-MX', { maximumFractionDigits: 4 }) +
+              '/' +
+              (s.quote_unit || 'u') +
+              ')';
+          }
+          return (
+            '<option value="' +
+            s.id +
+            '">' +
+            escapeHtml(s.name) +
+            escapeHtml(hint) +
+            '</option>'
+          );
         })
         .join('');
     wrap.innerHTML = state.draftCostLines
       .map(function (l, i) {
         return (
-          '<div class="fkf-cost-line" data-idx="' +
+          '<div class="fkf-cost-line fkf-cost-line--qty" data-idx="' +
           i +
           '">' +
           '<div><label>Concepto</label><input data-fkf-cost="concept" value="' +
           escapeHtml(l.concept) +
           '" placeholder="Fungicida, jornal…"></div>' +
+          '<div><label>Insumo</label><select data-fkf-cost="supply_id">' +
+          supOpts +
+          '</select></div>' +
+          '<div><label>Cantidad usada</label><input data-fkf-cost="quantity" type="number" min="0" step="0.0001" value="' +
+          escapeHtml(l.quantity || '') +
+          '" placeholder="5"></div>' +
           '<div><label>Monto</label><input data-fkf-cost="amount" type="number" min="0" step="0.01" value="' +
           escapeHtml(l.amount) +
           '"></div>' +
           '<div><label>Moneda</label><select data-fkf-cost="currency">' +
           curOpts +
-          '</select></div>' +
-          '<div><label>Insumo</label><select data-fkf-cost="supply_id">' +
-          supOpts +
           '</select></div>' +
           '<button type="button" class="fk-btn fk-btn--ghost fk-btn--tiny" data-fkf-cost-del="' +
           i +
@@ -678,12 +904,50 @@
         '<button type="button" class="fk-btn fk-btn--ghost fk-drawer__btn" data-fkf-edit-act="' +
         escapeHtml(a.id) +
         '">Editar</button>' +
+        '<button type="button" class="fk-btn fk-btn--ghost fk-drawer__btn" data-fkf-dup-act="' +
+        escapeHtml(a.id) +
+        '">Duplicar</button>' +
         '<button type="button" class="fk-btn fk-btn--ghost fk-drawer__btn fkf-drawer-actions__danger" data-fkf-del-act="' +
         escapeHtml(a.id) +
         '">Eliminar</button>' +
         '</div>';
     }
     drawer.hidden = false;
+  }
+
+  async function duplicateActivity(id) {
+    var src = (state.activities || []).find(function (x) {
+      return x.id === id;
+    });
+    if (!src) return;
+    closeActDrawer();
+    var draft = {
+      title: src.title || '',
+      description: src.description || '',
+      activity_date: todayISO(),
+      activity_time: src.activity_time ? String(src.activity_time).slice(0, 5) : '',
+      unit_id: src.unit_id || '',
+      category_id: src.category_id || '',
+      status: 'scheduled',
+      cost_total: src.cost_total,
+      cost_currency: src.cost_currency || state.prefs.preferred_currency || 'MXN',
+      _dupCosts: []
+    };
+    if (data().listActivityCosts) {
+      var costs = await data().listActivityCosts(id);
+      if (costs.ok) {
+        draft._dupCosts = (costs.data || []).map(function (c) {
+          return {
+            concept: c.concept || '',
+            amount: c.amount != null ? String(c.amount) : '',
+            currency: c.currency || 'MXN',
+            supply_id: c.supply_id || '',
+            quantity: c.quantity != null ? String(c.quantity) : ''
+          };
+        });
+      }
+    }
+    await openActModal(draft);
   }
 
   function openLotDrawer(id) {
@@ -1016,22 +1280,32 @@
   async function openActModal(act) {
     var modal = $('fkfActModal');
     if (!modal) return;
-    $('fkfActId').value = act && act.id ? act.id : '';
-    $('fkfActModalTitle').textContent = act && act.id ? 'Editar actividad' : 'Nueva actividad';
+    var isEdit = !!(act && act.id);
+    var isDup = !!(act && act._dupCosts);
+    $('fkfActId').value = isEdit ? act.id : '';
+    $('fkfActModalTitle').textContent = isEdit
+      ? 'Editar actividad'
+      : isDup
+        ? 'Duplicar actividad'
+        : 'Nueva actividad';
     $('fkfActTitle').value = (act && act.title) || '';
     $('fkfActDate').value = (act && act.activity_date) || todayISO();
     $('fkfActTime').value = act && act.activity_time ? String(act.activity_time).slice(0, 5) : '';
     $('fkfActDesc').value = (act && act.description) || '';
-    $('fkfActStatus').value = (act && act.status) || 'scheduled';
+    $('fkfActStatus').value = isDup ? 'scheduled' : (act && act.status) || 'scheduled';
     $('fkfActCost').value = act && act.cost_total != null ? act.cost_total : '';
+    var preferredUnit = (act && act.unit_id) || '';
     fillUnitSelects();
     fillCatSelect();
     fillCurrencySelects();
-    $('fkfActUnit').value = (act && act.unit_id) || '';
+    if ($('fkfActUnit')) $('fkfActUnit').value = preferredUnit;
     $('fkfActCat').value = (act && act.category_id) || ($('fkfActCat').options[0] && $('fkfActCat').options[0].value) || '';
     $('fkfActCostCur').value = (act && act.cost_currency) || state.prefs.preferred_currency || 'MXN';
     state.draftCostLines = [];
-    if (act && act.id && data().listActivityCosts) {
+    if (isDup && act._dupCosts) {
+      state.costsTableOk = true;
+      state.draftCostLines = act._dupCosts.slice();
+    } else if (isEdit && data().listActivityCosts) {
       var costs = await data().listActivityCosts(act.id);
       if (costs.error && /relation|does not exist|schema cache/i.test(costs.error || '')) {
         state.costsTableOk = false;
@@ -1042,13 +1316,15 @@
             concept: c.concept || '',
             amount: c.amount != null ? String(c.amount) : '',
             currency: c.currency || 'MXN',
-            supply_id: c.supply_id || ''
+            supply_id: c.supply_id || '',
+            quantity: c.quantity != null ? String(c.quantity) : ''
           };
         });
       }
     }
     renderCostLines();
     if (typeof modal.showModal === 'function') modal.showModal();
+    if ($('fkfActUnit') && preferredUnit) $('fkfActUnit').value = preferredUnit;
   }
 
   function closeActModal() {
@@ -1058,7 +1334,7 @@
 
   function fillUnitSelects() {
     var opts =
-      '<option value="">Sin lote / general</option>' +
+      '<option value="">General</option>' +
       state.units
         .map(function (u) {
           return '<option value="' + u.id + '">' + escapeHtml(u.title) + '</option>';
@@ -1070,18 +1346,20 @@
     if (har) har.innerHTML = opts;
     var sale = $('fkfSaleUnit');
     if (sale) sale.innerHTML = opts;
-    var filter = $('fkfFilterUnit');
-    if (filter) {
+    var filterHtml =
+      '<option value="">Todos los lotes</option>' +
+      state.units
+        .map(function (u) {
+          return '<option value="' + u.id + '">' + escapeHtml(u.title) + '</option>';
+        })
+        .join('');
+    ['fkfFilterUnit', 'fkfIntelFilterUnit'].forEach(function (id) {
+      var filter = $(id);
+      if (!filter) return;
       var cur = filter.value;
-      filter.innerHTML =
-        '<option value="">Todos los lotes</option>' +
-        state.units
-          .map(function (u) {
-            return '<option value="' + u.id + '">' + escapeHtml(u.title) + '</option>';
-          })
-          .join('');
+      filter.innerHTML = filterHtml;
       filter.value = cur || state.filterUnit || '';
-    }
+    });
   }
 
   function fillCatSelect() {
@@ -1129,10 +1407,39 @@
     setText('fkfStatDone', done);
     setText('fkfStatOverdue', overdue);
 
+    renderHomePriority(list);
     renderAgenda(list);
     renderCosts(list);
     renderCats(list);
     renderProdSummary(list);
+  }
+
+  function renderHomePriority(list) {
+    var today = todayISO();
+    var todayItems = sortByDateAsc(
+      list.filter(function (a) {
+        return a.status !== 'completed' && a.status !== 'cancelled' && a.activity_date === today;
+      })
+    );
+    var overdueItems = sortByDateAsc(list.filter(isOverdue));
+    setText('fkfHomeTodayN', todayItems.length);
+    setText('fkfHomeOverdueN', overdueItems.length);
+    var todayEl = $('fkfHomeTodayList');
+    if (todayEl) {
+      todayEl.innerHTML = todayItems.length
+        ? todayItems.slice(0, 8).map(function (a) {
+            return actRowHtml(a);
+          }).join('')
+        : '<p class="fk-muted">Nada para hoy.</p>';
+    }
+    var overdueEl = $('fkfHomeOverdueList');
+    if (overdueEl) {
+      overdueEl.innerHTML = overdueItems.length
+        ? overdueItems.slice(0, 8).map(function (a) {
+            return actRowHtml(a);
+          }).join('')
+        : '<p class="fk-muted">Sin vencidas.</p>';
+    }
   }
 
   function setText(id, v) {
@@ -1259,28 +1566,7 @@
       el.textContent = 'Corre el SQL Paso 3 para cosechas y ventas.';
       return;
     }
-    var costSum = 0;
-    (list || []).forEach(function (a) {
-      var n = Number(a.cost_total);
-      if (!isNaN(n)) costSum += n;
-    });
-    var har = filterByUnitMonth(state.harvests, 'harvest_date');
-    var sales = filterByUnitMonth(state.sales, 'sale_date');
-    var kg = 0;
-    har.forEach(function (h) {
-      var n = Number(h.kg);
-      if (!isNaN(n)) kg += n;
-    });
-    var income = 0;
-    var collected = 0;
-    sales.forEach(function (s) {
-      var n = Number(s.net_income != null ? s.net_income : s.gross_income);
-      if (!isNaN(n)) {
-        income += n;
-        if (s.collection_status === 'collected') collected += n;
-      }
-    });
-    var util = income - costSum;
+    var m = computeProductionMetrics();
     var cur = state.prefs.preferred_currency || 'MXN';
     var fmt = function (n) {
       try {
@@ -1291,21 +1577,36 @@
     };
     el.innerHTML =
       'Cosechado: <strong>' +
-      kg.toLocaleString('es-MX', { maximumFractionDigits: 2 }) +
+      m.kg.toLocaleString('es-MX', { maximumFractionDigits: 2 }) +
       ' kg</strong> · ' +
-      'Costos actividades: <strong>' +
-      fmt(costSum) +
-      '</strong> · ' +
-      'Ingresos ventas: <strong>' +
-      fmt(income) +
+      'Costos: <strong>' +
+      fmt(m.costSum) +
+      '</strong>' +
+      (m.harvestExtra
+        ? ' <span class="fk-muted">(act. ' +
+          fmt(m.activityCost) +
+          ' + cosecha ' +
+          fmt(m.harvestExtra) +
+          ')</span>'
+        : '') +
+      ' · ' +
+      'Vendido: <strong>' +
+      fmt(m.sold) +
       '</strong> · ' +
       'Cobrado: <strong>' +
-      fmt(collected) +
+      fmt(m.collected) +
       '</strong> · ' +
-      'Utilidad est. (ingresos − costos act.): <strong>' +
-      fmt(util) +
+      'Pendiente: <strong>' +
+      fmt(m.pending) +
+      '</strong> · ' +
+      'Utilidad est. (vendido − costos): <strong>' +
+      fmt(m.util) +
       '</strong>' +
-      (har.length || sales.length ? '' : ' · Aún sin cosechas/ventas en el filtro.');
+      (m.costPerKg != null
+        ? ' · Costo/kg: <strong>' + fmt(m.costPerKg) + '</strong>'
+        : '') +
+      (m.incomplete ? ' · <span class="fkf-warn">Costos incompletos</span>' : '') +
+      (m.hars.length || m.sales.length ? '' : ' · Aún sin cosechas/ventas en el filtro.');
   }
 
   function renderHarvests() {
@@ -1691,14 +1992,26 @@
     }
     el.innerHTML = state.supplies
       .map(function (s) {
+        var pkg = Number(s.price_package_qty);
+        var unit = s.quote_unit || '';
         var priceLabel =
           s.price != null
             ? Number(s.price).toLocaleString('es-MX', {
                 maximumFractionDigits: 4
               }) +
               ' ' +
-              (s.price_currency || '')
+              (s.price_currency || '') +
+              (pkg > 0 ? ' / ' + pkg + (unit ? ' ' + unit : '') : '')
             : 'Sin precio';
+        var unitPrice = supplyUnitPrice(s);
+        var unitLabel =
+          unitPrice != null
+            ? unitPrice.toLocaleString('es-MX', { maximumFractionDigits: 4 }) +
+              ' ' +
+              (s.price_currency || '') +
+              '/' +
+              (unit || 'u')
+            : '';
         return (
           '<article class="fkf-sup-card">' +
           '<div class="fkf-sup-card__body">' +
@@ -1712,9 +2025,15 @@
           '<span class="fkf-sup-card__chip">' +
           escapeHtml(s.presentation || 'Sin presentación') +
           '</span>' +
+          (unit
+            ? '<span class="fkf-sup-card__chip">' + escapeHtml('Unidad: ' + unit) + '</span>'
+            : '') +
           '<span class="fkf-sup-card__chip fkf-sup-card__chip--price">' +
           escapeHtml(priceLabel) +
           '</span>' +
+          (unitLabel
+            ? '<span class="fkf-sup-card__chip">' + escapeHtml(unitLabel) + '</span>'
+            : '') +
           '</div>' +
           '</div>' +
           '<div class="fkf-sup-card__foot">' +
@@ -1891,25 +2210,60 @@
       });
     });
 
+    function applySharedFilters(fromIntel) {
+      var homeUnit = $('fkfFilterUnit');
+      var homeMonth = $('fkfFilterMonth');
+      var intelUnit = $('fkfIntelFilterUnit');
+      var intelMonth = $('fkfIntelFilterMonth');
+      if (fromIntel) {
+        if (intelUnit) state.filterUnit = intelUnit.value;
+        if (intelMonth) state.filterMonth = intelMonth.value;
+        if (homeUnit) homeUnit.value = state.filterUnit || '';
+        if (homeMonth) homeMonth.value = state.filterMonth || '';
+      } else {
+        if (homeUnit) state.filterUnit = homeUnit.value;
+        if (homeMonth) state.filterMonth = homeMonth.value;
+        if (intelUnit) intelUnit.value = state.filterUnit || '';
+        if (intelMonth) intelMonth.value = state.filterMonth || '';
+      }
+      renderHome();
+      renderActList();
+      renderHarvests();
+      renderSales();
+      if (state.panel === 'inteligencia' || fromIntel) renderIntel();
+    }
+
     $('fkfFilterUnit') &&
       $('fkfFilterUnit').addEventListener('change', function () {
-        state.filterUnit = $('fkfFilterUnit').value;
-        renderHome();
-        renderActList();
-        renderHarvests();
-        renderSales();
-        if (state.panel === 'inteligencia') renderIntel();
+        applySharedFilters(false);
       });
 
     $('fkfFilterMonth') &&
       $('fkfFilterMonth').addEventListener('change', function () {
-        state.filterMonth = $('fkfFilterMonth').value;
-        renderHome();
-        renderActList();
-        renderHarvests();
-        renderSales();
-        if (state.panel === 'inteligencia') renderIntel();
+        applySharedFilters(false);
       });
+
+    $('fkfIntelFilterUnit') &&
+      $('fkfIntelFilterUnit').addEventListener('change', function () {
+        applySharedFilters(true);
+      });
+
+    $('fkfIntelFilterMonth') &&
+      $('fkfIntelFilterMonth').addEventListener('change', function () {
+        applySharedFilters(true);
+      });
+
+    document.querySelectorAll('[data-fkf-home-jump]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var jump = btn.getAttribute('data-fkf-home-jump') || 'today';
+        state.actStatusFilter = jump === 'overdue' ? 'overdue' : 'today';
+        var sel = $('fkfActStatusFilter');
+        if (sel) sel.value = state.actStatusFilter;
+        setActView('cards');
+        showPanel('actividades');
+        renderActList();
+      });
+    });
 
     $('fkfActStatusFilter') &&
       $('fkfActStatusFilter').addEventListener('change', function () {
@@ -1997,9 +2351,7 @@
 
     var costWrap = $('fkfCostLines');
     if (costWrap) {
-      costWrap.addEventListener('input', function (ev) {
-        var t = ev.target;
-        if (!t || !t.getAttribute) return;
+      function applyCostField(t, refreshAmountUi) {
         var field = t.getAttribute('data-fkf-cost');
         if (!field) return;
         var row = t.closest('.fkf-cost-line');
@@ -2007,19 +2359,34 @@
         var i = Number(row.getAttribute('data-idx'));
         if (!state.draftCostLines[i]) return;
         state.draftCostLines[i][field] = t.value;
-        if (field === 'amount' || field === 'concept' || field === 'currency') syncCostTotalFromLines();
+        if (field === 'supply_id' || field === 'quantity') {
+          recalcCostLineFromSupply(state.draftCostLines[i]);
+          if (refreshAmountUi) {
+            var amt = row.querySelector('[data-fkf-cost="amount"]');
+            var cur = row.querySelector('[data-fkf-cost="currency"]');
+            var concept = row.querySelector('[data-fkf-cost="concept"]');
+            if (amt) amt.value = state.draftCostLines[i].amount || '';
+            if (cur) cur.value = state.draftCostLines[i].currency || 'MXN';
+            if (concept && state.draftCostLines[i].concept) {
+              concept.value = state.draftCostLines[i].concept;
+            }
+          }
+          syncCostTotalFromLines();
+          return;
+        }
+        if (field === 'amount' || field === 'concept' || field === 'currency') {
+          syncCostTotalFromLines();
+        }
+      }
+      costWrap.addEventListener('input', function (ev) {
+        var t = ev.target;
+        if (!t || !t.getAttribute) return;
+        applyCostField(t, true);
       });
       costWrap.addEventListener('change', function (ev) {
         var t = ev.target;
         if (!t || !t.getAttribute) return;
-        var field = t.getAttribute('data-fkf-cost');
-        if (!field) return;
-        var row = t.closest('.fkf-cost-line');
-        if (!row) return;
-        var i = Number(row.getAttribute('data-idx'));
-        if (!state.draftCostLines[i]) return;
-        state.draftCostLines[i][field] = t.value;
-        if (field === 'currency') syncCostTotalFromLines();
+        applyCostField(t, true);
       });
       costWrap.addEventListener('click', function (ev) {
         var t = ev.target;
@@ -2038,6 +2405,10 @@
         syncCostTotalFromLines();
         var id = $('fkfActId').value || null;
         var costRaw = $('fkfActCost').value;
+        var isDupSave =
+          !id &&
+          $('fkfActModalTitle') &&
+          /Duplicar/i.test($('fkfActModalTitle').textContent || '');
         var row = {
           user_id: state.user.id,
           title: $('fkfActTitle').value.trim(),
@@ -2045,7 +2416,7 @@
           activity_time: $('fkfActTime').value || null,
           unit_id: $('fkfActUnit').value || null,
           category_id: $('fkfActCat').value || null,
-          status: $('fkfActStatus').value || 'scheduled',
+          status: isDupSave ? 'scheduled' : $('fkfActStatus').value || 'scheduled',
           description: $('fkfActDesc').value || '',
           cost_total: costRaw === '' ? null : Number(costRaw),
           cost_currency: $('fkfActCostCur').value || state.prefs.preferred_currency || 'MXN'
@@ -2065,7 +2436,8 @@
               concept: l.concept,
               amount: l.amount,
               currency: l.currency || row.cost_currency,
-              supply_id: l.supply_id || null
+              supply_id: l.supply_id || null,
+              quantity: l.quantity
             };
           });
           var crep = await data().replaceActivityCosts(actId, state.user.id, lines);
@@ -2119,14 +2491,23 @@
         ev.preventDefault();
         if (!state.user) return;
         var price = $('fkfSupPrice').value;
-        var res = await data().createSupply({
+        var pkgQty = $('fkfSupPkgQty') && $('fkfSupPkgQty').value;
+        var payload = {
           user_id: state.user.id,
           name: $('fkfSupName').value.trim(),
           brand: $('fkfSupBrand').value.trim(),
           presentation: $('fkfSupPres').value.trim(),
+          quote_unit: ($('fkfSupUnit') && $('fkfSupUnit').value.trim()) || '',
+          price_package_qty: pkgQty === '' || pkgQty == null ? null : Number(pkgQty),
           price: price === '' ? null : Number(price),
           price_currency: $('fkfSupCur').value || 'MXN'
-        });
+        };
+        var res = await data().createSupply(payload);
+        if (!res.ok && /price_package_qty|quote_unit|schema cache|column/i.test(res.error || '')) {
+          delete payload.price_package_qty;
+          delete payload.quote_unit;
+          res = await data().createSupply(payload);
+        }
         if (!res.ok) {
           setMsg('fkfAppMsg', res.error || 'No se guardó el insumo', true);
           return;
@@ -2240,7 +2621,10 @@
       }
 
       var drawerHit = t.closest('[data-fkf-drawer]');
-      if (drawerHit && !t.closest('[data-fkf-edit-act],[data-fkf-done-act],[data-fkf-del-act]')) {
+      if (
+        drawerHit &&
+        !t.closest('[data-fkf-edit-act],[data-fkf-done-act],[data-fkf-del-act],[data-fkf-dup-act]')
+      ) {
         openActDrawer(drawerHit.getAttribute('data-fkf-drawer'));
         return;
       }
@@ -2293,6 +2677,12 @@
         });
         closeActDrawer();
         openActModal(act || null);
+        return;
+      }
+      var dupBtn = t.closest('[data-fkf-dup-act]');
+      if (dupBtn) {
+        var dupId = dupBtn.getAttribute('data-fkf-dup-act');
+        await duplicateActivity(dupId);
         return;
       }
       var doneBtn = t.closest('[data-fkf-done-act]');

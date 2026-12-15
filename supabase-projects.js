@@ -16,6 +16,65 @@
     return (typeof window.getSupabaseClient === 'function' && window.getSupabaseClient()) || null;
   }
 
+  var listFetchToken = 0;
+  var activeListFetchAbort = null;
+
+  function withTimeout(promise, ms) {
+    return new Promise(function(resolve, reject) {
+      var settled = false;
+      var timer = setTimeout(function() {
+        if (settled) return;
+        settled = true;
+        var err = new Error('TIMEOUT');
+        err.code = 'TIMEOUT';
+        reject(err);
+      }, ms);
+      Promise.resolve(promise).then(function(value) {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        resolve(value);
+      }, function(err) {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        reject(err);
+      });
+    });
+  }
+
+  function isAbortError(err) {
+    if (!err) return false;
+    var name = String(err.name || '');
+    var msg = String(err.message || err.code || '').toLowerCase();
+    return name === 'AbortError' || msg.indexOf('abort') !== -1 || err.code === 'ABORTED';
+  }
+
+  function abortActiveListFetch() {
+    listFetchToken += 1;
+    if (activeListFetchAbort) {
+      try { activeListFetchAbort.abort(); } catch (e) {}
+      activeListFetchAbort = null;
+    }
+  }
+
+  async function awaitAuthSession(client) {
+    var hasSession = false;
+    for (var attempt = 0; attempt < 4; attempt++) {
+      try {
+        var sessionRes = await withTimeout(client.auth.getSession(), 5000);
+        hasSession = !!(sessionRes && sessionRes.data && sessionRes.data.session);
+      } catch (sessionErr) {
+        hasSession = false;
+      }
+      if (hasSession) break;
+      if (attempt < 3) {
+        await new Promise(function(r) { setTimeout(r, 350); });
+      }
+    }
+    return hasSession;
+  }
+
   function normalizeDate(value) {
     if (!value) return 0;
     const ts = new Date(value).getTime();
@@ -564,33 +623,78 @@
       }
       const opts = options || {};
       const includeDeleted = !!opts.includeDeleted;
+      function noteFetchError(code) {
+        if (opts._out) opts._out.error = code;
+      }
+
+      var myToken = listFetchToken;
+      var controller = null;
+      if (opts.abortPrevious) {
+        abortActiveListFetch();
+        myToken = listFetchToken;
+        if (typeof AbortController !== 'undefined') {
+          controller = new AbortController();
+          activeListFetchAbort = controller;
+        }
+      }
 
       try {
         // Esperar brevemente a que la sesión se hidrate tras recargar.
         // Si no hay sesión válida, NO consultar para evitar falsos "sin proyectos" por RLS.
-        let hasSession = false;
-        for (let attempt = 0; attempt < 4; attempt++) {
-          try {
-            const sessionRes = await client.auth.getSession();
-            hasSession = !!(sessionRes && sessionRes.data && sessionRes.data.session);
-          } catch (sessionErr) {
-            hasSession = false;
-          }
-          if (hasSession) break;
-          if (attempt < 3) {
-            await new Promise(function(r) { setTimeout(r, 350); });
-          }
+        const hasSession = await awaitAuthSession(client);
+        if (myToken !== listFetchToken) {
+          noteFetchError('ABORTED');
+          return [];
         }
         if (!hasSession) {
           lastFetchProjectsError = 'NO_SESSION';
+          noteFetchError('NO_SESSION');
           console.warn('⚠️ Supabase fetch projects: sesión no lista');
           return [];
         }
 
-        const { data, error } = await client.from('projects').select('id, user_id, name, title, data, updated_at').order('updated_at', { ascending: false });
+        var query = client.from('projects').select('id, user_id, name, title, data, updated_at').order('updated_at', { ascending: false });
+        if (controller && typeof query.abortSignal === 'function') {
+          query = query.abortSignal(controller.signal);
+        }
+        var data;
+        var error;
+        try {
+          var result = await withTimeout(query, 45000);
+          data = result && result.data;
+          error = result && result.error;
+        } catch (queryErr) {
+          if (myToken !== listFetchToken || isAbortError(queryErr)) {
+            if (myToken === listFetchToken) lastFetchProjectsError = 'ABORTED';
+            noteFetchError('ABORTED');
+            return [];
+          }
+          if (queryErr && queryErr.code === 'TIMEOUT') {
+            if (controller) {
+              try { controller.abort(); } catch (abortErr) {}
+            }
+            lastFetchProjectsError = 'TIMEOUT';
+            noteFetchError('TIMEOUT');
+            console.warn('⚠️ Supabase fetch projects: timeout');
+            return [];
+          }
+          throw queryErr;
+        } finally {
+          if (controller && activeListFetchAbort === controller) activeListFetchAbort = null;
+        }
+        if (myToken !== listFetchToken) {
+          noteFetchError('ABORTED');
+          return [];
+        }
         if (error) {
+          if (isAbortError(error)) {
+            if (myToken === listFetchToken) lastFetchProjectsError = 'ABORTED';
+            noteFetchError('ABORTED');
+            return [];
+          }
           const msg = (error && error.message) ? String(error.message) : '';
           lastFetchProjectsError = msg || 'QUERY_ERROR';
+          noteFetchError(lastFetchProjectsError);
           console.warn('⚠️ Supabase fetch projects:', error.message);
           return [];
         }
@@ -610,13 +714,24 @@
           hasGranular: !!(p.data && p.data.granular && Object.keys(p.data.granular).length > 0)
         })).filter(p => includeDeleted ? true : !p.is_deleted);
       } catch (e) {
+        if (myToken !== listFetchToken || isAbortError(e)) {
+          if (myToken === listFetchToken) lastFetchProjectsError = 'ABORTED';
+          noteFetchError('ABORTED');
+          return [];
+        }
         lastFetchProjectsError = (e && e.message) ? e.message : 'FETCH_ERROR';
+        noteFetchError(lastFetchProjectsError);
         console.warn('⚠️ Supabase fetch projects:', e);
         return [];
       }
     },
     getLastFetchProjectsError: function() {
       return lastFetchProjectsError;
+    },
+
+    /** Cancela la descarga de la lista en curso (reintento manual o tiempo agotado). */
+    abortListFetch: function() {
+      abortActiveListFetch();
     },
 
     /** Metadatos de frescura desde caché cloud para un proyecto */
@@ -643,25 +758,30 @@
       try {
         // Igual que fetchProjects: esperar un poco a que la sesión esté lista
         // para evitar "vacío falso" al abrir proyecto en otro equipo.
-        let hasSession = false;
-        for (let attempt = 0; attempt < 4; attempt++) {
-          try {
-            const sessionRes = await client.auth.getSession();
-            hasSession = !!(sessionRes && sessionRes.data && sessionRes.data.session);
-          } catch (sessionErr) {
-            hasSession = false;
-          }
-          if (hasSession) break;
-          if (attempt < 3) {
-            await new Promise(function(r) { setTimeout(r, 350); });
-          }
-        }
+        const hasSession = await awaitAuthSession(client);
         if (!hasSession) {
           console.warn('⚠️ Supabase fetch project: sesión no lista');
           return null;
         }
 
-        const { data, error } = await client.from('projects').select('*').eq('id', projectId).single();
+        var oneQuery = client.from('projects').select('*').eq('id', projectId).single();
+        var oneController = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+        if (oneController && typeof oneQuery.abortSignal === 'function') {
+          oneQuery = oneQuery.abortSignal(oneController.signal);
+        }
+        var data;
+        var error;
+        try {
+          var oneResult = await withTimeout(oneQuery, 30000);
+          data = oneResult && oneResult.data;
+          error = oneResult && oneResult.error;
+        } catch (oneErr) {
+          if (oneController) {
+            try { oneController.abort(); } catch (abortOne) {}
+          }
+          console.warn('⚠️ Supabase fetch project:', oneErr && oneErr.code === 'TIMEOUT' ? 'timeout' : oneErr);
+          return null;
+        }
         if (error || !data) return null;
         const payload = data.data || data;
         if (!includeDeleted && isSoftDeletedData(payload)) return null;
@@ -765,8 +885,9 @@
       const silent = !!opts.silent;
       const onlyMissingInCloud = !!opts.onlyMissingInCloud;
       const localProjects = collectLocalProjectsForIdentity();
-      const cloudList = await this.fetchProjects({ includeDeleted: true });
-      const cloudFetchError = (typeof this.getLastFetchProjectsError === 'function') ? this.getLastFetchProjectsError() : null;
+      var fetchOut = {};
+      const cloudList = await this.fetchProjects({ includeDeleted: true, abortPrevious: true, _out: fetchOut });
+      const cloudFetchError = fetchOut.error || ((typeof this.getLastFetchProjectsError === 'function') ? this.getLastFetchProjectsError() : null);
       if (cloudFetchError) {
         return {
           scanned: localProjects.length,
@@ -776,6 +897,20 @@
           skippedExistingCloud: 0,
           error: cloudFetchError
         };
+      }
+      if (onlyMissingInCloud && (!cloudList || cloudList.length === 0)) {
+        var confirmedCache = Array.isArray(window._np_cloud_projects_cache) ? window._np_cloud_projects_cache : [];
+        if (window._np_cloud_projects_cache_loaded === true && confirmedCache.length > 0) {
+          console.warn('⚠️ Sync local omitido: la nube respondió vacía pero ya había proyectos confirmados.');
+          return {
+            scanned: localProjects.length,
+            synced: 0,
+            skippedOlder: 0,
+            skippedDeletedCloud: 0,
+            skippedExistingCloud: 0,
+            error: 'EMPTY_UNCONFIRMED'
+          };
+        }
       }
       const cloudUpdatedMap = new Map((cloudList || []).map(p => [p.id, normalizeDate(p.updated_at)]));
       const cloudDeletedIds = new Set((cloudList || []).filter(p => p && p.is_deleted).map(p => p.id));
