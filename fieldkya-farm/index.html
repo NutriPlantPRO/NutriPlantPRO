@@ -17,7 +17,7 @@
   <meta name="robots" content="noindex">
   <link rel="canonical" href="https://nutriplantpro.com/fieldkya-farm">
   <link rel="stylesheet" href="../fieldkya/fieldkya.css?v=124">
-  <link rel="stylesheet" href="farm.css?v=9">
+  <link rel="stylesheet" href="farm.css?v=17">
 </head>
 <body class="fk-body">
   <header class="fk-top" id="fkfTopGate">
@@ -189,7 +189,7 @@
                   <div class="fk-cal__weekdays" aria-hidden="true">
                     <span>Lun</span><span>Mar</span><span>Mié</span><span>Jue</span><span>Vie</span><span>Sáb</span><span>Dom</span>
                   </div>
-                  <div class="fk-cal__grid" id="fkfCalGrid"></div>
+                  <div class="fk-cal__grid fk-cal__grid--rich" id="fkfCalGrid"></div>
                 </div>
                 <div class="fk-cal-day">
                   <div class="fk-cal-day__head">
@@ -199,10 +199,14 @@
                   <div id="fkfCalDayList" class="fk-cal-day__list"></div>
                 </div>
               </div>
-              <div class="fkf-cal-period">
-                <h3 class="fkf-cal-period__title" id="fkfCalPeriodTitle">Programadas del mes</h3>
-                <p class="fk-muted fkf-cal-period__hint">Orden: próxima arriba · más antigua abajo</p>
-                <div id="fkfCalPeriodList" class="fk-home-list"></div>
+              <div class="fk-cal-period">
+                <div class="fk-cal-period__head">
+                  <div class="fk-cal-period__titles">
+                    <h3 id="fkfCalPeriodTitle">Programadas del mes</h3>
+                    <p class="fk-muted fk-cal-period__hint">Próxima arriba · más antigua abajo</p>
+                  </div>
+                </div>
+                <div id="fkfCalPeriodList" class="fk-cal-day__list"></div>
               </div>
             </div>
             <div id="fkfActAgendaPane" class="fkf-act-pane" hidden>
@@ -221,9 +225,10 @@
             <div id="fkfUnitList" class="fkf-lot-grid">Cargando…</div>
           </div>
           <div class="fk-card fk-card--flat" id="fkfUnitFormCard" hidden>
-            <h2>Nuevo lote de producción</h2>
+            <h2 id="fkfUnitFormTitle">Nuevo lote de producción</h2>
             <p class="fk-muted">Título libre (rancho, lote, predio…). No es un proyecto de nutrición de NutriPlant.</p>
             <form id="fkfUnitForm" class="fk-form">
+              <input type="hidden" id="fkfUnitId" value="">
               <div class="fk-row">
                 <div class="fk-field">
                   <label for="fkfUnitTitle">Título *</label>
@@ -289,7 +294,7 @@
           </div>
           <div class="fk-card fk-card--flat">
             <h2>Catálogo</h2>
-            <div id="fkfSupList" class="fkf-list">Cargando…</div>
+            <div id="fkfSupList" class="fkf-sup-grid">Cargando…</div>
           </div>
         </section>
 
@@ -352,7 +357,7 @@
           </div>
           <div class="fk-card fk-card--flat">
             <h2>Cosechas</h2>
-            <div id="fkfHarList" class="fkf-list">Cargando…</div>
+            <div id="fkfHarList" class="fkf-har-grid">Cargando…</div>
           </div>
           <div class="fk-card fk-card--flat">
             <h2>Nueva venta</h2>
@@ -564,7 +569,7 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="../supabase-config.js"></script>
-  <script src="farm-data.js?v=4"></script>
-  <script src="farm-app.js?v=9"></script>
+  <script src="farm-data.js?v=5"></script>
+  <script src="farm-app.js?v=18"></script>
 </body>
 </html>

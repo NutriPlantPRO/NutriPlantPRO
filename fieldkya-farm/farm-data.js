@@ -71,6 +71,14 @@
     return { ok: true, data: res.data };
   }
 
+  async function updateUnit(id, row) {
+    var sb = client();
+    if (!sb) return { ok: false, error: 'Sin Supabase' };
+    var res = await sb.from('fieldkya_farm_units').update(row).eq('id', id).select('id').single();
+    if (res.error) return { ok: false, error: errMsg(res) };
+    return { ok: true, data: res.data };
+  }
+
   async function softDeleteUnit(id) {
     var sb = client();
     if (!sb) return { ok: false, error: 'Sin Supabase' };
@@ -300,6 +308,7 @@
     listCategories: listCategories,
     listUnits: listUnits,
     createUnit: createUnit,
+    updateUnit: updateUnit,
     softDeleteUnit: softDeleteUnit,
     listActivities: listActivities,
     upsertActivity: upsertActivity,
