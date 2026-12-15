@@ -211,13 +211,21 @@
       sessionStorage.removeItem(COMMUNITY_AUTH_INTENT_KEY);
     } catch (e) {}
     var user = getUser();
-    applyWriteUi(user);
+    // Quedar en Community tras login (aunque hayan cerrado el panel con el form abierto).
+    if (!state.open) {
+      openCommunity().then(function () {
+        applyWriteUi(user);
+        renderFeed();
+      });
+    } else {
+      applyWriteUi(user);
+      renderFeed();
+    }
     try {
       if (typeof window.refreshLoginSessionActiveUI === 'function') {
         window.refreshLoginSessionActiveUI();
       }
     } catch (e2) {}
-    renderFeed();
   }
 
   async function submitCommunityLogin(email, password, ui) {
@@ -330,7 +338,9 @@
       '</button>' +
       '</div>';
 
-    (els.panel || document.body).appendChild(gate);
+    // En body (no dentro del panel): si cierran Community el form de login sigue visible.
+    gate.classList.add('np-community-login-gate--page');
+    document.body.appendChild(gate);
 
     var form = gate.querySelector('[data-np-community-login-form]');
     var errEl = gate.querySelector('[data-np-community-login-error]');

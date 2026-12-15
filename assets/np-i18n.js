@@ -167,6 +167,8 @@
         session_active_title: "Ya iniciaste sesión",
         session_active_pro:
           "Tu suscripción está activa. Continuando a NutriPlant PRO…",
+        session_active_pro_cta:
+          "Tu suscripción está activa. Puedes ir a NutriPlant PRO.",
         session_active_open_community:
           "Ya iniciaste sesión. Abriendo Community PRO…",
         session_active_community:
@@ -1681,6 +1683,8 @@
         welcome_community_named: "You're in, {name}! Opening Community PRO…",
         session_active_title: "You're already signed in",
         session_active_pro: "Your subscription is active. Continuing to NutriPlant PRO…",
+        session_active_pro_cta:
+          "Your subscription is active. You can go to NutriPlant PRO.",
         session_active_open_community:
           "You're already signed in. Opening Community PRO…",
         session_active_community:

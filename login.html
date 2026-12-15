@@ -6,7 +6,7 @@
   <title data-i18n="auth.document_title">NutriPlant PRO — Iniciar sesión</title>
   <script src="assets/np-prefs-bootstrap.js"></script>
   <script defer src="assets/np-prefs.js"></script>
-  <script defer src="assets/np-i18n.js?v=20261214noChooser"></script>
+  <script defer src="assets/np-i18n.js?v=20261214loginStay"></script>
   <script defer src="assets/np-units-core.js?v=20260914u2"></script>
   
   <!-- Iconos: escritorio + iOS / acceso directo -->
@@ -38,7 +38,7 @@
   <!-- Cel apilado; Fold abierto / tablet / laptop en 2 columnas -->
   <link rel="stylesheet" href="dashboard.css?v=4" />
   <link rel="stylesheet" href="auth.css?v=20261214fieldkyaSales" />
-  <link rel="stylesheet" href="assets/np-community-pro.css?v=20261214noChooser" />
+  <link rel="stylesheet" href="assets/np-community-pro.css?v=20261214loginStay" />
   <script src="app-config.js"></script>
   <script src="subscription-config.js"></script>
   <!-- Google Analytics 4: se activa si en app-config.js pones googleAnalyticsMeasurementId (ej. G-XXXXXXXXXX) -->
@@ -689,7 +689,7 @@
   <script src="supabase-config.js"></script>
   <script src="auth-supabase.js?v=1762793900"></script>
   <script src="auth.js?v=20261210webComment"></script>
-  <script src="assets/np-community-pro.js?v=20261214noChooser"></script>
+  <script src="assets/np-community-pro.js?v=20261214loginStay"></script>
   
   <!-- Modal de Calculadora de Conversión -->
   <div id="conversionCalculatorModal" class="modal-overlay">
@@ -4403,6 +4403,7 @@
         var btnPay = document.getElementById('loginSessionActivatePayPal');
 
         // Intent Community: abrir el muro, sin ofrecer NutriPlant al lado.
+        // No redirigir al dashboard: si cierran Community se quedan aquí (un solo CTA).
         if (communityIntent) {
           if (hintEl) {
             hintEl.textContent =
@@ -4426,12 +4427,29 @@
           return;
         }
 
-        // Login normal + suscripción: mismo comportamiento de siempre → panel PRO.
+        // Suscripción activa: un solo botón a NutriPlant PRO (sin chooser, sin auto-redirect).
         if (canDash) {
-          box.style.display = 'none';
+          if (hintEl) {
+            hintEl.textContent =
+              authText('session_active_pro_cta') ||
+              'Tu suscripción está activa. Puedes ir a NutriPlant PRO.';
+          }
+          if (btnComm) btnComm.style.display = 'none';
+          if (btnDash) {
+            btnDash.style.display = 'block';
+            btnDash.style.fontWeight = '800';
+            var dashLabel = btnDash.querySelector('.button-text');
+            if (dashLabel) {
+              dashLabel.textContent = authText('go_dashboard') || 'Ir a nuestro NutriPlant PRO';
+              dashLabel.style.fontWeight = '800';
+            }
+          }
+          if (btnPay) btnPay.style.display = 'none';
+          box.style.display = 'block';
           if (form) form.style.display = 'none';
           if (footer) footer.style.display = 'none';
-          location.href = 'dashboard.html';
+          var emailInputD = document.getElementById('email');
+          if (emailInputD && email) emailInputD.value = email;
           return;
         }
 
