@@ -166,7 +166,9 @@
         welcome_community_named: "¡Listo, {name}! Abriendo Community PRO…",
         session_active_title: "Ya iniciaste sesión",
         session_active_pro:
-          "Tu suscripción está activa. Puedes ir a nuestro NutriPlant PRO o abrir Community PRO.",
+          "Tu suscripción está activa. Continuando a NutriPlant PRO…",
+        session_active_open_community:
+          "Ya iniciaste sesión. Abriendo Community PRO…",
         session_active_community:
           "Puedes usar Community PRO. Para el dashboard PRO activa la suscripción con PayPal.",
         go_dashboard: "Ir a nuestro NutriPlant PRO",
@@ -1678,7 +1680,9 @@
         welcome_community: "You're in! Opening Community PRO…",
         welcome_community_named: "You're in, {name}! Opening Community PRO…",
         session_active_title: "You're already signed in",
-        session_active_pro: "Your subscription is active. Go to our NutriPlant PRO or open Community PRO.",
+        session_active_pro: "Your subscription is active. Continuing to NutriPlant PRO…",
+        session_active_open_community:
+          "You're already signed in. Opening Community PRO…",
         session_active_community:
           "You can use Community PRO. Activate PayPal to access the PRO dashboard.",
         go_dashboard: "Go to our NutriPlant PRO",

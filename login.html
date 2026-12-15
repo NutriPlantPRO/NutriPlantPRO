@@ -6,7 +6,7 @@
   <title data-i18n="auth.document_title">NutriPlant PRO — Iniciar sesión</title>
   <script src="assets/np-prefs-bootstrap.js"></script>
   <script defer src="assets/np-prefs.js"></script>
-  <script defer src="assets/np-i18n.js?v=20261214inLogin"></script>
+  <script defer src="assets/np-i18n.js?v=20261214noChooser"></script>
   <script defer src="assets/np-units-core.js?v=20260914u2"></script>
   
   <!-- Iconos: escritorio + iOS / acceso directo -->
@@ -38,7 +38,7 @@
   <!-- Cel apilado; Fold abierto / tablet / laptop en 2 columnas -->
   <link rel="stylesheet" href="dashboard.css?v=4" />
   <link rel="stylesheet" href="auth.css?v=20261214fieldkyaSales" />
-  <link rel="stylesheet" href="assets/np-community-pro.css?v=20261214inLogin" />
+  <link rel="stylesheet" href="assets/np-community-pro.css?v=20261214noChooser" />
   <script src="app-config.js"></script>
   <script src="subscription-config.js"></script>
   <!-- Google Analytics 4: se activa si en app-config.js pones googleAnalyticsMeasurementId (ej. G-XXXXXXXXXX) -->
@@ -689,7 +689,7 @@
   <script src="supabase-config.js"></script>
   <script src="auth-supabase.js?v=1762793900"></script>
   <script src="auth.js?v=20261210webComment"></script>
-  <script src="assets/np-community-pro.js?v=20261214inLogin"></script>
+  <script src="assets/np-community-pro.js?v=20261214noChooser"></script>
   
   <!-- Modal de Calculadora de Conversión -->
   <div id="conversionCalculatorModal" class="modal-overlay">
@@ -4321,7 +4321,8 @@
       }
     })();
 
-    // C6: si ya hay sesión (Community u otro login), mostrar panel en lugar del form vacío
+    // C6: si ya hay sesión — sin chooser Community vs NutriPlant (confunde).
+    // Community intent → abrir Community. Suscripción activa → dashboard. Sin sub → Community + PayPal.
     (function initLoginSessionActiveUI() {
       function readSession() {
         try {
@@ -4338,6 +4339,35 @@
         } catch (e) {
           return null;
         }
+      }
+
+      function hasCommunityIntent() {
+        try {
+          var p = new URLSearchParams(window.location.search);
+          var from = String(p.get('from') || '').toLowerCase();
+          var next = String(p.get('next') || '').toLowerCase();
+          var ret = String(p.get('return') || '').trim();
+          if (ret && ret.charAt(0) === '/' && ret.indexOf('/community') === 0 && ret.indexOf('//') !== 0) {
+            return true;
+          }
+          if (
+            from === 'community' ||
+            from === 'community_pro' ||
+            next === 'community' ||
+            next === 'community_pro'
+          ) {
+            return true;
+          }
+          return sessionStorage.getItem('np_community_auth_intent') === '1';
+        } catch (e) {
+          return false;
+        }
+      }
+
+      function clearCommunityIntent() {
+        try {
+          sessionStorage.removeItem('np_community_auth_intent');
+        } catch (e) {}
       }
 
       function apply() {
@@ -4367,25 +4397,53 @@
           typeof hasSubscriptionAccess === 'function'
             ? hasSubscriptionAccess(profile)
             : String(profile.subscription_status || '').toLowerCase() === 'active';
-        if (hintEl) {
-          hintEl.textContent = canDash
-            ? (authText('session_active_pro') ||
-                'Tu suscripción está activa. Puedes ir a nuestro NutriPlant PRO o abrir Community PRO.')
-            : (authText('session_active_community') ||
-                'Puedes usar Community PRO. Para el dashboard PRO activa la suscripción con PayPal.');
-        }
+        var communityIntent = hasCommunityIntent();
+        var btnComm = document.getElementById('loginSessionOpenCommunity');
         var btnDash = document.getElementById('loginSessionGoDashboard');
         var btnPay = document.getElementById('loginSessionActivatePayPal');
-        if (btnDash) {
-          btnDash.style.display = canDash ? 'block' : 'none';
-          btnDash.style.fontWeight = '800';
-          var dashLabel = btnDash.querySelector('.button-text');
-          if (dashLabel) {
-            dashLabel.textContent = authText('go_dashboard') || 'Ir a nuestro NutriPlant PRO';
-            dashLabel.style.fontWeight = '800';
+
+        // Intent Community: abrir el muro, sin ofrecer NutriPlant al lado.
+        if (communityIntent) {
+          if (hintEl) {
+            hintEl.textContent =
+              authText('session_active_open_community') ||
+              'Ya iniciaste sesión. Abriendo Community PRO…';
           }
+          if (btnComm) btnComm.style.display = 'block';
+          if (btnDash) btnDash.style.display = 'none';
+          if (btnPay) btnPay.style.display = 'none';
+          box.style.display = 'block';
+          if (form) form.style.display = 'none';
+          if (footer) footer.style.display = 'none';
+          clearCommunityIntent();
+          setTimeout(function () {
+            if (window.NpCommunityPro && typeof window.NpCommunityPro.open === 'function') {
+              window.NpCommunityPro.open();
+            }
+          }, 80);
+          var emailInputC = document.getElementById('email');
+          if (emailInputC && email) emailInputC.value = email;
+          return;
         }
-        if (btnPay) btnPay.style.display = canDash ? 'none' : 'block';
+
+        // Login normal + suscripción: mismo comportamiento de siempre → panel PRO.
+        if (canDash) {
+          box.style.display = 'none';
+          if (form) form.style.display = 'none';
+          if (footer) footer.style.display = 'none';
+          location.href = 'dashboard.html';
+          return;
+        }
+
+        // Cuenta sin suscripción: Community + activar PayPal (sin chooser dual PRO).
+        if (hintEl) {
+          hintEl.textContent =
+            authText('session_active_community') ||
+            'Puedes usar Community PRO. Para el dashboard PRO activa la suscripción con PayPal.';
+        }
+        if (btnComm) btnComm.style.display = 'block';
+        if (btnDash) btnDash.style.display = 'none';
+        if (btnPay) btnPay.style.display = 'block';
         box.style.display = 'block';
         if (form) form.style.display = 'none';
         if (footer) footer.style.display = 'none';

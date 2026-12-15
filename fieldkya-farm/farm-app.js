@@ -1552,7 +1552,7 @@
         if (sb) await sb.auth.signOut();
         state.user = null;
         showGate(true);
-        setMsg('fkfLoginMsg', 'Sesión cerrada. También cierra sesión en NutriPlant si compartes el navegador.');
+        setMsg('fkfLoginMsg', 'Sesión cerrada.');
       });
 
     document.querySelectorAll('#fkfNav [data-fkf-panel]').forEach(function (btn) {
