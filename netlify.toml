@@ -125,6 +125,12 @@
   to = "/fieldkya/index.html"
   status = 200
 
+# FieldKYA Farm — bitácora de campo (suscriptor NutriPlant PRO)
+[[redirects]]
+  from = "/fieldkya-farm"
+  to = "/fieldkya-farm/index.html"
+  status = 200
+
 # AirCI — Crop Intelligence (panel admin interno)
 [[redirects]]
   from = "/airCI"

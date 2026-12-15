@@ -7,9 +7,9 @@ Marca madre: NutriPlant PRO
 Logotipo: el mismo archivo oficial `assets/Logo FieldKYA.png` (no rediseñar, no deformar, no cambiar proporciones). La palabra que acompaña al logo pasa de **SALES** a **FARM**.  
 Producto hermano, no una variante de ventas: FieldKYA Sales sigue siendo el CRM comercial.  
 Fecha de captura: 2026-12-14  
-Estado: **solo concepto.** No hay código, ruta ni tablas de Farm todavía.
+Estado: **Pasos 1–4 listos (2026-12-14).** App `/fieldkya-farm/`, SQL 1–3 corridos, Paso 4 Inteligencia (CSV/PDF) sin SQL nuevo. Teams e IA después. Checklist: `docs/PASOS-SUPABASE-FIELDKYA-FARM.md`.
 
-Este archivo es la fuente de la idea. El producto se construye cuando se pida ejecutar por etapas. NutriPlant PRO y FieldKYA Sales se quedan como están hasta esa orden.
+Este archivo es la fuente de la idea. NutriPlant PRO y FieldKYA Sales no se alteran de oficio.
 
 ---
 
@@ -17,9 +17,10 @@ Este archivo es la fuente de la idea. El producto se construye cuando se pida ej
 
 | Pieza | Ahora |
 |--------|--------|
-| Botón en el dashboard de NutriPlant PRO | **No.** Solo queda descrito aquí. |
-| App FieldKYA Farm | **No.** Se clona la cáscara visual de Sales cuando se ejecute. |
-| Tablas, costos, cosechas, reportes | **No.** |
+| Botón en el dashboard de NutriPlant PRO | **En código** (mismo renglón que + Nuevo NutriPlant). Requiere deploy + SQL Paso 1. |
+| App FieldKYA Farm | **En código** (`/fieldkya-farm/`). |
+| SQL Paso 1 (tablas base) | **Script listo** — correr en Supabase. |
+| Costos desglose, cosechas, reportes PDF | **Después** (Pasos 2–4). |
 | Inteligencia artificial sobre los registros | **Después.** |
 | FieldKYA Farm Teams (multiusuario) | **Segunda etapa.** |
 | Cobro aparte | **No.** Entra en la suscripción individual de NutriPlant PRO. |
@@ -37,13 +38,16 @@ Este archivo es la fuente de la idea. El producto se construye cuando se pida ej
 7. **Mapa — cerrado: no.** Farm no lleva mapa de predios ni panel cartográfico en el Inicio. El mockup de ChatGPT lo mostraba por parecido con Sales; aquí no aplica. Ver §3 e §12.
 8. **Referencia visual de Inicio — orientativa.** Mockup en `docs/assets/fieldkya-farm-inicio-mockup.jpg` (agenda + costos + categorías + chips; sin mapa al construir).
 9. **Menú — cerrado: 6 secciones.** Inicio · Actividades · Unidades de producción · Mis insumos · Producción · Inteligencia (+ Configuración). Ver §5. Ref: `docs/assets/fieldkya-farm-menu-6-secciones.png`.
+10. **Cuenta — cerrado.** Mismo registro, mismo usuario, misma contraseña, misma suscripción de NutriPlant PRO. No hay alta aparte ni PayPal de Farm. Quien ya entra a PRO, entra a Farm.
+11. **Puerta de entrada — cerrado.** Farm **no** va en el **login** junto a Applicate y FieldKYA Sales. Se abre **desde adentro** del dashboard de NutriPlant PRO, cuando el producto esté pulido. Ver §4.
+12. **Lugar del botón en Inicio — cerrado (propuesta de Jesús, 2026-12-14).** En la pantalla **Inicio** del dashboard, **mismo renglón** que **+ Nuevo NutriPlant**: un acceso FieldKYA Farm (logo + texto tipo «Ingresar» / FARM). No va en la fila de iconos de calculadoras ni como tarjeta mezclada en «Proyectos recientes». Ver §4.
 
 ## 0.1b Aún por cerrar al ejecutar (pixel / ruta)
 
-1. **Lugar exacto del botón** en el dashboard (fila de utilidades, antes de información de usuario; botón grande con logo + FARM).
+1. **Orden exacto en el renglón** (Farm a la izquierda / Nuevo NutriPlant a la derecha, o al revés) y copy final del botón — se pule al ejecutar.
 2. **Color de la palabra FARM** — propuesta: verde `#22C55E` (Sales usa azul en SALES).
-3. **Ruta** — propuesta: `/fieldkya-farm/` (Sales se queda en `/fieldkya/`).
-4. **Prefijo de tablas** — propuesta: `fieldkya_farm_`.
+3. **Ruta — cerrado:** `/fieldkya-farm/` (Sales en `/fieldkya/`). Misma sesión de PRO (`getSupabaseClient`); si no hay sesión, formulario de login con la misma cuenta NutriPlant.
+4. **Prefijo de tablas — cerrado:** `fieldkya_farm_`.
 
 ---
 
@@ -185,11 +189,41 @@ En campo se registra rápido desde el celular. En la computadora se consulta el 
 
 ---
 
-# 4. Acceso desde NutriPlant PRO
+# 4. Acceso: dónde vive la puerta
 
-El usuario no entra a Farm desde el login público de Sales ni tiene que abrir antes un proyecto de nutrición de NutriPlant PRO.
+## Cuenta
 
-En el dashboard de NutriPlant PRO, arriba —en la zona de herramientas y de la información de usuario— hay un botón destacado con el logotipo de FieldKYA y la palabra FARM. Está incluido en la suscripción de PRO: quien ya está dentro lo ve y entra.
+Mismo registro NutriPlant, mismo correo, misma contraseña, misma suscripción PRO. Farm no tiene alta propia ni cobro propio.
+
+## Login público (afuera) — qué va y qué no
+
+Hoy en el login ya hay:
+
+| Puerta afuera | Por qué sí está ahí |
+|---------------|---------------------|
+| **Applicate** | Producto aparte (cursos). |
+| **FieldKYA Sales** | Producto aparte (CRM comercial, cobro propio). |
+
+**Farm no se suma ahí.** Tres tarjetas hermanas (Applicate + Sales + Farm) saturan y confunden: el usuario no sabe qué es nutrición, qué es ventas y qué es bitácora de campo. Farm va **incluido en PRO**, así que su puerta natural es **después del login**, ya dentro.
+
+## Dentro de NutriPlant PRO — la puerta de Farm
+
+Cuando Farm esté pulido y listo:
+
+1. El usuario entra a NutriPlant PRO como siempre.
+2. En **Inicio** del dashboard, en el **mismo renglón** que **+ Nuevo NutriPlant**, ve el acceso a FieldKYA Farm (logo oficial + «Ingresar» / FARM). Esa fila queda como acciones de producto; debajo sigue «Proyectos recientes» sin mezclar Farm con un predio.
+3. Abre `/fieldkya-farm/` con la misma sesión.
+4. No necesita abrir un proyecto de nutrición antes.
+
+```text
+[ + Nuevo NutriPlant ]     [ Logo FieldKYA  Ingresar · FARM ]
+Proyectos recientes
+┌──────────────┐ ┌──────────────┐
+│ Aguacate …   │ │ Fertirriego… │ …
+└──────────────┘ └──────────────┘
+```
+
+No va entre los iconos 💧 🔬 ⏱️ de arriba. Una sola puerta, no en el login.
 
 Al abrirlo:
 
@@ -198,7 +232,19 @@ Al abrirlo:
 - Puede trabajar una unidad, varias, o el consolidado.
 - Puede registrar una actividad **sin** unidad (general) y vincularla después si quiere.
 
-Las herramientas gratuitas del dashboard no se mueven ni se sustituyen. Farm es un acceso más, de suscriptor de PRO, al lado de esa zona. Sales no interviene.
+Las herramientas gratuitas del dashboard no se mueven ni se sustituyen. Sales no interviene.
+
+## Resumen de puertas (para no perderse)
+
+```text
+Login NutriPlant
+├── Entra a PRO (cuenta + suscripción) ──► Dashboard PRO ──► [Farm] ──► /fieldkya-farm/
+├── Applicate (afuera, producto cursos)
+└── FieldKYA Sales (afuera, CRM comercial aparte)
+```
+
+Farm = beneficio de estar dentro de PRO.  
+Sales / Applicate = productos que se anuncian afuera porque se pagan o se usan aparte.
 
 ---
 

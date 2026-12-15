@@ -1,0 +1,349 @@
+/* FieldKYA Farm — overrides sobre fieldkya.css + piezas propias */
+.fk-farm {
+  color: #22c55e;
+  font-weight: 900;
+}
+
+.fk-side__tag .fk-farm {
+  color: #86efac;
+}
+
+.fk-content__brand .fk-farm {
+  color: #16a34a;
+}
+
+.fk-gate .fk-tagline .fk-farm {
+  color: #16a34a;
+}
+
+.fkf-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 0 0 14px;
+  align-items: center;
+}
+
+.fkf-filters select {
+  min-width: 160px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid #cbd5e1;
+  background: #fff;
+  color: #0a205f;
+  font-size: 0.9rem;
+}
+
+.fkf-cost-card {
+  padding: 16px;
+}
+
+.fkf-cost-total {
+  font-size: 1.6rem;
+  font-weight: 800;
+  color: #0a205f;
+  margin: 8px 0 12px;
+}
+
+.fkf-cost-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.fkf-cost-row {
+  display: grid;
+  grid-template-columns: 110px 1fr 64px;
+  gap: 8px;
+  align-items: center;
+  font-size: 0.85rem;
+}
+
+.fkf-cost-row__bar {
+  height: 8px;
+  border-radius: 999px;
+  background: #e2e8f0;
+  overflow: hidden;
+}
+
+.fkf-cost-row__fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #0b3ea8, #14b8a6);
+}
+
+.fkf-cat-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: 10px;
+}
+
+.fkf-cat-tile {
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 12px;
+  background: #fff;
+  text-align: left;
+}
+
+.fkf-cat-tile__n {
+  display: block;
+  font-size: 1.35rem;
+  font-weight: 800;
+  color: #0a205f;
+}
+
+.fkf-cat-tile__l {
+  font-size: 0.8rem;
+  color: #64748b;
+}
+
+.fkf-modal {
+  border: 0;
+  border-radius: 16px;
+  padding: 0;
+  max-width: min(520px, 94vw);
+  width: 100%;
+  box-shadow: 0 20px 50px rgba(7, 26, 82, 0.25);
+}
+
+.fkf-modal::backdrop {
+  background: rgba(7, 26, 82, 0.45);
+}
+
+.fkf-modal__body {
+  padding: 20px;
+}
+
+.fkf-modal__body h2 {
+  margin: 0 0 14px;
+  font-size: 1.15rem;
+  color: #0a205f;
+}
+
+.fkf-modal__actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+  margin-top: 14px;
+  flex-wrap: wrap;
+}
+
+.fkf-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.fkf-item {
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 12px 14px;
+  background: #fff;
+}
+
+.fkf-item__title {
+  font-weight: 700;
+  color: #0a205f;
+  margin: 0 0 4px;
+}
+
+.fkf-item__meta {
+  margin: 0;
+  font-size: 0.82rem;
+  color: #64748b;
+}
+
+.fkf-item__actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+  flex-wrap: wrap;
+}
+
+.fkf-placeholder {
+  padding: 18px;
+  border-radius: 12px;
+  border: 1px dashed #cbd5e1;
+  color: #64748b;
+  background: #f8fafc;
+  line-height: 1.45;
+}
+
+.fkf-gate-hint {
+  margin: 12px 0 0;
+  font-size: 0.88rem;
+  color: #475569;
+  line-height: 1.4;
+}
+
+.fkf-gate-hint a {
+  color: #0b3ea8;
+  font-weight: 700;
+}
+
+.fk-chip--units {
+  border-color: #93c5fd;
+  background: #eff6ff;
+}
+
+/* Dashboard NutriPlant: botón Farm en Inicio */
+.np-inicio-new-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+
+.np-farm-enter {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  text-decoration: none;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  border: 1px solid #86efac;
+  background: linear-gradient(180deg, #f0fdf4 0%, #dcfce7 45%, #bbf7d0 100%);
+  color: #14532d;
+  border-radius: 10px;
+  padding: 8px 14px;
+  font-size: 14px;
+  min-height: 42px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.55),
+    0 2px 0 #166534,
+    0 5px 12px rgba(34, 197, 94, 0.28);
+  transition: filter 0.12s ease, transform 0.08s ease;
+}
+
+.np-farm-enter:hover {
+  filter: brightness(1.03);
+  color: #14532d;
+  text-decoration: none;
+}
+
+.np-farm-enter:active {
+  transform: translateY(2px);
+}
+
+.np-farm-enter__logo {
+  height: 26px;
+  width: auto;
+  display: block;
+}
+
+.np-farm-enter__farm {
+  color: #16a34a;
+  font-weight: 900;
+}
+
+.fkf-cost-block {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid #e2e8f0;
+}
+
+.fkf-cost-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 220px;
+  overflow: auto;
+}
+
+.fkf-cost-line {
+  display: grid;
+  grid-template-columns: 1.2fr 0.7fr 0.55fr 1fr auto;
+  gap: 6px;
+  align-items: end;
+}
+
+.fkf-cost-line input,
+.fkf-cost-line select {
+  width: 100%;
+  padding: 7px 8px;
+  border-radius: 8px;
+  border: 1px solid #cbd5e1;
+  font-size: 0.85rem;
+  box-sizing: border-box;
+}
+
+.fkf-cost-line label {
+  display: block;
+  font-size: 0.7rem;
+  color: #64748b;
+  margin-bottom: 2px;
+}
+
+@media (max-width: 640px) {
+  .fkf-cost-line {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.fkf-intel-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.fkf-intel-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 18px;
+  margin-top: 14px;
+}
+
+.fkf-intel-grid h3 {
+  margin: 0 0 10px;
+  font-size: 0.95rem;
+  color: #0a205f;
+}
+
+.fkf-table-wrap {
+  overflow: auto;
+  margin-top: 8px;
+}
+
+.fkf-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+.fkf-table th,
+.fkf-table td {
+  text-align: left;
+  padding: 8px 10px;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.fkf-table th {
+  background: #f8fafc;
+  color: #0a205f;
+}
+
+@media print {
+  .fk-side,
+  .fk-content__bar,
+  .fkf-intel-toolbar .fkf-intel-actions,
+  #fkfAppMsg,
+  .fk-bar-tools {
+    display: none !important;
+  }
+  .fk-content {
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+  .fk-panel {
+    display: none !important;
+  }
+  .fk-panel.is-on,
+  .fk-panel[data-fkf-panel-view="inteligencia"].is-on {
+    display: block !important;
+  }
+  #fkfIntelReport {
+    box-shadow: none;
+    border: 0;
+  }
+}
