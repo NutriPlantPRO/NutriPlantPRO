@@ -7,7 +7,7 @@
   var TITLES = {
     inicio: 'Inicio',
     actividades: 'Actividades',
-    unidades: 'Unidades de producción',
+    unidades: 'Lotes de producción',
     insumos: 'Mis insumos',
     produccion: 'Producción',
     inteligencia: 'Inteligencia',
@@ -38,6 +38,7 @@
     filterMonth: '',
     agendaScope: 'today',
     actStatusFilter: '',
+    drawerActivityId: null,
     tablesOk: true,
     draftCostLines: [],
     costsTableOk: true,
@@ -67,6 +68,45 @@
   function monthValue() {
     var d = new Date();
     return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+  }
+
+  var MONTH_NAMES_ES = [
+    'Enero',
+    'Febrero',
+    'Marzo',
+    'Abril',
+    'Mayo',
+    'Junio',
+    'Julio',
+    'Agosto',
+    'Septiembre',
+    'Octubre',
+    'Noviembre',
+    'Diciembre'
+  ];
+
+  function fillMonthFilterSelect() {
+    var el = $('fkfFilterMonth');
+    if (!el) return;
+    var cur = el.value || state.filterMonth || monthValue();
+    var opts = ['<option value="">Todos los periodos</option>'];
+    var d = new Date();
+    d.setDate(1);
+    for (var i = 0; i < 36; i++) {
+      var y = d.getFullYear();
+      var m = d.getMonth();
+      var val = y + '-' + String(m + 1).padStart(2, '0');
+      var label = MONTH_NAMES_ES[m] + ' ' + y;
+      opts.push('<option value="' + val + '">' + label + '</option>');
+      d.setMonth(d.getMonth() - 1);
+    }
+    el.innerHTML = opts.join('');
+    if (cur && Array.prototype.some.call(el.options, function (o) { return o.value === cur; })) {
+      el.value = cur;
+    } else {
+      el.value = monthValue();
+    }
+    state.filterMonth = el.value;
   }
 
   function greet() {
@@ -131,7 +171,7 @@
     var u = state.units.find(function (x) {
       return x.id === id;
     });
-    return u ? u.title : 'Unidad';
+    return u ? u.title : 'Lote';
   }
 
   function catName(id) {
@@ -494,6 +534,67 @@
     syncCostTotalFromLines();
   }
 
+  function closeActDrawer() {
+    var drawer = $('fkfDrawer');
+    if (drawer) drawer.hidden = true;
+    state.drawerActivityId = null;
+  }
+
+  function openActDrawer(id) {
+    var a = (state.activities || []).find(function (x) {
+      return x.id === id;
+    });
+    var drawer = $('fkfDrawer');
+    var body = $('fkfDrawerBody');
+    var actions = $('fkfDrawerActions');
+    var title = $('fkfDrawerTitle');
+    if (!a || !drawer || !body) return;
+    state.drawerActivityId = id;
+    if (title) title.textContent = a.title || 'Actividad';
+    var done = a.status === 'completed';
+    body.innerHTML =
+      '<p class="fk-drawer__cat">' +
+      escapeHtml(catName(a.category_id)) +
+      '</p>' +
+      '<p><strong>Lote:</strong> ' +
+      escapeHtml(unitTitle(a.unit_id)) +
+      '</p>' +
+      '<p><strong>Fecha:</strong> ' +
+      escapeHtml(a.activity_date || '—') +
+      (a.activity_time ? ' · ' + escapeHtml(String(a.activity_time).slice(0, 5)) : '') +
+      '</p>' +
+      '<p><strong>Estado:</strong> ' +
+      escapeHtml(isOverdue(a) ? 'Vencida' : STATUS_LABEL[a.status] || a.status) +
+      '</p>' +
+      (a.cost_total != null
+        ? '<p><strong>Costo:</strong> ' +
+          escapeHtml(String(a.cost_total)) +
+          ' ' +
+          escapeHtml(a.cost_currency || '') +
+          '</p>'
+        : '') +
+      '<p class="fk-drawer__notes">' +
+      escapeHtml(a.description || 'Sin descripción') +
+      '</p>';
+    if (actions) {
+      actions.innerHTML =
+        '<div class="fk-drawer__actions-grid">' +
+        '<button type="button" class="fk-btn fk-btn--ghost fk-drawer__btn" data-fkf-edit-act="' +
+        escapeHtml(a.id) +
+        '">Editar</button>' +
+        '<button type="button" class="fk-btn fk-btn--ghost fk-drawer__btn" data-fkf-del-act="' +
+        escapeHtml(a.id) +
+        '">Eliminar</button>' +
+        (done
+          ? '<span class="fk-drawer__btn-spacer" aria-hidden="true"></span>'
+          : '<button type="button" class="fk-btn fk-btn--cta fk-drawer__btn fk-drawer__btn--primary" data-fkf-done-act="' +
+            escapeHtml(a.id) +
+            '">Completar</button>') +
+        '</div>';
+    }
+    drawer.hidden = false;
+  }
+
   async function openActModal(act) {
     var modal = $('fkfActModal');
     if (!modal) return;
@@ -539,7 +640,7 @@
 
   function fillUnitSelects() {
     var opts =
-      '<option value="">Sin unidad / general</option>' +
+      '<option value="">Sin lote / general</option>' +
       state.units
         .map(function (u) {
           return '<option value="' + u.id + '">' + escapeHtml(u.title) + '</option>';
@@ -555,7 +656,7 @@
     if (filter) {
       var cur = filter.value;
       filter.innerHTML =
-        '<option value="">Todas las unidades</option>' +
+        '<option value="">Todos los lotes</option>' +
         state.units
           .map(function (u) {
             return '<option value="' + u.id + '">' + escapeHtml(u.title) + '</option>';
@@ -648,7 +749,9 @@
       .map(function (a) {
         var t = a.activity_time ? String(a.activity_time).slice(0, 5) + ' · ' : '';
         return (
-          '<div class="fkf-item">' +
+          '<button type="button" class="fkf-item" data-fkf-drawer="' +
+          a.id +
+          '">' +
           '<p class="fkf-item__title">' +
           escapeHtml(a.title) +
           '</p>' +
@@ -660,7 +763,7 @@
           ' · ' +
           escapeHtml(unitTitle(a.unit_id)) +
           (isOverdue(a) ? ' · Vencida' : '') +
-          '</p></div>'
+          '</p></button>'
         );
       })
       .join('');
@@ -914,7 +1017,7 @@
     el.innerHTML = list
       .map(function (a) {
         return (
-          '<div class="fkf-item" data-id="' +
+          '<button type="button" class="fkf-item" data-fkf-drawer="' +
           a.id +
           '">' +
           '<p class="fkf-item__title">' +
@@ -932,18 +1035,7 @@
           (a.cost_total != null
             ? ' · ' + a.cost_total + ' ' + escapeHtml(a.cost_currency || '')
             : '') +
-          '</p>' +
-          '<div class="fkf-item__actions">' +
-          '<button type="button" class="fk-btn fk-btn--ghost fk-btn--tiny" data-fkf-edit-act="' +
-          a.id +
-          '">Editar</button>' +
-          '<button type="button" class="fk-btn fk-btn--ghost fk-btn--tiny" data-fkf-done-act="' +
-          a.id +
-          '">Completar</button>' +
-          '<button type="button" class="fk-btn fk-btn--ghost fk-btn--tiny" data-fkf-del-act="' +
-          a.id +
-          '">Eliminar</button>' +
-          '</div></div>'
+          '</p></button>'
         );
       })
       .join('');
@@ -953,7 +1045,7 @@
     var el = $('fkfUnitList');
     if (!el) return;
     if (!state.units.length) {
-      el.innerHTML = '<p class="fk-muted">Aún no hay unidades. Puedes registrar actividades sin unidad.</p>';
+      el.innerHTML = '<p class="fk-muted">Aún no hay lotes. Puedes registrar actividades sin lote.</p>';
       return;
     }
     el.innerHTML = state.units
@@ -1071,8 +1163,7 @@
     state.client = data() && data().client();
     showGate(false);
     showPanel('inicio');
-    if (!$('fkfFilterMonth').value) $('fkfFilterMonth').value = monthValue();
-    state.filterMonth = $('fkfFilterMonth').value;
+    fillMonthFilterSelect();
     await reloadAll();
   }
 
@@ -1197,10 +1288,10 @@
       });
 
     function openNew() {
+      closeActDrawer();
       openActModal(null);
     }
     $('fkfNewAct') && $('fkfNewAct').addEventListener('click', openNew);
-    $('fkfActNewBtn') && $('fkfActNewBtn').addEventListener('click', openNew);
     $('fkfActCancel') &&
       $('fkfActCancel').addEventListener('click', function () {
         closeActModal();
@@ -1317,13 +1408,13 @@
           notes: $('fkfUnitNotes').value || ''
         });
         if (!res.ok) {
-          setMsg('fkfAppMsg', res.error || 'No se guardó la unidad', true);
+          setMsg('fkfAppMsg', res.error || 'No se guardó el lote', true);
           return;
         }
         $('fkfUnitForm').reset();
         fillCurrencySelects();
         await reloadAll();
-        setMsg('fkfAppMsg', 'Unidad guardada.');
+        setMsg('fkfAppMsg', 'Lote guardado.');
       });
 
     $('fkfSupplyForm') &&
@@ -1444,59 +1535,160 @@
 
     document.addEventListener('click', async function (ev) {
       var t = ev.target;
-      if (!t || !t.getAttribute) return;
-      var editId = t.getAttribute('data-fkf-edit-act');
-      if (editId) {
+      if (!t || !t.closest) return;
+
+      if (t.closest('[data-fkf-drawer-close]')) {
+        closeActDrawer();
+        return;
+      }
+
+      var drawerHit = t.closest('[data-fkf-drawer]');
+      if (drawerHit && !t.closest('[data-fkf-edit-act],[data-fkf-done-act],[data-fkf-del-act]')) {
+        openActDrawer(drawerHit.getAttribute('data-fkf-drawer'));
+        return;
+      }
+
+      var editBtn = t.closest('[data-fkf-edit-act]');
+      if (editBtn) {
+        var editId = editBtn.getAttribute('data-fkf-edit-act');
         var act = state.activities.find(function (a) {
           return a.id === editId;
         });
+        closeActDrawer();
         openActModal(act || null);
         return;
       }
-      var doneId = t.getAttribute('data-fkf-done-act');
-      if (doneId) {
+      var doneBtn = t.closest('[data-fkf-done-act]');
+      if (doneBtn) {
+        var doneId = doneBtn.getAttribute('data-fkf-done-act');
+        closeActDrawer();
         await data().upsertActivity({ status: 'completed' }, doneId);
         await reloadAll();
         return;
       }
-      var delAct = t.getAttribute('data-fkf-del-act');
-      if (delAct && confirm('¿Eliminar esta actividad?')) {
-        await data().softDeleteActivity(delAct);
-        await reloadAll();
+      var delActBtn = t.closest('[data-fkf-del-act]');
+      if (delActBtn) {
+        var delAct = delActBtn.getAttribute('data-fkf-del-act');
+        if (delAct && confirm('¿Eliminar esta actividad?')) {
+          closeActDrawer();
+          await data().softDeleteActivity(delAct);
+          await reloadAll();
+        }
         return;
       }
-      var delUnit = t.getAttribute('data-fkf-del-unit');
-      if (delUnit && confirm('¿Eliminar esta unidad?')) {
-        await data().softDeleteUnit(delUnit);
-        await reloadAll();
+      var delUnitBtn = t.closest('[data-fkf-del-unit]');
+      if (delUnitBtn) {
+        var delUnit = delUnitBtn.getAttribute('data-fkf-del-unit');
+        if (delUnit && confirm('¿Eliminar este lote?')) {
+          await data().softDeleteUnit(delUnit);
+          await reloadAll();
+        }
         return;
       }
-      var delSup = t.getAttribute('data-fkf-del-sup');
-      if (delSup && confirm('¿Eliminar este insumo?')) {
-        await data().softDeleteSupply(delSup);
-        await reloadAll();
+      var delSupBtn = t.closest('[data-fkf-del-sup]');
+      if (delSupBtn) {
+        var delSup = delSupBtn.getAttribute('data-fkf-del-sup');
+        if (delSup && confirm('¿Eliminar este insumo?')) {
+          await data().softDeleteSupply(delSup);
+          await reloadAll();
+        }
         return;
       }
-      var delHar = t.getAttribute('data-fkf-del-har');
-      if (delHar && confirm('¿Eliminar esta cosecha?')) {
-        await data().softDeleteHarvest(delHar);
-        await reloadAll();
+      var delHarBtn = t.closest('[data-fkf-del-har]');
+      if (delHarBtn) {
+        var delHar = delHarBtn.getAttribute('data-fkf-del-har');
+        if (delHar && confirm('¿Eliminar esta cosecha?')) {
+          await data().softDeleteHarvest(delHar);
+          await reloadAll();
+        }
         return;
       }
-      var delSale = t.getAttribute('data-fkf-del-sale');
-      if (delSale && confirm('¿Eliminar esta venta?')) {
-        await data().softDeleteSale(delSale);
-        await reloadAll();
+      var delSaleBtn = t.closest('[data-fkf-del-sale]');
+      if (delSaleBtn) {
+        var delSale = delSaleBtn.getAttribute('data-fkf-del-sale');
+        if (delSale && confirm('¿Eliminar esta venta?')) {
+          await data().softDeleteSale(delSale);
+          await reloadAll();
+        }
       }
     });
 
-    var menuBtn = $('fkfMenuBtn');
-    var side = $('fkfSide');
-    if (menuBtn && side) {
-      menuBtn.addEventListener('click', function () {
-        side.classList.toggle('is-open');
-      });
+    document.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Escape') closeActDrawer();
+    });
+
+    function narrowSide() {
+      return window.matchMedia && window.matchMedia('(max-width: 720px)').matches;
     }
+
+    function setSideOpen(open) {
+      var side = $('fkfSide');
+      var scrim = $('fkfSideScrim');
+      var menuBtn = $('fkfMenuBtn');
+      var sideTab = $('fkfSideTab');
+      if (!side) return;
+      side.classList.toggle('is-open', !!open);
+      if (scrim) {
+        var showScrim = !!open && narrowSide();
+        scrim.hidden = !showScrim;
+        scrim.setAttribute('aria-hidden', showScrim ? 'false' : 'true');
+      }
+      if (menuBtn) {
+        menuBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+        menuBtn.setAttribute('aria-label', open ? 'Cerrar menú' : 'Abrir menú');
+      }
+      if (sideTab) {
+        sideTab.setAttribute('aria-expanded', open ? 'true' : 'false');
+        sideTab.setAttribute('aria-label', open ? 'Cerrar menú' : 'Abrir menú');
+      }
+    }
+
+    (function bindSideDrawer() {
+      var side = $('fkfSide');
+      var menuBtn = $('fkfMenuBtn');
+      var scrim = $('fkfSideScrim');
+      if (!side) return;
+      function toggleSide(e) {
+        if (e) {
+          e.preventDefault();
+          e.stopPropagation();
+        }
+        if (!narrowSide()) return;
+        setSideOpen(!side.classList.contains('is-open'));
+      }
+      /* Riel cerrado → toque en el lateral despliega (sin flechita) */
+      side.addEventListener(
+        'click',
+        function (e) {
+          if (!narrowSide()) return;
+          if (side.classList.contains('is-open')) return;
+          e.preventDefault();
+          e.stopPropagation();
+          setSideOpen(true);
+        },
+        true
+      );
+      if (menuBtn) menuBtn.addEventListener('click', toggleSide);
+      if (scrim) {
+        scrim.addEventListener('click', function () {
+          setSideOpen(false);
+        });
+      }
+      document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && side.classList.contains('is-open')) setSideOpen(false);
+      });
+      document.querySelectorAll('#fkfNav [data-fkf-panel]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          if (narrowSide() && side.classList.contains('is-open')) setSideOpen(false);
+        });
+      });
+      var outBtn = $('fkfLogoutBtn');
+      if (outBtn) {
+        outBtn.addEventListener('click', function () {
+          if (narrowSide()) setSideOpen(false);
+        });
+      }
+    })();
   }
 
   document.addEventListener('DOMContentLoaded', function () {

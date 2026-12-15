@@ -19,19 +19,57 @@
 .fkf-filters {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: 14px;
   margin: 0 0 14px;
-  align-items: center;
+  align-items: flex-end;
 }
 
+.fkf-filter {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: min(200px, 100%);
+}
+
+.fkf-filter .fk-muted {
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.fkf-select,
 .fkf-filters select {
-  min-width: 160px;
-  padding: 8px 10px;
+  appearance: none;
+  -webkit-appearance: none;
+  min-width: 200px;
+  height: 42px;
+  padding: 0 36px 0 12px;
   border-radius: 10px;
-  border: 1px solid #cbd5e1;
-  background: #fff;
+  border: 1.5px solid #cbd5e1;
+  background-color: #fff;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='%230A205F' d='M1.4 1.2 6 5.8l4.6-4.6 1.2 1.2L6 8.2.2 2.4z'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  background-size: 12px 8px;
   color: #0a205f;
+  font: inherit;
   font-size: 0.9rem;
+  font-weight: 600;
+  box-sizing: border-box;
+  cursor: pointer;
+  box-shadow: 0 1px 2px rgba(10, 32, 95, 0.04);
+}
+
+.fkf-select:hover,
+.fkf-filters select:hover {
+  border-color: #94a3b8;
+}
+
+.fkf-select:focus,
+.fkf-filters select:focus {
+  outline: none;
+  border-color: #0b3ea8;
+  box-shadow: 0 0 0 3px rgba(11, 62, 168, 0.15);
 }
 
 .fkf-cost-card {
@@ -142,6 +180,44 @@
   background: #fff;
 }
 
+button.fkf-item {
+  display: block;
+  width: 100%;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+  transition: border-color 0.12s ease, box-shadow 0.12s ease, background 0.12s ease;
+}
+
+button.fkf-item:hover {
+  border-color: #94a3b8;
+  background: #f8fafc;
+  box-shadow: 0 2px 8px rgba(10, 32, 95, 0.08);
+}
+
+button.fkf-item:focus-visible {
+  outline: none;
+  border-color: #0b3ea8;
+  box-shadow: 0 0 0 3px rgba(11, 62, 168, 0.15);
+}
+
+/* Deslizadores = Config (no se confunde con el uso diario) */
+.fk-ico--gear {
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M4 21V14M4 10V3M12 21V12M12 8V3M20 21V16M20 12V3M1 14h6M9 8h6M17 16h6'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M4 21V14M4 10V3M12 21V12M12 8V3M20 21V16M20 12V3M1 14h6M9 8h6M17 16h6'/%3E%3C/svg%3E");
+}
+
+/* Config más abajo y más suave que el uso diario */
+.fk-nav__btn--quiet {
+  margin-top: 10px;
+  opacity: 0.72;
+}
+
+.fk-nav__btn--quiet.is-on,
+.fk-nav__btn--quiet:hover {
+  opacity: 1;
+}
+
 .fkf-item__title {
   font-weight: 700;
   color: #0a205f;
@@ -188,54 +264,7 @@
 }
 
 /* Dashboard NutriPlant: botón Farm en Inicio */
-.np-inicio-new-wrap {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  align-items: center;
-}
-
-.np-farm-enter {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  text-decoration: none;
-  font-weight: 700;
-  letter-spacing: 0.02em;
-  border: 1px solid #86efac;
-  background: linear-gradient(180deg, #f0fdf4 0%, #dcfce7 45%, #bbf7d0 100%);
-  color: #14532d;
-  border-radius: 10px;
-  padding: 8px 14px;
-  font-size: 14px;
-  min-height: 42px;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.55),
-    0 2px 0 #166534,
-    0 5px 12px rgba(34, 197, 94, 0.28);
-  transition: filter 0.12s ease, transform 0.08s ease;
-}
-
-.np-farm-enter:hover {
-  filter: brightness(1.03);
-  color: #14532d;
-  text-decoration: none;
-}
-
-.np-farm-enter:active {
-  transform: translateY(2px);
-}
-
-.np-farm-enter__logo {
-  height: 26px;
-  width: auto;
-  display: block;
-}
-
-.np-farm-enter__farm {
-  color: #16a34a;
-  font-weight: 900;
-}
+/* Estilos del botón Farm viven en dashboard.css (Inicio PRO). */
 
 .fkf-cost-block {
   margin-top: 12px;
@@ -278,6 +307,22 @@
 @media (max-width: 640px) {
   .fkf-cost-line {
     grid-template-columns: 1fr 1fr;
+  }
+}
+
+/* Móvil Farm: sin flechita; toque en el riel despliega (misma lógica que Sales) */
+@media (max-width: 720px) {
+  #fkfSide .fk-side__tab {
+    display: none !important;
+  }
+  #fkfSide {
+    cursor: pointer;
+  }
+  #fkfSide.is-open {
+    cursor: default;
+  }
+  #fkfSideScrim.fk-side-scrim:not([hidden]) {
+    display: block;
   }
 }
 

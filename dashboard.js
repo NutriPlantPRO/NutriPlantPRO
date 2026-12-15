@@ -967,9 +967,8 @@ function sectionTemplate(name) {
       <div class="card">
         <div class="np-inicio-new-wrap">
           <button id="btn-new-nutriplant" class="btn btn-pill btn-primary" type="button" title="Crear un nuevo proyecto NutriPlant" data-i18n="dashboard.new_project" data-i18n-title="dashboard.new_project_title" onclick="window.showNewProjectModal()">+ Nuevo NutriPlant</button>
-          <a id="btn-fieldkya-farm" class="np-farm-enter" href="/fieldkya-farm/" title="FieldKYA Farm — Know Your Activities. Grow Your Crops.">
-            <img class="np-farm-enter__logo" src="assets/Logo%20FieldKYA.png" alt="">
-            <span>Ingresar · <span class="np-farm-enter__farm">FARM</span></span>
+          <a id="btn-fieldkya-farm" class="np-farm-enter" href="/fieldkya-farm/" target="_blank" rel="noopener noreferrer" title="FieldKYA Farm — Know Your Activities. Grow Your Crops.">
+            <span>Ingresar FieldKYA <span class="np-farm-enter__farm">Farm</span></span>
           </a>
         </div>
 
@@ -9307,13 +9306,40 @@ async function initializeDashboard() {
     window._np_cloud_projects_cache = [];
     window._np_cloud_projects_cache_loaded = false;
     window._np_cloud_projects_cache_error = null;
+    // Al volver de Farm/Sales la sesión a veces tarda un instante
+    if (typeof window.getSupabaseClient === 'function') {
+      try {
+        var bootClient = window.getSupabaseClient();
+        if (bootClient && bootClient.auth && bootClient.auth.getSession) {
+          for (var bootTry = 0; bootTry < 3; bootTry++) {
+            var bootSess = await bootClient.auth.getSession();
+            if (bootSess && bootSess.data && bootSess.data.session) break;
+            await new Promise(function (r) { setTimeout(r, 400); });
+          }
+        }
+      } catch (bootAuthErr) {
+        console.warn('Espera sesión al iniciar dashboard:', bootAuthErr);
+      }
+    }
     await np_loadProjectsFromCloud();
-    // En otro dispositivo la sesión a veces no está lista al primer intento: reintentar una vez si la lista vino vacía
+    // En otro dispositivo la sesión a veces no está lista al primer intento: reintentar si la lista vino vacía
     var list = np_loadProjects();
-    if (list.length === 0 && userId) {
-      await new Promise(function(r) { setTimeout(r, 800); });
+    var fromSibling = false;
+    try {
+      var bootQ = new URLSearchParams(window.location.search || '');
+      var fromVal = String(bootQ.get('from') || '').toLowerCase();
+      fromSibling = fromVal === 'farm' || fromVal === 'fieldkya' || fromVal === 'sales';
+    } catch (eFrom) {}
+    if ((list.length === 0 || fromSibling) && userId) {
+      await new Promise(function(r) { setTimeout(r, fromSibling ? 500 : 800); });
       await np_loadProjectsFromCloud();
       if (typeof np_renderProjects === 'function') np_renderProjects();
+      list = np_loadProjects();
+      if (list.length === 0) {
+        await new Promise(function(r) { setTimeout(r, 900); });
+        await np_loadProjectsFromCloud();
+        if (typeof np_renderProjects === 'function') np_renderProjects();
+      }
     }
   }
   
@@ -9396,30 +9422,85 @@ async function initializeDashboard() {
 
 // Cuando el usuario vuelve a la pestaña (tablet → lap o cel → lap), actualizar datos desde la nube
 // para que vea los cambios sin tener que recargar el navegador.
+// También: volver desde FieldKYA Farm/Sales (bfcache o ?from=) a veces deja la lista vacía.
 (function() {
   var lastHiddenAt = 0;
+  var resumeInFlight = false;
+
+  function np_shouldForceProjectReloadFromUrl() {
+    try {
+      var q = new URLSearchParams(window.location.search || '');
+      var from = String(q.get('from') || '').toLowerCase();
+      return from === 'farm' || from === 'fieldkya' || from === 'sales';
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function np_clearFromQueryParam() {
+    try {
+      var url = new URL(window.location.href);
+      if (!url.searchParams.has('from')) return;
+      url.searchParams.delete('from');
+      var next = url.pathname + (url.searchParams.toString() ? '?' + url.searchParams.toString() : '') + url.hash;
+      window.history.replaceState({}, '', next);
+    } catch (e) { /* ignore */ }
+  }
+
+  async function np_resumeProjectsFromCloud(reason) {
+    var userId = localStorage.getItem('nutriplant_user_id');
+    var isSupabase = !!(userId && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(userId));
+    if (!isSupabase) return;
+    if (resumeInFlight) return;
+    resumeInFlight = true;
+    try {
+      // Esperar sesión Supabase (al volver de Farm a veces aún no está lista)
+      if (typeof window.getSupabaseClient === 'function') {
+        var client = window.getSupabaseClient();
+        if (client && client.auth && client.auth.getSession) {
+          for (var i = 0; i < 4; i++) {
+            var sess = await client.auth.getSession();
+            if (sess && sess.data && sess.data.session) break;
+            await new Promise(function (r) { setTimeout(r, 350); });
+          }
+        }
+      }
+      if (typeof np_refreshFromCloud === 'function') {
+        await np_refreshFromCloud({ force: true });
+      } else {
+        await np_loadProjectsFromCloud();
+        if (typeof np_renderProjects === 'function') np_renderProjects();
+      }
+      if (typeof np_refreshCurrentProjectFromCloud === 'function') {
+        try { await np_refreshCurrentProjectFromCloud({ force: true }); } catch (e2) {}
+      }
+      var currentId = typeof np_getCurrentProjectId === 'function' ? np_getCurrentProjectId() : null;
+      if (currentId && typeof loadProjectData === 'function') {
+        try { loadProjectData(); } catch (e3) {}
+      }
+      if (reason === 'from-farm') np_clearFromQueryParam();
+    } catch (e) {
+      console.warn('Actualizar proyectos al volver (' + (reason || 'resume') + '):', e);
+    } finally {
+      resumeInFlight = false;
+    }
+  }
+
   document.addEventListener('visibilitychange', function() {
     if (document.visibilityState !== 'visible') {
       lastHiddenAt = Date.now();
       return;
     }
-    var userId = localStorage.getItem('nutriplant_user_id');
-    var isSupabase = !!(userId && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(userId));
-    if (!isSupabase) return;
     if (Date.now() - lastHiddenAt < 2000) return;
-    (async function() {
-      try {
-        await np_loadProjectsFromCloud();
-        if (typeof np_renderProjects === 'function') np_renderProjects();
-        if (typeof np_refreshCurrentProjectFromCloud === 'function') await np_refreshCurrentProjectFromCloud();
-        var currentId = typeof np_getCurrentProjectId === 'function' ? np_getCurrentProjectId() : null;
-        if (currentId && typeof loadProjectData === 'function') {
-          loadProjectData();
-        }
-      } catch (e) {
-        console.warn('Actualizar al volver a la pestaña:', e);
-      }
-    })();
+    np_resumeProjectsFromCloud('visibility');
+  });
+
+  // Safari/iOS: atrás desde Farm restaura la página sin DOMContentLoaded (bfcache)
+  window.addEventListener('pageshow', function (ev) {
+    var fromSibling = np_shouldForceProjectReloadFromUrl();
+    if (ev.persisted || fromSibling) {
+      np_resumeProjectsFromCloud(fromSibling ? 'from-farm' : 'bfcache');
+    }
   });
 })();
 

@@ -5766,8 +5766,6 @@
 
   function bindSideDrawer() {
     var side = $('fkSide');
-    var brand = $('fkSideBrand');
-    var sideTab = $('fkSideTab');
     var menuBtn = $('fkMenuBtn');
     var scrim = $('fkSideScrim');
     if (!side) return;
@@ -5779,18 +5777,22 @@
       if (!narrowSide()) return;
       setSideOpen(!side.classList.contains('is-open'));
     }
-    if (sideTab) sideTab.addEventListener('click', toggleSide);
+    /* Móvil: riel cerrado → un toque en el lateral lo despliega (sin flechita) */
+    side.addEventListener(
+      'click',
+      function (e) {
+        if (!narrowSide()) return;
+        if (side.classList.contains('is-open')) return;
+        e.preventDefault();
+        e.stopPropagation();
+        setSideOpen(true);
+      },
+      true
+    );
     if (menuBtn) menuBtn.addEventListener('click', toggleSide);
     if (scrim) {
       scrim.addEventListener('click', function () {
         setSideOpen(false);
-      });
-    }
-    if (brand) {
-      brand.addEventListener('click', function (e) {
-        if (!narrowSide()) return;
-        e.stopPropagation();
-        setSideOpen(!side.classList.contains('is-open'));
       });
     }
     document.addEventListener('keydown', function (e) {
@@ -5798,7 +5800,7 @@
     });
     document.querySelectorAll('[data-fk-panel]').forEach(function (btn) {
       btn.addEventListener('click', function () {
-        if (narrowSide()) setSideOpen(false);
+        if (narrowSide() && side.classList.contains('is-open')) setSideOpen(false);
       });
     });
     var outBtn = $('fkLogoutBtn');

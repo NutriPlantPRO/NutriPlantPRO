@@ -4865,36 +4865,20 @@ body.fk-role-org-admin .fk-side {
   .fk-app.is-on .fk-side.is-open:hover {
     width: min(232px, 82vw) !important;
   }
+  /* Sin flechita: el menú se abre tocando el riel lateral */
   .fk-side__tab {
-    display: flex;
-    position: absolute;
-    top: 42%;
-    right: -18px;
-    width: 18px;
-    height: 56px;
-    align-items: center;
-    justify-content: center;
-    appearance: none;
-    border: 0;
-    padding: 0;
-    margin: 0;
-    border-radius: 0 10px 10px 0;
-    background: var(--fk-navy);
-    box-shadow: 2px 0 8px rgba(10, 32, 95, 0.25);
+    display: none !important;
+  }
+  .fk-side {
     cursor: pointer;
-    z-index: 2;
   }
-  .fk-side__tab-chev {
-    display: block;
-    width: 0;
-    height: 0;
-    border-top: 5px solid transparent;
-    border-bottom: 5px solid transparent;
-    border-left: 6px solid #e2e8f0;
-    transition: transform 0.2s ease;
+  .fk-side.is-open {
+    cursor: default;
   }
-  .fk-side.is-open .fk-side__tab-chev {
-    transform: rotate(180deg);
+  .fk-side.is-open .fk-nav__btn,
+  .fk-side.is-open .fk-side__out,
+  .fk-side.is-open .fk-side__brand {
+    cursor: pointer;
   }
   .fk-app.is-on .fk-side:hover .fk-lbl {
     opacity: 0;
