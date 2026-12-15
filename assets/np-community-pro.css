@@ -216,6 +216,82 @@
   text-align: center;
 }
 
+.np-community-login-card {
+  width: min(360px, 100%);
+  text-align: left;
+}
+
+.np-community-login-card > strong {
+  text-align: center;
+}
+
+.np-community-login-lead {
+  text-align: center;
+  margin: 0 0 14px !important;
+  font-size: 12.5px !important;
+  color: #64748b !important;
+  line-height: 1.45 !important;
+}
+
+.np-community-login-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.np-community-login-label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #334155;
+  text-align: left;
+}
+
+.np-community-login-input {
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid var(--np-community-border);
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: 14px;
+  font-family: inherit;
+  color: #0f172a;
+  background: #f8fafc;
+}
+
+.np-community-login-input:focus {
+  outline: none;
+  border-color: #93c5fd;
+  background: #fff;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+}
+
+.np-community-login-error {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: #dc2626;
+  line-height: 1.35;
+}
+
+.np-community-login-submit {
+  width: 100%;
+  margin-top: 2px;
+}
+
+.np-community-login-card .np-community-auth-btn:not(.np-community-login-submit) {
+  width: 100%;
+  margin-top: 4px;
+}
+
+.np-community-login-card .np-community-auth-wa,
+.np-community-login-card .np-community-auth-dismiss {
+  text-align: center;
+}
+
 .np-community-auth-gate-card strong {
   display: block;
   font-size: 15px;

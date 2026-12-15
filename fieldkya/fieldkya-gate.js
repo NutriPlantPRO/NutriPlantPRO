@@ -2074,6 +2074,7 @@
     if (state.map) {
       bindMapLocateBtn();
       bindMapPopupActions();
+      bindMapPopupLayering(state.map);
       setTimeout(function () {
         try { state.map.invalidateSize(); } catch (e) { /* ignore */ }
       }, 50);
@@ -2117,11 +2118,30 @@
 
     bindMapLocateBtn();
     bindMapPopupActions();
+    bindMapPopupLayering(state.map);
 
     setTimeout(function () {
       try { state.map.invalidateSize(); } catch (e) { /* ignore */ }
     }, 80);
     return state.map;
+  }
+
+  /** Evita que Calles/Satélite/Relieve y «Mi ubicación» tapen la tarjetita del popup. */
+  function bindMapPopupLayering(map) {
+    if (!map || map._fkPopupLayerBound) return;
+    map._fkPopupLayerBound = true;
+    function wrapEl() {
+      var mapEl = map.getContainer && map.getContainer();
+      return mapEl && mapEl.closest ? mapEl.closest('.fk-map-wrap') : null;
+    }
+    map.on('popupopen', function () {
+      var wrap = wrapEl();
+      if (wrap) wrap.classList.add('is-popup-open');
+    });
+    map.on('popupclose', function () {
+      var wrap = wrapEl();
+      if (wrap) wrap.classList.remove('is-popup-open');
+    });
   }
 
   /** Clicks del popup de Leaflet no siempre llegan a document; se escuchan en el mapa. */
@@ -3117,10 +3137,11 @@
           return a.customer_id === c.id && (a.traffic_status || '') !== 'done';
         })
       );
-      var custActs = pendingAll.slice(0, 3);
+      var showMax = 2;
+      var custActs = pendingAll.slice(0, showMax);
       var actsHtml = custActs.length
         ? '<p class="fk-map-popup__kicker">Próximas por hacer' +
-          (pendingAll.length > 3 ? ' · ' + pendingAll.length : '') +
+          (pendingAll.length > showMax ? ' · ' + pendingAll.length : '') +
           '</p>' +
           '<ul class="fk-map-popup__acts">' +
           custActs
@@ -3130,7 +3151,7 @@
                 (a.comments ? String(a.comments).replace(/\s+/g, ' ').trim().slice(0, 80) : '') ||
                 (categoryMeta(a.category_id) && categoryMeta(a.category_id).name) ||
                 'Actividad';
-              var short = String(full).length > 48 ? String(full).slice(0, 46).trim() + '…' : full;
+              var short = String(full).length > 40 ? String(full).slice(0, 38).trim() + '…' : full;
               var when = activityDateKey(a.activity_date)
                 ? formatActDate(a.activity_date)
                 : 'Sin fecha';
@@ -3154,8 +3175,8 @@
             })
             .join('') +
           '</ul>' +
-          (pendingAll.length > 3
-            ? '<p class="fk-map-popup__more">+' + (pendingAll.length - 3) + ' más en historial</p>'
+          (pendingAll.length > showMax
+            ? '<p class="fk-map-popup__more">+' + (pendingAll.length - showMax) + ' más en historial</p>'
             : '')
         : '<p class="fk-muted fk-map-popup__empty">Sin pendientes por hacer</p>';
       var tip =
@@ -3185,7 +3206,7 @@
             '">Historial</button>' +
           '</div>' +
         '</div>',
-        { maxWidth: 340, minWidth: 260, className: 'fk-leaflet-popup' }
+        { maxWidth: 280, minWidth: 220, className: 'fk-leaflet-popup', autoPanPadding: [48, 48] }
       );
       state.mapMarkers.addLayer(marker);
     });
@@ -4796,7 +4817,7 @@
         '</button>' +
         '<button type="button" class="fk-btn fk-btn--cta fk-home-row__done" data-fk-mark-done="' +
         esc(a.id) +
-        '">Marcar realizada</button>' +
+        '" title="Marcar realizada">Hecha</button>' +
       '</article>'
     );
   }

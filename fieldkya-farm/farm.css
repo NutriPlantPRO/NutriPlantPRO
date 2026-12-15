@@ -207,9 +207,8 @@ button.fkf-item:focus-visible {
   mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M4 21V14M4 10V3M12 21V12M12 8V3M20 21V16M20 12V3M1 14h6M9 8h6M17 16h6'/%3E%3C/svg%3E");
 }
 
-/* Config más abajo y más suave que el uso diario */
+/* Config más suave que el uso diario (separada por fk-nav__sep) */
 .fk-nav__btn--quiet {
-  margin-top: 10px;
   opacity: 0.72;
 }
 
@@ -366,6 +365,117 @@ button.fkf-item:focus-visible {
 .fkf-table th {
   background: #f8fafc;
   color: #0a205f;
+}
+
+.fkf-act-pane[hidden] {
+  display: none !important;
+}
+
+.fkf-act-pane {
+  margin-top: 12px;
+}
+
+.fkf-cal-layout {
+  margin-bottom: 16px;
+}
+
+.fkf-cal-period {
+  margin-top: 8px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(10, 32, 95, 0.08);
+}
+
+.fkf-cal-period__title {
+  margin: 0 0 4px;
+  font-size: 1rem;
+  color: #0a205f;
+}
+
+.fkf-cal-period__hint {
+  margin: 0 0 10px;
+  font-size: 0.8rem;
+}
+
+.fkf-lot-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 12px;
+}
+
+.fkf-lot-card {
+  display: flex;
+  flex-direction: column;
+  border-radius: 14px;
+  border: 1px solid rgba(10, 32, 95, 0.1);
+  background: #fff;
+  overflow: hidden;
+  border-left: 4px solid #0b3ea8;
+}
+
+.fkf-lot-card__main {
+  display: block;
+  width: 100%;
+  text-align: left;
+  border: 0;
+  background: transparent;
+  padding: 14px 14px 10px;
+  cursor: pointer;
+  font: inherit;
+  color: inherit;
+}
+
+.fkf-lot-card__main:hover {
+  background: #f8fafc;
+}
+
+.fkf-lot-card__title {
+  font-weight: 800;
+  color: #0a205f;
+  font-size: 1rem;
+  margin: 0 0 4px;
+}
+
+.fkf-lot-card__crop {
+  font-size: 0.85rem;
+  color: #334155;
+  font-weight: 600;
+  margin: 0 0 6px;
+}
+
+.fkf-lot-card__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 0.78rem;
+  color: #64748b;
+}
+
+.fkf-lot-card__foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px 12px;
+  border-top: 1px solid #f1f5f9;
+}
+
+.fkf-lot-card__count {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #0b3ea8;
+}
+
+button.fk-cal__cell {
+  font: inherit;
+  color: inherit;
+  appearance: none;
+  -webkit-appearance: none;
+  cursor: pointer;
+}
+
+.fk-cal__cell.is-selected {
+  outline: 2px solid #0b3ea8;
+  outline-offset: -2px;
 }
 
 @media print {

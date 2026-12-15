@@ -1343,13 +1343,32 @@ body.np-dashboard.np-ios-touch .sidebar-overlay.show {
 }
 @media (max-width: 560px) {
   .np-inicio-new-wrap {
-    flex-direction: column;
+    flex-direction: row;
+    flex-wrap: nowrap;
     align-items: stretch;
+    gap: 8px;
+  }
+  .np-inicio-new-wrap #btn-new-nutriplant {
+    flex: 1 1 0;
+    min-width: 0;
+    margin: 0;
+    justify-content: center;
+    padding: 10px 10px;
+    font-size: 13px;
+    white-space: nowrap;
   }
   .np-farm-enter {
+    flex: 1 1 0;
+    min-width: 0;
     margin-left: 0;
     justify-content: center;
-    width: 100%;
+    width: auto;
+    padding: 10px 10px;
+    font-size: 12.5px;
+    gap: 6px;
+  }
+  .np-farm-enter__logo {
+    height: 22px;
   }
 }
 .np-inicio-new-wrap #btn-new-nutriplant.btn-primary,

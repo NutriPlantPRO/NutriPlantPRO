@@ -198,25 +198,194 @@
     return 'login.html?from=community';
   }
 
-  /** Lleva al login con contexto Community (no embudo dashboard/PayPal). */
-  function goToCommunityLogin() {
-    markCommunityAuthIntent();
-    if (isLoginSurface()) {
-      if (typeof window.applyCommunityLoginChrome === 'function') {
-        window.applyCommunityLoginChrome(true);
+  function dismissCommunityLoginForm() {
+    var gate = document.getElementById('npCommunityLoginGate');
+    if (gate && gate.parentNode) gate.parentNode.removeChild(gate);
+  }
+
+  function afterCommunityLoginSuccess() {
+    dismissCommunityLoginForm();
+    var authGate = document.getElementById('npCommunityAuthGate');
+    if (authGate && authGate.parentNode) authGate.parentNode.removeChild(authGate);
+    try {
+      sessionStorage.removeItem(COMMUNITY_AUTH_INTENT_KEY);
+    } catch (e) {}
+    var user = getUser();
+    applyWriteUi(user);
+    try {
+      if (typeof window.refreshLoginSessionActiveUI === 'function') {
+        window.refreshLoginSessionActiveUI();
       }
-      closeCommunity();
-      var form = document.getElementById('loginForm');
-      if (form) {
-        try {
-          form.scrollIntoView({ behavior: 'smooth', block: 'center' });
-          var email = document.getElementById('email');
-          if (email) email.focus();
-        } catch (err) {}
+    } catch (e2) {}
+    renderFeed();
+  }
+
+  async function submitCommunityLogin(email, password, ui) {
+    ui = ui || {};
+    var errEl = ui.errorEl;
+    var btn = ui.submitBtn;
+    var setError = function (msg) {
+      if (errEl) {
+        errEl.hidden = !msg;
+        errEl.textContent = msg || '';
       }
+    };
+    setError('');
+    email = String(email || '').trim();
+    password = String(password || '');
+    if (!email || !password) {
+      setError(
+        t('community.login_required', 'Ingresa tu correo y contraseña.')
+      );
       return;
     }
-    location.href = communityLoginUrl();
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = t('community.login_signing', 'Entrando…');
+    }
+    try {
+      var auth = window.nutriplantSupabaseAuth;
+      if (auth && typeof auth.isAvailable === 'function' && auth.isAvailable() && typeof auth.signIn === 'function') {
+        var result = await auth.signIn(email, password);
+        if (result && result.ok) {
+          afterCommunityLoginSuccess();
+          return;
+        }
+        setError(
+          (result && result.error) ||
+            t('community.login_failed', 'No se pudo iniciar sesión. Revisa correo y contraseña.')
+        );
+      } else {
+        setError(
+          t(
+            'community.login_no_cloud',
+            'No hay conexión con la nube. Intenta de nuevo en un momento.'
+          )
+        );
+      }
+    } catch (e) {
+      setError(
+        (e && e.message) ||
+          t('community.login_failed', 'No se pudo iniciar sesión. Revisa correo y contraseña.')
+      );
+    } finally {
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = t('community.auth_login', 'Iniciar sesión');
+      }
+    }
+  }
+
+  /** Login dentro de Community (correo + contraseña). No manda al login del panel PRO. */
+  function showCommunityLoginForm() {
+    ensureDom();
+    markCommunityAuthIntent();
+    var existingAuth = document.getElementById('npCommunityAuthGate');
+    if (existingAuth && existingAuth.parentNode) existingAuth.parentNode.removeChild(existingAuth);
+    dismissCommunityLoginForm();
+
+    var gate = document.createElement('div');
+    gate.id = 'npCommunityLoginGate';
+    gate.className = 'np-community-auth-gate';
+    gate.innerHTML =
+      '<div class="np-community-auth-gate-card np-community-login-card">' +
+      '<strong class="notranslate" translate="no">Community PRO</strong>' +
+      '<p class="np-community-login-lead">' +
+      esc(
+        t(
+          'community.login_lead',
+          'Entra para publicar y comentar. Misma cuenta NutriPlant PRO · Community no pide PayPal.'
+        )
+      ) +
+      '</p>' +
+      '<form class="np-community-login-form" data-np-community-login-form="1">' +
+      '<label class="np-community-login-label">' +
+      esc(t('community.login_email', 'Correo electrónico')) +
+      '<input type="email" name="email" autocomplete="username" required class="np-community-login-input" placeholder="tu@correo.com" />' +
+      '</label>' +
+      '<label class="np-community-login-label">' +
+      esc(t('community.login_password', 'Contraseña')) +
+      '<input type="password" name="password" autocomplete="current-password" required class="np-community-login-input" placeholder="••••••••" />' +
+      '</label>' +
+      '<p class="np-community-login-error" data-np-community-login-error hidden></p>' +
+      '<button type="submit" class="np-community-auth-btn np-community-auth-btn--primary np-community-login-submit">' +
+      esc(t('community.auth_login', 'Iniciar sesión')) +
+      '</button>' +
+      '</form>' +
+      '<button type="button" class="np-community-auth-btn" data-np-community-login="register">' +
+      esc(t('community.auth_register', 'Registrarte')) +
+      '</button>' +
+      '<a class="np-community-auth-wa" href="' +
+      esc(communityWhatsAppUrl()) +
+      '" target="_blank" rel="noopener noreferrer">' +
+      esc(
+        t(
+          'community.auth_whatsapp',
+          '¿No recuerdas tu correo o contraseña? Escríbenos por WhatsApp.'
+        )
+      ) +
+      '</a>' +
+      '<button type="button" class="np-community-auth-dismiss" data-np-community-login="dismiss">' +
+      esc(t('community.auth_dismiss', 'Seguir mirando')) +
+      '</button>' +
+      '</div>';
+
+    (els.panel || document.body).appendChild(gate);
+
+    var form = gate.querySelector('[data-np-community-login-form]');
+    var errEl = gate.querySelector('[data-np-community-login-error]');
+    var submitBtn = gate.querySelector('.np-community-login-submit');
+    if (form) {
+      form.addEventListener('submit', function (ev) {
+        ev.preventDefault();
+        var fd = new FormData(form);
+        submitCommunityLogin(fd.get('email'), fd.get('password'), {
+          errorEl: errEl,
+          submitBtn: submitBtn
+        });
+      });
+    }
+    gate.addEventListener('click', function (ev) {
+      var btn = ev.target.closest('[data-np-community-login]');
+      if (!btn) return;
+      var action = btn.getAttribute('data-np-community-login');
+      if (action === 'dismiss') {
+        dismissCommunityLoginForm();
+        return;
+      }
+      if (action === 'register') {
+        dismissCommunityLoginForm();
+        goToCommunityRegister();
+      }
+    });
+    setTimeout(function () {
+      var emailInput = gate.querySelector('input[name="email"]');
+      if (emailInput) {
+        try {
+          emailInput.focus();
+        } catch (e) {}
+      }
+    }, 40);
+  }
+
+  /** Si ya hay sesión → quedar en Community. Si no → form dentro del panel. */
+  function goToCommunityLogin() {
+    var user = getUser();
+    if (canWriteCommunity(user)) {
+      dismissCommunityLoginForm();
+      var authGate = document.getElementById('npCommunityAuthGate');
+      if (authGate && authGate.parentNode) authGate.parentNode.removeChild(authGate);
+      applyWriteUi(user);
+      if (!state.open) openCommunity();
+      return;
+    }
+    if (!state.open) {
+      openCommunity().then(function () {
+        showCommunityLoginForm();
+      });
+      return;
+    }
+    showCommunityLoginForm();
   }
 
   /** Registro Community: cierra el muro para que el modal quede arriba (no detrás). */

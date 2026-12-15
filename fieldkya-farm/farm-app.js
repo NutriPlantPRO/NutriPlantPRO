@@ -38,7 +38,11 @@
     filterMonth: '',
     agendaScope: 'today',
     actStatusFilter: '',
+    actView: 'cards',
+    calMonth: '',
+    calSelectedDate: '',
     drawerActivityId: null,
+    drawerLotId: null,
     tablesOk: true,
     draftCostLines: [],
     costsTableOk: true,
@@ -182,6 +186,86 @@
     return c ? c.name : 'Categoría';
   }
 
+  function catMeta(id) {
+    return (
+      state.categories.find(function (x) {
+        return x.id === id;
+      }) || null
+    );
+  }
+
+  function formatActDate(iso) {
+    if (!iso) return 'Sin fecha';
+    try {
+      var p = String(iso).slice(0, 10).split('-');
+      var d = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]));
+      return new Intl.DateTimeFormat('es-MX', {
+        weekday: 'short',
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric'
+      }).format(d);
+    } catch (e) {
+      return String(iso).slice(0, 10);
+    }
+  }
+
+  function trafficClass(a) {
+    if (isOverdue(a)) return 'overdue';
+    if (a.status === 'completed') return 'done';
+    if (a.status === 'in_progress') return 'in_progress';
+    return 'todo';
+  }
+
+  function trafficLabel(a) {
+    if (isOverdue(a)) return 'Vencida';
+    if (a.status === 'completed') return 'Realizada';
+    if (a.status === 'in_progress') return 'En proceso';
+    if (a.status === 'draft') return 'Borrador';
+    return 'Por hacer';
+  }
+
+  function sortByDateAsc(list) {
+    return (list || []).slice().sort(function (a, b) {
+      var da = String(a.activity_date || '');
+      var db = String(b.activity_date || '');
+      if (!da && db) return 1;
+      if (da && !db) return -1;
+      if (da !== db) return da.localeCompare(db);
+      return String(a.activity_time || '').localeCompare(String(b.activity_time || ''));
+    });
+  }
+
+  function panelActivities() {
+    var list = filteredActivities();
+    var f = state.actStatusFilter;
+    if (f === 'overdue') {
+      list = list.filter(isOverdue);
+    } else if (f) {
+      list = list.filter(function (a) {
+        return a.status === f;
+      });
+    }
+    return sortByDateAsc(list);
+  }
+
+  function monthLabel(ym) {
+    if (!ym) return '—';
+    var p = String(ym).split('-');
+    try {
+      return new Intl.DateTimeFormat('es-MX', { month: 'long', year: 'numeric' }).format(
+        new Date(Number(p[0]), Number(p[1]) - 1, 1)
+      );
+    } catch (e) {
+      return ym;
+    }
+  }
+
+  function ensureCalState() {
+    if (!state.calMonth) state.calMonth = monthValue();
+    if (!state.calSelectedDate) state.calSelectedDate = todayISO();
+  }
+
   function showGate(on) {
     var gate = $('fkfGate');
     var top = $('fkfTopGate');
@@ -205,6 +289,8 @@
     document.querySelectorAll('#fkfNav [data-fkf-panel]').forEach(function (btn) {
       btn.classList.toggle('is-on', btn.getAttribute('data-fkf-panel') === name);
     });
+    if (name === 'actividades') renderActList();
+    if (name === 'unidades') renderUnits();
     if (name === 'inteligencia') renderIntel();
   }
 
@@ -538,6 +624,7 @@
     var drawer = $('fkfDrawer');
     if (drawer) drawer.hidden = true;
     state.drawerActivityId = null;
+    state.drawerLotId = null;
   }
 
   function openActDrawer(id) {
@@ -550,21 +637,25 @@
     var title = $('fkfDrawerTitle');
     if (!a || !drawer || !body) return;
     state.drawerActivityId = id;
+    state.drawerLotId = null;
     if (title) title.textContent = a.title || 'Actividad';
     var done = a.status === 'completed';
+    var tClass = trafficClass(a);
     body.innerHTML =
       '<p class="fk-drawer__cat">' +
       escapeHtml(catName(a.category_id)) +
       '</p>' +
+      '<p><span class="fk-badge fk-badge--' +
+      tClass +
+      '">' +
+      escapeHtml(trafficLabel(a)) +
+      '</span></p>' +
       '<p><strong>Lote:</strong> ' +
       escapeHtml(unitTitle(a.unit_id)) +
       '</p>' +
       '<p><strong>Fecha:</strong> ' +
-      escapeHtml(a.activity_date || '—') +
+      escapeHtml(formatActDate(a.activity_date)) +
       (a.activity_time ? ' · ' + escapeHtml(String(a.activity_time).slice(0, 5)) : '') +
-      '</p>' +
-      '<p><strong>Estado:</strong> ' +
-      escapeHtml(isOverdue(a) ? 'Vencida' : STATUS_LABEL[a.status] || a.status) +
       '</p>' +
       (a.cost_total != null
         ? '<p><strong>Costo:</strong> ' +
@@ -593,6 +684,156 @@
         '</div>';
     }
     drawer.hidden = false;
+  }
+
+  function openLotDrawer(id) {
+    var u = (state.units || []).find(function (x) {
+      return x.id === id;
+    });
+    var drawer = $('fkfDrawer');
+    var body = $('fkfDrawerBody');
+    var actions = $('fkfDrawerActions');
+    var title = $('fkfDrawerTitle');
+    if (!u || !drawer || !body) return;
+    state.drawerLotId = id;
+    state.drawerActivityId = null;
+    if (title) title.textContent = u.title || 'Lote';
+    var acts = sortByDateAsc(
+      (state.activities || []).filter(function (a) {
+        return a.unit_id === id && a.status !== 'cancelled';
+      })
+    );
+    var upcoming = acts.filter(function (a) {
+      return a.status !== 'completed';
+    }).slice(0, 6);
+    body.innerHTML =
+      '<p class="fk-drawer__cat">Lote de producción</p>' +
+      '<p><strong>Cultivo:</strong> ' +
+      escapeHtml(u.crop || '—') +
+      '</p>' +
+      '<p><strong>Superficie:</strong> ' +
+      (u.area_ha != null ? escapeHtml(String(u.area_ha)) + ' ha' : '—') +
+      '</p>' +
+      '<p><strong>Moneda:</strong> ' +
+      escapeHtml(u.base_currency || '—') +
+      '</p>' +
+      (u.notes
+        ? '<p class="fk-drawer__notes">' + escapeHtml(u.notes) + '</p>'
+        : '') +
+      '<p style="margin-top:14px;font-weight:800;color:#0a205f;">Actividades programadas</p>' +
+      (upcoming.length
+        ? '<div class="fk-home-list">' +
+          upcoming
+            .map(function (a) {
+              return actRowHtml(a, { showLot: false });
+            })
+            .join('') +
+          '</div>'
+        : '<p class="fk-muted">Sin actividades pendientes en este lote.</p>');
+    if (actions) {
+      actions.innerHTML =
+        '<div class="fk-drawer__actions-grid">' +
+        '<button type="button" class="fk-btn fk-btn--ghost fk-drawer__btn" data-fkf-new-act-lot="' +
+        escapeHtml(u.id) +
+        '">+ Actividad</button>' +
+        '<button type="button" class="fk-btn fk-btn--ghost fk-drawer__btn" data-fkf-del-unit="' +
+        escapeHtml(u.id) +
+        '">Eliminar lote</button>' +
+        '</div>';
+    }
+    drawer.hidden = false;
+  }
+
+  function actRowHtml(a, opts) {
+    opts = opts || {};
+    var time = a.activity_time ? String(a.activity_time).slice(0, 5) : '';
+    var when = formatActDate(a.activity_date) + (time ? ' · ' + time : '');
+    var tClass = trafficClass(a);
+    return (
+      '<article class="fk-home-row">' +
+      '<button type="button" class="fk-home-row__hit" data-fkf-drawer="' +
+      escapeHtml(a.id) +
+      '">' +
+      '<span class="fk-home-row__time">' +
+      escapeHtml(when) +
+      '</span>' +
+      '<span class="fk-home-row__main">' +
+      '<strong>' +
+      escapeHtml(opts.showLot === false ? a.title || 'Actividad' : unitTitle(a.unit_id)) +
+      '</strong>' +
+      '<span>' +
+      escapeHtml(
+        opts.showLot === false
+          ? catName(a.category_id) + ' · ' + trafficLabel(a)
+          : (a.title || catName(a.category_id)) + ' · ' + trafficLabel(a)
+      ) +
+      '</span>' +
+      '</span>' +
+      '<span class="fk-badge fk-badge--' +
+      tClass +
+      '">' +
+      escapeHtml(trafficLabel(a)) +
+      '</span>' +
+      '</button></article>'
+    );
+  }
+
+  function actCardHtml(a) {
+    var cat = catMeta(a.category_id);
+    var color = (cat && cat.color_hex) || '#64748b';
+    var tClass = trafficClass(a);
+    var time = a.activity_time ? String(a.activity_time).slice(0, 5) : '';
+    return (
+      '<article class="fk-smart-card fk-smart-card--' +
+      tClass +
+      '" style="--fk-cat:' +
+      escapeHtml(color) +
+      '">' +
+      '<button type="button" class="fk-smart-card__main" data-fkf-drawer="' +
+      escapeHtml(a.id) +
+      '">' +
+      '<div class="fk-smart-card__top">' +
+      '<span class="fk-smart-card__cat">' +
+      escapeHtml(cat ? cat.name : 'Actividad') +
+      '</span>' +
+      '<span class="fk-badge fk-badge--traffic fk-badge--' +
+      tClass +
+      '">' +
+      escapeHtml(trafficLabel(a)) +
+      '</span>' +
+      '</div>' +
+      '<div class="fk-smart-card__client">' +
+      escapeHtml(unitTitle(a.unit_id)) +
+      '</div>' +
+      '<div class="fk-smart-card__title">' +
+      escapeHtml(a.title || 'Actividad') +
+      '</div>' +
+      '<div class="fk-smart-card__meta">' +
+      '<span class="fk-smart-card__meta-item">' +
+      escapeHtml(formatActDate(a.activity_date)) +
+      '</span>' +
+      (time ? '<span class="fk-smart-card__meta-item">' + escapeHtml(time) + '</span>' : '') +
+      (a.cost_total != null
+        ? '<span class="fk-smart-card__meta-item">' +
+          escapeHtml(String(a.cost_total)) +
+          ' ' +
+          escapeHtml(a.cost_currency || '') +
+          '</span>'
+        : '') +
+      '</div>' +
+      '</button>' +
+      '<div class="fk-smart-card__foot">' +
+      '<div class="fk-smart-card__actions">' +
+      (a.status !== 'completed'
+        ? '<button type="button" class="fk-card-action fk-card-action--done" data-fkf-done-act="' +
+          escapeHtml(a.id) +
+          '">Hecha</button>'
+        : '') +
+      '<button type="button" class="fk-card-action" data-fkf-edit-act="' +
+      escapeHtml(a.id) +
+      '">Editar</button>' +
+      '</div></div></article>'
+    );
   }
 
   async function openActModal(act) {
@@ -737,9 +978,7 @@
       if (scope === 'month') return String(a.activity_date).slice(0, 7) === (state.filterMonth || monthValue());
       return true;
     });
-    items.sort(function (a, b) {
-      return String(a.activity_date).localeCompare(String(b.activity_date));
-    });
+    items = sortByDateAsc(items);
     if (!items.length) {
       el.innerHTML = '<p class="fk-muted">Nada pendiente en este periodo.</p>';
       return;
@@ -747,24 +986,7 @@
     el.innerHTML = items
       .slice(0, 12)
       .map(function (a) {
-        var t = a.activity_time ? String(a.activity_time).slice(0, 5) + ' · ' : '';
-        return (
-          '<button type="button" class="fkf-item" data-fkf-drawer="' +
-          a.id +
-          '">' +
-          '<p class="fkf-item__title">' +
-          escapeHtml(a.title) +
-          '</p>' +
-          '<p class="fkf-item__meta">' +
-          t +
-          escapeHtml(a.activity_date) +
-          ' · ' +
-          escapeHtml(catName(a.category_id)) +
-          ' · ' +
-          escapeHtml(unitTitle(a.unit_id)) +
-          (isOverdue(a) ? ' · Vencida' : '') +
-          '</p></button>'
-        );
+        return actRowHtml(a);
       })
       .join('');
   }
@@ -993,78 +1215,200 @@
       .join('');
   }
 
+  function setActView(view) {
+    state.actView = view || 'cards';
+    document.querySelectorAll('[data-fkf-act-view]').forEach(function (btn) {
+      btn.classList.toggle('is-on', btn.getAttribute('data-fkf-act-view') === state.actView);
+    });
+    var cards = $('fkfActCardsPane');
+    var cal = $('fkfActCalPane');
+    var agenda = $('fkfActAgendaPane');
+    if (cards) {
+      cards.hidden = state.actView !== 'cards';
+      cards.classList.toggle('is-on', state.actView === 'cards');
+    }
+    if (cal) {
+      cal.hidden = state.actView !== 'cal';
+      cal.classList.toggle('is-on', state.actView === 'cal');
+    }
+    if (agenda) {
+      agenda.hidden = state.actView !== 'agenda';
+      agenda.classList.toggle('is-on', state.actView === 'agenda');
+    }
+    renderActList();
+  }
+
   function renderActList() {
-    var el = $('fkfActList');
-    if (!el) return;
-    var list = filteredActivities();
-    var f = state.actStatusFilter;
-    if (f === 'overdue') {
-      list = list.filter(isOverdue);
-    } else if (f) {
-      list = list.filter(function (a) {
-        return a.status === f;
-      });
-    }
     if (!state.tablesOk) {
-      el.innerHTML =
-        '<p class="fkf-placeholder">Faltan tablas FieldKYA Farm. Corre en Supabase <code>supabase-fieldkya-farm-paso1-fundamentos.sql</code> (ver docs/PASOS-SUPABASE-FIELDKYA-FARM.md).</p>';
+      var el = $('fkfActList');
+      if (el) {
+        el.innerHTML =
+          '<p class="fkf-placeholder">Faltan tablas FieldKYA Farm. Corre en Supabase <code>supabase-fieldkya-farm-paso1-fundamentos.sql</code> (ver docs/PASOS-SUPABASE-FIELDKYA-FARM.md).</p>';
+      }
       return;
     }
+    var list = panelActivities();
+    if (state.actView === 'cal') {
+      renderActCalendar(list);
+      return;
+    }
+    if (state.actView === 'agenda') {
+      renderActAgenda(list);
+      return;
+    }
+    var box = $('fkfActList');
+    if (!box) return;
     if (!list.length) {
-      el.innerHTML = '<p class="fk-muted">No hay actividades. Usa + Nueva actividad.</p>';
+      box.innerHTML = '<p class="fk-muted">No hay actividades. Usa + Nueva actividad.</p>';
       return;
     }
-    el.innerHTML = list
-      .map(function (a) {
-        return (
-          '<button type="button" class="fkf-item" data-fkf-drawer="' +
-          a.id +
-          '">' +
-          '<p class="fkf-item__title">' +
-          escapeHtml(a.title) +
-          '</p>' +
-          '<p class="fkf-item__meta">' +
-          escapeHtml(a.activity_date) +
-          ' · ' +
-          escapeHtml(STATUS_LABEL[a.status] || a.status) +
-          (isOverdue(a) ? ' · Vencida' : '') +
-          ' · ' +
-          escapeHtml(catName(a.category_id)) +
-          ' · ' +
-          escapeHtml(unitTitle(a.unit_id)) +
-          (a.cost_total != null
-            ? ' · ' + a.cost_total + ' ' + escapeHtml(a.cost_currency || '')
-            : '') +
-          '</p></button>'
-        );
+    box.innerHTML = list.map(actCardHtml).join('');
+  }
+
+  function renderActAgenda(list) {
+    var el = $('fkfActAgendaList');
+    if (!el) return;
+    if (!list.length) {
+      el.innerHTML = '<p class="fk-muted">No hay actividades en este filtro.</p>';
+      return;
+    }
+    el.innerHTML = list.map(function (a) {
+      return actRowHtml(a);
+    }).join('');
+  }
+
+  function renderActCalendar(list) {
+    ensureCalState();
+    var label = $('fkfCalMonthLabel');
+    if (label) label.textContent = monthLabel(state.calMonth);
+    var grid = $('fkfCalGrid');
+    if (grid) {
+      var parts = String(state.calMonth).split('-');
+      var y = Number(parts[0]);
+      var m = Number(parts[1]) - 1;
+      var first = new Date(y, m, 1);
+      var startPad = (first.getDay() + 6) % 7;
+      var daysInMonth = new Date(y, m + 1, 0).getDate();
+      var byDay = {};
+      list.forEach(function (a) {
+        var key = String(a.activity_date || '').slice(0, 10);
+        if (!key || key.slice(0, 7) !== state.calMonth) return;
+        if (!byDay[key]) byDay[key] = { todo: 0, in_progress: 0, done: 0, overdue: 0 };
+        byDay[key][trafficClass(a)] += 1;
+      });
+      var html = '';
+      var i;
+      for (i = 0; i < startPad; i += 1) html += '<div class="fk-cal__cell is-empty"></div>';
+      for (i = 1; i <= daysInMonth; i += 1) {
+        var iso =
+          y +
+          '-' +
+          String(m + 1).padStart(2, '0') +
+          '-' +
+          String(i).padStart(2, '0');
+        var counts = byDay[iso];
+        var isToday = iso === todayISO();
+        var isSel = iso === state.calSelectedDate;
+        html +=
+          '<button type="button" class="fk-cal__cell' +
+          (isToday ? ' is-today' : '') +
+          (isSel ? ' is-selected' : '') +
+          '" data-fkf-cal-day="' +
+          iso +
+          '"><span class="fk-cal__num">' +
+          i +
+          '</span>';
+        if (counts) {
+          html += '<span class="fk-cal__dots">';
+          ['todo', 'in_progress', 'done', 'overdue'].forEach(function (k) {
+            if (counts[k]) html += '<span class="fk-cal__dot fk-cal__dot--' + k + '"></span>';
+          });
+          html += '</span>';
+        }
+        html += '</button>';
+      }
+      grid.innerHTML = html;
+    }
+
+    var dayTitle = $('fkfCalDayTitle');
+    if (dayTitle) dayTitle.textContent = 'Actividades · ' + formatActDate(state.calSelectedDate);
+    var dayList = $('fkfCalDayList');
+    var dayActs = sortByDateAsc(
+      list.filter(function (a) {
+        return String(a.activity_date || '').slice(0, 10) === state.calSelectedDate;
       })
-      .join('');
+    );
+    if (dayList) {
+      dayList.innerHTML = dayActs.length
+        ? dayActs.map(function (a) {
+            return actRowHtml(a);
+          }).join('')
+        : '<p class="fk-muted">Sin actividades este día.</p>';
+    }
+
+    var fromDay = state.calSelectedDate || todayISO();
+    var period = sortByDateAsc(
+      list.filter(function (a) {
+        var key = String(a.activity_date || '').slice(0, 10);
+        return key && key.slice(0, 7) === state.calMonth && key >= fromDay;
+      })
+    );
+    var periodTitle = $('fkfCalPeriodTitle');
+    if (periodTitle) {
+      periodTitle.textContent =
+        period.length
+          ? 'Programadas · ' + period.length + (period.length === 1 ? ' actividad' : ' actividades')
+          : 'Programadas del mes';
+    }
+    var periodList = $('fkfCalPeriodList');
+    if (periodList) {
+      periodList.innerHTML = period.length
+        ? period.map(function (a) {
+            return actRowHtml(a);
+          }).join('')
+        : '<p class="fk-muted">No hay actividades programadas desde el día seleccionado.</p>';
+    }
   }
 
   function renderUnits() {
     var el = $('fkfUnitList');
     if (!el) return;
     if (!state.units.length) {
-      el.innerHTML = '<p class="fk-muted">Aún no hay lotes. Puedes registrar actividades sin lote.</p>';
+      el.innerHTML = '<p class="fk-muted">Aún no hay lotes. Toca «+ Nuevo lote» para crear el primero.</p>';
       return;
     }
     el.innerHTML = state.units
       .map(function (u) {
+        var n = (state.activities || []).filter(function (a) {
+          return a.unit_id === u.id && a.status !== 'completed' && a.status !== 'cancelled';
+        }).length;
         return (
-          '<div class="fkf-item">' +
-          '<p class="fkf-item__title">' +
+          '<article class="fkf-lot-card">' +
+          '<button type="button" class="fkf-lot-card__main" data-fkf-lot="' +
+          escapeHtml(u.id) +
+          '">' +
+          '<p class="fkf-lot-card__title">' +
           escapeHtml(u.title) +
           '</p>' +
-          '<p class="fkf-item__meta">' +
-          (u.crop ? escapeHtml(u.crop) + ' · ' : '') +
-          (u.area_ha != null ? u.area_ha + ' ha · ' : '') +
-          escapeHtml(u.base_currency || '') +
+          '<p class="fkf-lot-card__crop">' +
+          escapeHtml(u.crop || 'Sin cultivo') +
           '</p>' +
-          '<div class="fkf-item__actions">' +
+          '<div class="fkf-lot-card__meta">' +
+          (u.area_ha != null ? '<span>' + escapeHtml(String(u.area_ha)) + ' ha</span>' : '') +
+          '<span>' +
+          escapeHtml(u.base_currency || '—') +
+          '</span>' +
+          '</div>' +
+          '</button>' +
+          '<div class="fkf-lot-card__foot">' +
+          '<span class="fkf-lot-card__count">' +
+          n +
+          (n === 1 ? ' pendiente' : ' pendientes') +
+          '</span>' +
           '<button type="button" class="fk-btn fk-btn--ghost fk-btn--tiny" data-fkf-del-unit="' +
-          u.id +
+          escapeHtml(u.id) +
           '">Eliminar</button>' +
-          '</div></div>'
+          '</div></article>'
         );
       })
       .join('');
@@ -1231,7 +1575,9 @@
 
     document.querySelectorAll('[data-fkf-panel-jump]').forEach(function (btn) {
       btn.addEventListener('click', function () {
-        showPanel(btn.getAttribute('data-fkf-panel-jump'));
+        var panel = btn.getAttribute('data-fkf-panel-jump');
+        showPanel(panel);
+        if (panel === 'actividades') setActView('agenda');
       });
     });
 
@@ -1285,6 +1631,63 @@
       $('fkfActStatusFilter').addEventListener('change', function () {
         state.actStatusFilter = $('fkfActStatusFilter').value;
         renderActList();
+      });
+
+    document.querySelectorAll('[data-fkf-act-view]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        setActView(btn.getAttribute('data-fkf-act-view') || 'cards');
+      });
+    });
+
+    function shiftCalMonth(delta) {
+      ensureCalState();
+      var p = String(state.calMonth).split('-');
+      var d = new Date(Number(p[0]), Number(p[1]) - 1 + delta, 1);
+      state.calMonth =
+        d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+      if (String(state.calSelectedDate).slice(0, 7) !== state.calMonth) {
+        state.calSelectedDate = state.calMonth + '-01';
+      }
+      renderActList();
+    }
+
+    $('fkfCalPrev') &&
+      $('fkfCalPrev').addEventListener('click', function () {
+        shiftCalMonth(-1);
+      });
+    $('fkfCalNext') &&
+      $('fkfCalNext').addEventListener('click', function () {
+        shiftCalMonth(1);
+      });
+    $('fkfCalToday') &&
+      $('fkfCalToday').addEventListener('click', function () {
+        state.calMonth = monthValue();
+        state.calSelectedDate = todayISO();
+        renderActList();
+      });
+    $('fkfCalDayAdd') &&
+      $('fkfCalDayAdd').addEventListener('click', function () {
+        ensureCalState();
+        closeActDrawer();
+        openActModal({ activity_date: state.calSelectedDate || todayISO() });
+      });
+
+    function showUnitForm(on) {
+      var card = $('fkfUnitFormCard');
+      if (card) card.hidden = !on;
+      if (on) {
+        fillCurrencySelects();
+        var title = $('fkfUnitTitle');
+        if (title) title.focus();
+      }
+    }
+    $('fkfUnitFormToggle') &&
+      $('fkfUnitFormToggle').addEventListener('click', function () {
+        showUnitForm(true);
+      });
+    $('fkfUnitFormCancel') &&
+      $('fkfUnitFormCancel').addEventListener('click', function () {
+        showUnitForm(false);
       });
 
     function openNew() {
@@ -1413,6 +1816,8 @@
         }
         $('fkfUnitForm').reset();
         fillCurrencySelects();
+        var unitCard = $('fkfUnitFormCard');
+        if (unitCard) unitCard.hidden = true;
         await reloadAll();
         setMsg('fkfAppMsg', 'Lote guardado.');
       });
@@ -1539,6 +1944,27 @@
 
       if (t.closest('[data-fkf-drawer-close]')) {
         closeActDrawer();
+        return;
+      }
+
+      var calDay = t.closest('[data-fkf-cal-day]');
+      if (calDay) {
+        state.calSelectedDate = calDay.getAttribute('data-fkf-cal-day');
+        renderActList();
+        return;
+      }
+
+      var lotHit = t.closest('[data-fkf-lot]');
+      if (lotHit && !t.closest('[data-fkf-del-unit]')) {
+        openLotDrawer(lotHit.getAttribute('data-fkf-lot'));
+        return;
+      }
+
+      var newActLot = t.closest('[data-fkf-new-act-lot]');
+      if (newActLot) {
+        var lotId = newActLot.getAttribute('data-fkf-new-act-lot');
+        closeActDrawer();
+        openActModal({ unit_id: lotId, activity_date: todayISO() });
         return;
       }
 

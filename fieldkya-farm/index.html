@@ -17,7 +17,7 @@
   <meta name="robots" content="noindex">
   <link rel="canonical" href="https://nutriplantpro.com/fieldkya-farm">
   <link rel="stylesheet" href="../fieldkya/fieldkya.css?v=124">
-  <link rel="stylesheet" href="farm.css?v=8">
+  <link rel="stylesheet" href="farm.css?v=9">
 </head>
 <body class="fk-body">
   <header class="fk-top" id="fkfTopGate">
@@ -60,11 +60,15 @@
         <p class="fk-side__tag"><span class="fk-lbl">FieldKYA <span class="fk-farm">FARM</span></span></p>
         <nav class="fk-nav" id="fkfNav">
           <button type="button" class="fk-nav__btn is-on" data-fkf-panel="inicio"><span class="fk-ico fk-ico--home" aria-hidden="true"></span><span class="fk-lbl">Inicio</span></button>
+          <div class="fk-nav__sep" data-fkf-nav-group="ops" role="separator" aria-hidden="true"></div>
           <button type="button" class="fk-nav__btn" data-fkf-panel="actividades"><span class="fk-ico fk-ico--act" aria-hidden="true"></span><span class="fk-lbl">Actividades</span></button>
           <button type="button" class="fk-nav__btn" data-fkf-panel="unidades"><span class="fk-ico fk-ico--map" aria-hidden="true"></span><span class="fk-lbl">Lotes</span></button>
+          <div class="fk-nav__sep" data-fkf-nav-group="campo" role="separator" aria-hidden="true"></div>
           <button type="button" class="fk-nav__btn" data-fkf-panel="insumos"><span class="fk-ico fk-ico--opp" aria-hidden="true"></span><span class="fk-lbl">Mis insumos</span></button>
           <button type="button" class="fk-nav__btn" data-fkf-panel="produccion"><span class="fk-ico fk-ico--org" aria-hidden="true"></span><span class="fk-lbl">Producción</span></button>
+          <div class="fk-nav__sep" data-fkf-nav-group="intel" role="separator" aria-hidden="true"></div>
           <button type="button" class="fk-nav__btn" data-fkf-panel="inteligencia"><span class="fk-ico fk-ico--team" aria-hidden="true"></span><span class="fk-lbl">Inteligencia</span></button>
+          <div class="fk-nav__sep" data-fkf-nav-group="admin" role="separator" aria-hidden="true"></div>
           <button type="button" class="fk-nav__btn fk-nav__btn--quiet" data-fkf-panel="config"><span class="fk-ico fk-ico--gear" aria-hidden="true"></span><span class="fk-lbl">Configuración</span></button>
         </nav>
         <button type="button" class="fk-side__out" id="fkfLogoutBtn">
@@ -165,12 +169,60 @@
                 <option value="draft">Borrador</option>
               </select>
             </div>
-            <div id="fkfActList" class="fkf-list">Cargando…</div>
+            <div class="fk-ops-views" role="tablist" aria-label="Vista de actividades">
+              <button type="button" class="fk-ops-view is-on" data-fkf-act-view="cards">Tarjetas</button>
+              <button type="button" class="fk-ops-view" data-fkf-act-view="cal">Calendario</button>
+              <button type="button" class="fk-ops-view" data-fkf-act-view="agenda">Agenda</button>
+            </div>
+            <div id="fkfActCardsPane" class="fkf-act-pane is-on">
+              <div id="fkfActList" class="fk-smart-cards__grid">Cargando…</div>
+            </div>
+            <div id="fkfActCalPane" class="fkf-act-pane" hidden>
+              <div class="fk-cal-layout fkf-cal-layout">
+                <div class="fk-cal">
+                  <div class="fk-cal__toolbar">
+                    <div class="fk-cal__nav">
+                      <button type="button" class="fk-btn fk-btn--ghost fk-btn--tiny" id="fkfCalPrev" aria-label="Mes anterior">‹</button>
+                      <h3 class="fk-cal__month" id="fkfCalMonthLabel">—</h3>
+                      <button type="button" class="fk-btn fk-btn--ghost fk-btn--tiny" id="fkfCalNext" aria-label="Mes siguiente">›</button>
+                      <button type="button" class="fk-btn fk-btn--ghost fk-btn--tiny" id="fkfCalToday">Hoy</button>
+                    </div>
+                  </div>
+                  <div class="fk-cal__weekdays" aria-hidden="true">
+                    <span>Lun</span><span>Mar</span><span>Mié</span><span>Jue</span><span>Vie</span><span>Sáb</span><span>Dom</span>
+                  </div>
+                  <div class="fk-cal__grid" id="fkfCalGrid"></div>
+                </div>
+                <div class="fk-cal-day">
+                  <div class="fk-cal-day__head">
+                    <h3 id="fkfCalDayTitle">Actividades del día</h3>
+                    <button type="button" class="fk-cal-day__add" id="fkfCalDayAdd">Agregar</button>
+                  </div>
+                  <div id="fkfCalDayList" class="fk-cal-day__list"></div>
+                </div>
+              </div>
+              <div class="fkf-cal-period">
+                <h3 class="fkf-cal-period__title" id="fkfCalPeriodTitle">Programadas del mes</h3>
+                <p class="fk-muted fkf-cal-period__hint">Orden: próxima arriba · más antigua abajo</p>
+                <div id="fkfCalPeriodList" class="fk-home-list"></div>
+              </div>
+            </div>
+            <div id="fkfActAgendaPane" class="fkf-act-pane" hidden>
+              <p class="fk-muted fkf-cal-period__hint">Récord por fecha · próxima arriba</p>
+              <div id="fkfActAgendaList" class="fk-home-list">Cargando…</div>
+            </div>
           </div>
         </section>
 
         <section class="fk-panel" data-fkf-panel-view="unidades">
           <div class="fk-card fk-card--flat">
+            <div class="fk-home-card__head">
+              <h2>Mis lotes</h2>
+              <button type="button" class="fk-btn fk-btn--inline" id="fkfUnitFormToggle">+ Nuevo lote</button>
+            </div>
+            <div id="fkfUnitList" class="fkf-lot-grid">Cargando…</div>
+          </div>
+          <div class="fk-card fk-card--flat" id="fkfUnitFormCard" hidden>
             <h2>Nuevo lote de producción</h2>
             <p class="fk-muted">Título libre (rancho, lote, predio…). No es un proyecto de nutrición de NutriPlant.</p>
             <form id="fkfUnitForm" class="fk-form">
@@ -198,12 +250,11 @@
                 <label for="fkfUnitNotes">Notas</label>
                 <textarea id="fkfUnitNotes" rows="2"></textarea>
               </div>
-              <button class="fk-btn fk-btn--inline" type="submit">Guardar lote</button>
+              <div class="fkf-modal__actions">
+                <button type="button" class="fk-btn fk-btn--ghost" id="fkfUnitFormCancel">Cancelar</button>
+                <button class="fk-btn fk-btn--inline" type="submit">Guardar lote</button>
+              </div>
             </form>
-          </div>
-          <div class="fk-card fk-card--flat">
-            <h2>Mis lotes</h2>
-            <div id="fkfUnitList" class="fkf-list">Cargando…</div>
           </div>
         </section>
 
@@ -516,6 +567,6 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="../supabase-config.js"></script>
   <script src="farm-data.js?v=4"></script>
-  <script src="farm-app.js?v=8"></script>
+  <script src="farm-app.js?v=9"></script>
 </body>
 </html>
