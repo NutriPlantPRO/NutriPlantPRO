@@ -309,11 +309,15 @@
       '<form class="np-community-login-form" data-np-community-login-form="1">' +
       '<label class="np-community-login-label">' +
       esc(t('community.login_email', 'Correo electrónico')) +
-      '<input type="email" name="email" autocomplete="username" required class="np-community-login-input" placeholder="tu@correo.com" />' +
+      '<input type="email" name="email" autocomplete="username" required class="np-community-login-input" placeholder="' +
+      esc(t('community.login_email_ph', 'ej. tu@correo.com')) +
+      '" />' +
       '</label>' +
       '<label class="np-community-login-label">' +
       esc(t('community.login_password', 'Contraseña')) +
-      '<input type="password" name="password" autocomplete="current-password" required class="np-community-login-input" placeholder="••••••••" />' +
+      '<input type="password" name="password" autocomplete="current-password" required class="np-community-login-input" placeholder="' +
+      esc(t('community.login_password_ph', 'Escribe tu contraseña')) +
+      '" />' +
       '</label>' +
       '<p class="np-community-login-error" data-np-community-login-error hidden></p>' +
       '<button type="submit" class="np-community-auth-btn np-community-auth-btn--primary np-community-login-submit">' +

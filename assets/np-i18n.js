@@ -1489,7 +1489,9 @@
         login_lead:
           "Entra para publicar y comentar. Misma cuenta NutriPlant PRO · Community no pide PayPal.",
         login_email: "Correo electrónico",
+        login_email_ph: "ej. tu@correo.com",
         login_password: "Contraseña",
+        login_password_ph: "Escribe tu contraseña",
         login_required: "Ingresa tu correo y contraseña.",
         login_signing: "Entrando…",
         login_failed: "No se pudo iniciar sesión. Revisa correo y contraseña.",
@@ -3006,7 +3008,9 @@
         login_lead:
           "Sign in to post and comment. Same NutriPlant PRO account · Community does not require PayPal.",
         login_email: "Email",
+        login_email_ph: "e.g. you@email.com",
         login_password: "Password",
+        login_password_ph: "Enter your password",
         login_required: "Enter your email and password.",
         login_signing: "Signing in…",
         login_failed: "Could not sign in. Check your email and password.",
