@@ -327,6 +327,14 @@
     return { ok: true, data: res.data };
   }
 
+  async function updateSupply(id, patch) {
+    var sb = client();
+    if (!sb) return { ok: false, error: 'Sin Supabase' };
+    var res = await sb.from('fieldkya_farm_supplies').update(patch).eq('id', id);
+    if (res.error) return { ok: false, error: errMsg(res) };
+    return { ok: true };
+  }
+
   async function softDeleteSupply(id) {
     var sb = client();
     if (!sb) return { ok: false, error: 'Sin Supabase' };
@@ -538,6 +546,7 @@
     createActivityTitle: createActivityTitle,
     listSupplies: listSupplies,
     createSupply: createSupply,
+    updateSupply: updateSupply,
     softDeleteSupply: softDeleteSupply,
     getPrefs: getPrefs,
     upsertPrefs: upsertPrefs,

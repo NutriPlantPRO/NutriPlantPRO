@@ -17,7 +17,7 @@
   <meta name="robots" content="noindex">
   <link rel="canonical" href="https://nutriplantpro.com/fieldkya-farm">
   <link rel="stylesheet" href="../fieldkya/fieldkya.css?v=124">
-  <link rel="stylesheet" href="farm.css?v=62">
+  <link rel="stylesheet" href="farm.css?v=65">
 </head>
 <body class="fk-body">
   <header class="fk-top" id="fkfTopGate">
@@ -391,7 +391,6 @@
                 <h2 style="margin:0;">Fertilización</h2>
                 <p class="fk-muted" style="margin:6px 0 0;">Programa de la unidad · solo este rubro (fertilización / fertirriego).</p>
               </div>
-              <button type="button" class="fk-btn fk-btn--inline" data-fkf-rubro-new="fertilizacion">+ Actividad</button>
             </div>
             <p class="fkf-rubro-summary" id="fkfRubroSumFertilizacion">—</p>
             <p class="fk-muted fkf-rubro-chips-label">Toca un título para agregar rápido</p>
@@ -411,7 +410,6 @@
                 <h2 style="margin:0;">Fumigación / foliares</h2>
                 <p class="fk-muted" style="margin:6px 0 0;">Fitosanidad y aplicaciones foliares de la unidad filtrada.</p>
               </div>
-              <button type="button" class="fk-btn fk-btn--inline" data-fkf-rubro-new="fumigacion">+ Actividad</button>
             </div>
             <p class="fkf-rubro-summary" id="fkfRubroSumFumigacion">—</p>
             <p class="fk-muted fkf-rubro-chips-label">Toca un título para agregar rápido</p>
@@ -431,7 +429,6 @@
                 <h2 style="margin:0;">Labores culturales</h2>
                 <p class="fk-muted" style="margin:6px 0 0;">Qué se le hizo al cultivo/predio (poda, chaponeo, cintilla…). Aquí van insumos y, si quieres, personal en la misma ficha.</p>
               </div>
-              <button type="button" class="fk-btn fk-btn--inline" data-fkf-rubro-new="culturales">+ Actividad</button>
             </div>
             <p class="fkf-rubro-summary" id="fkfRubroSumCulturales">—</p>
             <p class="fk-muted fkf-rubro-chips-label">Toca un título para agregar rápido</p>
@@ -451,7 +448,6 @@
                 <h2 style="margin:0;">Monitoreo</h2>
                 <p class="fk-muted" style="margin:6px 0 0;">Otro juego: recorridos, muestreos y umbrales. Quién monitoreó, plaga/enfermedad, población y lo observado — aparte de fertirriego, foliares y culturales.</p>
               </div>
-              <button type="button" class="fk-btn fk-btn--inline" data-fkf-rubro-new="monitoreo">+ Actividad</button>
             </div>
             <p class="fkf-rubro-summary" id="fkfRubroSumMonitoreo">—</p>
             <p class="fk-muted fkf-rubro-chips-label">Toca un título para agregar rápido</p>
@@ -471,7 +467,6 @@
                 <h2 style="margin:0;">Mano de obra</h2>
                 <p class="fk-muted" style="margin:6px 0 0;">Misma ficha que los otros rubros, con lente de gente: qué labor se pagó/organizó (chaponeo, jornal, horas…). Cantidad de personas o jornadas en el costo (insumo personal). El nombre de alguien es opcional en comentarios.</p>
               </div>
-              <button type="button" class="fk-btn fk-btn--inline" data-fkf-rubro-new="manoobra">+ Actividad</button>
             </div>
             <p class="fkf-rubro-summary" id="fkfRubroSumManoObra">—</p>
             <p class="fk-muted fkf-rubro-chips-label">Toca un título · misma actividad que en cualquier rubro</p>
@@ -491,7 +486,6 @@
                 <h2 style="margin:0;">Otras actividades</h2>
                 <p class="fk-muted" style="margin:6px 0 0;">Todo lo que no entra en los demás rubros.</p>
               </div>
-              <button type="button" class="fk-btn fk-btn--inline" data-fkf-rubro-new="otros">+ Actividad</button>
             </div>
             <p class="fkf-rubro-summary" id="fkfRubroSumOtros">—</p>
             <p class="fk-muted fkf-rubro-chips-label">Toca un título para agregar rápido</p>
@@ -506,53 +500,51 @@
 
         <section class="fk-panel" data-fkf-panel-view="insumos">
           <div class="fk-card fk-card--flat">
-            <h2>Nuevo insumo</h2>
+            <h2 id="fkfSupplyFormTitle">Nuevo insumo</h2>
             <p class="fk-muted" style="margin:0 0 12px;">Producto agroquímico o <strong>personal / mano de obra</strong> (hora, jornal, día).</p>
-            <form id="fkfSupplyForm" class="fk-form">
-              <div class="fk-field">
+            <form id="fkfSupplyForm" class="fk-form fkf-sup-form">
+              <input type="hidden" id="fkfSupId" value="">
+              <div class="fk-field fkf-sup-form__tipo">
                 <label for="fkfSupKind">Tipo *</label>
                 <select id="fkfSupKind">
                   <option value="product">Producto</option>
                   <option value="personal">Personal / mano de obra</option>
                 </select>
               </div>
-              <div class="fk-row">
-                <div class="fk-field">
-                  <label for="fkfSupName">Nombre *</label>
-                  <input id="fkfSupName" required maxlength="120" placeholder="Producto o rol (ej. Jornalero, Horas extra)">
-                </div>
-                <div class="fk-field">
-                  <label for="fkfSupBrand" id="fkfSupBrandLbl">Marca</label>
-                  <input id="fkfSupBrand" maxlength="80" placeholder="Marca o cuadrilla / contratista">
-                </div>
+              <div class="fk-field fkf-sup-form__name">
+                <label for="fkfSupName">Nombre *</label>
+                <input id="fkfSupName" required maxlength="120" placeholder="Producto o rol">
               </div>
-              <div class="fk-row">
-                <div class="fk-field">
-                  <label for="fkfSupPres">Presentación</label>
-                  <input id="fkfSupPres" maxlength="80" placeholder="Saco, garrafa, caja…">
-                </div>
-                <div class="fk-field">
-                  <label for="fkfSupPkgQty">Cantidad del empaque</label>
-                  <input id="fkfSupPkgQty" type="number" min="0" step="0.0001" placeholder="25">
-                </div>
-                <div class="fk-field">
-                  <label for="fkfSupUnit">Unidad de precio</label>
-                  <input id="fkfSupUnit" maxlength="20" placeholder="kg, L, pza…">
-                </div>
+              <div class="fk-field fkf-sup-form__brand">
+                <label for="fkfSupBrand" id="fkfSupBrandLbl">Marca</label>
+                <input id="fkfSupBrand" maxlength="80" placeholder="Marca o cuadrilla">
               </div>
-              <div class="fk-row">
-                <div class="fk-field">
-                  <label for="fkfSupPrice">Precio del empaque</label>
-                  <input id="fkfSupPrice" type="number" min="0" step="0.0001">
-                </div>
-                <div class="fk-field">
-                  <label for="fkfSupCur">Moneda</label>
-                  <select id="fkfSupCur"></select>
-                  <input id="fkfSupCurOther" class="fkf-cur-other" maxlength="3" placeholder="ISO ej. PYG" hidden aria-label="Otra moneda">
-                </div>
+              <div class="fk-field fkf-sup-form__pres">
+                <label for="fkfSupPres">Presentación</label>
+                <input id="fkfSupPres" maxlength="80" placeholder="Saco, garrafa…">
               </div>
-              <p class="fk-muted" style="font-size:0.8rem;margin:0 0 10px;">Ej.: saco de 25 kg a $500 → al usar 5 kg el costo = $100.</p>
-              <button class="fk-btn fk-btn--inline" type="submit">Guardar insumo</button>
+              <div class="fk-field fkf-sup-form__qty">
+                <label for="fkfSupPkgQty">Contiene</label>
+                <input id="fkfSupPkgQty" type="number" min="0" step="0.0001" placeholder="25" aria-describedby="fkfSupPkgHint">
+              </div>
+              <div class="fk-field fkf-sup-form__unit">
+                <label for="fkfSupUnit">Unidad *</label>
+                <input id="fkfSupUnit" maxlength="20" placeholder="kg, L, pza…">
+              </div>
+              <div class="fk-field fkf-sup-form__price">
+                <label for="fkfSupPrice">Precio</label>
+                <input id="fkfSupPrice" type="number" min="0" step="0.0001" placeholder="500">
+              </div>
+              <div class="fk-field fkf-sup-form__cur">
+                <label for="fkfSupCur">Moneda</label>
+                <select id="fkfSupCur"></select>
+                <input id="fkfSupCurOther" class="fkf-cur-other" maxlength="3" placeholder="ISO" hidden aria-label="Otra moneda">
+              </div>
+              <p class="fk-muted fkf-sup-form__hint" id="fkfSupPkgHint">Ej.: saco <strong>Contiene 25</strong> · <strong>Unidad kg</strong> · <strong>Precio 500</strong> → 5 kg cuestan $100.</p>
+              <div class="fkf-sup-form__actions">
+                <button type="button" class="fk-btn fk-btn--ghost fk-btn--inline" id="fkfSupplyFormCancel" hidden>Cancelar</button>
+                <button class="fk-btn fk-btn--inline" type="submit" id="fkfSupplyFormSubmit">Guardar insumo</button>
+              </div>
             </form>
           </div>
           <div class="fk-card fk-card--flat">
@@ -686,7 +678,6 @@
                 <h2 style="margin:0;">Actividades de cosecha</h2>
                 <p class="fk-muted" style="margin:6px 0 0;font-size:0.8rem;">Programar el corte (agenda / calendario). Distinto del registro de kg: aquí es “por hacer” o bitácora de labor.</p>
               </div>
-              <button type="button" class="fk-btn fk-btn--inline" data-fkf-rubro-new="cosecha">+ Actividad</button>
             </div>
             <p class="fkf-rubro-summary" id="fkfRubroSumCosecha">—</p>
             <p class="fk-muted fkf-rubro-chips-label">Toca un título para programar rápido</p>
@@ -843,23 +834,48 @@
         </section>
 
         <section class="fk-panel" data-fkf-panel-view="config">
-          <div class="fk-card fk-card--flat">
-            <h2>Configuración</h2>
+          <div class="fk-card fk-card--flat fkf-account-card">
+            <h2 style="margin:0 0 6px;">Mi cuenta</h2>
+            <p class="fk-muted" style="margin:0 0 12px;font-size:0.82rem;">Misma suscripción NutriPlant PRO · info, soporte y cancelación.</p>
+            <div class="fkf-account-who">
+              <p class="fkf-account-who__name" id="fkfAccountName">—</p>
+              <p class="fkf-account-who__email" id="fkfAccountEmail">—</p>
+            </div>
+            <div class="fkf-account-actions">
+              <a
+                class="fk-btn fk-btn--inline fkf-account-wa"
+                href="https://wa.me/13868044542?text=Hola%2C%20quiero%20informaci%C3%B3n%20sobre%20NutriPlant%20PRO%20%2F%20FieldKYA%20Farm"
+                target="_blank"
+                rel="noopener noreferrer"
+              >WhatsApp</a>
+              <a
+                class="fk-btn fk-btn--inline fkf-account-cancel"
+                href="https://www.paypal.com/myaccount/autopay/"
+                target="_blank"
+                rel="noopener noreferrer"
+              >Cancelar suscripción</a>
+              <a class="fk-btn fk-btn--ghost fk-btn--inline" href="/dashboard.html" target="_blank" rel="noopener noreferrer">Perfil completo en NutriPlant</a>
+            </div>
+            <p class="fk-muted" style="margin:10px 0 0;font-size:0.75rem;">La cancelación se hace en PayPal → Pagos automáticos (igual que en el dashboard).</p>
+          </div>
+          <div class="fk-card fk-card--flat fkf-prefs-card">
+            <h2 style="margin:0 0 4px;font-size:1.05rem;">Monedas</h2>
+            <p class="fk-muted" style="margin:0 0 10px;font-size:0.78rem;">Preferencias de FieldKYA Farm (no reescribe el historial).</p>
             <form id="fkfPrefsForm" class="fk-form">
-              <div class="fk-field">
-                <label for="fkfPrefCurrency">Moneda por defecto</label>
-                <select id="fkfPrefCurrency"></select>
-                <input id="fkfPrefCurOther" class="fkf-cur-other" maxlength="3" placeholder="ISO ej. PYG" hidden aria-label="Otra moneda">
-                <p class="fk-muted" style="margin:6px 0 0;font-size:0.78rem;">La que aparece seleccionada al abrir insumos, costos y cosechas.</p>
+              <div class="fk-row fkf-prefs-row">
+                <div class="fk-field">
+                  <label for="fkfPrefCurrency">Moneda por defecto</label>
+                  <select id="fkfPrefCurrency"></select>
+                  <input id="fkfPrefCurOther" class="fkf-cur-other" maxlength="3" placeholder="ISO ej. PYG" hidden aria-label="Otra moneda">
+                </div>
               </div>
-              <div class="fk-field" style="margin-top:14px;">
+              <div class="fk-field" style="margin-top:10px;">
                 <label>Mis monedas (hasta 3)</label>
-                <p class="fk-muted" style="margin:4px 0 8px;font-size:0.78rem;">Salen primero en todos los desplegables. El resto sigue disponible abajo.</p>
+                <p class="fk-muted" style="margin:2px 0 6px;font-size:0.75rem;">Salen primero en los desplegables.</p>
                 <div id="fkfPrefFavCurrencies" class="fkf-fav-curs" role="group" aria-label="Monedas favoritas"></div>
               </div>
-              <button class="fk-btn fk-btn--inline" type="submit">Guardar</button>
+              <button class="fk-btn fk-btn--inline" type="submit" style="margin-top:10px;">Guardar monedas</button>
             </form>
-            <p class="fk-muted" style="margin-top:12px;">Requiere Paso 8 en Supabase para guardar las favoritas. El historial de costos no se reescribe al cambiar preferencias.</p>
           </div>
         </section>
       </div>
@@ -1095,7 +1111,7 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="../supabase-config.js"></script>
-  <script src="farm-data.js?v=13"></script>
-  <script src="farm-app.js?v=50"></script>
+  <script src="farm-data.js?v=14"></script>
+  <script src="farm-app.js?v=53"></script>
 </body>
 </html>

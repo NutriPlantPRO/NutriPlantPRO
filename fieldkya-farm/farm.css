@@ -1388,21 +1388,74 @@ button.fkf-item:focus-visible {
   color: #64748b;
 }
 
-.fkf-fav-curs {
+.fkf-account-card {
+  margin-bottom: 12px;
+}
+
+.fkf-account-who {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+}
+
+.fkf-account-who__name {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: #0a205f;
+}
+
+.fkf-account-who__email {
+  margin: 2px 0 0;
+  font-size: 0.85rem;
+  color: #64748b;
+}
+
+.fkf-account-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+  align-items: center;
+}
+
+.fkf-account-wa {
+  background: #25d366 !important;
+  border-color: #25d366 !important;
+  color: #fff !important;
+}
+
+.fkf-account-wa:hover {
+  filter: brightness(0.95);
+}
+
+.fkf-account-cancel {
+  background: #003087 !important;
+  border-color: #003087 !important;
+  color: #fff !important;
+}
+
+.fkf-prefs-card {
+  max-width: 560px;
+}
+
+.fkf-fav-curs {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+  gap: 6px;
 }
 
 .fkf-fav-cur {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 8px 10px;
-  border-radius: 10px;
+  gap: 5px;
+  padding: 6px 8px;
+  border-radius: 8px;
   border: 1px solid #e2e8f0;
   background: #fff;
-  font-size: 0.8rem;
+  font-size: 0.72rem;
+  line-height: 1.25;
   cursor: pointer;
   user-select: none;
 }
@@ -1416,6 +1469,7 @@ button.fkf-item:focus-visible {
 
 .fkf-fav-cur input {
   margin: 0;
+  flex-shrink: 0;
 }
 
 .fkf-har-dash-card {
@@ -2485,15 +2539,95 @@ button.fkf-item:focus-visible {
   padding: 4px 9px;
 }
 
+/* Formulario de insumos: celdas compactas, mejor distribución */
+.fkf-sup-form {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 8px 10px;
+  align-items: start;
+  max-width: 880px;
+}
+.fkf-sup-form .fk-field {
+  margin: 0;
+  min-width: 0;
+}
+.fkf-sup-form .fk-field label {
+  margin-bottom: 3px;
+  font-size: 0.75rem;
+}
+.fkf-sup-form .fk-field input,
+.fkf-sup-form .fk-field select {
+  width: 100%;
+  min-height: 36px;
+  height: 36px;
+  padding: 6px 9px;
+  font-size: 0.86rem;
+  box-sizing: border-box;
+}
+.fkf-sup-form__tipo { grid-column: span 3; }
+.fkf-sup-form__name { grid-column: span 5; }
+.fkf-sup-form__brand { grid-column: span 4; }
+.fkf-sup-form__pres { grid-column: span 3; }
+.fkf-sup-form__qty { grid-column: span 2; }
+.fkf-sup-form__unit { grid-column: span 2; }
+.fkf-sup-form__price { grid-column: span 3; }
+.fkf-sup-form__cur { grid-column: span 2; }
+.fkf-sup-form__hint {
+  grid-column: 1 / -1;
+  margin: 2px 0 0;
+  font-size: 0.74rem;
+  line-height: 1.35;
+}
+.fkf-sup-form__actions {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 2px;
+}
+@media (max-width: 720px) {
+  .fkf-sup-form {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .fkf-sup-form__tipo,
+  .fkf-sup-form__name,
+  .fkf-sup-form__brand,
+  .fkf-sup-form__pres,
+  .fkf-sup-form__qty,
+  .fkf-sup-form__unit,
+  .fkf-sup-form__price,
+  .fkf-sup-form__cur {
+    grid-column: span 1;
+  }
+  .fkf-sup-form__name,
+  .fkf-sup-form__brand {
+    grid-column: span 2;
+  }
+}
+
 .fkf-sup-card__chip--price {
   color: #0b3ea8;
   background: #eff6ff;
   border: 1px solid #bfdbfe;
 }
 
+.fkf-sup-card__chip--unit {
+  color: #166534;
+  background: #f0fdf4;
+  border: 1px solid #86efac;
+  font-weight: 800;
+}
+
+.fkf-sup-card__chip--unitprice {
+  color: #0f766e;
+  background: #ecfdf5;
+  border: 1px solid #99f6e4;
+}
+
 .fkf-sup-card__foot {
   display: flex;
   justify-content: flex-end;
+  gap: 8px;
   padding: 8px 12px 12px;
   border-top: 1px solid #f1f5f9;
   margin-top: auto;

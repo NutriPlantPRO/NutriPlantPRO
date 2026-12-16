@@ -435,6 +435,27 @@
     return selectEl.value || fallback || 'MXN';
   }
 
+  function setCurrencyPair(selectEl, otherEl, code) {
+    if (!selectEl) return;
+    var cur = normalizeCurrencyCode(code) || 'MXN';
+    var hasOpt = Array.prototype.some.call(selectEl.options || [], function (o) {
+      return o.value === cur;
+    });
+    if (hasOpt) {
+      selectEl.value = cur;
+      if (otherEl) {
+        otherEl.hidden = true;
+        otherEl.value = '';
+      }
+      return;
+    }
+    selectEl.value = '__other__';
+    if (otherEl) {
+      otherEl.hidden = false;
+      otherEl.value = cur;
+    }
+  }
+
   function fillCurrencySelects() {
     var preferred = state.prefs.preferred_currency || 'MXN';
     [
@@ -888,6 +909,7 @@
     /* En Inicio el CTA vive junto al filtro UDP; en el resto, arriba a la derecha. */
     var barCta = $('fkfNewAct');
     if (barCta) barCta.hidden = name === 'inicio';
+    if (name === 'config') fillAccountCard();
     if (name === 'actividades') renderActList();
     if (name === 'unidades') renderUnits();
     if (name === 'inteligencia') renderIntel();
@@ -4187,6 +4209,48 @@
     renderLotBoard();
   }
 
+  function openSupplyEditor(supply) {
+    showPanel('insumos');
+    fillCurrencySelects();
+    var title = $('fkfSupplyFormTitle');
+    var idEl = $('fkfSupId');
+    var cancel = $('fkfSupplyFormCancel');
+    var submit = $('fkfSupplyFormSubmit');
+    if (!supply || !supply.id) {
+      if (title) title.textContent = 'Nuevo insumo';
+      if (idEl) idEl.value = '';
+      if ($('fkfSupplyForm')) $('fkfSupplyForm').reset();
+      fillCurrencySelects();
+      if (cancel) cancel.hidden = true;
+      if (submit) submit.textContent = 'Guardar insumo';
+      return;
+    }
+    var labor = isPersonalSupply(supply);
+    if (title) title.textContent = 'Editar insumo';
+    if (idEl) idEl.value = supply.id;
+    if ($('fkfSupKind')) $('fkfSupKind').value = labor ? 'personal' : 'product';
+    if ($('fkfSupKind')) $('fkfSupKind').dispatchEvent(new Event('change'));
+    if ($('fkfSupName')) $('fkfSupName').value = supply.name || '';
+    if ($('fkfSupBrand')) $('fkfSupBrand').value = supply.brand || '';
+    if ($('fkfSupPres')) $('fkfSupPres').value = labor ? '' : supply.presentation || '';
+    if ($('fkfSupPkgQty'))
+      $('fkfSupPkgQty').value =
+        supply.price_package_qty != null ? String(supply.price_package_qty) : '';
+    if ($('fkfSupUnit')) $('fkfSupUnit').value = supply.quote_unit || '';
+    if ($('fkfSupPrice'))
+      $('fkfSupPrice').value = supply.price != null ? String(supply.price) : '';
+    if ($('fkfSupCur')) {
+      var cur = supply.price_currency || state.prefs.preferred_currency || 'MXN';
+      setCurrencyPair($('fkfSupCur'), $('fkfSupCurOther'), cur);
+    }
+    if (cancel) cancel.hidden = false;
+    if (submit) submit.textContent = 'Guardar cambios';
+    try {
+      var formCard = $('fkfSupplyForm') && $('fkfSupplyForm').closest('.fk-card');
+      formCard && formCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    } catch (e) {}
+  }
+
   function renderSupplies() {
     var el = $('fkfSupList');
     if (!el) return;
@@ -4198,26 +4262,61 @@
     el.innerHTML = state.supplies
       .map(function (s) {
         var pkg = Number(s.price_package_qty);
-        var unit = s.quote_unit || '';
+        var unit = String(s.quote_unit || '').trim();
         var labor = isPersonalSupply(s);
-        var priceLabel =
+        var cur = s.price_currency || '';
+        var priceTxt =
           s.price != null
-            ? Number(s.price).toLocaleString('es-MX', {
-                maximumFractionDigits: 4
-              }) +
-              ' ' +
-              (s.price_currency || '') +
-              (pkg > 0 ? ' / ' + pkg + (unit ? ' ' + unit : '') : '')
-            : 'Sin precio';
-        var unitPrice = supplyUnitPrice(s);
-        var unitLabel =
-          unitPrice != null
-            ? unitPrice.toLocaleString('es-MX', { maximumFractionDigits: 4 }) +
-              ' ' +
-              (s.price_currency || '') +
-              '/' +
-              (unit || 'u')
+            ? Number(s.price).toLocaleString('es-MX', { maximumFractionDigits: 4 }) +
+              (cur ? ' ' + cur : '')
             : '';
+        var unitPrice = supplyUnitPrice(s);
+        var chips = [];
+        chips.push(
+          '<span class="fkf-sup-card__chip' +
+            (labor ? ' fkf-sup-card__chip--personal' : '') +
+            '">' +
+            escapeHtml(labor ? 'Personal' : s.presentation || 'Producto') +
+            '</span>'
+        );
+        chips.push(
+          '<span class="fkf-sup-card__chip fkf-sup-card__chip--unit">' +
+            escapeHtml(
+              unit
+                ? 'Unidad de medida: ' + unit
+                : 'Unidad de medida: sin definir'
+            ) +
+            '</span>'
+        );
+        if (!labor && pkg > 0) {
+          chips.push(
+            '<span class="fkf-sup-card__chip">' +
+              escapeHtml('Contiene: ' + pkg + (unit ? ' ' + unit : '')) +
+              '</span>'
+          );
+        }
+        if (priceTxt) {
+          chips.push(
+            '<span class="fkf-sup-card__chip fkf-sup-card__chip--price">' +
+              escapeHtml(
+                (labor || !(pkg > 0) ? 'Precio: ' : 'Precio del contenido: ') + priceTxt
+              ) +
+              '</span>'
+          );
+        }
+        if (unitPrice != null && unit) {
+          chips.push(
+            '<span class="fkf-sup-card__chip fkf-sup-card__chip--unitprice">' +
+              escapeHtml(
+                'Precio por ' +
+                  unit +
+                  ': ' +
+                  unitPrice.toLocaleString('es-MX', { maximumFractionDigits: 4 }) +
+                  (cur ? ' ' + cur : '')
+              ) +
+              '</span>'
+          );
+        }
         return (
           '<article class="fkf-sup-card' +
           (labor ? ' fkf-sup-card--personal' : '') +
@@ -4236,25 +4335,13 @@
           ) +
           '</p>' +
           '<div class="fkf-sup-card__chips">' +
-          '<span class="fkf-sup-card__chip' +
-          (labor ? ' fkf-sup-card__chip--personal' : '') +
-          '">' +
-          escapeHtml(labor ? 'Personal' : s.presentation || 'Producto') +
-          '</span>' +
-          (unit
-            ? '<span class="fkf-sup-card__chip">' +
-              escapeHtml((labor ? 'Medida: ' : 'Unidad: ') + unit) +
-              '</span>'
-            : '') +
-          '<span class="fkf-sup-card__chip fkf-sup-card__chip--price">' +
-          escapeHtml(priceLabel) +
-          '</span>' +
-          (unitLabel
-            ? '<span class="fkf-sup-card__chip">' + escapeHtml(unitLabel) + '</span>'
-            : '') +
+          chips.join('') +
           '</div>' +
           '</div>' +
           '<div class="fkf-sup-card__foot">' +
+          '<button type="button" class="fk-btn fk-btn--ghost fk-btn--tiny" data-fkf-edit-sup="' +
+          escapeHtml(s.id) +
+          '">Editar</button>' +
           '<button type="button" class="fk-btn fk-btn--ghost fk-btn--tiny" data-fkf-del-sup="' +
           escapeHtml(s.id) +
           '">Eliminar</button>' +
@@ -4341,10 +4428,26 @@
     if (RUBROS[state.panel]) renderRubro(state.panel);
   }
 
+  function fillAccountCard() {
+    var nameEl = $('fkfAccountName');
+    var emailEl = $('fkfAccountEmail');
+    var u = state.user;
+    var meta = (u && u.user_metadata) || {};
+    var name =
+      meta.full_name ||
+      meta.name ||
+      (u && u.email && String(u.email).split('@')[0]) ||
+      'Usuario NutriPlant';
+    var email = (u && u.email) || '—';
+    if (nameEl) nameEl.textContent = name;
+    if (emailEl) emailEl.textContent = email;
+  }
+
   async function enterApp(sessionUser) {
     state.user = sessionUser;
     state.client = data() && data().client();
     showGate(false);
+    fillAccountCard();
     showPanel('inicio');
     fillMonthFilterSelect();
     await reloadAll();
@@ -4994,23 +5097,34 @@
         showPanel('inicio');
       });
 
+    $('fkfSupplyFormCancel') &&
+      $('fkfSupplyFormCancel').addEventListener('click', function () {
+        openSupplyEditor(null);
+      });
+
     $('fkfSupplyForm') &&
       $('fkfSupplyForm').addEventListener('submit', async function (ev) {
         ev.preventDefault();
         if (!state.user) return;
+        var editId = ($('fkfSupId') && $('fkfSupId').value) || '';
         var price = $('fkfSupPrice').value;
         var pkgQty = $('fkfSupPkgQty') && $('fkfSupPkgQty').value;
         var kind = ($('fkfSupKind') && $('fkfSupKind').value) || 'product';
         var personal = kind === 'personal';
+        var quoteUnit = ($('fkfSupUnit') && $('fkfSupUnit').value.trim()) || '';
+        if (!quoteUnit) {
+          setMsg('fkfAppMsg', 'Indica la unidad de medida (kg, L, pza, hora…).', true);
+          if ($('fkfSupUnit')) $('fkfSupUnit').focus();
+          return;
+        }
         var payload = {
-          user_id: state.user.id,
           name: $('fkfSupName').value.trim(),
           brand: $('fkfSupBrand').value.trim(),
           category: personal ? 'personal' : 'product',
           presentation: personal
             ? 'Mano de obra'
             : $('fkfSupPres').value.trim(),
-          quote_unit: ($('fkfSupUnit') && $('fkfSupUnit').value.trim()) || '',
+          quote_unit: quoteUnit,
           price_package_qty: personal
             ? 1
             : pkgQty === '' || pkgQty == null
@@ -5023,20 +5137,30 @@
           setMsg('fkfAppMsg', 'Escribe el código de moneda (3 letras, ej. PYG).', true);
           return;
         }
-        var res = await data().createSupply(payload);
-        if (!res.ok && /price_package_qty|quote_unit|schema cache|column/i.test(res.error || '')) {
-          delete payload.price_package_qty;
-          delete payload.quote_unit;
+        var res;
+        if (editId) {
+          res = await data().updateSupply(editId, payload);
+          if (!res.ok && /price_package_qty|quote_unit|schema cache|column/i.test(res.error || '')) {
+            delete payload.price_package_qty;
+            delete payload.quote_unit;
+            res = await data().updateSupply(editId, payload);
+          }
+        } else {
+          payload.user_id = state.user.id;
           res = await data().createSupply(payload);
+          if (!res.ok && /price_package_qty|quote_unit|schema cache|column/i.test(res.error || '')) {
+            delete payload.price_package_qty;
+            delete payload.quote_unit;
+            res = await data().createSupply(payload);
+          }
         }
         if (!res.ok) {
           setMsg('fkfAppMsg', res.error || 'No se guardó el insumo', true);
           return;
         }
-        $('fkfSupplyForm').reset();
-        fillCurrencySelects();
+        openSupplyEditor(null);
         await reloadAll();
-        setMsg('fkfAppMsg', 'Insumo guardado.');
+        setMsg('fkfAppMsg', editId ? 'Insumo actualizado.' : 'Insumo guardado.');
       });
 
     $('fkfPrefFavCurrencies') &&
@@ -5446,6 +5570,15 @@
           await data().softDeleteUnit(delUnit);
           await reloadAll();
         }
+        return;
+      }
+      var editSupBtn = t.closest('[data-fkf-edit-sup]');
+      if (editSupBtn) {
+        var editSupId = editSupBtn.getAttribute('data-fkf-edit-sup');
+        var supplyToEdit = (state.supplies || []).find(function (x) {
+          return x.id === editSupId;
+        });
+        openSupplyEditor(supplyToEdit || null);
         return;
       }
       var delSupBtn = t.closest('[data-fkf-del-sup]');
