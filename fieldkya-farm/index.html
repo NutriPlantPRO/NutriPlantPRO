@@ -17,7 +17,7 @@
   <meta name="robots" content="noindex">
   <link rel="canonical" href="https://nutriplantpro.com/fieldkya-farm">
   <link rel="stylesheet" href="../fieldkya/fieldkya.css?v=124">
-  <link rel="stylesheet" href="farm.css?v=87">
+  <link rel="stylesheet" href="farm.css?v=90">
 </head>
 <body class="fk-body">
   <header class="fk-top" id="fkfTopGate">
@@ -611,6 +611,15 @@
               </div>
               <button type="button" class="fk-btn fk-btn--inline" id="fkfHarFormFocus">+ Registrar cosecha</button>
             </div>
+            <div class="fkf-filters" style="margin:12px 0 0;">
+              <div class="fkf-filter">
+                <label class="fk-muted" for="fkfHarFilterCycle">Ciclo</label>
+                <select id="fkfHarFilterCycle" class="fkf-select" aria-label="Ciclo de cosecha y ventas">
+                  <option value="">Todos los ciclos</option>
+                </select>
+              </div>
+            </div>
+            <p class="fk-muted" style="margin:8px 0 0;font-size:0.78rem;">Elige un ciclo cerrado o «Todos los ciclos» para ver el historial sin salir de Cosecha.</p>
             <div id="fkfProdSummary" class="fkf-prod-summary">—</div>
           </div>
           <div class="fk-card fk-card--flat fkf-har-dash-card" id="fkfHarDashCard">
@@ -778,9 +787,8 @@
                 <div class="fk-field">
                   <label for="fkfSaleStatus">Cobranza</label>
                   <select id="fkfSaleStatus">
-                    <option value="pending">Pendiente</option>
-                    <option value="partial">Parcial</option>
-                    <option value="collected">Cobrada</option>
+                    <option value="pending">Según abonos</option>
+                    <option value="collected">Ya cobrada completa</option>
                     <option value="cancelled">Cancelada</option>
                   </select>
                 </div>
@@ -788,7 +796,7 @@
               <div class="fk-field" id="fkfSaleAbonoWrap">
                 <label for="fkfSaleAbono">Abono cobrado</label>
                 <input id="fkfSaleAbono" type="number" min="0" step="0.01" placeholder="Ej. 100">
-                <p class="fk-muted" style="margin:6px 0 0;font-size:0.78rem;">No cambia el monto vendido ni el margen. Deja vacío si aún no cobraste.</p>
+                <p class="fk-muted" style="margin:6px 0 0;font-size:0.78rem;">Vacío = Pendiente. Menor al total = Parcial. Igual al total = Cobrada. No cambia el monto vendido.</p>
               </div>
               <div class="fk-field">
                 <label for="fkfSaleNotes">Notas</label>
@@ -955,16 +963,27 @@
       </div>
     </div>
 
-    <div class="fkf-lot-fab" id="fkfLotFab" hidden title="Cambia la unidad en vista">
-      <span class="fkf-lot-fab__lbl" id="fkfLotFabLbl">Lote en vista</span>
-      <select id="fkfFilterUnit" class="fkf-lot-fab__btn" aria-labelledby="fkfLotFabLbl">
+    <div class="fkf-lot-fab" id="fkfLotFab" hidden>
+      <select id="fkfFilterUnit" class="fkf-lot-fab__native" tabindex="-1" aria-hidden="true">
         <option value="">Todas las unidades</option>
       </select>
+      <button
+        type="button"
+        class="fkf-lot-fab__btn"
+        id="fkfLotFabBtn"
+        aria-haspopup="listbox"
+        aria-expanded="false"
+        aria-controls="fkfLotFabMenu"
+        aria-label="Unidad de producción"
+      >
+        <span class="fkf-lot-fab__name" id="fkfLotFabName">Todas las unidades</span>
+      </button>
+      <div class="fkf-lot-fab__menu" id="fkfLotFabMenu" role="listbox" hidden></div>
     </div>
   </div>
 
   <dialog id="fkfActModal" class="fkf-modal">
-    <form method="dialog" id="fkfActForm" class="fkf-modal__body fk-form">
+    <form id="fkfActForm" class="fkf-modal__body fk-form">
       <h2 id="fkfActModalTitle">Nueva actividad</h2>
       <input type="hidden" id="fkfActId">
       <div class="fk-row">
@@ -1234,10 +1253,11 @@
     <form id="fkfAbonoForm" class="fkf-modal__body fk-form">
       <h2>Registrar abono</h2>
       <input type="hidden" id="fkfAbonoSaleId" value="">
-      <p class="fk-muted" id="fkfAbonoSummary" style="margin:0 0 12px;">—</p>
+      <p class="fk-muted" id="fkfAbonoSummary" style="margin:0 0 8px;">—</p>
+      <p id="fkfAbonoPendiente" style="margin:0 0 12px;font-weight:600;">Saldo pendiente: —</p>
       <div class="fk-field">
         <label for="fkfAbonoAmount">Monto del abono *</label>
-        <input id="fkfAbonoAmount" type="number" min="0.01" step="0.01" required placeholder="Ej. 500">
+        <input id="fkfAbonoAmount" type="number" min="0.01" step="0.01" required placeholder="Escribe el monto">
       </div>
       <div class="fkf-modal__actions">
         <button type="button" class="fk-btn fk-btn--ghost" id="fkfAbonoCancel">Cancelar</button>
@@ -1270,6 +1290,6 @@
   <script src="../supabase-config.js"></script>
   <script src="farm-data.js?v=21"></script>
   <script src="farm-monitor.js?v=1"></script>
-  <script src="farm-app.js?v=67"></script>
+  <script src="farm-app.js?v=75"></script>
 </body>
 </html>

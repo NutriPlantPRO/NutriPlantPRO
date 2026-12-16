@@ -1305,19 +1305,15 @@
     });
   }
 
-  /** Monitoreo de verdad: categoría, campos de ficha o hallazgos (evita caer en Riego). */
+  /** Solo la categoría Monitoreo cuenta como monitoreo (el rubro elegido manda). */
   function activityLooksLikeMonitoring(a) {
-    if (!a) return false;
-    if (isMonitoringCategory(a.category_id)) return true;
-    if (a.monitor_by || a.monitor_pest || a.monitor_population || a.monitor_threshold) {
-      return true;
-    }
-    return activityHasFindings(a.id);
+    return isMonitoringCategory(a && a.category_id);
   }
 
   function rubroKeyForActivity(a) {
-    if (activityLooksLikeMonitoring(a)) return 'monitoreo';
-    return rubroKeyForCategoryId(a.category_id) || rubroKeyForCategory(a.category_id) || '';
+    var rk = rubroKeyForCategoryId(a && a.category_id) || rubroKeyForCategory(a && a.category_id) || '';
+    if (rk) return rk;
+    return activityLooksLikeMonitoring(a) ? 'monitoreo' : '';
   }
 
   function activityBelongsToRubro(a, rubroKey) {
@@ -2634,7 +2630,7 @@
       rows.push([
         'venta',
         s.sale_date,
-        [s.buyer, s.quantity_kg, s.net_income != null ? s.net_income : s.gross_income, s.currency, s.collection_status].join(' | ')
+        [s.buyer, s.quantity_kg, s.net_income != null ? s.net_income : s.gross_income, s.currency, effectiveSaleStatus(s)].join(' | ')
       ]);
     });
     var stamp = todayISO();
@@ -2766,27 +2762,33 @@
     wrap.innerHTML = state.draftCostLines
       .map(function (l, i) {
         return (
-          '<div class="fkf-cost-line fkf-cost-line--qty" data-idx="' +
+          '<div class="fkf-cost-line fkf-cost-line--card" data-idx="' +
           i +
           '">' +
-          '<div><label>Concepto</label><input data-fkf-cost="concept" value="' +
+          '<div class="fkf-cost-line__row fkf-cost-line__row--main">' +
+          '<div class="fkf-cost-line__field fkf-cost-line__field--grow"><label>Concepto</label><input data-fkf-cost="concept" value="' +
           escapeHtml(l.concept) +
           '" placeholder="Fungicida, jornal…"></div>' +
-          '<div><label>Insumo</label><select data-fkf-cost="supply_id">' +
+          '<div class="fkf-cost-line__field fkf-cost-line__field--grow"><label>Insumo</label><select data-fkf-cost="supply_id">' +
           supOpts +
           '</select></div>' +
-          '<div><label>Cantidad usada</label><input data-fkf-cost="quantity" type="number" min="0" step="0.0001" value="' +
+          '</div>' +
+          '<div class="fkf-cost-line__row fkf-cost-line__row--meta">' +
+          '<div class="fkf-cost-line__field"><label>Cantidad usada</label><input data-fkf-cost="quantity" type="number" min="0" step="0.0001" value="' +
           escapeHtml(l.quantity || '') +
           '" placeholder="5"></div>' +
-          '<div><label>Monto</label><input data-fkf-cost="amount" type="number" min="0" step="0.01" value="' +
+          '<div class="fkf-cost-line__field"><label>Monto</label><input data-fkf-cost="amount" type="number" min="0" step="0.01" value="' +
           escapeHtml(l.amount) +
           '"></div>' +
-          '<div><label>Moneda</label><select data-fkf-cost="currency">' +
+          '<div class="fkf-cost-line__field"><label>Moneda</label><select data-fkf-cost="currency">' +
           currencyOptionsHtml(l.currency || state.prefs.preferred_currency || 'MXN') +
           '</select></div>' +
+          '<div class="fkf-cost-line__actions">' +
           '<button type="button" class="fk-btn fk-btn--ghost fk-btn--tiny" data-fkf-cost-del="' +
           i +
           '">Quitar</button>' +
+          '</div>' +
+          '</div>' +
           '</div>'
         );
       })
@@ -3478,33 +3480,11 @@
     return !!(cat && cat.code === 'monitoring');
   }
 
-  async function healMisfiledMonitoringActivities() {
-    var monCat = primaryCategoryIdForRubro('monitoreo');
-    if (!monCat || !state.user || !data().upsertActivity) return;
-    var pending = (state.activities || []).filter(function (a) {
-      return activityLooksLikeMonitoring(a) && a.category_id !== monCat;
-    });
-    for (var i = 0; i < pending.length; i += 1) {
-      var a = pending[i];
-      a.category_id = monCat;
-      try {
-        await data().upsertActivity({ category_id: monCat }, a.id);
-      } catch (e) {
-        /* silencioso: la UI ya lo trata como monitoreo */
-      }
-    }
-  }
-
   function syncMonitorBlockVisibility() {
     var block = $('fkfActMonitorBlock');
     if (!block) return;
-    var catId = $('fkfActCat') && $('fkfActCat').value;
-    var actId = ($('fkfActId') && $('fkfActId').value) || '';
-    var show =
-      isMonitoringCategory(catId) ||
-      activityHasFindings(actId) ||
-      (state.draftFindings || []).length > 0;
-    block.hidden = !show;
+    /* Solo por categoría elegida: no reabrir monitoreo por hallazgos viejos. */
+    block.hidden = !isMonitoringCategory($('fkfActCat') && $('fkfActCat').value);
   }
 
   function unitCrop(unitId) {
@@ -3601,10 +3581,14 @@
       $('fkfActMonitorThreshold').value = (act && act.monitor_threshold) || '';
     }
     syncMonitorBlockVisibility();
-    if (act && act.id) loadFindingsForActivity(act.id, act);
-    else {
+    var isMon = isMonitoringCategory(act && act.category_id);
+    if (act && act.id && isMon) {
+      loadFindingsForActivity(act.id, act);
+    } else {
       state.draftFindings = [];
-      renderFindingsEditor();
+      var box = $('fkfFindingsList');
+      if (box) box.innerHTML = '';
+      if (isMon) renderFindingsEditor();
     }
   }
 
@@ -3944,10 +3928,19 @@
         ? 'Queda ligada a la unidad en uso. Puedes cambiarla si hace falta.'
         : 'En Inicio estás en “Todas”: elige aquí a qué unidad pertenece esta actividad.';
     }
-    $('fkfActCat').value =
+    var wantCat =
       (act && act.category_id) ||
       ($('fkfActCat').options[0] && $('fkfActCat').options[0].value) ||
       '';
+    $('fkfActCat').value = wantCat;
+    /* Si el option no pegó (id viejo), no caer en el primero a ciegas. */
+    if (wantCat && $('fkfActCat').value !== wantCat) {
+      var opt = document.createElement('option');
+      opt.value = wantCat;
+      opt.textContent = catName(wantCat) || 'Categoría';
+      $('fkfActCat').appendChild(opt);
+      $('fkfActCat').value = wantCat;
+    }
     $('fkfActCostCur').value = (act && act.cost_currency) || state.prefs.preferred_currency || 'MXN';
     var planMonth =
       (act && act.plan_month) ||
@@ -3991,7 +3984,19 @@
 
   function closeActModal() {
     var modal = $('fkfActModal');
-    if (modal && modal.open) modal.close();
+    if (!modal) return;
+    try {
+      if (typeof modal.close === 'function') modal.close();
+    } catch (e) {
+      /* ignore */
+    }
+    modal.removeAttribute('open');
+  }
+
+  async function finishActSave(msg) {
+    closeActModal();
+    await reloadAll();
+    setMsg('fkfAppMsg', msg || 'Cambios guardados.');
   }
 
   function preferredUnitId() {
@@ -4049,7 +4054,7 @@
           );
         })
         .join('');
-    ['fkfFilterCycle', 'fkfIntelFilterCycle'].forEach(function (id) {
+    ['fkfFilterCycle', 'fkfIntelFilterCycle', 'fkfHarFilterCycle'].forEach(function (id) {
       var el = $(id);
       if (!el) return;
       el.innerHTML = state.paso12Ok
@@ -4102,6 +4107,7 @@
       filter.value = cur || '';
     });
     fillCycleSelects();
+    syncLotFabMenu();
   }
 
   function refreshFilteredViews() {
@@ -4192,10 +4198,77 @@
     );
   }
 
-  /** Botón flotante inferior derecho: solo el nombre del lote en vista. */
+  function closeLotFabMenu() {
+    var fab = $('fkfLotFab');
+    var menu = $('fkfLotFabMenu');
+    var btn = $('fkfLotFabBtn');
+    if (fab) fab.classList.remove('is-open');
+    if (menu) menu.hidden = true;
+    if (btn) btn.setAttribute('aria-expanded', 'false');
+  }
+
+  function syncLotFabMenu() {
+    var sel = $('fkfFilterUnit');
+    var menu = $('fkfLotFabMenu');
+    var nameEl = $('fkfLotFabName');
+    var btn = $('fkfLotFabBtn');
+    if (!sel || !menu) return;
+    var cur = sel.value || '';
+    var label = 'Todas las unidades';
+    var html = '';
+    Array.prototype.forEach.call(sel.options || [], function (opt) {
+      var val = opt.value || '';
+      var text = String(opt.textContent || '').trim() || (val ? val : 'Todas las unidades');
+      if (val === cur) label = text;
+      html +=
+        '<button type="button" class="fkf-lot-fab__opt' +
+        (val === cur ? ' is-on' : '') +
+        '" role="option" aria-selected="' +
+        (val === cur ? 'true' : 'false') +
+        '" data-fkf-lot-fab-opt="' +
+        escapeHtml(val) +
+        '">' +
+        escapeHtml(text) +
+        '</button>';
+    });
+    menu.innerHTML = html;
+    if (nameEl) nameEl.textContent = label;
+    if (btn) btn.setAttribute('aria-label', 'Unidad: ' + label);
+  }
+
+  function openLotFabMenu() {
+    var fab = $('fkfLotFab');
+    var menu = $('fkfLotFabMenu');
+    var btn = $('fkfLotFabBtn');
+    if (!fab || !menu || fab.hidden) return;
+    syncLotFabMenu();
+    fab.classList.add('is-open');
+    menu.hidden = false;
+    if (btn) btn.setAttribute('aria-expanded', 'true');
+    var on = menu.querySelector('.fkf-lot-fab__opt.is-on');
+    if (on && typeof on.focus === 'function') on.focus();
+  }
+
+  function pickLotFabUnit(unitId) {
+    var sel = $('fkfFilterUnit');
+    if (!sel) return;
+    var next = unitId || '';
+    if (sel.value === next) {
+      closeLotFabMenu();
+      return;
+    }
+    sel.value = next;
+    closeLotFabMenu();
+    if (typeof sel.dispatchEvent === 'function') {
+      sel.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+  }
+
+  /** Botón flotante inferior derecho: unidad en vista (menú propio). */
   function renderSideUnitContext() {
     var fab = $('fkfLotFab');
     var sel = $('fkfFilterUnit');
+    var btn = $('fkfLotFabBtn');
     if (!fab && !sel) return;
     var u = currentFilterUnit();
     var name = u ? String(u.title || 'Unidad').trim() : 'Todas las unidades';
@@ -4215,11 +4288,11 @@
       fab.classList.toggle('has-unit', !!u);
       fab.title = tip + ' · toca para cambiar';
     }
-    if (sel) {
-      sel.title = tip;
-      /* El <select> ya muestra el option; reforzamos aria con el nombre corto. */
-      sel.setAttribute('aria-label', 'Lote en vista: ' + name);
+    if (btn) {
+      btn.title = tip + ' · toca para cambiar';
+      btn.setAttribute('aria-label', 'Unidad: ' + name);
     }
+    syncLotFabMenu();
   }
 
   function renderHome() {
@@ -5171,16 +5244,28 @@
     if (!s || s.collection_status === 'cancelled') return 0;
     var net = saleNetAmount(s);
     var ac = Number(s.amount_collected);
-    if (s.collection_status === 'collected') {
-      if (!isNaN(ac) && ac > 0) return net > 0 ? Math.min(ac, net) : ac;
-      return net;
-    }
-    if (isNaN(ac) || ac < 0) return 0;
+    if (isNaN(ac) || ac < 0) ac = 0;
+    /* Legacy: marcada cobrada sin monto → se asume el total. */
+    if (s.collection_status === 'collected' && ac === 0) return net;
     return net > 0 ? Math.min(ac, net) : ac;
   }
 
   function salePendingAmount(s) {
     return Math.max(0, saleNetAmount(s) - saleCollectedAmount(s));
+  }
+
+  /** Estado visible: solo por abonos (salvo cancelada). */
+  function effectiveSaleStatus(s) {
+    if (!s) return 'pending';
+    if (s.collection_status === 'cancelled') return 'cancelled';
+    var net = saleNetAmount(s);
+    var ac = Number(s.amount_collected);
+    if (isNaN(ac) || ac < 0) ac = 0;
+    if (s.collection_status === 'collected' && ac === 0) return 'collected';
+    if (net > 0 && ac >= net) return 'collected';
+    if (ac > 0) return 'partial';
+    if (s.collection_status === 'collected' && net === 0) return 'collected';
+    return 'pending';
   }
 
   function resolveSaleCollection(net, collectedSoFar, preferredStatus) {
@@ -5193,6 +5278,8 @@
     if (st === 'cancelled') {
       return { amount_collected: c, collection_status: 'cancelled' };
     }
+    /* «Cobrada» sin abono = liquidación completa al crear. */
+    if (st === 'collected' && c === 0) c = n;
     if (n > 0 && c >= n) {
       return { amount_collected: n, collection_status: 'collected' };
     }
@@ -5202,10 +5289,7 @@
     if (st === 'collected' && n === 0) {
       return { amount_collected: 0, collection_status: 'collected' };
     }
-    return {
-      amount_collected: 0,
-      collection_status: st === 'partial' ? 'partial' : 'pending'
-    };
+    return { amount_collected: 0, collection_status: 'pending' };
   }
 
   function fmtSaleMoney(n, cur) {
@@ -5225,9 +5309,9 @@
     var input = $('fkfSaleAbono');
     if (!statusEl || !wrap) return;
     var st = statusEl.value || 'pending';
-    var show = st === 'partial' || st === 'pending';
+    var show = st !== 'collected' && st !== 'cancelled';
     wrap.hidden = !show;
-    if (input && st === 'collected') input.value = '';
+    if (input && !show) input.value = '';
   }
 
   function openAbonoModal(saleId) {
@@ -5258,12 +5342,16 @@
         'Vendido ' +
         fmtSaleMoney(netAmt, curLbl) +
         ' · Cobrado ' +
-        fmtSaleMoney(already, curLbl) +
-        ' · Pendiente ' +
-        fmtSaleMoney(pend, curLbl);
+        fmtSaleMoney(already, curLbl);
+    }
+    if ($('fkfAbonoPendiente')) {
+      $('fkfAbonoPendiente').textContent =
+        'Saldo pendiente: ' + fmtSaleMoney(pend, curLbl);
     }
     if ($('fkfAbonoAmount')) {
-      $('fkfAbonoAmount').value = pend > 0 ? String(Math.round(pend * 100) / 100) : '';
+      $('fkfAbonoAmount').value = '';
+      $('fkfAbonoAmount').placeholder =
+        pend > 0 ? 'Máx. ' + (Math.round(pend * 100) / 100) : 'Escribe el monto';
     }
     try {
       if (typeof modal.showModal === 'function') modal.showModal();
@@ -5357,11 +5445,9 @@
         var net = saleNetAmount(s);
         var cobrado = saleCollectedAmount(s);
         var pendiente = salePendingAmount(s);
+        var st = effectiveSaleStatus(s);
         var cur = s.currency || '';
-        var canAbono =
-          s.collection_status !== 'cancelled' &&
-          s.collection_status !== 'collected' &&
-          (net <= 0 || pendiente > 0);
+        var canAbono = st !== 'cancelled' && st !== 'collected' && (net <= 0 || pendiente > 0);
         return (
           '<div class="fkf-item">' +
           '<p class="fkf-item__title">' +
@@ -5372,7 +5458,7 @@
           escapeHtml(unitTitle(s.unit_id)) +
           (s.quantity_kg != null ? ' · ' + s.quantity_kg + ' kg' : '') +
           ' · ' +
-          escapeHtml(SALE_STATUS[s.collection_status] || s.collection_status) +
+          escapeHtml(SALE_STATUS[st] || st) +
           '</p>' +
           '<p class="fkf-item__meta">' +
           'Vendido ' +
@@ -5862,8 +5948,6 @@
     } else if (monFind.ok !== false) {
       state.paso10Ok = true;
     }
-    /* Corrige actividades con hallazgos/ficha que quedaron en Riego u otro rubro. */
-    await healMisfiledMonitoringActivities();
     /* Fuente de verdad: tabla cycles. No tumbar por fallbacks de otras listas. */
     if (cycles.error === 'paso12' || cycles.paso12Ok === false) {
       state.paso12Ok = false;
@@ -6089,11 +6173,49 @@
           var open = openCycleForUnit(state.filterUnit);
           if (open) setFilterCycle(open.id);
         }
+        syncLotFabMenu();
       });
+
+    $('fkfLotFabBtn') &&
+      $('fkfLotFabBtn').addEventListener('click', function (ev) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        var fab = $('fkfLotFab');
+        if (fab && fab.classList.contains('is-open')) closeLotFabMenu();
+        else openLotFabMenu();
+      });
+
+    $('fkfLotFabMenu') &&
+      $('fkfLotFabMenu').addEventListener('click', function (ev) {
+        var opt = ev.target && ev.target.closest && ev.target.closest('[data-fkf-lot-fab-opt]');
+        if (!opt) return;
+        ev.preventDefault();
+        pickLotFabUnit(opt.getAttribute('data-fkf-lot-fab-opt') || '');
+      });
+
+    document.addEventListener('click', function (ev) {
+      var fab = $('fkfLotFab');
+      if (!fab || fab.hidden || !fab.classList.contains('is-open')) return;
+      if (fab.contains(ev.target)) return;
+      closeLotFabMenu();
+    });
+
+    document.addEventListener('keydown', function (ev) {
+      if (ev.key !== 'Escape') return;
+      var fab = $('fkfLotFab');
+      if (!fab || !fab.classList.contains('is-open')) return;
+      closeLotFabMenu();
+      if ($('fkfLotFabBtn')) $('fkfLotFabBtn').focus();
+    });
 
     $('fkfFilterCycle') &&
       $('fkfFilterCycle').addEventListener('change', function () {
         applySharedFilters(false);
+      });
+
+    $('fkfHarFilterCycle') &&
+      $('fkfHarFilterCycle').addEventListener('change', function () {
+        setFilterCycle($('fkfHarFilterCycle').value || '');
       });
 
     $('fkfFilterMonth') &&
@@ -6308,7 +6430,17 @@
     $('fkfActCat') &&
       $('fkfActCat').addEventListener('change', function () {
         refreshActCatalogUi($('fkfActTitle') && $('fkfActTitle').value, '');
-        if (isMonitoringCategory($('fkfActCat').value)) renderFindingsEditor();
+        if (isMonitoringCategory($('fkfActCat').value)) {
+          if (!(state.draftFindings || []).length) renderFindingsEditor();
+        } else {
+          state.draftFindings = [];
+          var fl = $('fkfFindingsList');
+          if (fl) fl.innerHTML = '';
+          if ($('fkfActMonitorBy')) $('fkfActMonitorBy').value = '';
+          if ($('fkfActMonitorPest')) $('fkfActMonitorPest').value = '';
+          if ($('fkfActMonitorPop')) $('fkfActMonitorPop').value = '';
+          if ($('fkfActMonitorThreshold')) $('fkfActMonitorThreshold').value = '';
+        }
       });
     $('fkfActTitlePick') &&
       $('fkfActTitlePick').addEventListener('change', function () {
@@ -6886,17 +7018,10 @@
           var newCycleId = resolveCycleIdForUnit(unitId || null);
           if (newCycleId) row.cycle_id = newCycleId;
         }
-        var mon = readMonitorFields();
-        syncDraftFindingsFromDom();
-        var hasDraftFindings = (state.draftFindings || []).length > 0;
-        var looksMon =
-          isMonitoringCategory(row.category_id) ||
-          hasDraftFindings ||
-          !!(mon.monitor_by || mon.monitor_pest || mon.monitor_population || mon.monitor_threshold) ||
-          (!!id && activityHasFindings(id));
-        if (looksMon) {
-          var monCatId = primaryCategoryIdForRubro('monitoreo');
-          if (monCatId) row.category_id = monCatId;
+        /* Rubro del select es la única fuente de verdad: nunca forzar Monitoreo. */
+        var userPickedMon = isMonitoringCategory(row.category_id);
+        if (userPickedMon) {
+          var mon = readMonitorFields();
           row.monitor_by = mon.monitor_by;
           row.monitor_pest = mon.monitor_pest;
           row.monitor_population = mon.monitor_population;
@@ -6906,6 +7031,7 @@
           row.monitor_pest = '';
           row.monitor_population = '';
           row.monitor_threshold = '';
+          state.draftFindings = [];
         }
         if (id) {
           delete row.user_id;
@@ -6926,7 +7052,8 @@
           (document.querySelector('input[name="fkfActRecurScope"]:checked') &&
             document.querySelector('input[name="fkfActRecurScope"]:checked').value) ||
           'one';
-        var msgOk = 'Actividad guardada.';
+        var msgOk = id ? 'Cambios guardados.' : 'Actividad guardada.';
+        var warnExtra = '';
 
         if (wantCreateSeries) {
           var freq = ($('fkfActRecurFreq') && $('fkfActRecurFreq').value) || 'weekly';
@@ -6956,14 +7083,12 @@
             setMsg('fkfAppMsg', bres.error || 'No se creó la serie', true);
             return;
           }
-          msgOk =
+          await finishActSave(
             'Serie creada · ' +
-            dates.length +
-            (dates.length === 1 ? ' actividad' : ' actividades') +
-            (until ? ' hasta ' + until : ' (abierta ~6 meses)');
-          closeActModal();
-          await reloadAll();
-          setMsg('fkfAppMsg', msgOk);
+              dates.length +
+              (dates.length === 1 ? ' actividad' : ' actividades') +
+              (until ? ' hasta ' + until : ' (abierta ~6 meses)')
+          );
           return;
         }
 
@@ -7022,16 +7147,17 @@
             }
             var uo = await data().upsertActivity(patchO, o.id);
             if (!uo.ok) {
-              setMsg('fkfAppMsg', 'Esta ok; siguientes: ' + (uo.error || 'error'), true);
-              await reloadAll();
-              return;
+              warnExtra = ' · siguientes: ' + (uo.error || 'error');
+              break;
             }
           }
-          msgOk =
-            'Guardado en esta y ' +
-            others.length +
-            (others.length === 1 ? ' siguiente' : ' siguientes') +
-            '. Las anteriores no se tocaron.';
+          if (!warnExtra) {
+            msgOk =
+              'Cambios guardados en esta y ' +
+              others.length +
+              (others.length === 1 ? ' siguiente' : ' siguientes') +
+              '.';
+          }
         }
 
         if (actId && state.costsTableOk && data().replaceActivityCosts) {
@@ -7048,30 +7174,27 @@
           if (!crep.ok && crep.error && /relation|does not exist|schema cache/i.test(crep.error)) {
             state.costsTableOk = false;
           } else if (!crep.ok) {
-            setMsg('fkfAppMsg', 'Actividad ok; costos: ' + (crep.error || 'error'), true);
-            await reloadAll();
-            return;
+            warnExtra += ' · costos: ' + (crep.error || 'error');
           }
         }
-        if (actId && isMonitoringCategory(row.category_id) && data().replaceMonitorFindings) {
-          syncDraftFindingsFromDom();
-          var findRows = (state.draftFindings || []).map(function (f) {
-            return enrichFindingWithThreshold(Object.assign({}, f));
-          });
-          var frep = await data().replaceMonitorFindings(actId, state.user.id, findRows);
-          if (!frep.ok) {
-            setMsg(
-              'fkfAppMsg',
-              'Actividad ok; hallazgos: ' + (frep.error || 'error. ¿Paso 10?'),
-              true
-            );
-            await reloadAll();
-            return;
+        if (actId && data().replaceMonitorFindings) {
+          var isMonSave = isMonitoringCategory(row.category_id);
+          var hadFindings = !!(id && activityHasFindings(id));
+          if (isMonSave || hadFindings) {
+            var findRows = [];
+            if (isMonSave) {
+              syncDraftFindingsFromDom();
+              findRows = (state.draftFindings || []).map(function (f) {
+                return enrichFindingWithThreshold(Object.assign({}, f));
+              });
+            }
+            var frep = await data().replaceMonitorFindings(actId, state.user.id, findRows);
+            if (!frep.ok && isMonSave) {
+              warnExtra += ' · hallazgos: ' + (frep.error || 'error');
+            }
           }
         }
-        closeActModal();
-        await reloadAll();
-        setMsg('fkfAppMsg', msgOk);
+        await finishActSave(msgOk + warnExtra);
       });
 
     $('fkfUnitForm') &&
@@ -7338,9 +7461,8 @@
           collectedSeed = net != null ? net : 0;
         } else if (abonoIn != null && !isNaN(abonoIn) && abonoIn > 0) {
           collectedSeed = abonoIn;
-        } else if (statusPref === 'partial' && abonoIn != null && !isNaN(abonoIn)) {
-          collectedSeed = Math.max(0, abonoIn);
         }
+        /* Estado = abonos: 0 → Pendiente; parcial → Parcial; total → Cobrada. */
         var coll = resolveSaleCollection(net != null ? net : 0, collectedSeed, statusPref);
         var saleUnitId = $('fkfSaleUnit').value || null;
         var saleCycleId = resolveCycleIdForUnit(saleUnitId);
