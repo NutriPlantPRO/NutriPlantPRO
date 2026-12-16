@@ -5240,6 +5240,54 @@
     return isNaN(n) ? 0 : n;
   }
 
+  function normalizeCropKey(crop) {
+    return String(crop || '')
+      .trim()
+      .toLowerCase()
+      .replace(/\s+/g, ' ');
+  }
+
+  function fmtStockKg(n) {
+    var x = Number(n);
+    if (isNaN(x) || x < 0) x = 0;
+    var r = Math.round(x * 1000) / 1000;
+    if (Math.abs(r - Math.round(r)) < 1e-9) return String(Math.round(r));
+    return String(r);
+  }
+
+  /** Inventario físico del lote (+ cultivo si viene): cosechado − vendido (no canceladas). */
+  function availableSaleKg(unitId, crop) {
+    var cropKey = normalizeCropKey(crop);
+    var harvested = 0;
+    (state.harvests || []).forEach(function (h) {
+      if (unitId) {
+        if (h.unit_id !== unitId) return;
+      } else if (h.unit_id) {
+        return;
+      }
+      if (cropKey && normalizeCropKey(h.crop) !== cropKey) return;
+      var n = Number(h.kg);
+      if (!isNaN(n) && n > 0) harvested += n;
+    });
+    var sold = 0;
+    (state.sales || []).forEach(function (s) {
+      if (effectiveSaleStatus(s) === 'cancelled') return;
+      if (unitId) {
+        if (s.unit_id !== unitId) return;
+      } else if (s.unit_id) {
+        return;
+      }
+      if (cropKey && normalizeCropKey(s.crop) !== cropKey) return;
+      var q = Number(s.quantity_kg);
+      if (!isNaN(q) && q > 0) sold += q;
+    });
+    return {
+      harvested: harvested,
+      sold: sold,
+      available: Math.max(0, harvested - sold)
+    };
+  }
+
   function saleCollectedAmount(s) {
     if (!s || s.collection_status === 'cancelled') return 0;
     var net = saleNetAmount(s);
@@ -7448,7 +7496,26 @@
           setMsg('fkfAppMsg', 'Corre el SQL Paso 3 en Supabase.', true);
           return;
         }
-        var kg = Number($('fkfSaleKg').value || 0);
+        var kgRaw = $('fkfSaleKg').value;
+        var kg = kgRaw === '' ? 0 : Number(kgRaw);
+        if (kgRaw !== '' && (isNaN(kg) || kg < 0)) {
+          setMsg('fkfAppMsg', 'Indica una cantidad en kg válida.', true);
+          return;
+        }
+        var saleUnitId = $('fkfSaleUnit').value || null;
+        var saleCrop = ($('fkfSaleCrop') && $('fkfSaleCrop').value.trim()) || '';
+        if (kg > 0) {
+          var stock = availableSaleKg(saleUnitId, saleCrop);
+          var avail = stock.available;
+          if (kg > avail + 1e-9) {
+            setMsg(
+              'fkfAppMsg',
+              'Solo quedan ' + fmtStockKg(avail) + ' kg disponibles en este lote',
+              true
+            );
+            return;
+          }
+        }
         var price = Number($('fkfSalePrice').value || 0);
         var disc = Number($('fkfSaleDisc').value || 0);
         var gross = kg && price ? kg * price : null;
@@ -7464,16 +7531,15 @@
         }
         /* Estado = abonos: 0 → Pendiente; parcial → Parcial; total → Cobrada. */
         var coll = resolveSaleCollection(net != null ? net : 0, collectedSeed, statusPref);
-        var saleUnitId = $('fkfSaleUnit').value || null;
         var saleCycleId = resolveCycleIdForUnit(saleUnitId);
         var res = await data().createSale({
           user_id: state.user.id,
           sale_date: $('fkfSaleDate').value,
           unit_id: saleUnitId,
           cycle_id: saleCycleId || null,
-          crop: $('fkfSaleCrop').value.trim(),
+          crop: saleCrop,
           buyer: $('fkfSaleBuyer').value.trim(),
-          quantity_kg: $('fkfSaleKg').value === '' ? null : kg,
+          quantity_kg: kgRaw === '' ? null : kg,
           unit_price: $('fkfSalePrice').value === '' ? null : price,
           currency: $('fkfSaleCur').value || 'MXN',
           discounts: isNaN(disc) ? 0 : disc,
