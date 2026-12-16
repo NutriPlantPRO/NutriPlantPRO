@@ -17,7 +17,7 @@
   <meta name="robots" content="noindex">
   <link rel="canonical" href="https://nutriplantpro.com/fieldkya-farm">
   <link rel="stylesheet" href="../fieldkya/fieldkya.css?v=124">
-  <link rel="stylesheet" href="farm.css?v=54">
+  <link rel="stylesheet" href="farm.css?v=60">
 </head>
 <body class="fk-body">
   <header class="fk-top" id="fkfTopGate">
@@ -136,8 +136,14 @@
                 </select>
               </div>
               <div class="fkf-filters__actions">
-                <button type="button" class="fk-btn fk-btn--inline" id="fkfHomeNewUnit">Agregar unidad de producción</button>
-                <button type="button" class="fk-btn fk-btn--cta fk-btn--inline" id="fkfHomeNewAct">+ Nueva actividad</button>
+                <button type="button" class="fk-btn fk-btn--inline" id="fkfHomeNewUnit" title="Agregar unidad de producción">
+                  <span class="fkf-btn-full">Agregar unidad de producción</span>
+                  <span class="fkf-btn-short">+ Unidad</span>
+                </button>
+                <button type="button" class="fk-btn fk-btn--cta fk-btn--inline" id="fkfHomeNewAct" title="Nueva actividad">
+                  <span class="fkf-btn-full">+ Nueva actividad</span>
+                  <span class="fkf-btn-short">+ Actividad</span>
+                </button>
               </div>
             </div>
             <section class="fkf-home-units" aria-labelledby="fkfHomeUnitsTitle">
@@ -1090,6 +1096,6 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="../supabase-config.js"></script>
   <script src="farm-data.js?v=13"></script>
-  <script src="farm-app.js?v=48"></script>
+  <script src="farm-app.js?v=50"></script>
 </body>
 </html>

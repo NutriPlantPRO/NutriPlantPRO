@@ -11,8 +11,12 @@
 /* Separadores del menú: título de sección (no solo rayita tenue) */
 #fkfSide .fk-nav__heading {
   margin: 12px 8px 6px;
-  padding: 6px 8px 4px;
-  border-top: 1px solid rgba(148, 163, 184, 0.35);
+  padding: 6px 8px;
+  min-height: 26px;
+  box-sizing: border-box;
+  border: 1px solid rgba(148, 163, 184, 0.32);
+  border-radius: 8px;
+  background: rgba(148, 163, 184, 0.1);
   font-size: 0.65rem;
   font-weight: 800;
   letter-spacing: 0.06em;
@@ -26,7 +30,8 @@
 }
 #fkfSide .fk-nav__heading--rubros {
   margin-top: 14px;
-  border-top-color: rgba(134, 239, 172, 0.55);
+  border-color: rgba(134, 239, 172, 0.45);
+  background: rgba(34, 197, 94, 0.14);
   color: #86efac;
 }
 #fkfSide .fkf-nav-rubros {
@@ -52,30 +57,41 @@
   margin-right: 6px;
   padding: 8px 6px 10px;
 }
-/* Minimizado: se ve el bloque verde de rubros aunque no haya texto */
+/*
+ * Minimizado: el texto se oculta, pero el bloque (contorno + fondo)
+ * conserva el espacio → misma estructura que abierto.
+ */
 #fkfSide:not(:hover):not(.is-open) .fk-nav__heading {
-  min-height: 10px;
-  padding-top: 8px;
-  margin-top: 10px;
-  margin-bottom: 4px;
+  min-height: 22px;
+  padding: 4px;
+  margin: 10px 4px 6px;
 }
 #fkfSide:not(:hover):not(.is-open) .fk-nav__heading--rubros {
-  border-top-width: 2px;
+  min-height: 22px;
+  border-color: rgba(134, 239, 172, 0.5);
+  background: rgba(34, 197, 94, 0.18);
+}
+#fkfSide:not(:hover):not(.is-open) .fkf-nav-rubros {
+  margin: 0 2px 4px;
+  padding: 4px 2px 6px;
 }
 
 /*
  * Escritorio: al desplegar el menú se SUPERPONE al contenido.
- * Así título + “Nueva actividad” no saltan (misma alineación minimizado/abierto).
+ * flex-basis también debe crecer (si no, width:232 queda ignorado y no abre).
  */
 @media (min-width: 721px) {
   .fk-app.is-on #fkfSide {
     flex: 0 0 72px;
     width: 72px;
+    max-width: 72px;
     z-index: 40;
   }
   .fk-app.is-on #fkfSide.is-open,
   .fk-app.is-on #fkfSide:hover {
+    flex: 0 0 232px;
     width: 232px;
+    max-width: 232px;
     margin-right: -160px; /* 232 − 72: no empuja .fk-content */
     box-shadow: 8px 0 28px rgba(10, 32, 95, 0.22);
   }
@@ -136,6 +152,38 @@
   background-size: contain;
   background-position: center;
   flex: 0 0 auto;
+}
+/* Minimizado: caja cuadrada = logo; sin hueco blanco a un lado */
+#fkfSide:not(:hover):not(.is-open) .fk-side__brand {
+  width: 52px;
+  height: 52px;
+  margin-left: auto;
+  margin-right: auto;
+  margin-bottom: 8px;
+  padding: 4px;
+}
+#fkfSide:not(:hover):not(.is-open) .fk-side__logo {
+  display: none !important;
+}
+#fkfSide:not(:hover):not(.is-open) .fk-side__mark {
+  width: 44px;
+  height: 44px;
+}
+
+/* Inicio / contenido: menos aire muerto arriba */
+.fk-app.is-on .fk-content {
+  padding-top: 10px;
+  padding-bottom: 32px;
+}
+.fk-app.is-on .fk-content__bar {
+  margin-bottom: 10px;
+  align-items: center;
+}
+.fk-app.is-on .fk-content__title {
+  margin-top: 2px;
+}
+.fk-app.is-on .fk-home__hello {
+  margin-top: 0;
 }
 #fkfSide.is-open .fk-side__brand,
 .fk-app.is-on #fkfSide:hover .fk-side__brand {
@@ -330,10 +378,53 @@
 
 .fkf-filters__actions {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: 8px;
   align-items: center;
   margin-left: auto;
+}
+
+.fkf-filters__actions .fk-btn {
+  flex: 0 1 auto;
+  white-space: nowrap;
+}
+
+.fkf-btn-short {
+  display: none;
+}
+
+@media (max-width: 720px) {
+  .fkf-filters--home {
+    gap: 10px;
+  }
+  .fkf-filters--home .fkf-filter {
+    flex: 1 1 calc(50% - 6px);
+    min-width: 0;
+  }
+  .fkf-filters--home .fkf-select,
+  .fkf-filters--home select {
+    min-width: 0;
+    width: 100%;
+  }
+  .fkf-filters__actions {
+    flex: 1 1 100%;
+    margin-left: 0;
+    width: 100%;
+  }
+  .fkf-filters__actions .fk-btn {
+    flex: 1 1 0;
+    justify-content: center;
+    margin-top: 0;
+    padding-left: 10px;
+    padding-right: 10px;
+    font-size: 0.82rem;
+  }
+  .fkf-filters__actions .fkf-btn-full {
+    display: none;
+  }
+  .fkf-filters__actions .fkf-btn-short {
+    display: inline;
+  }
 }
 
 .fkf-filter {
@@ -1524,35 +1615,131 @@ button.fkf-item:focus-visible {
   }
   #fkfSide {
     cursor: pointer;
+    /* Riel simétrico: iconos centrados en su contorno */
+    padding-left: 6px !important;
+    padding-right: 6px !important;
+    box-sizing: border-box;
+    z-index: 80 !important;
   }
   #fkfSide.is-open {
     cursor: default;
   }
   #fkfSideScrim.fk-side-scrim:not([hidden]) {
     display: block;
+    z-index: 75 !important;
   }
-  /* Landscape: asegurar que .is-open ensanche el menú (el hover de escritorio no aplica) */
+
+  /*
+   * En touch el :hover se “pega” y dejaba el menú a 56px (no abría).
+   * Cerrado = siempre riel; abierto = ancho forzado. Sin expansión por hover.
+   */
+  .fk-app.is-on #fkfSide:hover,
+  .fk-app.is-on #fkfSide:not(.is-open):hover {
+    width: 56px !important;
+  }
   #fkfSide.is-open,
   .fk-app.is-on #fkfSide.is-open,
   .fk-app.is-on #fkfSide.is-open:hover {
-    width: min(232px, 78vw);
-    box-shadow: 8px 0 24px rgba(10, 32, 95, 0.28);
+    width: min(232px, 82vw) !important;
+    max-width: min(232px, 82vw) !important;
+    box-shadow: 8px 0 28px rgba(10, 32, 95, 0.35) !important;
   }
+
+  /* Minimizado: quitar gap/lbl que cargan el icono a la izquierda */
+  #fkfSide:not(.is-open) .fk-nav__btn,
+  #fkfSide:not(.is-open) .fk-side__out {
+    justify-content: center !important;
+    align-items: center;
+    gap: 0 !important;
+    padding: 8px 0 !important;
+    min-height: 42px;
+  }
+  #fkfSide:not(.is-open) .fk-lbl,
+  .fk-app.is-on #fkfSide:not(.is-open):hover .fk-lbl {
+    display: none !important;
+    opacity: 0 !important;
+    width: 0 !important;
+    max-width: 0 !important;
+    visibility: hidden !important;
+  }
+  #fkfSide:not(.is-open) .fk-ico {
+    margin: 0 auto;
+  }
+  #fkfSide:not(.is-open) .fk-side__brand {
+    width: 42px;
+    height: 42px;
+    margin-left: auto;
+    margin-right: auto;
+    padding: 3px !important;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  #fkfSide:not(.is-open) .fk-side__mark {
+    width: 36px !important;
+    height: 36px !important;
+    margin: 0 auto;
+    background-position: center;
+  }
+  #fkfSide:not(.is-open) .fk-side__logo,
+  .fk-app.is-on #fkfSide:not(.is-open):hover .fk-side__logo {
+    display: none !important;
+  }
+  #fkfSide:not(.is-open) .fkf-nav-rubros {
+    margin: 2px 0 4px;
+    padding: 4px 2px 6px;
+    border-radius: 10px;
+  }
+  /* Título oculto, pero pastilla de sección sigue ocupando espacio */
+  #fkfSide:not(.is-open) .fk-nav__heading {
+    min-height: 18px;
+    margin: 8px 2px 4px;
+    padding: 3px;
+    border-radius: 7px;
+  }
+  #fkfSide:not(.is-open) .fk-nav__heading--rubros {
+    border-color: rgba(134, 239, 172, 0.55);
+    background: rgba(34, 197, 94, 0.2);
+  }
+  #fkfSide:not(.is-open) .fkf-side-unit,
+  .fk-app.is-on #fkfSide:not(.is-open):hover .fkf-side-unit,
+  .fk-app.is-on #fkfSide:not(.is-open):hover .fkf-side-unit.is-on {
+    display: none !important;
+  }
+  #fkfSide:not(.is-open) .fk-side__tag,
+  .fk-app.is-on #fkfSide:not(.is-open):hover .fk-side__tag {
+    max-height: 0 !important;
+    opacity: 0 !important;
+    margin: 0 !important;
+    overflow: hidden !important;
+  }
+
   #fkfSide.is-open .fk-lbl,
   .fk-app.is-on #fkfSide.is-open .fk-lbl,
   .fk-app.is-on #fkfSide.is-open:hover .fk-lbl {
-    opacity: 1;
-    transform: none;
-    max-width: 12rem;
+    display: block !important;
+    opacity: 1 !important;
+    visibility: visible !important;
+    width: auto !important;
+    max-width: 12rem !important;
+    transform: none !important;
   }
   #fkfSide.is-open .fk-side__tag,
   .fk-app.is-on #fkfSide.is-open .fk-side__tag {
-    max-height: 24px;
-    opacity: 1;
+    max-height: 24px !important;
+    opacity: 1 !important;
   }
   #fkfSide.is-open .fkf-side-unit.is-on,
-  .fk-app.is-on #fkfSide.is-open .fkf-side-unit.is-on {
-    display: block;
+  .fk-app.is-on #fkfSide.is-open .fkf-side-unit.is-on,
+  .fk-app.is-on #fkfSide.is-open:hover .fkf-side-unit.is-on {
+    display: block !important;
+  }
+  #fkfSide.is-open .fk-nav__btn,
+  #fkfSide.is-open .fk-side__out {
+    justify-content: flex-start !important;
+    gap: 12px !important;
+    padding-left: 12px !important;
+    padding-right: 12px !important;
   }
 }
 

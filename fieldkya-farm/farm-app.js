@@ -5523,18 +5523,25 @@
           e.preventDefault();
           e.stopPropagation();
         }
-        if (!narrowSide()) return;
         setSideOpen(!side.classList.contains('is-open'));
       }
-      /* Riel cerrado → toque en el lateral despliega (sin flechita) */
+      /* Cel: riel cerrado → toque despliega. Laptop: clic en logo abre/cierra fijo. */
       side.addEventListener(
         'click',
         function (e) {
-          if (!narrowSide()) return;
-          if (side.classList.contains('is-open')) return;
-          e.preventDefault();
-          e.stopPropagation();
-          setSideOpen(true);
+          if (e.target.closest('#fkfMenuBtn, #fkfSideTab')) return;
+          if (narrowSide()) {
+            if (side.classList.contains('is-open')) return;
+            e.preventDefault();
+            e.stopPropagation();
+            setSideOpen(true);
+            return;
+          }
+          if (e.target.closest('#fkfSideBrand')) {
+            e.preventDefault();
+            e.stopPropagation();
+            setSideOpen(!side.classList.contains('is-open'));
+          }
         },
         true
       );
