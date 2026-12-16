@@ -9,14 +9,19 @@
 }
 
 /*
- * Misma geometría abierto / minimizado:
- * los iconos no se recentran; se quedan donde están con el menú abierto.
+ * Columna de iconos FIJA (abierto = minimizado).
+ * Solo cambia opacity del texto / display del glifo. Sin retocar padding/margin
+ * al abrir-cerrar → no “salta” el icono.
  */
 #fkfSide .fk-nav__heading {
   position: relative;
-  margin: 10px 8px 6px;
-  padding: 6px 8px;
-  min-height: 26px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 12px;
+  margin: 10px 0 6px;
+  padding: 6px 10px;
+  min-height: 28px;
   box-sizing: border-box;
   border: 1px solid rgba(148, 163, 184, 0.32);
   border-radius: 8px;
@@ -33,16 +38,20 @@
 #fkfSide .fk-nav__heading .fk-lbl {
   display: block;
   white-space: nowrap;
+  min-width: 0;
 }
 #fkfSide .fk-nav__heading .fkf-nav-glyph {
   display: none;
-  width: 100%;
-  text-align: center;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  flex: 0 0 24px;
   font-size: 0.95rem;
   line-height: 1;
   letter-spacing: 0;
   text-transform: none;
   font-weight: 400;
+  text-align: center;
 }
 #fkfSide .fk-nav__heading--rubros {
   margin-top: 12px;
@@ -55,15 +64,15 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
-  margin: 0 6px 6px;
-  padding: 6px 4px 8px;
+  margin: 0 0 6px;
+  padding: 6px 0 8px;
   border-radius: 12px;
   background: rgba(34, 197, 94, 0.1);
   border: 1px solid rgba(134, 239, 172, 0.22);
   box-sizing: border-box;
 }
 
-/* Botones: siempre alineados como abiertos (icono a la izquierda) */
+/* Iconos siempre en la misma X (como menú abierto) */
 #fkfSide .fk-nav__btn,
 #fkfSide .fk-side__out {
   justify-content: flex-start !important;
@@ -77,47 +86,64 @@
 #fkfSide .fk-side__out .fk-ico {
   margin: 0 !important;
   flex: 0 0 24px;
+  width: 24px;
 }
 
-/* Escritorio expandido: texto del grupo; glifo solo en compacto */
+#fkfSide .fkf-side-unit.is-on {
+  display: flex !important;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 12px;
+  margin: 0 0 10px;
+  padding: 8px 10px;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+#fkfSide .fkf-side-unit__glyph {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  flex: 0 0 24px;
+  text-align: center;
+}
+
+/* Escritorio expandido / hover: texto; glifo oculto */
 @media (min-width: 721px) {
   #fkfSide.is-open .fk-nav__heading .fkf-nav-glyph,
-  #fkfSide:hover .fk-nav__heading .fkf-nav-glyph {
-    display: none;
+  #fkfSide:hover .fk-nav__heading .fkf-nav-glyph,
+  #fkfSide.is-open .fkf-side-unit__glyph,
+  #fkfSide:hover .fkf-side-unit__glyph {
+    display: none !important;
   }
 }
 
 /*
- * Minimizado: solo se oculta el texto; márgenes/paddings = abiertos
- * → misma distribución vertical y misma columna de iconos.
+ * Minimizado: SOLO ocultar etiquetas / mostrar glifo.
+ * Prohibido cambiar padding, margin, gap o justify.
  */
 #fkfSide:not(:hover):not(.is-open) .fk-nav__btn .fk-lbl,
 #fkfSide:not(:hover):not(.is-open) .fk-side__out .fk-lbl,
-#fkfSide:not(:hover):not(.is-open) .fk-nav__heading .fk-lbl {
+#fkfSide:not(:hover):not(.is-open) .fk-nav__heading .fk-lbl,
+#fkfSide:not(:hover):not(.is-open) .fkf-side-unit .fk-lbl {
   opacity: 0 !important;
   visibility: hidden !important;
   width: 0 !important;
   max-width: 0 !important;
+  height: 0 !important;
   overflow: hidden !important;
-  display: inline-block !important;
   margin: 0 !important;
   padding: 0 !important;
+  flex: 0 0 0 !important;
 }
-/* Compacto: el recuadro del grupo muestra un glifo (no caja vacía) */
-#fkfSide:not(:hover):not(.is-open) .fk-nav__heading {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 28px;
-  padding: 5px 4px;
-}
-#fkfSide:not(:hover):not(.is-open) .fk-nav__heading .fkf-nav-glyph {
-  display: block;
+#fkfSide:not(:hover):not(.is-open) .fk-nav__heading .fkf-nav-glyph,
+#fkfSide:not(:hover):not(.is-open) .fkf-side-unit__glyph {
+  display: flex !important;
 }
 #fkfSide:not(:hover):not(.is-open) .fk-side__tag {
   min-height: 18px;
   max-height: 18px;
-  margin: 0 8px 6px;
+  margin: 0 0 6px;
   padding: 0 8px;
   opacity: 0.35;
   overflow: hidden;
@@ -125,26 +151,6 @@
 #fkfSide:not(:hover):not(.is-open) .fk-side__tag .fk-lbl {
   opacity: 0 !important;
   visibility: hidden !important;
-}
-#fkfSide:not(:hover):not(.is-open) .fkf-side-unit.is-on {
-  display: flex !important;
-  align-items: center;
-  justify-content: center;
-  min-height: 42px;
-  margin: 0 6px 10px;
-  padding: 8px 6px;
-  overflow: hidden;
-}
-#fkfSide:not(:hover):not(.is-open) .fkf-side-unit .fk-lbl {
-  opacity: 0 !important;
-  visibility: hidden !important;
-  height: 0 !important;
-  overflow: hidden !important;
-  margin: 0 !important;
-  display: block !important;
-}
-#fkfSide:not(:hover):not(.is-open) .fkf-side-unit__glyph {
-  display: block;
 }
 
 /*
@@ -1787,14 +1793,128 @@ button.fkf-item:focus-visible {
   margin-top: 4px;
 }
 
-.fkf-intel-banner {
+.fkf-intel-incomplete {
   margin: 0 0 12px;
+}
+
+.fkf-intel-banner {
+  display: block;
+  width: 100%;
+  margin: 0;
   padding: 10px 14px;
   border-radius: 10px;
   background: #fff7ed;
   border: 1px solid #fdba74;
   color: #9a3412;
   font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+}
+
+.fkf-intel-banner:hover {
+  background: #ffedd5;
+}
+
+.fkf-intel-incomplete__list {
+  margin-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.fkf-intel-incomplete__row {
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid #e2e8f0;
+  background: #fff;
+}
+
+.fkf-intel-incomplete__meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-bottom: 8px;
+}
+
+.fkf-intel-incomplete__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.fkf-intel-incomplete__capture {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.fkf-intel-incomplete__capture[hidden] {
+  display: none !important;
+}
+
+.fkf-intel-incomplete__input {
+  width: 120px;
+  padding: 7px 8px;
+  border-radius: 8px;
+  border: 1px solid #cbd5e1;
+  font-size: 0.85rem;
+}
+
+.fkf-lot-board__timeline {
+  margin: 0 0 14px;
+  max-height: 320px;
+  overflow: auto;
+  padding-right: 4px;
+}
+
+.fkf-prod-stock {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0 0 12px;
+}
+
+.fkf-prod-stock__cell {
+  padding: 12px 10px;
+  border-radius: 12px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  text-align: center;
+}
+
+.fkf-prod-stock__cell strong {
+  display: block;
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: #0f172a;
+  line-height: 1.2;
+}
+
+.fkf-prod-stock__cell span {
+  display: block;
+  margin-top: 4px;
+  font-size: 0.72rem;
+  color: #64748b;
+  font-weight: 600;
+  text-transform: lowercase;
+}
+
+.fkf-prod-stock__cell--avail {
+  background: #ecfdf5;
+  border-color: #a7f3d0;
+}
+
+.fkf-prod-stock__cell--avail strong {
+  color: #047857;
+}
+
+@media (max-width: 720px) {
+  .fkf-prod-stock {
+    grid-template-columns: 1fr;
+  }
 }
 
 .fkf-warn {
@@ -1869,7 +1989,7 @@ button.fkf-item:focus-visible {
     box-shadow: 8px 0 28px rgba(10, 32, 95, 0.35) !important;
   }
 
-  /* Minimizado cel: misma columna de iconos que abierto (no centrar) */
+  /* Cel: misma geometría; solo hide/show de labels (sin mover X) */
   #fkfSide:not(.is-open) .fk-nav__btn,
   #fkfSide:not(.is-open) .fk-side__out,
   .fk-app.is-on #fkfSide:not(.is-open):hover .fk-nav__btn,
@@ -1883,15 +2003,20 @@ button.fkf-item:focus-visible {
   #fkfSide:not(.is-open) .fk-nav__btn .fk-lbl,
   #fkfSide:not(.is-open) .fk-side__out .fk-lbl,
   #fkfSide:not(.is-open) .fk-nav__heading .fk-lbl,
+  #fkfSide:not(.is-open) .fkf-side-unit .fk-lbl,
   .fk-app.is-on #fkfSide:not(.is-open):hover .fk-nav__btn .fk-lbl,
   .fk-app.is-on #fkfSide:not(.is-open):hover .fk-side__out .fk-lbl,
-  .fk-app.is-on #fkfSide:not(.is-open):hover .fk-nav__heading .fk-lbl {
+  .fk-app.is-on #fkfSide:not(.is-open):hover .fk-nav__heading .fk-lbl,
+  .fk-app.is-on #fkfSide:not(.is-open):hover .fkf-side-unit .fk-lbl {
     opacity: 0 !important;
     visibility: hidden !important;
     width: 0 !important;
     max-width: 0 !important;
+    height: 0 !important;
     overflow: hidden !important;
-    display: inline-block !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    flex: 0 0 0 !important;
   }
   #fkfSide:not(.is-open) .fk-ico {
     margin: 0 !important;
@@ -1916,55 +2041,25 @@ button.fkf-item:focus-visible {
   .fk-app.is-on #fkfSide:not(.is-open):hover .fk-side__logo {
     display: none !important;
   }
-  #fkfSide:not(.is-open) .fkf-nav-rubros,
-  .fk-app.is-on #fkfSide:not(.is-open):hover .fkf-nav-rubros {
-    margin: 0 4px 6px;
-    padding: 6px 2px 8px;
-  }
-  #fkfSide:not(.is-open) .fk-nav__heading,
-  .fk-app.is-on #fkfSide:not(.is-open):hover .fk-nav__heading {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    min-height: 28px;
-    margin: 10px 6px 6px;
-    padding: 5px 4px;
-  }
   #fkfSide:not(.is-open) .fk-nav__heading .fkf-nav-glyph,
-  .fk-app.is-on #fkfSide:not(.is-open):hover .fk-nav__heading .fkf-nav-glyph {
-    display: block;
-  }
-  #fkfSide:not(.is-open) .fkf-side-unit.is-on,
-  .fk-app.is-on #fkfSide:not(.is-open):hover .fkf-side-unit.is-on {
-    display: flex !important;
-    align-items: center;
-    justify-content: center;
-    min-height: 42px;
-    margin: 0 4px 8px;
-    padding: 8px 4px;
-    overflow: hidden;
-  }
-  #fkfSide:not(.is-open) .fkf-side-unit .fk-lbl,
-  .fk-app.is-on #fkfSide:not(.is-open):hover .fkf-side-unit .fk-lbl {
-    opacity: 0 !important;
-    visibility: hidden !important;
-    height: 0 !important;
-    overflow: hidden !important;
-  }
   #fkfSide:not(.is-open) .fkf-side-unit__glyph,
+  .fk-app.is-on #fkfSide:not(.is-open):hover .fk-nav__heading .fkf-nav-glyph,
   .fk-app.is-on #fkfSide:not(.is-open):hover .fkf-side-unit__glyph {
-    display: block;
+    display: flex !important;
   }
   #fkfSide.is-open .fkf-side-unit__glyph,
   .fk-app.is-on #fkfSide.is-open .fkf-side-unit__glyph,
-  .fk-app.is-on #fkfSide.is-open:hover .fkf-side-unit__glyph {
+  .fk-app.is-on #fkfSide.is-open:hover .fkf-side-unit__glyph,
+  #fkfSide.is-open .fk-nav__heading .fkf-nav-glyph,
+  .fk-app.is-on #fkfSide.is-open .fk-nav__heading .fkf-nav-glyph,
+  .fk-app.is-on #fkfSide.is-open:hover .fk-nav__heading .fkf-nav-glyph {
     display: none !important;
   }
   #fkfSide:not(.is-open) .fk-side__tag,
   .fk-app.is-on #fkfSide:not(.is-open):hover .fk-side__tag {
     min-height: 16px !important;
     max-height: 16px !important;
-    margin: 0 6px 6px !important;
+    margin: 0 0 6px !important;
     opacity: 0.35 !important;
     overflow: hidden !important;
   }
@@ -1977,17 +2072,9 @@ button.fkf-item:focus-visible {
     visibility: visible !important;
     width: auto !important;
     max-width: 12rem !important;
+    height: auto !important;
+    flex: 1 1 auto !important;
     transform: none !important;
-  }
-  #fkfSide.is-open .fk-nav__heading .fkf-nav-glyph,
-  .fk-app.is-on #fkfSide.is-open .fk-nav__heading .fkf-nav-glyph,
-  .fk-app.is-on #fkfSide.is-open:hover .fk-nav__heading .fkf-nav-glyph {
-    display: none !important;
-  }
-  #fkfSide.is-open .fk-nav__heading,
-  .fk-app.is-on #fkfSide.is-open .fk-nav__heading {
-    display: block;
-    justify-content: flex-start;
   }
   #fkfSide.is-open .fk-side__tag,
   .fk-app.is-on #fkfSide.is-open .fk-side__tag {
@@ -1995,11 +2082,6 @@ button.fkf-item:focus-visible {
     opacity: 1 !important;
     margin: 4px 0 10px !important;
     overflow: visible;
-  }
-  #fkfSide.is-open .fkf-side-unit.is-on,
-  .fk-app.is-on #fkfSide.is-open .fkf-side-unit.is-on,
-  .fk-app.is-on #fkfSide.is-open:hover .fkf-side-unit.is-on {
-    display: block !important;
   }
   #fkfSide.is-open .fk-nav__btn,
   #fkfSide.is-open .fk-side__out {
@@ -2299,6 +2381,47 @@ button.fkf-item:focus-visible {
   color: #c2410c;
 }
 
+.fkf-recur-block {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+}
+
+.fkf-recur-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: #0f172a;
+  cursor: pointer;
+  margin: 0 0 6px;
+}
+
+.fkf-recur-check input {
+  margin: 0;
+}
+
+.fkf-recur-opts {
+  margin-top: 8px;
+}
+
+.fkf-recur-scope {
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+
+.fkf-recur-scope legend {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #64748b;
+  margin-bottom: 6px;
+  padding: 0;
+}
+
 .fkf-prod-summary {
   margin: 10px 0 0;
 }
@@ -2544,6 +2667,38 @@ button.fkf-item:focus-visible {
 .fkf-lot-board__hint {
   margin: 0 0 12px;
   font-size: 0.8rem;
+}
+
+.fkf-lot-cycle {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(21, 128, 61, 0.18);
+  background: rgba(240, 253, 244, 0.65);
+}
+
+.fkf-lot-cycle__row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.fkf-lot-cycle__row .fkf-select {
+  width: 100%;
+  max-width: 420px;
+}
+
+.fkf-lot-cycle__meta {
+  margin: 6px 0 0;
+  font-size: 0.82rem;
+  color: #166534;
+}
+
+.fkf-lot-cycle__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
 }
 
 .fkf-lot-map {

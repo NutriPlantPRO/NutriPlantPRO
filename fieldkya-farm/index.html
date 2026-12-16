@@ -17,7 +17,7 @@
   <meta name="robots" content="noindex">
   <link rel="canonical" href="https://nutriplantpro.com/fieldkya-farm">
   <link rel="stylesheet" href="../fieldkya/fieldkya.css?v=124">
-  <link rel="stylesheet" href="farm.css?v=74">
+  <link rel="stylesheet" href="farm.css?v=79">
 </head>
 <body class="fk-body">
   <header class="fk-top" id="fkfTopGate">
@@ -128,6 +128,12 @@
                 <label class="fk-muted" for="fkfFilterUnit">Unidad de producción</label>
                 <select id="fkfFilterUnit" class="fkf-select">
                   <option value="">Todas las unidades</option>
+                </select>
+              </div>
+              <div class="fkf-filter">
+                <label class="fk-muted" for="fkfFilterCycle">Ciclo</label>
+                <select id="fkfFilterCycle" class="fkf-select" aria-label="Ciclo de producción">
+                  <option value="">Todos los ciclos</option>
                 </select>
               </div>
               <div class="fkf-filter">
@@ -336,7 +342,7 @@
               <h2>Unidades de producción</h2>
               <button type="button" class="fk-btn fk-btn--inline" id="fkfUnitFormToggle">Agregar unidad de producción</button>
             </div>
-            <p class="fk-muted" style="margin:0 0 12px;">Elige un lote: a la derecha ves su línea de tiempo por rubro · desde ahí agregas o editas actividades.</p>
+            <p class="fk-muted" style="margin:0 0 12px;">Elige un lote: abre o consulta su ciclo; a la derecha ves la línea de tiempo y el mapa por rubro de ese ciclo.</p>
             <div class="fkf-units-layout">
               <div id="fkfUnitList" class="fkf-lot-grid">Cargando…</div>
               <aside id="fkfLotBoard" class="fkf-lot-board" aria-live="polite">
@@ -482,13 +488,25 @@
                     <option value="outside_range">Fuera de rango</option>
                   </select>
                 </div>
-                <div class="fk-field"><label for="fkfMonThrVal">Valor</label><input id="fkfMonThrVal" type="number" step="0.0001" required></div>
-                <div class="fk-field"><label for="fkfMonThrValMax">Valor máx. (rango)</label><input id="fkfMonThrValMax" type="number" step="0.0001"></div>
+                <div class="fk-field" id="fkfMonThrValWrap">
+                  <label for="fkfMonThrVal" id="fkfMonThrValLabel">Umbral</label>
+                  <input id="fkfMonThrVal" type="number" step="0.0001" required>
+                </div>
+                <div class="fk-field" id="fkfMonThrValMaxWrap" hidden>
+                  <label for="fkfMonThrValMax">Máximo</label>
+                  <input id="fkfMonThrValMax" type="number" step="0.0001">
+                </div>
                 <div class="fk-field"><label for="fkfMonThrUnit">Unidad</label><input id="fkfMonThrUnit" maxlength="40" placeholder="%"></div>
               </div>
               <div class="fk-row">
-                <div class="fk-field"><label for="fkfMonThrAlert">Alerta</label><input id="fkfMonThrAlert" type="number" step="0.0001"></div>
-                <div class="fk-field"><label for="fkfMonThrAction">Acción</label><input id="fkfMonThrAction" type="number" step="0.0001"></div>
+                <div class="fk-field">
+                  <label for="fkfMonThrAlert">Alerta <span class="fk-muted">(opcional)</span></label>
+                  <input id="fkfMonThrAlert" type="number" step="0.0001" placeholder="Nivel de aviso">
+                </div>
+                <div class="fk-field">
+                  <label for="fkfMonThrAction">Acción <span class="fk-muted">(opcional)</span></label>
+                  <input id="fkfMonThrAction" type="number" step="0.0001" placeholder="Nivel de acción">
+                </div>
                 <div class="fk-field"><label for="fkfMonThrSource">Fuente / criterio</label><input id="fkfMonThrSource" maxlength="160"></div>
               </div>
               <button type="submit" class="fk-btn fk-btn--inline">Guardar umbral</button>
@@ -799,12 +817,18 @@
         <section class="fk-panel" data-fkf-panel-view="inteligencia">
           <div class="fk-card fk-card--flat fkf-intel-toolbar">
             <h2 style="margin:0;">Inteligencia</h2>
-            <p class="fk-muted" style="margin:6px 0 12px;">Liga todo lo capturado: rubros, monitoreo, cosechas, ventas y costos · misma unidad y periodo que Inicio. La IA de NutriPlant se conecta después.</p>
+            <p class="fk-muted" style="margin:6px 0 12px;">Liga todo lo capturado: rubros, monitoreo, cosechas, ventas y costos · misma unidad, ciclo y periodo que Inicio. La IA de NutriPlant se conecta después.</p>
             <div class="fkf-filters" style="margin-bottom:12px;">
               <div class="fkf-filter">
                 <label class="fk-muted" for="fkfIntelFilterUnit">Unidad de producción</label>
                 <select id="fkfIntelFilterUnit" class="fkf-select">
                   <option value="">Todas las unidades</option>
+                </select>
+              </div>
+              <div class="fkf-filter">
+                <label class="fk-muted" for="fkfIntelFilterCycle">Ciclo</label>
+                <select id="fkfIntelFilterCycle" class="fkf-select" aria-label="Ciclo inteligencia">
+                  <option value="">Todos los ciclos</option>
                 </select>
               </div>
               <div class="fkf-filter">
@@ -819,7 +843,12 @@
               <button type="button" class="fk-btn fk-btn--ghost fk-btn--inline" id="fkfPrintReport">Imprimir / PDF</button>
             </div>
           </div>
-          <div id="fkfIntelIncomplete" class="fkf-intel-banner" hidden role="status">Costos incompletos</div>
+          <div id="fkfIntelIncompleteWrap" class="fkf-intel-incomplete" hidden>
+            <button type="button" class="fkf-intel-banner" id="fkfIntelIncomplete" aria-expanded="false" aria-controls="fkfIntelIncompleteList">
+              Costos incompletos · ver lista
+            </button>
+            <div id="fkfIntelIncompleteList" class="fkf-intel-incomplete__list" hidden></div>
+          </div>
           <div class="fk-card fk-card--flat" id="fkfIntelReport">
             <h3>Indicadores</h3>
             <div id="fkfIntelMoneyTriad" class="fkf-intel-money" aria-label="Cobranza"></div>
@@ -984,6 +1013,39 @@
           <input id="fkfActTime" type="time">
         </div>
       </div>
+      <div class="fkf-recur-block" id="fkfActRecurCreate">
+        <label class="fkf-recur-check">
+          <input type="checkbox" id="fkfActRecurOn">
+          <span>Repetir esta actividad</span>
+        </label>
+        <div id="fkfActRecurOpts" class="fkf-recur-opts" hidden>
+          <div class="fk-row">
+            <div class="fk-field">
+              <label for="fkfActRecurFreq">Frecuencia</label>
+              <select id="fkfActRecurFreq">
+                <option value="weekly">Cada semana</option>
+                <option value="biweekly">Cada 2 semanas</option>
+                <option value="monthly">Cada mes</option>
+              </select>
+            </div>
+            <div class="fk-field">
+              <label for="fkfActRecurUntil">Fecha de fin (opcional)</label>
+              <input id="fkfActRecurUntil" type="date">
+              <p class="fk-muted" style="margin:4px 0 0;font-size:0.72rem;">Vacío = serie abierta (~6 meses adelante).</p>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="fkf-recur-block" id="fkfActRecurEdit" hidden>
+        <p class="fk-muted" style="margin:0 0 8px;font-size:0.8rem;">Esta actividad forma parte de una serie.</p>
+        <fieldset class="fkf-recur-scope">
+          <legend>Al guardar</legend>
+          <label class="fkf-recur-check"><input type="radio" name="fkfActRecurScope" value="one" checked> Solo esta actividad</label>
+          <label class="fkf-recur-check"><input type="radio" name="fkfActRecurScope" value="following"> Esta y las siguientes</label>
+        </fieldset>
+        <button type="button" class="fk-btn fk-btn--ghost fk-btn--tiny" id="fkfActRecurStop" style="margin-top:8px;">Detener repetición</button>
+        <p class="fk-muted" style="margin:6px 0 0;font-size:0.72rem;">Cancela las futuras pendientes · no borra lo ya hecho.</p>
+      </div>
       <div class="fk-row">
         <div class="fk-field">
           <label for="fkfActNature">Tipo / naturaleza</label>
@@ -998,7 +1060,7 @@
       </div>
       <div id="fkfActMonitorBlock" class="fkf-monitor-block" hidden>
         <p class="fkf-monitor-block__title">Detalle de monitoreo</p>
-        <p class="fk-muted" style="margin:0 0 10px;font-size:0.78rem;">Un recorrido, varios hallazgos. Corre el SQL Paso 10 para guardar mediciones y umbrales.</p>
+        <p class="fk-muted" style="margin:0 0 10px;font-size:0.78rem;">Agrega un hallazgo por cada problema o punto de muestreo.</p>
         <div class="fk-field">
           <label for="fkfActMonitorBy">Quién monitoreó</label>
           <input id="fkfActMonitorBy" maxlength="120" placeholder="Nombre o cuadrilla">
@@ -1166,8 +1228,8 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="../supabase-config.js"></script>
-  <script src="farm-data.js?v=16"></script>
+  <script src="farm-data.js?v=18"></script>
   <script src="farm-monitor.js?v=1"></script>
-  <script src="farm-app.js?v=56"></script>
+  <script src="farm-app.js?v=59"></script>
 </body>
 </html>
