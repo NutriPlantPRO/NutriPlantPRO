@@ -13,6 +13,7 @@
  * los iconos no se recentran; se quedan donde están con el menú abierto.
  */
 #fkfSide .fk-nav__heading {
+  position: relative;
   margin: 10px 8px 6px;
   padding: 6px 8px;
   min-height: 26px;
@@ -33,12 +34,23 @@
   display: block;
   white-space: nowrap;
 }
+#fkfSide .fk-nav__heading .fkf-nav-glyph {
+  display: none;
+  width: 100%;
+  text-align: center;
+  font-size: 0.95rem;
+  line-height: 1;
+  letter-spacing: 0;
+  text-transform: none;
+  font-weight: 400;
+}
 #fkfSide .fk-nav__heading--rubros {
   margin-top: 12px;
   border-color: rgba(134, 239, 172, 0.45);
   background: rgba(34, 197, 94, 0.14);
   color: #86efac;
 }
+
 #fkfSide .fkf-nav-rubros {
   display: flex;
   flex-direction: column;
@@ -67,6 +79,14 @@
   flex: 0 0 24px;
 }
 
+/* Escritorio expandido: texto del grupo; glifo solo en compacto */
+@media (min-width: 721px) {
+  #fkfSide.is-open .fk-nav__heading .fkf-nav-glyph,
+  #fkfSide:hover .fk-nav__heading .fkf-nav-glyph {
+    display: none;
+  }
+}
+
 /*
  * Minimizado: solo se oculta el texto; márgenes/paddings = abiertos
  * → misma distribución vertical y misma columna de iconos.
@@ -83,6 +103,17 @@
   margin: 0 !important;
   padding: 0 !important;
 }
+/* Compacto: el recuadro del grupo muestra un glifo (no caja vacía) */
+#fkfSide:not(:hover):not(.is-open) .fk-nav__heading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 28px;
+  padding: 5px 4px;
+}
+#fkfSide:not(:hover):not(.is-open) .fk-nav__heading .fkf-nav-glyph {
+  display: block;
+}
 #fkfSide:not(:hover):not(.is-open) .fk-side__tag {
   min-height: 18px;
   max-height: 18px;
@@ -96,8 +127,10 @@
   visibility: hidden !important;
 }
 #fkfSide:not(:hover):not(.is-open) .fkf-side-unit.is-on {
-  display: block !important;
-  min-height: 58px;
+  display: flex !important;
+  align-items: center;
+  justify-content: center;
+  min-height: 42px;
   margin: 0 6px 10px;
   padding: 8px 6px;
   overflow: hidden;
@@ -110,17 +143,27 @@
   margin: 0 !important;
   display: block !important;
 }
+#fkfSide:not(:hover):not(.is-open) .fkf-side-unit__glyph {
+  display: block;
+}
 
 /*
- * Escritorio: al desplegar el menú se SUPERPONE al contenido.
- * flex-basis también debe crecer (si no, width:232 queda ignorado y no abre).
+ * Escritorio: menú se superpone (232 − margin −160 = 72 en el flex).
+ * width + flex-basis + margin van en la MISMA transición → no “recorrido”.
  */
 @media (min-width: 721px) {
   .fk-app.is-on #fkfSide {
     flex: 0 0 72px;
     width: 72px;
     max-width: 72px;
+    margin-right: 0;
     z-index: 40;
+    transition:
+      width 0.2s ease,
+      max-width 0.2s ease,
+      flex-basis 0.2s ease,
+      margin-right 0.2s ease,
+      box-shadow 0.2s ease;
   }
   .fk-app.is-on #fkfSide.is-open,
   .fk-app.is-on #fkfSide:hover {
@@ -229,8 +272,11 @@
 #fkfSide.is-open .fk-side__brand,
 .fk-app.is-on #fkfSide:hover .fk-side__brand {
   height: 78px;
+  margin: 0 0 10px !important;
   padding: 10px 12px;
   overflow: hidden;
+  position: relative;
+  z-index: 0;
 }
 /* El mark colapsado no debe empujar el logo a la derecha */
 #fkfSide.is-open .fk-side__mark,
@@ -255,6 +301,19 @@
   text-align: center;
   padding-left: 4px;
   padding-right: 4px;
+  position: relative;
+  z-index: 1;
+  flex-shrink: 0;
+}
+/* Abierto: el tag no debe quedar debajo del logo blanco */
+#fkfSide.is-open .fk-side__tag,
+.fk-app.is-on #fkfSide:hover .fk-side__tag {
+  max-height: 28px !important;
+  opacity: 1 !important;
+  margin: 4px 0 10px !important;
+  padding-top: 2px;
+  padding-bottom: 2px;
+  overflow: visible;
 }
 #fkfSide .fkf-side-unit {
   margin-left: 4px;
@@ -274,16 +333,24 @@
   }
   #fkfSide.is-open .fk-side__brand {
     height: 76px;
+    margin: 0 0 10px !important;
     padding: 10px 12px;
   }
   #fkfSide.is-open .fk-side__logo {
     height: 54px;
     max-height: 54px;
   }
+  #fkfSide.is-open .fk-side__tag {
+    max-height: 28px !important;
+    opacity: 1 !important;
+    margin: 4px 0 10px !important;
+    overflow: visible;
+  }
 }
 
 .fkf-side-unit {
   display: none;
+  position: relative;
   margin: 0 10px 10px;
   padding: 8px 10px;
   border-radius: 10px;
@@ -292,9 +359,23 @@
   text-align: left;
 }
 
+.fkf-side-unit__glyph {
+  display: none;
+  font-size: 1.15rem;
+  line-height: 1;
+  text-align: center;
+}
+
 .fk-app.is-on .fk-side:hover .fkf-side-unit.is-on,
 .fk-side.is-open .fkf-side-unit.is-on {
   display: block;
+}
+
+@media (min-width: 721px) {
+  #fkfSide.is-open .fkf-side-unit__glyph,
+  #fkfSide:hover .fkf-side-unit__glyph {
+    display: none !important;
+  }
 }
 
 .fkf-side-unit__kicker {
@@ -371,6 +452,14 @@
   margin: 0 0 14px;
   font-size: 0.88rem;
   line-height: 1.4;
+}
+
+.fkf-gate-price {
+  display: inline-block;
+  margin-top: 4px;
+  font-weight: 700;
+  color: #0a205f;
+  white-space: nowrap;
 }
 
 .fkf-gate-links {
@@ -1261,14 +1350,33 @@ button.fkf-item:focus-visible {
 .fkf-home-priority {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 12px;
-  margin: 0 0 14px;
+  gap: 16px;
+  margin: 0 0 18px;
+}
+
+.fkf-home-priority-card {
+  padding: 14px 16px 16px;
+  min-height: 220px;
+  border: 1px solid rgba(10, 32, 95, 0.1);
+  box-shadow: 0 10px 28px rgba(10, 32, 95, 0.06);
 }
 
 .fkf-home-priority-card .fk-home-card__head h3 {
   display: flex;
   align-items: center;
   gap: 8px;
+  font-size: 1.2rem;
+}
+
+.fkf-home-priority-hint {
+  margin: 0 0 10px;
+  font-size: 0.78rem;
+}
+
+.fkf-home-priority-list {
+  max-height: min(52vh, 420px);
+  overflow: auto;
+  padding-right: 2px;
 }
 
 .fkf-home-priority-n {
@@ -1278,14 +1386,35 @@ button.fkf-item:focus-visible {
   border-radius: 999px;
   background: #e2e8f0;
   color: #0a205f;
-  font-size: 0.85rem;
+  font-size: 0.95rem;
   font-weight: 800;
   justify-content: center;
+}
+
+.fkf-home-priority-card--overdue {
+  border-color: rgba(185, 28, 28, 0.22);
+  background: linear-gradient(180deg, #fff7f7 0%, #fff 48%);
 }
 
 .fkf-home-priority-card--overdue .fkf-home-priority-n {
   background: #fee2e2;
   color: #b91c1c;
+}
+
+/* Indicadores debajo de Hoy/Vencidas: no compiten por atención */
+.fkf-home-chips--secondary {
+  margin: 0 0 16px;
+  opacity: 0.92;
+  transform: scale(0.96);
+  transform-origin: left top;
+}
+
+.fkf-home-chips--secondary .fk-chip {
+  padding: 8px 10px;
+}
+
+.fkf-home-chips--secondary .fk-chip__n {
+  font-size: 1.05rem;
 }
 
 .fkf-home-rubros {
@@ -1794,14 +1923,23 @@ button.fkf-item:focus-visible {
   }
   #fkfSide:not(.is-open) .fk-nav__heading,
   .fk-app.is-on #fkfSide:not(.is-open):hover .fk-nav__heading {
-    min-height: 26px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 28px;
     margin: 10px 6px 6px;
-    padding: 6px 6px;
+    padding: 5px 4px;
+  }
+  #fkfSide:not(.is-open) .fk-nav__heading .fkf-nav-glyph,
+  .fk-app.is-on #fkfSide:not(.is-open):hover .fk-nav__heading .fkf-nav-glyph {
+    display: block;
   }
   #fkfSide:not(.is-open) .fkf-side-unit.is-on,
   .fk-app.is-on #fkfSide:not(.is-open):hover .fkf-side-unit.is-on {
-    display: block !important;
-    min-height: 52px;
+    display: flex !important;
+    align-items: center;
+    justify-content: center;
+    min-height: 42px;
     margin: 0 4px 8px;
     padding: 8px 4px;
     overflow: hidden;
@@ -1812,6 +1950,15 @@ button.fkf-item:focus-visible {
     visibility: hidden !important;
     height: 0 !important;
     overflow: hidden !important;
+  }
+  #fkfSide:not(.is-open) .fkf-side-unit__glyph,
+  .fk-app.is-on #fkfSide:not(.is-open):hover .fkf-side-unit__glyph {
+    display: block;
+  }
+  #fkfSide.is-open .fkf-side-unit__glyph,
+  .fk-app.is-on #fkfSide.is-open .fkf-side-unit__glyph,
+  .fk-app.is-on #fkfSide.is-open:hover .fkf-side-unit__glyph {
+    display: none !important;
   }
   #fkfSide:not(.is-open) .fk-side__tag,
   .fk-app.is-on #fkfSide:not(.is-open):hover .fk-side__tag {
@@ -1832,10 +1979,22 @@ button.fkf-item:focus-visible {
     max-width: 12rem !important;
     transform: none !important;
   }
+  #fkfSide.is-open .fk-nav__heading .fkf-nav-glyph,
+  .fk-app.is-on #fkfSide.is-open .fk-nav__heading .fkf-nav-glyph,
+  .fk-app.is-on #fkfSide.is-open:hover .fk-nav__heading .fkf-nav-glyph {
+    display: none !important;
+  }
+  #fkfSide.is-open .fk-nav__heading,
+  .fk-app.is-on #fkfSide.is-open .fk-nav__heading {
+    display: block;
+    justify-content: flex-start;
+  }
   #fkfSide.is-open .fk-side__tag,
   .fk-app.is-on #fkfSide.is-open .fk-side__tag {
-    max-height: 24px !important;
+    max-height: 28px !important;
     opacity: 1 !important;
+    margin: 4px 0 10px !important;
+    overflow: visible;
   }
   #fkfSide.is-open .fkf-side-unit.is-on,
   .fk-app.is-on #fkfSide.is-open .fkf-side-unit.is-on,
@@ -2032,6 +2191,133 @@ button.fkf-item:focus-visible {
   cursor: pointer;
   font: inherit;
   color: inherit;
+}
+
+.fkf-agenda-item--lean .fkf-agenda-item__hit {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.fkf-agenda-item--lean .fkf-agenda-item__title {
+  font-size: 1.02rem;
+  white-space: normal;
+  line-height: 1.25;
+}
+
+.fk-badge--scheduled {
+  background: #e0e7ff;
+  color: #3730a3;
+}
+
+/* Lista Actividades: labor grande · lote/fecha · estado a la derecha */
+.fkf-act-card .fkf-act-card__main {
+  padding: 14px 14px 10px;
+}
+
+.fkf-act-card__row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.fkf-act-card__text {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.fkf-act-card__title {
+  font-size: 1.12rem;
+  font-weight: 800;
+  color: #0a205f;
+  line-height: 1.25;
+}
+
+.fkf-act-card__sub {
+  margin-top: 4px;
+  font-size: 0.82rem;
+  color: #64748b;
+}
+
+.fkf-act-card .fk-badge {
+  flex: 0 0 auto;
+  margin: 0;
+  min-width: 5.8rem;
+  text-align: center;
+}
+
+/* Vendido / Cobrado / Por cobrar */
+.fkf-money-triad {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0 0 12px;
+}
+
+.fkf-money-block {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(10, 32, 95, 0.1);
+  background: #f8fafc;
+  min-width: 0;
+}
+
+.fkf-money-block__n {
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: #0a205f;
+  line-height: 1.2;
+  word-break: break-word;
+}
+
+.fkf-money-block__l {
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: #64748b;
+}
+
+.fkf-money-block--sold {
+  background: linear-gradient(180deg, #eff6ff 0%, #f8fafc 100%);
+  border-color: rgba(37, 99, 235, 0.2);
+}
+
+.fkf-money-block--collected {
+  background: linear-gradient(180deg, #ecfdf5 0%, #f8fafc 100%);
+  border-color: rgba(16, 185, 129, 0.22);
+}
+
+.fkf-money-block--pending {
+  background: linear-gradient(180deg, #fff7ed 0%, #f8fafc 100%);
+  border-color: rgba(234, 88, 12, 0.22);
+}
+
+.fkf-money-block--pending .fkf-money-block__n {
+  color: #c2410c;
+}
+
+.fkf-prod-summary {
+  margin: 10px 0 0;
+}
+
+.fkf-prod-summary__meta {
+  margin: 0;
+  font-size: 0.82rem;
+  color: #64748b;
+  line-height: 1.45;
+}
+
+.fkf-intel-money {
+  margin: 0 0 14px;
+}
+
+@media (max-width: 720px) {
+  .fkf-money-triad {
+    grid-template-columns: 1fr;
+  }
 }
 
 .fkf-agenda-item__time {
@@ -2799,5 +3085,132 @@ button.fk-cal__cell {
   #fkfIntelReport {
     box-shadow: none;
     border: 0;
+  }
+}
+
+/* Monitoreo · hallazgos / umbrales / análisis */
+.fkf-findings-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 12px 0 8px;
+}
+.fkf-findings-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.fkf-find-row {
+  padding: 10px 12px;
+  border: 1px solid rgba(10, 32, 95, 0.12);
+  border-radius: 12px;
+  background: #f8fafc;
+}
+.fkf-find-row__top {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1.2fr) auto;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.fkf-find-row__top input,
+.fkf-find-row__top select,
+.fkf-find-fields input,
+.fkf-find-fields select,
+.fkf-find-notes {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 7px 8px;
+  border-radius: 8px;
+  border: 1px solid #cbd5e1;
+  font: inherit;
+}
+.fkf-find-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 8px;
+}
+.fkf-find-fields label {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 0.72rem;
+  color: #64748b;
+  font-weight: 700;
+}
+.fkf-find-row__foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  margin-top: 8px;
+  font-size: 0.8rem;
+}
+.fkf-find-result {
+  color: #0a205f;
+  font-weight: 700;
+}
+.fkf-find-thr {
+  color: #9a3412;
+  font-weight: 600;
+}
+.fkf-find-notes {
+  margin-top: 8px;
+}
+.fkf-monitor-legacy {
+  margin-top: 10px;
+}
+.fkf-mon-thr-form {
+  margin-top: 10px;
+}
+.fkf-mon-analisis__headline {
+  margin: 10px 0 12px;
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: #0a205f;
+  line-height: 1.4;
+}
+.fkf-mon-analisis__chart {
+  margin: 0 0 12px;
+  padding: 8px;
+  border-radius: 12px;
+  background: #fff;
+  border: 1px solid rgba(10, 32, 95, 0.08);
+}
+.fkf-mon-chart {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+.fkf-mon-chart__line {
+  stroke: #0b3ea8;
+  stroke-width: 2.5;
+}
+.fkf-mon-chart__thr {
+  stroke: #ea580c;
+  stroke-width: 1.5;
+  stroke-dasharray: 5 4;
+}
+.fkf-mon-chart__dot {
+  fill: #0b3ea8;
+  cursor: pointer;
+}
+.fkf-mon-chart__dot:hover {
+  fill: #22c55e;
+}
+.fkf-mon-analisis__detail,
+.fkf-mon-analisis__summary {
+  font-size: 0.85rem;
+  color: #334155;
+}
+.fkf-drawer-finds {
+  margin: 6px 0 0;
+  padding-left: 1.1rem;
+}
+.fkf-drawer-finds li {
+  margin-bottom: 6px;
+}
+@media (max-width: 720px) {
+  .fkf-find-row__top {
+    grid-template-columns: 1fr;
   }
 }

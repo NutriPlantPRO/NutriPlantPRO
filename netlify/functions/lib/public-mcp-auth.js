@@ -5,10 +5,11 @@ const { createClient } = require('@supabase/supabase-js');
 
 const SCOPE = 'nutriplant.subscriber.read';
 const AUD = 'mcp-public';
-/** Access bridge: 8 h. Refresh bridge: 30 d. ChatGPT renueva en silencio; no pide login a cada rato. */
+/** Access bridge: 8 h. Refresh bridge: 90 d. ChatGPT renueva en silencio; no pide login a cada rato. */
 const ACCESS_TTL_MS = 8 * 60 * 60 * 1000;
-const REFRESH_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+const REFRESH_TTL_MS = 90 * 24 * 60 * 60 * 1000;
 const ACCESS_EXPIRES_IN = Math.floor(ACCESS_TTL_MS / 1000);
+const REFRESH_EXPIRES_IN = Math.floor(REFRESH_TTL_MS / 1000);
 
 function publicOrigin(event) {
   const env = String(process.env.NUTRIPLANT_PUBLIC_ORIGIN || '').replace(/\/+$/, '');
@@ -130,6 +131,7 @@ function bridgeTokenResponse(tokens, origin) {
     refresh_token: tokens.refresh,
     token_type: 'bearer',
     expires_in: ACCESS_EXPIRES_IN,
+    refresh_token_expires_in: REFRESH_EXPIRES_IN,
     scope: SCOPE,
     iss: origin
   };
@@ -394,14 +396,22 @@ async function handleTokenPost(event, origin) {
       let uid = String(bridgeRt.uid);
       let email = String(bridgeRt.email || '');
       let sbrt = String(bridgeRt.sbrt || '');
+      // El MCP solo necesita uid (service role). Si el refresh de Supabase falla
+      // (JWT/RT corto en el proyecto), NO invalidamos el puente: ChatGPT seguiría
+      // pidiendo login como si Gmail te desconectara cada día.
       if (sbrt && supabase) {
-        const { data, error } = await supabase.auth.refreshSession({ refresh_token: sbrt });
-        if (error || !data || !data.session) {
-          return jsonRes(400, { error: 'invalid_grant' });
+        try {
+          const { data, error } = await supabase.auth.refreshSession({ refresh_token: sbrt });
+          if (!error && data && data.session) {
+            if (data.user && data.user.id) uid = data.user.id;
+            if (data.user && data.user.email) email = data.user.email;
+            sbrt = data.session.refresh_token || sbrt;
+          } else {
+            sbrt = '';
+          }
+        } catch {
+          sbrt = '';
         }
-        if (data.user && data.user.id) uid = data.user.id;
-        if (data.user && data.user.email) email = data.user.email;
-        sbrt = data.session.refresh_token || sbrt;
       }
       const tokens = issueBridgeTokens(secret, { uid: uid, email: email, sbrt: sbrt });
       return jsonRes(200, bridgeTokenResponse(tokens, origin));
@@ -465,6 +475,7 @@ module.exports = {
   SCOPE,
   AUD,
   ACCESS_EXPIRES_IN,
+  REFRESH_EXPIRES_IN,
   publicOrigin,
   parseBearer,
   verifySubscriber,

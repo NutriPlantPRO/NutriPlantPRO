@@ -100,8 +100,9 @@ module.exports = [
         var body = JSON.parse(res.body);
         var parsed = JSON.parse(body.result.content[0].text);
         assert.equal(parsed.ok, true);
-        assert.equal(parsed.version, '2.19.0');
+        assert.equal(parsed.version, '2.20.0');
         assert.ok(parsed.domains.fieldkya_farm.indexOf('farm_overview') >= 0);
+        assert.ok(parsed.domains.fieldkya_farm.indexOf('farm_list_monitor_findings') >= 0);
         assert.match(parsed.mcp.url, /\/mcp-admin$/);
       } finally {
         if (prev == null) delete process.env.NUTRIPLANT_ADMIN_GPT_TOKEN;

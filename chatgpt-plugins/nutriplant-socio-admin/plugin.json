@@ -1,8 +1,8 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "nutriplant-socio-admin",
-  "version": "1.0.3",
-  "description": "Socio privado de Jesús Avila. Admin, pagos, proyectos, FieldKYA Farm, Plan/Nutri/Invest PRO, AirCI.",
+  "version": "1.0.4",
+  "description": "Socio privado de Jesús Avila. Admin, pagos, proyectos, FieldKYA Farm (cobranza + monitoreo), Plan/Nutri/Invest PRO, AirCI.",
   "author": {
     "name": "Jesús Avila Mendoza",
     "url": "https://nutriplantpro.com"
@@ -23,7 +23,7 @@
         "defaultPrompt": [
           "¿Cuántos activos en 30 días?",
           "¿Cuántos usuarios tengo, cuándo pagaron y cuándo les toca?",
-          "Resume FieldKYA Farm del cliente X (email)",
+          "Resume FieldKYA Farm del cliente X (email): cobrado y hallazgos",
           "Lista pendientes Plan PRO"
         ],
         "brandColor": "#0B1F4A",

@@ -35,6 +35,15 @@ El plugin firma el login con un derivado de un secreto **que ya existe** (`AGROC
 
 Si más adelante hay hueco en las variables, se puede poner `NUTRIPLANT_PUBLIC_MCP_OAUTH_SECRET` y esa gana. No es obligatorio.
 
+## Sesión (tipo Gmail: conectar una vez)
+
+No es SQL. Es OAuth del complemento (`/mcp/oauth/*`):
+
+- **Access** ~8 h · **Refresh** ~90 d (token puente NutriPlant).
+- ChatGPT debe renovar en silencio con `refresh_token` (como Gmail).
+- El MCP lee proyectos con **service role + user id** del puente; si el refresh JWT de Supabase falla, **ya no** se fuerza re-login (antes sí: ese era el hueco).
+- Tras ~90 d sin uso, o si cambias el secreto OAuth en Netlify, sí vuelve a pedir conectar cuenta.
+
 ## Rechazo OpenAI (privacidad) — corregido
 
 OpenAI rechazó v1.0.0: *“returns user-related data not disclosed in your privacy policy”*.

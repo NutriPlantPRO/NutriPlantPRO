@@ -1098,12 +1098,24 @@ function fertiObjectiveDistribution(data, program) {
   };
 }
 
-function fertigationDeep(data, stageIndexParam) {
+function fertigationDeep(data, stageIndexParam, pageParams) {
   const program = getFertirriegoProgram(data);
   if (!program || !Array.isArray(program.weeks) || !program.weeks.length) {
     return { has_program: false, message: 'No hay programa de fertirriego guardado.' };
   }
   const weeks = program.weeks;
+  const page = pageParams && typeof pageParams === 'object' ? pageParams : {};
+  // Optional window so ChatGPT can continue after a truncated reply (never invent “hay más” without fetching).
+  let stagesFrom = parseInt(page.stages_from != null ? page.stages_from : page.from, 10);
+  if (isNaN(stagesFrom) || stagesFrom < 0) stagesFrom = 0;
+  if (stagesFrom >= weeks.length) stagesFrom = Math.max(0, weeks.length - 1);
+  const rawLimit = page.stages_limit != null ? page.stages_limit : page.limit_stages;
+  let stagesLimit = parseInt(rawLimit, 10);
+  // Programas largos: ventana de 10 para que ChatGPT no trunque y sepa continuar (has_more_stages).
+  if (isNaN(stagesLimit) || stagesLimit <= 0) {
+    stagesLimit = weeks.length > 12 ? 10 : weeks.length;
+  }
+  stagesLimit = Math.min(Math.max(stagesLimit, 1), weeks.length);
   const timeUnit = program.timeUnit || 'semana';
   const waterArr = Array.isArray(program.chartWaterByStageM3ha) ? program.chartWaterByStageM3ha : [];
   const columns = Array.isArray(program.columns) ? program.columns : [];
@@ -1215,17 +1227,35 @@ function fertigationDeep(data, stageIndexParam) {
       is_custom: !!f.is_custom
     }));
 
+  const stagesEnd = Math.min(stagesFrom + stagesLimit, weeks.length);
+  const stagesWindow = stages.slice(stagesFrom, stagesEnd);
+  const hasMoreStages = stagesEnd < weeks.length;
+  const windowedCharts = stagesFrom > 0 || stagesEnd < weeks.length;
+
   return {
     has_program: true,
     time_unit: timeUnit,
     stages_count: weeks.length,
+    stages_from: stagesFrom,
+    stages_to: stagesEnd - 1,
+    stages_returned: stagesWindow.length,
+    has_more_stages: hasMoreStages,
+    next_stages_from: hasMoreStages ? stagesEnd : null,
+    continuation_hint: hasMoreStages
+      ? 'Quedan etapas. Vuelve a llamar get_my_project section=fertirriego con stages_from=' +
+        stagesEnd +
+        ' (y stages_limit si hace falta). Prohibido decir solo «hay más» sin traerlas.'
+      : 'Ventana completa hasta el final del programa.',
     fertilizers_catalog,
-    stages,
+    stages: stagesWindow,
     selected_stage: selectedStage,
+    // Charts always cover the full cycle so totals/curves stay coherent even when stages[] is a window.
     chart_lamina_m3ha_by_stage,
     chart_nutrient_kg_ha_by_stage,
     chart_percent_meq_anions_by_stage: chart_percent_anions_by_stage,
     chart_percent_meq_cations_by_stage: chart_percent_cations_by_stage,
+    charts_cover_full_program: true,
+    stages_list_is_window: windowedCharts,
     objective_distribution_pct: objective,
     program_contribution_kg_ha_cycle: contrib,
     water_contribution: program.waterContribution || null,
@@ -1237,9 +1267,9 @@ function fertigationDeep(data, stageIndexParam) {
     chart_elements,
     chart_fertilizers,
     presentation_hint:
-      'Didáctico: 1) tabla 100% etapas/fertilizantes, 2) chart_elements nutrientes de la etapa activa, 3) chart_fertilizers dosis, 4) series chart_* (lámina, kg/ha, % meq) y distribución %. Si piden un nutriente o una etapa, filtra; no recortes por defecto.',
+      'Didáctico: 1) tabla de stages[] (esta ventana), 2) si has_more_stages o stages_returned < stages_count → otra llamada con stages_from=next_stages_from, 3) chart_* del ciclo completo. Nunca cierres con «hay más» sin traer el resto.',
     note:
-      'Programa fertirriego completo: fertilizantes por etapa (incl. personalizados custom_*), totales, composición %, lámina m³/ha → ppm/meq/%, series de gráfica de nutrientes y de % meq, y distribución objetivo (%). Muestra tablas con el 100% de etapas y fertilizantes; no recortes. stage_index elige etapa activa.'
+      'Programa fertirriego: stages[] puede ser ventana (stages_from/stages_limit). stages_count = total real. Continúa hasta has_more_stages=false. stage_index elige etapa activa. No inventes dosis de etapas no leídas.'
   };
 }
 
@@ -1726,6 +1756,10 @@ function buildDeepRead(data, params) {
     .toLowerCase()
     .trim();
   const stageIndex = params && (params.stage_index != null ? params.stage_index : params.fertirriego_stage_index);
+  const fertiPage = {
+    stages_from: params && (params.stages_from != null ? params.stages_from : params.from),
+    stages_limit: params && (params.stages_limit != null ? params.stages_limit : params.limit_stages)
+  };
   const out = {
     location: locationDeep(data),
     labs: null,
@@ -1754,7 +1788,7 @@ function buildDeepRead(data, params) {
   }
   if (wantAll || section === 'programs' || section === 'programas' || section === 'fertirriego' || section === 'hidro' || section === 'granular') {
     out.programs = {
-      fertirriego: fertigationDeep(data, stageIndex),
+      fertirriego: fertigationDeep(data, stageIndex, fertiPage),
       hidroponia: hydroDeep(data),
       granular: granularDeep(data)
     };

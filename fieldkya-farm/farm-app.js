@@ -9,7 +9,7 @@
     actividades: 'Actividades',
     unidades: 'Unidades de producción',
     inteligencia: 'Inteligencia',
-    fertilizacion: 'Fertilización',
+    fertilizacion: 'Riego y fertilización',
     fumigacion: 'Fumigación / foliares',
     culturales: 'Labores culturales',
     monitoreo: 'Monitoreo',
@@ -28,9 +28,10 @@
       sumId: 'fkfRubroSumFertilizacion',
       chipsId: 'fkfRubroChipsFertilizacion',
       dashId: 'fkfRubroDashFertilizacion',
-      label: 'Fertilización',
+      label: 'Riego y fertilización',
       seedTitles: [
         'Fertilización semanal',
+        'Riego',
         'Fertirriego',
         'Aplicación granular',
         'Corrección foliar'
@@ -174,8 +175,23 @@
     rubroCalSelectedDate: '',
     harView: 'dash',
     harCalMonth: '',
-    harCalSelectedDate: ''
+    harCalSelectedDate: '',
+    monitorIndicators: [],
+    monitorThresholds: [],
+    monitorFindings: [],
+    monitorDecisions: [],
+    draftFindings: [],
+    paso10Ok: true,
+    monAnalisis: {
+      problem: '',
+      indicatorId: '',
+      unitId: ''
+    }
   };
+
+  function mon() {
+    return window.FieldKYAFarmMonitor || null;
+  }
 
   function $(id) {
     return document.getElementById(id);
@@ -722,6 +738,19 @@
     return 'Por hacer';
   }
 
+  /** Etiqueta corta en listas: Programada · Vencida · Hecha. */
+  function listStatusLabel(a) {
+    if (a.status === 'completed') return 'Hecha';
+    if (isOverdue(a)) return 'Vencida';
+    return 'Programada';
+  }
+
+  function listStatusClass(a) {
+    if (a.status === 'completed') return 'done';
+    if (isOverdue(a)) return 'overdue';
+    return 'scheduled';
+  }
+
   function sortByDateAsc(list) {
     return (list || []).slice().sort(function (a, b) {
       var da = String(a.activity_date || '');
@@ -1125,6 +1154,11 @@
       '<button type="button" class="fk-ops-view' +
       (view === 'cal' ? ' is-on' : '') +
       '" data-fkf-rubro-view="cal">Calendario</button>' +
+      (rubroKey === 'monitoreo'
+        ? '<button type="button" class="fk-ops-view' +
+          (view === 'analisis' ? ' is-on' : '') +
+          '" data-fkf-rubro-view="analisis">Análisis</button>'
+        : '') +
       '</div>' +
       '<div class="fkf-rubro-view-pane" data-fkf-rubro-pane="lista"' +
       (view === 'lista' ? '' : ' hidden') +
@@ -1180,7 +1214,12 @@
       '">Agregar</button>' +
       '</div>' +
       '<div class="fk-cal-day__list" data-fkf-rubro-cal-day></div>' +
-      '</div></div></div>';
+      '</div></div></div>' +
+      (rubroKey === 'monitoreo'
+        ? '<div class="fkf-rubro-view-pane" data-fkf-rubro-pane="analisis"' +
+          (view === 'analisis' ? '' : ' hidden') +
+          '><div data-fkf-mon-analisis></div></div>'
+        : '');
   }
 
   function fillRubroLista(listEl, rubroKey, list) {
@@ -1325,6 +1364,7 @@
     if (dash) {
       if (view === 'agenda') fillRubroAgenda(dash, list);
       if (view === 'cal') fillRubroCalendar(dash, rubroKey, list);
+      if (view === 'analisis' && rubroKey === 'monitoreo') fillMonAnalisis(dash);
     }
   }
 
@@ -1631,11 +1671,13 @@
       if (a.status === 'cancelled') return;
       var rk = rubroKeyForCategoryId(a.category_id);
       var rLabel = (rk && RUBROS[rk] && RUBROS[rk].label) || catName(a.category_id) || 'Sin rubro';
+      var catLabel = catName(a.category_id) || 'Sin categoría';
       byRubroCount[rLabel] = (byRubroCount[rLabel] || 0) + 1;
       var n = Number(a.cost_total);
       if (!isNaN(n) && n) {
         activityCost += n;
-        byCat[rLabel] = (byCat[rLabel] || 0) + n;
+        /* Totales por categoría (Riego vs Fertilización por separado). */
+        byCat[catLabel] = (byCat[catLabel] || 0) + n;
         byRubroCost[rLabel] = (byRubroCost[rLabel] || 0) + n;
       } else if (a.status === 'completed') {
         incomplete = true;
@@ -1684,12 +1726,10 @@
     var collected = 0;
     sales.forEach(function (s) {
       if (s.collection_status === 'cancelled') return;
-      var n = Number(s.net_income != null ? s.net_income : s.gross_income);
-      if (isNaN(n)) return;
-      sold += n;
-      if (s.collection_status === 'collected') collected += n;
+      sold += saleNetAmount(s);
+      collected += saleCollectedAmount(s);
     });
-    var pendingMoney = sold - collected;
+    var pendingMoney = Math.max(0, sold - collected);
     var util = sold - costSum;
     var costPerKg = kg > 0 ? costSum / kg : null;
     var byLot = {};
@@ -1797,6 +1837,10 @@
     if (intelUnit) intelUnit.value = state.filterUnit || '';
     if (intelMonth) intelMonth.value = state.filterMonth || '';
 
+    var moneyTriad = $('fkfIntelMoneyTriad');
+    if (moneyTriad) {
+      moneyTriad.innerHTML = collectionMoneyTriadHtml(m, cur);
+    }
     var kpis = $('fkfIntelKpis');
     if (kpis) {
       kpis.innerHTML =
@@ -1818,9 +1862,6 @@
         '<div class="fk-chip fk-chip--todo"><span class="fk-chip__n">' +
         escapeHtml(fmt(m.costSum)) +
         '</span><span class="fk-chip__l">Costos</span></div>' +
-        '<div class="fk-chip fk-chip--progress"><span class="fk-chip__n">' +
-        escapeHtml(fmt(m.sold)) +
-        '</span><span class="fk-chip__l">Vendido</span></div>' +
         '<div class="fk-chip fk-chip--overdue"><span class="fk-chip__n">' +
         escapeHtml(fmt(m.util)) +
         '</span><span class="fk-chip__l">Utilidad est.</span></div>';
@@ -1836,13 +1877,14 @@
         });
     }
     var rubroEntries = sortEntries(m.byRubroCount);
-    var catEntries = sortEntries(m.byRubroCost);
+    /* Costos: categorías sueltas (Riego / Fertilización) cuando existen ambas. */
+    var catEntries = sortEntries(m.byCat);
     var statusEntries = sortEntries(m.byStatus);
     var moneyEntries = [
       { k: 'Costos', v: m.costSum },
       { k: 'Vendido', v: m.sold },
       { k: 'Cobrado', v: m.collected },
-      { k: 'Pendiente cobro', v: m.pendingMoney }
+      { k: 'Por cobrar', v: m.pendingMoney }
     ];
     var cropEntries = sortEntries(m.byCrop);
     var monitorEntries = [
@@ -1880,7 +1922,7 @@
         ['Costos totales', fmt(m.costSum)],
         ['Vendido', fmt(m.sold)],
         ['Cobrado', fmt(m.collected)],
-        ['Pendiente de cobro', fmt(m.pendingMoney)],
+        ['Por cobrar', fmt(m.pendingMoney)],
         ['Utilidad estimada', fmt(m.util)],
         ['Costo / kg cosechado', m.costPerKg != null ? fmt(m.costPerKg) : '—'],
         ['Relación beneficio/costo', m.costSum > 0 ? (m.sold / m.costSum).toFixed(2) : '—'],
@@ -2443,49 +2485,30 @@
 
   function actRowHtml(a, opts) {
     opts = opts || {};
-    var time = a.activity_time ? String(a.activity_time).slice(0, 5) : '—';
-    var tClass = trafficClass(a);
+    var sClass = listStatusClass(a);
     var title = a.title || catName(a.category_id) || 'Actividad';
-    var planBits = [];
-    if (a.plan_month) planBits.push(monthLabel(a.plan_month));
-    else if (a.activity_date) planBits.push(monthLabel(String(a.activity_date).slice(0, 7)));
-    if (a.plan_week) planBits.push('S' + a.plan_week);
-    var meta =
-      (planBits.length ? planBits.join(' · ') + ' · ' : '') +
-      formatActDate(a.activity_date) +
-      ' · ' +
-      unitTitle(a.unit_id) +
-      ' · ' +
-      catName(a.category_id) +
-      (a.nature_tag ? ' · ' + a.nature_tag : '');
-    var detail = actDetailSnippet(a, opts.detailLen || 110);
+    var sub = unitTitle(a.unit_id) + ' · ' + formatActDate(a.activity_date);
     return (
-      '<article class="fkf-agenda-item">' +
+      '<article class="fkf-agenda-item fkf-agenda-item--lean">' +
       '<button type="button" class="fkf-agenda-item__hit" data-fkf-drawer="' +
       escapeHtml(a.id) +
       '">' +
-      '<span class="fkf-agenda-item__time">' +
-      escapeHtml(time) +
-      '</span>' +
       '<span class="fkf-agenda-item__body">' +
       '<span class="fkf-agenda-item__title">' +
       escapeHtml(title) +
       '</span>' +
       '<span class="fkf-agenda-item__meta">' +
-      escapeHtml(meta) +
+      escapeHtml(sub) +
       '</span>' +
-      (detail
-        ? '<span class="fkf-agenda-item__detail">' + escapeHtml(detail) + '</span>'
-        : '<span class="fkf-agenda-item__detail fkf-agenda-item__detail--empty">Sin detalle aún</span>') +
       '</span>' +
       '</button>' +
       '<span class="fkf-agenda-item__side">' +
       '<span class="fkf-agenda-item__badge fk-badge fk-badge--' +
-      tClass +
+      sClass +
       '">' +
-      escapeHtml(trafficLabel(a)) +
+      escapeHtml(listStatusLabel(a)) +
       '</span>' +
-      (a.status !== 'completed' && a.status !== 'cancelled'
+      (opts.showDone !== false && a.status !== 'completed' && a.status !== 'cancelled'
         ? '<button type="button" class="fk-btn fk-btn--ghost fk-btn--tiny" data-fkf-done-act="' +
           escapeHtml(a.id) +
           '">Culminar</button>'
@@ -2644,51 +2667,31 @@
   function actCardHtml(a) {
     var cat = catMeta(a.category_id);
     var color = (cat && cat.color_hex) || '#64748b';
+    var sClass = listStatusClass(a);
     var tClass = trafficClass(a);
-    var time = a.activity_time ? String(a.activity_time).slice(0, 5) : '';
-    var detail = actDetailSnippet(a, 120);
     return (
-      '<article class="fk-smart-card fkf-smart-card fk-smart-card--' +
+      '<article class="fk-smart-card fkf-smart-card fkf-act-card fk-smart-card--' +
       tClass +
       '" style="--fk-cat:' +
       escapeHtml(color) +
       '">' +
-      '<button type="button" class="fk-smart-card__main" data-fkf-drawer="' +
+      '<button type="button" class="fk-smart-card__main fkf-act-card__main" data-fkf-drawer="' +
       escapeHtml(a.id) +
       '">' +
-      '<div class="fk-smart-card__top">' +
-      '<span class="fk-smart-card__cat">' +
-      escapeHtml(cat ? cat.name : 'Actividad') +
-      '</span>' +
+      '<div class="fkf-act-card__row">' +
+      '<div class="fkf-act-card__text">' +
+      '<div class="fkf-act-card__title">' +
+      escapeHtml(a.title || (cat && cat.name) || 'Actividad') +
+      '</div>' +
+      '<div class="fkf-act-card__sub">' +
+      escapeHtml(unitTitle(a.unit_id) + ' · ' + formatActDate(a.activity_date)) +
+      '</div>' +
+      '</div>' +
       '<span class="fk-badge fk-badge--traffic fk-badge--' +
-      tClass +
+      sClass +
       '">' +
-      escapeHtml(trafficLabel(a)) +
+      escapeHtml(listStatusLabel(a)) +
       '</span>' +
-      '</div>' +
-      '<div class="fk-smart-card__client">' +
-      escapeHtml(a.title || 'Actividad') +
-      '</div>' +
-      '<div class="fk-smart-card__title">' +
-      escapeHtml(unitTitle(a.unit_id) + ' · ' + (cat ? cat.name : 'Actividad')) +
-      '</div>' +
-      '<div class="fk-smart-card__meta">' +
-      '<span class="fk-smart-card__meta-item">' +
-      escapeHtml(formatActDate(a.activity_date)) +
-      '</span>' +
-      (time ? '<span class="fk-smart-card__meta-item">' + escapeHtml(time) + '</span>' : '') +
-      (a.cost_total != null
-        ? '<span class="fk-smart-card__meta-item">' +
-          escapeHtml(String(a.cost_total)) +
-          ' ' +
-          escapeHtml(a.cost_currency || '') +
-          '</span>'
-        : '') +
-      '</div>' +
-      '<div class="fkf-smart-card__detail' +
-      (detail ? '' : ' fkf-smart-card__detail--empty') +
-      '">' +
-      escapeHtml(detail || 'Sin detalle / comentarios aún') +
       '</div>' +
       '</button>' +
       '<div class="fk-smart-card__foot">' +
@@ -2784,6 +2787,92 @@
     block.hidden = !show;
   }
 
+  function unitCrop(unitId) {
+    var u = (state.units || []).find(function (x) {
+      return x.id === unitId;
+    });
+    return (u && (u.crop || u.crop_name || u.title)) || '';
+  }
+
+  function enrichFindingWithThreshold(row) {
+    var M = mon();
+    if (!M) return row;
+    var unitId = ($('fkfActUnit') && $('fkfActUnit').value) || state.filterUnit || null;
+    var thr = M.matchThreshold(row, state.monitorThresholds, {
+      unitId: unitId,
+      crop: unitCrop(unitId)
+    });
+    return M.applyThresholdSnapshot(row, thr);
+  }
+
+  function renderFindingsEditor() {
+    var M = mon();
+    var box = $('fkfFindingsList');
+    if (!box || !M) return;
+    if (!state.draftFindings.length) {
+      state.draftFindings = [
+        { problem: '', sector: '', indicator_kind: 'incidence', unit_type: 'plantas' }
+      ];
+    }
+    box.innerHTML = state.draftFindings
+      .map(function (row, idx) {
+        var enriched = enrichFindingWithThreshold(Object.assign({}, row));
+        var hint = M.statusLabel(enriched.threshold_status);
+        if (enriched.threshold_value != null) {
+          hint +=
+            ' · ' +
+            enriched.threshold_value +
+            (enriched.threshold_unit ? ' ' + enriched.threshold_unit : '');
+        }
+        return M.findingRowHtml(enriched, idx, state.monitorIndicators, hint);
+      })
+      .join('');
+  }
+
+  function syncDraftFindingsFromDom() {
+    var M = mon();
+    if (!M) return;
+    state.draftFindings = M.readFindingsFromDom($('fkfFindingsList')).map(function (r) {
+      var ind = (state.monitorIndicators || []).find(function (i) {
+        return i.id === r.indicator_id;
+      });
+      if (ind) {
+        r.indicator_kind = ind.kind;
+        if (!r.result_unit && ind.unit_label) r.result_unit = ind.unit_label;
+        if (ind.kind === 'sensor' && !r.sensor_unit) r.sensor_unit = ind.unit_label || '';
+        if (ind.kind === 'sensor' && !r.sensor_method) r.sensor_method = ind.method_label || '';
+      }
+      return enrichFindingWithThreshold(r);
+    });
+  }
+
+  async function loadFindingsForActivity(actId) {
+    state.draftFindings = [];
+    if (!actId || !data().listMonitorFindings) {
+      renderFindingsEditor();
+      return;
+    }
+    var res = await data().listMonitorFindings({ activityId: actId, userId: state.user && state.user.id });
+    if (res.error === 'paso10') state.paso10Ok = false;
+    state.draftFindings = (res.data || []).slice();
+    if (!state.draftFindings.length && arguments[1]) {
+      var act = arguments[1];
+      if (act.monitor_pest || act.monitor_population) {
+        state.draftFindings = [
+          {
+            problem: act.monitor_pest || '',
+            sector: '',
+            indicator_kind: 'custom',
+            sensor_value: null,
+            notes: act.monitor_population || '',
+            result_unit: ''
+          }
+        ];
+      }
+    }
+    renderFindingsEditor();
+  }
+
   function fillMonitorFields(act) {
     if ($('fkfActMonitorBy')) $('fkfActMonitorBy').value = (act && act.monitor_by) || '';
     if ($('fkfActMonitorPest')) $('fkfActMonitorPest').value = (act && act.monitor_pest) || '';
@@ -2792,31 +2881,284 @@
       $('fkfActMonitorThreshold').value = (act && act.monitor_threshold) || '';
     }
     syncMonitorBlockVisibility();
+    if (act && act.id) loadFindingsForActivity(act.id, act);
+    else {
+      state.draftFindings = [];
+      renderFindingsEditor();
+    }
   }
 
   function readMonitorFields() {
+    syncDraftFindingsFromDom();
+    var findings = state.draftFindings || [];
+    var problems = findings
+      .map(function (f) {
+        return f.problem;
+      })
+      .filter(Boolean);
+    var pops = findings
+      .map(function (f) {
+        return f.sample_size_note || (mon() && mon().fmtResult(f));
+      })
+      .filter(Boolean);
+    var thrs = findings
+      .map(function (f) {
+        if (f.threshold_status === 'none' || f.threshold_value == null) return '';
+        return f.threshold_value + (f.threshold_unit ? ' ' + f.threshold_unit : '');
+      })
+      .filter(Boolean);
     return {
       monitor_by: ($('fkfActMonitorBy') && $('fkfActMonitorBy').value.trim()) || '',
-      monitor_pest: ($('fkfActMonitorPest') && $('fkfActMonitorPest').value.trim()) || '',
-      monitor_population: ($('fkfActMonitorPop') && $('fkfActMonitorPop').value.trim()) || '',
+      monitor_pest:
+        ($('fkfActMonitorPest') && $('fkfActMonitorPest').value.trim()) ||
+        problems.slice(0, 3).join(' · '),
+      monitor_population:
+        ($('fkfActMonitorPop') && $('fkfActMonitorPop').value.trim()) ||
+        pops.slice(0, 2).join(' · '),
       monitor_threshold:
-        ($('fkfActMonitorThreshold') && $('fkfActMonitorThreshold').value.trim()) || ''
+        ($('fkfActMonitorThreshold') && $('fkfActMonitorThreshold').value.trim()) ||
+        thrs.slice(0, 2).join(' · ')
     };
+  }
+
+  function findingsForActivity(actId) {
+    return (state.monitorFindings || []).filter(function (f) {
+      return f.activity_id === actId;
+    });
   }
 
   function monitorDrawerHtml(a) {
     if (!a) return '';
+    var M = mon();
     var bits = [];
     if (a.monitor_by) bits.push('<p><strong>Monitoreó:</strong> ' + escapeHtml(a.monitor_by) + '</p>');
-    if (a.monitor_pest) bits.push('<p><strong>Plaga / factor:</strong> ' + escapeHtml(a.monitor_pest) + '</p>');
-    if (a.monitor_population) {
-      bits.push('<p><strong>Población:</strong> ' + escapeHtml(a.monitor_population) + '</p>');
-    }
-    if (a.monitor_threshold) {
-      bits.push('<p><strong>Umbral:</strong> ' + escapeHtml(a.monitor_threshold) + '</p>');
+    var finds = findingsForActivity(a.id);
+    if (finds.length && M) {
+      bits.push('<p><strong>Hallazgos</strong></p><ul class="fkf-drawer-finds">');
+      finds.forEach(function (f) {
+        bits.push(
+          '<li><strong>' +
+            escapeHtml(f.problem || 'Hallazgo') +
+            '</strong>' +
+            (f.sector ? ' · ' + escapeHtml(f.sector) : '') +
+            ' · ' +
+            escapeHtml(M.fmtResult(f)) +
+            ' · <em>' +
+            escapeHtml(M.statusLabel(f.threshold_status)) +
+            '</em>' +
+            ' <button type="button" class="fk-btn fk-btn--ghost fk-btn--tiny" data-fkf-mon-decide="' +
+            escapeHtml(f.id) +
+            '">Decisión</button></li>'
+        );
+      });
+      bits.push('</ul>');
+    } else {
+      if (a.monitor_pest) bits.push('<p><strong>Plaga / factor:</strong> ' + escapeHtml(a.monitor_pest) + '</p>');
+      if (a.monitor_population) {
+        bits.push('<p><strong>Población:</strong> ' + escapeHtml(a.monitor_population) + '</p>');
+      }
+      if (a.monitor_threshold) {
+        bits.push('<p><strong>Umbral:</strong> ' + escapeHtml(a.monitor_threshold) + '</p>');
+      }
     }
     if (!bits.length) return '';
     return '<div class="fkf-drawer-monitor">' + bits.join('') + '</div>';
+  }
+
+  function fillMonAnalisis(dash) {
+    var M = mon();
+    var box = dash && dash.querySelector('[data-fkf-mon-analisis]');
+    if (!box) return;
+    if (!M) {
+      box.innerHTML = '<p class="fk-muted">Carga farm-monitor.js.</p>';
+      return;
+    }
+    if (!state.paso10Ok) {
+      box.innerHTML =
+        '<p class="fk-muted">Corre el SQL Paso 10 para análisis de hallazgos y umbrales.</p>';
+      return;
+    }
+    var actsById = {};
+    (state.activities || []).forEach(function (a) {
+      actsById[a.id] = a;
+    });
+    var indById = {};
+    (state.monitorIndicators || []).forEach(function (i) {
+      indById[i.id] = i;
+    });
+    var rows = (state.monitorFindings || [])
+      .map(function (f) {
+        var a = actsById[f.activity_id];
+        if (!a) return null;
+        if (state.filterUnit && a.unit_id !== state.filterUnit) return null;
+        if (state.filterMonth && String(a.activity_date || '').slice(0, 7) !== state.filterMonth) {
+          return null;
+        }
+        if (state.monAnalisis.problem && f.problem !== state.monAnalisis.problem) return null;
+        if (state.monAnalisis.indicatorId && f.indicator_id !== state.monAnalisis.indicatorId) {
+          return null;
+        }
+        if (state.monAnalisis.unitId && a.unit_id !== state.monAnalisis.unitId) return null;
+        var ind = indById[f.indicator_id];
+        return Object.assign({}, f, {
+          activity_date: a.activity_date,
+          unit_id: a.unit_id,
+          unit_title: unitTitle(a.unit_id),
+          indicator_name: ind ? ind.name : f.indicator_kind
+        });
+      })
+      .filter(Boolean)
+      .sort(function (a, b) {
+        return String(a.activity_date || '').localeCompare(String(b.activity_date || ''));
+      });
+
+    var problems = {};
+    var inds = {};
+    (state.monitorFindings || []).forEach(function (f) {
+      if (f.problem) problems[f.problem] = true;
+      if (f.indicator_id) inds[f.indicator_id] = true;
+    });
+
+    var comparable = rows;
+    if (rows.length) {
+      var k0 = rows[0].indicator_kind;
+      var u0 = rows[0].result_unit || '';
+      var m0 = rows[0].sensor_method || '';
+      comparable = rows.filter(function (r) {
+        return (
+          r.indicator_kind === k0 &&
+          (r.result_unit || '') === u0 &&
+          (r.sensor_method || '') === m0
+        );
+      });
+    }
+
+    var curr = comparable.length ? comparable[comparable.length - 1] : null;
+    var prev = comparable.length > 1 ? comparable[comparable.length - 2] : null;
+    var thr =
+      curr && curr.threshold_value != null
+        ? {
+            value: curr.threshold_value,
+            condition: curr.threshold_condition || 'gt'
+          }
+        : curr
+          ? M.matchThreshold(curr, state.monitorThresholds, {
+              unitId: curr.unit_id,
+              crop: unitCrop(curr.unit_id)
+            })
+          : null;
+
+    var points = comparable
+      .filter(function (r) {
+        return r.result_value != null;
+      })
+      .map(function (r) {
+        return {
+          id: r.id,
+          y: Number(r.result_value),
+          label: r.activity_date || ''
+        };
+      });
+
+    var over = comparable.filter(function (r) {
+      return r.threshold_status === 'above' || r.threshold_status === 'outside';
+    });
+    var pendingDec = (state.monitorDecisions || []).filter(function (d) {
+      return d.action === 'observe' || d.action === 'resample';
+    });
+
+    var selectedPt = state.monAnalisis.selectedId
+      ? comparable.find(function (r) {
+          return r.id === state.monAnalisis.selectedId;
+        })
+      : curr;
+
+    box.innerHTML =
+      '<div class="fkf-mon-analisis">' +
+      '<div class="fkf-filters fkf-mon-analisis__filters">' +
+      '<div class="fkf-filter"><label class="fk-muted">Problema</label><select id="fkfMonAnProblem">' +
+      '<option value="">Todos</option>' +
+      Object.keys(problems)
+        .sort()
+        .map(function (p) {
+          return (
+            '<option value="' +
+            escapeHtml(p) +
+            '"' +
+            (state.monAnalisis.problem === p ? ' selected' : '') +
+            '>' +
+            escapeHtml(p) +
+            '</option>'
+          );
+        })
+        .join('') +
+      '</select></div>' +
+      '<div class="fkf-filter"><label class="fk-muted">Indicador</label><select id="fkfMonAnInd">' +
+      '<option value="">Todos</option>' +
+      (state.monitorIndicators || [])
+        .filter(function (i) {
+          return inds[i.id];
+        })
+        .map(function (i) {
+          return (
+            '<option value="' +
+            escapeHtml(i.id) +
+            '"' +
+            (state.monAnalisis.indicatorId === i.id ? ' selected' : '') +
+            '>' +
+            escapeHtml(i.name) +
+            '</option>'
+          );
+        })
+        .join('') +
+      '</select></div>' +
+      '<button type="button" class="fk-btn fk-btn--ghost fk-btn--tiny" id="fkfMonAnExport">Exportar CSV</button>' +
+      '</div>' +
+      '<p class="fkf-mon-analisis__headline">' +
+      escapeHtml(M.analysisHeadline(curr, prev, thr)) +
+      '</p>' +
+      '<div class="fkf-mon-analisis__chart">' +
+      M.svgChart(points, thr && thr.value != null ? thr.value : null) +
+      '</div>' +
+      '<div class="fkf-mon-analisis__detail">' +
+      (selectedPt
+        ? '<p><strong>' +
+          escapeHtml(selectedPt.activity_date || '') +
+          '</strong> · ' +
+          escapeHtml(selectedPt.unit_title || '') +
+          (selectedPt.sector ? ' · ' + escapeHtml(selectedPt.sector) : '') +
+          '</p><p>' +
+          escapeHtml(selectedPt.sample_size_note || M.fmtResult(selectedPt)) +
+          '</p><p class="fk-muted">' +
+          escapeHtml(selectedPt.notes || '') +
+          '</p>' +
+          '<button type="button" class="fk-btn fk-btn--inline fk-btn--tiny" data-fkf-mon-decide="' +
+          escapeHtml(selectedPt.id) +
+          '">Registrar decisión</button>'
+        : '<p class="fk-muted">Toca un punto de la gráfica.</p>') +
+      '</div>' +
+      '<div class="fkf-mon-analisis__summary">' +
+      '<p><strong>Sobre umbral:</strong> ' +
+      over.length +
+      ' lectura(s)' +
+      (over.length
+        ? ' · ' +
+          escapeHtml(
+            over
+              .slice(0, 4)
+              .map(function (o) {
+                return (o.problem || '') + ' @ ' + (o.unit_title || '');
+              })
+              .join(' · ')
+          )
+        : '') +
+      '</p>' +
+      '<p><strong>Seguimientos:</strong> ' +
+      pendingDec.length +
+      ' decisión(es) observe/remuestreo</p>' +
+      '</div></div>';
+
+    state._monAnalisisRows = comparable;
   }
 
   function refreshActCatalogUi(selectedTitle, selectedNature) {
@@ -2907,6 +3249,10 @@
     if (modal && modal.open) modal.close();
   }
 
+  function preferredUnitId() {
+    return state.filterUnit || state.selectedLotId || '';
+  }
+
   function fillUnitSelects() {
     var unitOpts = state.units
       .map(function (u) {
@@ -2916,12 +3262,22 @@
     var actOpts =
       '<option value="">— Elegir unidad —</option>' + unitOpts;
     var looseOpts = '<option value="">General</option>' + unitOpts;
+    var preferred = preferredUnitId();
     var act = $('fkfActUnit');
-    if (act) act.innerHTML = actOpts;
+    if (act) {
+      act.innerHTML = actOpts;
+      if (preferred) act.value = preferred;
+    }
     var har = $('fkfHarUnit');
-    if (har) har.innerHTML = looseOpts;
+    if (har) {
+      har.innerHTML = looseOpts;
+      har.value = preferred || '';
+    }
     var sale = $('fkfSaleUnit');
-    if (sale) sale.innerHTML = looseOpts;
+    if (sale) {
+      sale.innerHTML = looseOpts;
+      sale.value = preferred || '';
+    }
     var filterHtml =
       '<option value="">Todas las unidades</option>' +
       state.units
@@ -2955,6 +3311,11 @@
     ['fkfFilterUnit', 'fkfIntelFilterUnit'].forEach(function (id) {
       var el = $(id);
       if (el) el.value = state.filterUnit || '';
+    });
+    var pref = preferredUnitId();
+    ['fkfHarUnit', 'fkfSaleUnit', 'fkfActUnit'].forEach(function (id) {
+      var el = $(id);
+      if (el && pref) el.value = pref;
     });
     renderSideUnitContext();
     if (!opts.skipRender) refreshFilteredViews();
@@ -3260,17 +3621,23 @@
     var todayEl = $('fkfHomeTodayList');
     if (todayEl) {
       todayEl.innerHTML = todayItems.length
-        ? todayItems.slice(0, 8).map(function (a) {
-            return actRowHtml(a);
-          }).join('')
-        : '<p class="fk-muted">Nada para hoy.</p>';
+        ? todayItems
+            .slice(0, 14)
+            .map(function (a) {
+              return actRowHtml(a, { showDone: true });
+            })
+            .join('')
+        : '<p class="fk-muted">Nada para hoy. Buen día en campo.</p>';
     }
     var overdueEl = $('fkfHomeOverdueList');
     if (overdueEl) {
       overdueEl.innerHTML = overdueItems.length
-        ? overdueItems.slice(0, 8).map(function (a) {
-            return actRowHtml(a);
-          }).join('')
+        ? overdueItems
+            .slice(0, 14)
+            .map(function (a) {
+              return actRowHtml(a, { showDone: true });
+            })
+            .join('')
         : '<p class="fk-muted">Sin vencidas.</p>';
     }
   }
@@ -3475,6 +3842,43 @@
     return list;
   }
 
+  function moneyFmtCur(n, cur) {
+    cur = cur || state.prefs.preferred_currency || 'MXN';
+    try {
+      return Number(n || 0).toLocaleString('es-MX', {
+        style: 'currency',
+        currency: cur.length === 3 ? cur : 'MXN'
+      });
+    } catch (e) {
+      return String(n);
+    }
+  }
+
+  function collectionMoneyTriadHtml(m, cur) {
+    return (
+      '<div class="fkf-money-triad" role="group" aria-label="Vendido, cobrado y por cobrar">' +
+      '<div class="fkf-money-block fkf-money-block--sold">' +
+      '<span class="fkf-money-block__n">' +
+      escapeHtml(moneyFmtCur(m.sold, cur)) +
+      '</span>' +
+      '<span class="fkf-money-block__l">Vendido</span>' +
+      '</div>' +
+      '<div class="fkf-money-block fkf-money-block--collected">' +
+      '<span class="fkf-money-block__n">' +
+      escapeHtml(moneyFmtCur(m.collected, cur)) +
+      '</span>' +
+      '<span class="fkf-money-block__l">Cobrado</span>' +
+      '</div>' +
+      '<div class="fkf-money-block fkf-money-block--pending">' +
+      '<span class="fkf-money-block__n">' +
+      escapeHtml(moneyFmtCur(m.pendingMoney != null ? m.pendingMoney : m.pending, cur)) +
+      '</span>' +
+      '<span class="fkf-money-block__l">Por cobrar</span>' +
+      '</div>' +
+      '</div>'
+    );
+  }
+
   function renderProdSummary(list) {
     var el = $('fkfProdSummary');
     if (!el) return;
@@ -3485,17 +3889,14 @@
     var m = computeProductionMetrics();
     var cur = state.prefs.preferred_currency || 'MXN';
     var fmt = function (n) {
-      try {
-        return n.toLocaleString('es-MX', { style: 'currency', currency: cur.length === 3 ? cur : 'MXN' });
-      } catch (e) {
-        return String(n);
-      }
+      return moneyFmtCur(n, cur);
     };
     el.innerHTML =
+      collectionMoneyTriadHtml(m, cur) +
+      '<p class="fkf-prod-summary__meta">' +
       'Cosechado: <strong>' +
       m.kg.toLocaleString('es-MX', { maximumFractionDigits: 2 }) +
-      ' kg</strong> · ' +
-      'Costos: <strong>' +
+      ' kg</strong> · Costos: <strong>' +
       fmt(m.costSum) +
       '</strong>' +
       (m.harvestExtra
@@ -3505,24 +3906,13 @@
           fmt(m.harvestExtra) +
           ')</span>'
         : '') +
-      ' · ' +
-      'Vendido: <strong>' +
-      fmt(m.sold) +
-      '</strong> · ' +
-      'Cobrado: <strong>' +
-      fmt(m.collected) +
-      '</strong> · ' +
-      'Pendiente: <strong>' +
-      fmt(m.pending) +
-      '</strong> · ' +
-      'Utilidad est. (vendido − costos): <strong>' +
+      ' · Utilidad est.: <strong>' +
       fmt(m.util) +
       '</strong>' +
-      (m.costPerKg != null
-        ? ' · Costo/kg: <strong>' + fmt(m.costPerKg) + '</strong>'
-        : '') +
+      (m.costPerKg != null ? ' · Costo/kg: <strong>' + fmt(m.costPerKg) + '</strong>' : '') +
       (m.incomplete ? ' · <span class="fkf-warn">Costos incompletos</span>' : '') +
-      (m.hars.length || m.sales.length ? '' : ' · Aún sin cosechas/ventas en el filtro.');
+      (m.hars.length || m.sales.length ? '' : ' · Aún sin cosechas/ventas en el filtro.') +
+      '</p>';
   }
 
   function ensureHarCalState() {
@@ -3911,11 +4301,79 @@
     cancelled: 'Cancelada'
   };
 
+  function saleNetAmount(s) {
+    var n = Number(s && (s.net_income != null ? s.net_income : s.gross_income));
+    return isNaN(n) ? 0 : n;
+  }
+
+  function saleCollectedAmount(s) {
+    if (!s || s.collection_status === 'cancelled') return 0;
+    var net = saleNetAmount(s);
+    var ac = Number(s.amount_collected);
+    if (s.collection_status === 'collected') {
+      if (!isNaN(ac) && ac > 0) return net > 0 ? Math.min(ac, net) : ac;
+      return net;
+    }
+    if (isNaN(ac) || ac < 0) return 0;
+    return net > 0 ? Math.min(ac, net) : ac;
+  }
+
+  function salePendingAmount(s) {
+    return Math.max(0, saleNetAmount(s) - saleCollectedAmount(s));
+  }
+
+  function resolveSaleCollection(net, collectedSoFar, preferredStatus) {
+    var n = Number(net);
+    if (isNaN(n) || n < 0) n = 0;
+    var c = Number(collectedSoFar);
+    if (isNaN(c) || c < 0) c = 0;
+    if (n > 0 && c > n) c = n;
+    var st = preferredStatus || 'pending';
+    if (st === 'cancelled') {
+      return { amount_collected: c, collection_status: 'cancelled' };
+    }
+    if (n > 0 && c >= n) {
+      return { amount_collected: n, collection_status: 'collected' };
+    }
+    if (c > 0) {
+      return { amount_collected: c, collection_status: 'partial' };
+    }
+    if (st === 'collected' && n === 0) {
+      return { amount_collected: 0, collection_status: 'collected' };
+    }
+    return {
+      amount_collected: 0,
+      collection_status: st === 'partial' ? 'partial' : 'pending'
+    };
+  }
+
+  function fmtSaleMoney(n, cur) {
+    var num = Number(n);
+    if (isNaN(num)) return '—';
+    var c = (cur || 'MXN').length === 3 ? cur || 'MXN' : 'MXN';
+    try {
+      return num.toLocaleString('es-MX', { style: 'currency', currency: c });
+    } catch (e) {
+      return String(num) + (cur ? ' ' + cur : '');
+    }
+  }
+
+  function syncSaleAbonoField() {
+    var statusEl = $('fkfSaleStatus');
+    var wrap = $('fkfSaleAbonoWrap');
+    var input = $('fkfSaleAbono');
+    if (!statusEl || !wrap) return;
+    var st = statusEl.value || 'pending';
+    var show = st === 'partial' || st === 'pending';
+    wrap.hidden = !show;
+    if (input && st === 'collected') input.value = '';
+  }
+
   function renderSales() {
     var el = $('fkfSaleList');
     if (!el) return;
     if (!state.prodTablesOk) {
-      el.innerHTML = '<p class="fkf-placeholder">Corre el SQL Paso 3.</p>';
+      el.innerHTML = '<p class="fkf-placeholder">Corre el SQL Paso 3 (y Paso 9 para abonos).</p>';
       return;
     }
     var list = filterByUnitMonth(state.sales, 'sale_date');
@@ -3925,7 +4383,14 @@
     }
     el.innerHTML = list
       .map(function (s) {
-        var net = s.net_income != null ? s.net_income : s.gross_income;
+        var net = saleNetAmount(s);
+        var cobrado = saleCollectedAmount(s);
+        var pendiente = salePendingAmount(s);
+        var cur = s.currency || '';
+        var canAbono =
+          s.collection_status !== 'cancelled' &&
+          s.collection_status !== 'collected' &&
+          (net <= 0 || pendiente > 0);
         return (
           '<div class="fkf-item">' +
           '<p class="fkf-item__title">' +
@@ -3935,11 +4400,23 @@
           '<p class="fkf-item__meta">' +
           escapeHtml(unitTitle(s.unit_id)) +
           (s.quantity_kg != null ? ' · ' + s.quantity_kg + ' kg' : '') +
-          (net != null ? ' · ' + net + ' ' + escapeHtml(s.currency || '') : '') +
           ' · ' +
           escapeHtml(SALE_STATUS[s.collection_status] || s.collection_status) +
           '</p>' +
+          '<p class="fkf-item__meta">' +
+          'Vendido ' +
+          escapeHtml(fmtSaleMoney(net, cur)) +
+          ' · Cobrado ' +
+          escapeHtml(fmtSaleMoney(cobrado, cur)) +
+          ' · Pendiente ' +
+          escapeHtml(fmtSaleMoney(pendiente, cur)) +
+          '</p>' +
           '<div class="fkf-item__actions">' +
+          (canAbono
+            ? '<button type="button" class="fk-btn fk-btn--inline fk-btn--tiny" data-fkf-abono-sale="' +
+              s.id +
+              '">Registrar abono</button>'
+            : '') +
           '<button type="button" class="fk-btn fk-btn--ghost fk-btn--tiny" data-fkf-del-sale="' +
           s.id +
           '">Eliminar</button></div></div>'
@@ -4364,6 +4841,10 @@
     var prefs = await d.getPrefs(uid);
     var hars = d.listHarvests ? await d.listHarvests(uid) : { ok: true, data: [] };
     var sales = d.listSales ? await d.listSales(uid) : { ok: true, data: [] };
+    var monInd = d.listMonitorIndicators ? await d.listMonitorIndicators(uid) : { ok: true, data: [] };
+    var monThr = d.listMonitorThresholds ? await d.listMonitorThresholds(uid) : { ok: true, data: [] };
+    var monFind = d.listMonitorFindings ? await d.listMonitorFindings({ userId: uid }) : { ok: true, data: [] };
+    var monDec = d.listMonitorDecisions ? await d.listMonitorDecisions({ userId: uid }) : { ok: true, data: [] };
 
     if (
       (cats.error && /relation|does not exist|schema cache/i.test(cats.error)) ||
@@ -4392,6 +4873,20 @@
     state.supplies = sups.data || [];
     state.harvests = hars.data || [];
     state.sales = sales.data || [];
+    state.monitorIndicators = monInd.data || [];
+    state.monitorThresholds = monThr.data || [];
+    state.monitorFindings = monFind.data || [];
+    state.monitorDecisions = monDec.data || [];
+    if (
+      monInd.error === 'paso10' ||
+      monThr.error === 'paso10' ||
+      monFind.error === 'paso10' ||
+      monDec.error === 'paso10'
+    ) {
+      state.paso10Ok = false;
+    } else if (monFind.ok !== false) {
+      state.paso10Ok = true;
+    }
     if (acts.paso5Ok === false) state.paso5Ok = false;
     else if (acts.paso5Ok === true) state.paso5Ok = true;
     if (acts.paso7Ok === false) state.paso7Ok = false;
@@ -4728,6 +5223,7 @@
     $('fkfActCat') &&
       $('fkfActCat').addEventListener('change', function () {
         refreshActCatalogUi($('fkfActTitle') && $('fkfActTitle').value, '');
+        if (isMonitoringCategory($('fkfActCat').value)) renderFindingsEditor();
       });
     $('fkfActTitlePick') &&
       $('fkfActTitlePick').addEventListener('change', function () {
@@ -4740,6 +5236,198 @@
           return;
         }
         if (v && $('fkfActTitle')) $('fkfActTitle').value = v;
+      });
+
+    $('fkfFindingAdd') &&
+      $('fkfFindingAdd').addEventListener('click', function () {
+        syncDraftFindingsFromDom();
+        state.draftFindings.push({
+          problem: '',
+          sector: '',
+          indicator_kind: 'incidence',
+          unit_type: 'plantas'
+        });
+        renderFindingsEditor();
+      });
+
+    var findingsList = $('fkfFindingsList');
+    if (findingsList) {
+      findingsList.addEventListener('input', function () {
+        var M = mon();
+        if (!M) return;
+        syncDraftFindingsFromDom();
+        findingsList.querySelectorAll('[data-fkf-find-row]').forEach(function (el, idx) {
+          var row = state.draftFindings[idx];
+          if (!row) return;
+          var enriched = enrichFindingWithThreshold(Object.assign({}, row));
+          var resEl = el.querySelector('.fkf-find-result');
+          var thrEl = el.querySelector('.fkf-find-thr');
+          if (resEl) {
+            resEl.textContent =
+              enriched.sample_size_note ||
+              (enriched.result_value != null ? M.fmtResult(enriched) : 'Completa mediciones');
+          }
+          if (thrEl) {
+            var hint = M.statusLabel(enriched.threshold_status);
+            if (enriched.threshold_value != null) {
+              hint +=
+                ' · ' +
+                enriched.threshold_value +
+                (enriched.threshold_unit ? ' ' + enriched.threshold_unit : '');
+            }
+            thrEl.textContent = hint;
+          }
+        });
+      });
+      findingsList.addEventListener('change', async function (ev) {
+        var t = ev.target;
+        if (!t || !t.getAttribute) return;
+        if (t.getAttribute('data-k') === 'indicator_id') {
+          var idx = Number(t.getAttribute('data-fkf-find'));
+          syncDraftFindingsFromDom();
+          if (t.value === '__custom__') {
+            var name = window.prompt('Nombre del indicador personalizado:');
+            if (!name || !name.trim()) {
+              renderFindingsEditor();
+              return;
+            }
+            var kind =
+              window.prompt(
+                'Tipo: incidence | population | trap | severity | sensor | custom',
+                'custom'
+              ) || 'custom';
+            var cre = await data().createMonitorIndicator({
+              user_id: state.user.id,
+              code: 'custom_' + Date.now(),
+              name: name.trim(),
+              kind: kind.trim() || 'custom',
+              unit_label: '',
+              method_label: '',
+              sort_order: 500
+            });
+            if (cre.ok && cre.data) {
+              state.monitorIndicators.push(cre.data);
+              if (state.draftFindings[idx]) {
+                state.draftFindings[idx].indicator_id = cre.data.id;
+                state.draftFindings[idx].indicator_kind = cre.data.kind;
+              }
+            } else {
+              setMsg('fkfAppMsg', (cre && cre.error) || 'No se creó el indicador', true);
+            }
+            renderFindingsEditor();
+            return;
+          }
+          var ind = (state.monitorIndicators || []).find(function (i) {
+            return i.id === t.value;
+          });
+          if (state.draftFindings[idx] && ind) {
+            state.draftFindings[idx].indicator_id = ind.id;
+            state.draftFindings[idx].indicator_kind = ind.kind;
+            if (ind.unit_label) state.draftFindings[idx].result_unit = ind.unit_label;
+          }
+          renderFindingsEditor();
+        }
+      });
+      findingsList.addEventListener('click', function (ev) {
+        var del = ev.target && ev.target.closest && ev.target.closest('[data-fkf-find-del]');
+        if (!del) return;
+        var idx = Number(del.getAttribute('data-fkf-find-del'));
+        syncDraftFindingsFromDom();
+        state.draftFindings.splice(idx, 1);
+        renderFindingsEditor();
+      });
+    }
+
+    function fillThrIndSelect() {
+      var el = $('fkfMonThrInd');
+      if (!el || !mon()) return;
+      el.innerHTML = mon().indicatorOptionsHtml(state.monitorIndicators, '');
+    }
+
+    function renderThrList() {
+      var el = $('fkfMonThrList');
+      if (!el) return;
+      var list = state.monitorThresholds || [];
+      if (!list.length) {
+        el.innerHTML = '<p class="fk-muted">Sin umbrales. Agrega el primero arriba.</p>';
+        return;
+      }
+      var indBy = {};
+      (state.monitorIndicators || []).forEach(function (i) {
+        indBy[i.id] = i.name;
+      });
+      el.innerHTML = list
+        .map(function (t) {
+          return (
+            '<div class="fkf-item"><p class="fkf-item__title">' +
+            escapeHtml(t.problem || 'Problema') +
+            (t.crop ? ' · ' + escapeHtml(t.crop) : '') +
+            '</p><p class="fkf-item__meta">' +
+            escapeHtml(indBy[t.indicator_id] || t.indicator_kind || '') +
+            ' · ' +
+            escapeHtml(t.condition || 'gt') +
+            ' ' +
+            (t.value != null ? t.value : '') +
+            (t.unit_label ? ' ' + escapeHtml(t.unit_label) : '') +
+            (t.source ? ' · ' + escapeHtml(t.source) : '') +
+            '</p><div class="fkf-item__actions">' +
+            '<button type="button" class="fk-btn fk-btn--ghost fk-btn--tiny" data-fkf-thr-del="' +
+            escapeHtml(t.id) +
+            '">Eliminar</button></div></div>'
+          );
+        })
+        .join('');
+    }
+
+    $('fkfMonThrOpen') &&
+      $('fkfMonThrOpen').addEventListener('click', function () {
+        var card = $('fkfMonThrCard');
+        if (!card) return;
+        card.hidden = false;
+        fillThrIndSelect();
+        renderThrList();
+      });
+    $('fkfMonThrClose') &&
+      $('fkfMonThrClose').addEventListener('click', function () {
+        if ($('fkfMonThrCard')) $('fkfMonThrCard').hidden = true;
+      });
+    $('fkfMonThrForm') &&
+      $('fkfMonThrForm').addEventListener('submit', async function (ev) {
+        ev.preventDefault();
+        if (!state.user) return;
+        var indId = $('fkfMonThrInd').value;
+        if (indId === '__custom__') indId = '';
+        var ind = (state.monitorIndicators || []).find(function (i) {
+          return i.id === indId;
+        });
+        var row = {
+          id: $('fkfMonThrId').value || undefined,
+          user_id: state.user.id,
+          crop: $('fkfMonThrCrop').value.trim(),
+          problem: $('fkfMonThrProblem').value.trim(),
+          indicator_id: indId || null,
+          indicator_kind: (ind && ind.kind) || '',
+          condition: $('fkfMonThrCond').value || 'gt',
+          value: $('fkfMonThrVal').value === '' ? null : Number($('fkfMonThrVal').value),
+          value_max: $('fkfMonThrValMax').value === '' ? null : Number($('fkfMonThrValMax').value),
+          unit_label: $('fkfMonThrUnit').value.trim(),
+          alert_value: $('fkfMonThrAlert').value === '' ? null : Number($('fkfMonThrAlert').value),
+          action_value:
+            $('fkfMonThrAction').value === '' ? null : Number($('fkfMonThrAction').value),
+          source: $('fkfMonThrSource').value.trim()
+        };
+        if (!row.id) delete row.id;
+        var res = await data().upsertMonitorThreshold(row);
+        if (!res.ok) {
+          setMsg('fkfAppMsg', res.error || 'No se guardó el umbral', true);
+          return;
+        }
+        $('fkfMonThrForm').reset();
+        $('fkfMonThrId').value = '';
+        await reloadAll();
+        fillThrIndSelect();
+        renderThrList();
+        setMsg('fkfAppMsg', 'Umbral guardado.');
       });
     $('fkfActDate') &&
       $('fkfActDate').addEventListener('change', function () {
@@ -5053,6 +5741,22 @@
             return;
           }
         }
+        if (actId && isMonitoringCategory(row.category_id) && data().replaceMonitorFindings) {
+          syncDraftFindingsFromDom();
+          var findRows = (state.draftFindings || []).map(function (f) {
+            return enrichFindingWithThreshold(Object.assign({}, f));
+          });
+          var frep = await data().replaceMonitorFindings(actId, state.user.id, findRows);
+          if (!frep.ok) {
+            setMsg(
+              'fkfAppMsg',
+              'Actividad ok; hallazgos: ' + (frep.error || 'error. ¿Paso 10?'),
+              true
+            );
+            await reloadAll();
+            return;
+          }
+        }
         closeActModal();
         await reloadAll();
         setMsg('fkfAppMsg', 'Actividad guardada.');
@@ -5287,6 +5991,18 @@
         var disc = Number($('fkfSaleDisc').value || 0);
         var gross = kg && price ? kg * price : null;
         var net = gross != null ? Math.max(0, gross - (isNaN(disc) ? 0 : disc)) : null;
+        var statusPref = $('fkfSaleStatus').value || 'pending';
+        var abonoRaw = $('fkfSaleAbono') ? $('fkfSaleAbono').value : '';
+        var abonoIn = abonoRaw === '' ? null : Number(abonoRaw);
+        var collectedSeed = 0;
+        if (statusPref === 'collected') {
+          collectedSeed = net != null ? net : 0;
+        } else if (abonoIn != null && !isNaN(abonoIn) && abonoIn > 0) {
+          collectedSeed = abonoIn;
+        } else if (statusPref === 'partial' && abonoIn != null && !isNaN(abonoIn)) {
+          collectedSeed = Math.max(0, abonoIn);
+        }
+        var coll = resolveSaleCollection(net != null ? net : 0, collectedSeed, statusPref);
         var res = await data().createSale({
           user_id: state.user.id,
           sale_date: $('fkfSaleDate').value,
@@ -5299,7 +6015,8 @@
           discounts: isNaN(disc) ? 0 : disc,
           gross_income: gross,
           net_income: net,
-          collection_status: $('fkfSaleStatus').value || 'pending',
+          amount_collected: coll.amount_collected,
+          collection_status: coll.collection_status,
           notes: $('fkfSaleNotes').value || ''
         });
         if (!res.ok) {
@@ -5309,11 +6026,26 @@
         $('fkfSaleForm').reset();
         $('fkfSaleDate').value = todayISO();
         $('fkfSaleDisc').value = '0';
+        if ($('fkfSaleAbono')) $('fkfSaleAbono').value = '';
         fillCurrencySelects();
         fillUnitSelects();
+        syncSaleAbonoField();
         await reloadAll();
         setMsg('fkfAppMsg', 'Venta guardada.');
       });
+
+    document.addEventListener('change', function (ev) {
+      var t = ev.target;
+      if (!t || !t.id) return;
+      if (t.id === 'fkfMonAnProblem') {
+        state.monAnalisis.problem = t.value || '';
+        if (state.panel === 'monitoreo') renderRubro('monitoreo');
+      }
+      if (t.id === 'fkfMonAnInd') {
+        state.monAnalisis.indicatorId = t.value || '';
+        if (state.panel === 'monitoreo') renderRubro('monitoreo');
+      }
+    });
 
     document.addEventListener('click', async function (ev) {
       var t = ev.target;
@@ -5418,6 +6150,89 @@
           activity_date: homeAddIso || todayISO(),
           status: 'scheduled'
         });
+        return;
+      }
+
+      var thrDel = t.closest('[data-fkf-thr-del]');
+      if (thrDel) {
+        var tid = thrDel.getAttribute('data-fkf-thr-del');
+        if (tid && confirm('¿Eliminar este umbral?')) {
+          await data().softDeleteMonitorThreshold(tid);
+          await reloadAll();
+          if ($('fkfMonThrCard') && !$('fkfMonThrCard').hidden) {
+            fillThrIndSelect();
+            renderThrList();
+          }
+        }
+        return;
+      }
+
+      var monDecide = t.closest('[data-fkf-mon-decide]');
+      if (monDecide) {
+        var fid = monDecide.getAttribute('data-fkf-mon-decide');
+        var finding = (state.monitorFindings || []).find(function (f) {
+          return f.id === fid;
+        });
+        if (!finding) return;
+        var action =
+          window.prompt(
+            'Decisión: observe | resample | intervene',
+            'observe'
+          ) || '';
+        action = action.trim().toLowerCase();
+        if (['observe', 'resample', 'intervene'].indexOf(action) < 0) {
+          setMsg('fkfAppMsg', 'Usa observe, resample o intervene.', true);
+          return;
+        }
+        var reason = window.prompt('Motivo:', '') || '';
+        var responsible = window.prompt('Responsable:', '') || '';
+        var linkId = window.prompt(
+          'ID de actividad de aplicación a vincular (opcional, Enter = ninguna):',
+          ''
+        );
+        var dec = await data().createMonitorDecision({
+          user_id: state.user.id,
+          finding_id: fid,
+          action: action,
+          reason: reason.trim(),
+          responsible: responsible.trim(),
+          decision_date: todayISO(),
+          linked_activity_id: linkId && linkId.trim() ? linkId.trim() : null
+        });
+        if (!dec.ok) {
+          setMsg('fkfAppMsg', dec.error || 'No se guardó la decisión', true);
+          return;
+        }
+        await reloadAll();
+        if (state.panel === 'monitoreo' && state.rubroView === 'analisis') {
+          renderRubro('monitoreo');
+        }
+        setMsg('fkfAppMsg', 'Decisión registrada.');
+        return;
+      }
+
+      var monPt = t.closest('[data-fkf-mon-pt]');
+      if (monPt) {
+        state.monAnalisis.selectedId = monPt.getAttribute('data-fkf-mon-pt');
+        if (state.panel === 'monitoreo') renderRubro('monitoreo');
+        return;
+      }
+
+      if (t.id === 'fkfMonAnExport' || (t.closest && t.closest('#fkfMonAnExport'))) {
+        var Mexp = mon();
+        var rows = state._monAnalisisRows || [];
+        if (!Mexp || !rows.length) {
+          setMsg('fkfAppMsg', 'Nada que exportar en el filtro.', true);
+          return;
+        }
+        var csv = Mexp.exportFindingsCsv(rows);
+        var blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement('a');
+        a.href = url;
+        a.download = 'fieldkya-monitoreo.csv';
+        a.click();
+        URL.revokeObjectURL(url);
         return;
       }
 
@@ -5599,6 +6414,64 @@
         }
         return;
       }
+      var abonoSaleBtn = t.closest('[data-fkf-abono-sale]');
+      if (abonoSaleBtn) {
+        var abonoId = abonoSaleBtn.getAttribute('data-fkf-abono-sale');
+        var saleRow = (state.sales || []).find(function (x) {
+          return x.id === abonoId;
+        });
+        if (!saleRow) return;
+        if (!data().updateSale) {
+          setMsg('fkfAppMsg', 'Actualiza farm-data.js para abonos.', true);
+          return;
+        }
+        var netAmt = saleNetAmount(saleRow);
+        var already = saleCollectedAmount(saleRow);
+        var pend = salePendingAmount(saleRow);
+        var curLbl = saleRow.currency || 'MXN';
+        var tip =
+          'Abono (' +
+          curLbl +
+          '). Vendido ' +
+          fmtSaleMoney(netAmt, curLbl) +
+          ' · Ya cobrado ' +
+          fmtSaleMoney(already, curLbl) +
+          ' · Pendiente ' +
+          fmtSaleMoney(pend, curLbl);
+        var raw = window.prompt(tip, pend > 0 ? String(pend) : '');
+        if (raw == null) return;
+        var add = Number(String(raw).replace(',', '.').trim());
+        if (isNaN(add) || add <= 0) {
+          setMsg('fkfAppMsg', 'Indica un abono válido mayor a 0.', true);
+          return;
+        }
+        var nextCollected = already + add;
+        var coll = resolveSaleCollection(netAmt, nextCollected, 'partial');
+        var patch = {
+          amount_collected: coll.amount_collected,
+          collection_status: coll.collection_status
+        };
+        if (coll.collection_status === 'collected') {
+          patch.payment_date = todayISO();
+        }
+        var up = await data().updateSale(abonoId, patch);
+        if (!up.ok) {
+          setMsg(
+            'fkfAppMsg',
+            up.error || 'No se registró el abono. ¿Corriste el SQL Paso 9?',
+            true
+          );
+          return;
+        }
+        await reloadAll();
+        setMsg(
+          'fkfAppMsg',
+          'Abono registrado · cobrado ' +
+            fmtSaleMoney(coll.amount_collected, curLbl) +
+            (coll.collection_status === 'collected' ? ' (liquidada)' : '')
+        );
+        return;
+      }
       var delSaleBtn = t.closest('[data-fkf-del-sale]');
       if (delSaleBtn) {
         var delSale = delSaleBtn.getAttribute('data-fkf-del-sale');
@@ -5613,6 +6486,10 @@
       if (ev.key === 'Escape') closeActDrawer();
     });
 
+    $('fkfSaleStatus') &&
+      $('fkfSaleStatus').addEventListener('change', syncSaleAbonoField);
+    syncSaleAbonoField();
+
     /** Móvil en vertical u horizontal (en landscape el ancho suele pasar de 720px). */
     function narrowSide() {
       if (!window.matchMedia) return window.innerWidth <= 960;
@@ -5621,6 +6498,12 @@
         window.matchMedia('(max-width: 960px) and (hover: none)').matches ||
         window.matchMedia('(max-height: 520px) and (pointer: coarse)').matches
       );
+    }
+
+    /** Ventana angosta: el menú abierto tapa formularios → plegar. */
+    function sideShouldAutoFold() {
+      if (narrowSide()) return true;
+      return window.innerWidth <= 1100;
     }
 
     function setSideOpen(open) {
@@ -5689,19 +6572,40 @@
         if (e.key === 'Escape' && side.classList.contains('is-open')) setSideOpen(false);
       });
       window.addEventListener('orientationchange', function () {
-        if (!narrowSide()) setSideOpen(false);
+        if (sideShouldAutoFold()) setSideOpen(false);
       });
+      window.addEventListener('resize', function () {
+        if (sideShouldAutoFold() && side.classList.contains('is-open')) {
+          setSideOpen(false);
+        }
+      });
+      var content = document.querySelector('.fk-app .fk-content');
+      if (content) {
+        content.addEventListener(
+          'focusin',
+          function (e) {
+            if (!side.classList.contains('is-open')) return;
+            if (!sideShouldAutoFold()) return;
+            var hit = e.target;
+            if (!hit || !hit.closest) return;
+            if (!hit.closest('input, select, textarea, button[type="submit"]')) return;
+            setSideOpen(false);
+          },
+          true
+        );
+      }
       document.querySelectorAll('#fkfNav [data-fkf-panel]').forEach(function (btn) {
         btn.addEventListener('click', function () {
-          if (narrowSide() && side.classList.contains('is-open')) setSideOpen(false);
+          if (sideShouldAutoFold() && side.classList.contains('is-open')) setSideOpen(false);
         });
       });
       var outBtn = $('fkfLogoutBtn');
       if (outBtn) {
         outBtn.addEventListener('click', function () {
-          if (narrowSide()) setSideOpen(false);
+          if (sideShouldAutoFold()) setSideOpen(false);
         });
       }
+      if (sideShouldAutoFold()) setSideOpen(false);
     })();
   }
 

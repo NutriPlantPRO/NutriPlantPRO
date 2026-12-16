@@ -497,15 +497,23 @@
   async function listSales(userId) {
     var sb = client();
     if (!sb) return { ok: false, data: [], error: 'Sin Supabase' };
-    var q = sb
-      .from('fieldkya_farm_sales')
-      .select(
-        'id, unit_id, sale_date, crop, variety, buyer, quantity_kg, unit_price, currency, fx_rate, discounts, gross_income, net_income, collection_status, payment_date, notes'
-      )
-      .is('deleted_at', null)
-      .order('sale_date', { ascending: false });
-    if (userId) q = q.eq('user_id', userId);
-    var res = await q;
+    var colsWithAbono =
+      'id, unit_id, sale_date, crop, variety, buyer, quantity_kg, unit_price, currency, fx_rate, discounts, gross_income, net_income, amount_collected, collection_status, payment_date, notes';
+    var colsBasic =
+      'id, unit_id, sale_date, crop, variety, buyer, quantity_kg, unit_price, currency, fx_rate, discounts, gross_income, net_income, collection_status, payment_date, notes';
+    async function run(cols) {
+      var q = sb
+        .from('fieldkya_farm_sales')
+        .select(cols)
+        .is('deleted_at', null)
+        .order('sale_date', { ascending: false });
+      if (userId) q = q.eq('user_id', userId);
+      return q;
+    }
+    var res = await run(colsWithAbono);
+    if (res.error && /amount_collected/i.test(errMsg(res) || '')) {
+      res = await run(colsBasic);
+    }
     if (res.error) return { ok: false, data: [], error: errMsg(res) };
     return { ok: true, data: res.data || [] };
   }
@@ -518,11 +526,226 @@
     return { ok: true, data: res.data };
   }
 
+  async function updateSale(id, patch) {
+    var sb = client();
+    if (!sb) return { ok: false, error: 'Sin Supabase' };
+    var res = await sb
+      .from('fieldkya_farm_sales')
+      .update(patch)
+      .eq('id', id)
+      .select('id')
+      .single();
+    if (res.error) return { ok: false, error: errMsg(res) };
+    return { ok: true, data: res.data };
+  }
+
   async function softDeleteSale(id) {
     var sb = client();
     if (!sb) return { ok: false, error: 'Sin Supabase' };
     var res = await sb
       .from('fieldkya_farm_sales')
+      .update({ deleted_at: new Date().toISOString() })
+      .eq('id', id);
+    if (res.error) return { ok: false, error: errMsg(res) };
+    return { ok: true };
+  }
+
+  /* ---------- Monitoreo Paso 10 ---------- */
+
+  var FINDING_COLS =
+    'id, user_id, activity_id, problem, sector, indicator_id, indicator_kind, unit_type, affected_n, reviewed_n, individuals_n, trap_captures, trap_count, exposure_days, trap_detail, severity_value, severity_scale, sensor_value, sensor_unit, sensor_method, result_value, result_unit, sample_size_note, notes, threshold_id, threshold_value, threshold_value_max, threshold_unit, threshold_condition, threshold_source, alert_level, action_level, threshold_status, sort_order, created_at';
+
+  async function listMonitorIndicators(userId) {
+    var sb = client();
+    if (!sb) return { ok: false, data: [], error: 'Sin Supabase' };
+    var res = await sb
+      .from('fieldkya_farm_monitor_indicators')
+      .select('id, user_id, code, name, kind, unit_label, method_label, sort_order')
+      .eq('active', true)
+      .is('deleted_at', null)
+      .order('sort_order', { ascending: true });
+    if (res.error) {
+      if (/monitor_indicators|does not exist|schema cache/i.test(errMsg(res) || '')) {
+        return { ok: true, data: [], error: 'paso10' };
+      }
+      return { ok: false, data: [], error: errMsg(res) };
+    }
+    var rows = res.data || [];
+    if (userId) {
+      rows = rows.filter(function (r) {
+        return !r.user_id || r.user_id === userId;
+      });
+    }
+    return { ok: true, data: rows };
+  }
+
+  async function createMonitorIndicator(row) {
+    var sb = client();
+    if (!sb) return { ok: false, error: 'Sin Supabase' };
+    var res = await sb
+      .from('fieldkya_farm_monitor_indicators')
+      .insert(row)
+      .select('id, code, name, kind, unit_label, method_label')
+      .single();
+    if (res.error) return { ok: false, error: errMsg(res) };
+    return { ok: true, data: res.data };
+  }
+
+  async function listMonitorThresholds(userId) {
+    var sb = client();
+    if (!sb) return { ok: false, data: [], error: 'Sin Supabase' };
+    var q = sb
+      .from('fieldkya_farm_monitor_thresholds')
+      .select(
+        'id, user_id, crop, problem, indicator_id, indicator_kind, stage, unit_id, method_label, condition, value, value_max, unit_label, alert_value, action_value, source, notes'
+      )
+      .is('deleted_at', null)
+      .order('problem', { ascending: true });
+    if (userId) q = q.eq('user_id', userId);
+    var res = await q;
+    if (res.error) {
+      if (/monitor_thresholds|does not exist|schema cache/i.test(errMsg(res) || '')) {
+        return { ok: true, data: [], error: 'paso10' };
+      }
+      return { ok: false, data: [], error: errMsg(res) };
+    }
+    return { ok: true, data: res.data || [] };
+  }
+
+  async function upsertMonitorThreshold(row) {
+    var sb = client();
+    if (!sb) return { ok: false, error: 'Sin Supabase' };
+    var payload = Object.assign({}, row);
+    var res;
+    if (payload.id) {
+      var id = payload.id;
+      delete payload.id;
+      res = await sb
+        .from('fieldkya_farm_monitor_thresholds')
+        .update(payload)
+        .eq('id', id)
+        .select('id')
+        .single();
+    } else {
+      res = await sb
+        .from('fieldkya_farm_monitor_thresholds')
+        .insert(payload)
+        .select('id')
+        .single();
+    }
+    if (res.error) return { ok: false, error: errMsg(res) };
+    return { ok: true, data: res.data };
+  }
+
+  async function softDeleteMonitorThreshold(id) {
+    var sb = client();
+    if (!sb) return { ok: false, error: 'Sin Supabase' };
+    var res = await sb
+      .from('fieldkya_farm_monitor_thresholds')
+      .update({ deleted_at: new Date().toISOString() })
+      .eq('id', id);
+    if (res.error) return { ok: false, error: errMsg(res) };
+    return { ok: true };
+  }
+
+  async function listMonitorFindings(opts) {
+    opts = opts || {};
+    var sb = client();
+    if (!sb) return { ok: false, data: [], error: 'Sin Supabase' };
+    var q = sb
+      .from('fieldkya_farm_monitor_findings')
+      .select(FINDING_COLS)
+      .is('deleted_at', null)
+      .order('sort_order', { ascending: true });
+    if (opts.activityId) q = q.eq('activity_id', opts.activityId);
+    if (opts.userId) q = q.eq('user_id', opts.userId);
+    var res = await q;
+    if (res.error) {
+      if (/monitor_findings|does not exist|schema cache/i.test(errMsg(res) || '')) {
+        return { ok: true, data: [], error: 'paso10' };
+      }
+      return { ok: false, data: [], error: errMsg(res) };
+    }
+    return { ok: true, data: res.data || [] };
+  }
+
+  async function replaceMonitorFindings(activityId, userId, rows) {
+    var sb = client();
+    if (!sb) return { ok: false, error: 'Sin Supabase' };
+    var soft = await sb
+      .from('fieldkya_farm_monitor_findings')
+      .update({ deleted_at: new Date().toISOString() })
+      .eq('activity_id', activityId)
+      .is('deleted_at', null);
+    if (soft.error) {
+      if (/monitor_findings|does not exist|schema cache/i.test(errMsg(soft) || '')) {
+        return { ok: false, error: 'Corre el SQL Paso 10 (hallazgos).' };
+      }
+      return { ok: false, error: errMsg(soft) };
+    }
+    if (!rows || !rows.length) return { ok: true, data: [] };
+    var payload = rows.map(function (r, i) {
+      var row = Object.assign({}, r, {
+        activity_id: activityId,
+        user_id: userId,
+        sort_order: r.sort_order != null ? r.sort_order : i,
+        deleted_at: null
+      });
+      delete row.id;
+      delete row.created_at;
+      delete row.updated_at;
+      return row;
+    });
+    var ins = await sb.from('fieldkya_farm_monitor_findings').insert(payload).select(FINDING_COLS);
+    if (ins.error) return { ok: false, error: errMsg(ins) };
+    return { ok: true, data: ins.data || [] };
+  }
+
+  async function listMonitorDecisions(opts) {
+    opts = opts || {};
+    var sb = client();
+    if (!sb) return { ok: false, data: [], error: 'Sin Supabase' };
+    var q = sb
+      .from('fieldkya_farm_monitor_decisions')
+      .select(
+        'id, user_id, finding_id, action, reason, responsible, decision_date, linked_activity_id, notes, created_at'
+      )
+      .is('deleted_at', null)
+      .order('decision_date', { ascending: false });
+    if (opts.findingId) q = q.eq('finding_id', opts.findingId);
+    if (opts.userId) q = q.eq('user_id', opts.userId);
+    var res = await q;
+    if (res.error) {
+      if (/monitor_decisions|does not exist|schema cache/i.test(errMsg(res) || '')) {
+        return { ok: true, data: [], error: 'paso10' };
+      }
+      return { ok: false, data: [], error: errMsg(res) };
+    }
+    return { ok: true, data: res.data || [] };
+  }
+
+  async function createMonitorDecision(row) {
+    var sb = client();
+    if (!sb) return { ok: false, error: 'Sin Supabase' };
+    var res = await sb
+      .from('fieldkya_farm_monitor_decisions')
+      .insert(row)
+      .select('id')
+      .single();
+    if (res.error) {
+      if (/monitor_decisions|does not exist|schema cache/i.test(errMsg(res) || '')) {
+        return { ok: false, error: 'Corre el SQL Paso 10 (decisiones).' };
+      }
+      return { ok: false, error: errMsg(res) };
+    }
+    return { ok: true, data: res.data };
+  }
+
+  async function softDeleteMonitorDecision(id) {
+    var sb = client();
+    if (!sb) return { ok: false, error: 'Sin Supabase' };
+    var res = await sb
+      .from('fieldkya_farm_monitor_decisions')
       .update({ deleted_at: new Date().toISOString() })
       .eq('id', id);
     if (res.error) return { ok: false, error: errMsg(res) };
@@ -557,6 +780,17 @@
     softDeleteHarvest: softDeleteHarvest,
     listSales: listSales,
     createSale: createSale,
-    softDeleteSale: softDeleteSale
+    updateSale: updateSale,
+    softDeleteSale: softDeleteSale,
+    listMonitorIndicators: listMonitorIndicators,
+    createMonitorIndicator: createMonitorIndicator,
+    listMonitorThresholds: listMonitorThresholds,
+    upsertMonitorThreshold: upsertMonitorThreshold,
+    softDeleteMonitorThreshold: softDeleteMonitorThreshold,
+    listMonitorFindings: listMonitorFindings,
+    replaceMonitorFindings: replaceMonitorFindings,
+    listMonitorDecisions: listMonitorDecisions,
+    createMonitorDecision: createMonitorDecision,
+    softDeleteMonitorDecision: softDeleteMonitorDecision
   };
 })(window);

@@ -74,6 +74,8 @@ module.exports = [
       assert.ok(names.indexOf('list_my_farm_units') >= 0);
       assert.ok(names.indexOf('summarize_my_farm') >= 0);
       assert.ok(names.indexOf('list_my_farm_activities') >= 0);
+      assert.ok(names.indexOf('list_my_farm_monitor_findings') >= 0);
+      assert.ok(names.indexOf('list_my_farm_sales') >= 0);
       ['subscription_roster', 'admin_stats', 'nutriplantAdminQuery', 'list_users', 'farm_overview'].forEach(function (bad) {
         assert.equal(names.indexOf(bad), -1);
       });
@@ -1025,6 +1027,45 @@ module.exports = [
       assert.equal(verified.via, 'bridge');
       assert.equal(verified.userId, '11111111-1111-4111-8111-111111111111');
       assert.ok(mcpAuth.ACCESS_EXPIRES_IN >= 8 * 3600);
+      assert.ok(mcpAuth.REFRESH_EXPIRES_IN >= 90 * 24 * 3600);
+      var bridged = mcpAuth.bridgeTokenResponse(tokens, 'https://nutriplantpro.com');
+      assert.equal(bridged.refresh_token_expires_in, mcpAuth.REFRESH_EXPIRES_IN);
+      if (prev == null) delete process.env.NUTRIPLANT_PUBLIC_MCP_OAUTH_SECRET;
+      else process.env.NUTRIPLANT_PUBLIC_MCP_OAUTH_SECRET = prev;
+    }
+  },
+  {
+    name: 'Público: refresh con sbrt basura sigue emitiendo puente (no re-login)',
+    run: async function () {
+      var secret = 'test-bridge-secret-public-mcp-refresh';
+      var prev = process.env.NUTRIPLANT_PUBLIC_MCP_OAUTH_SECRET;
+      process.env.NUTRIPLANT_PUBLIC_MCP_OAUTH_SECRET = secret;
+      var stale = mcpAuth.issueBridgeTokens(secret, {
+        uid: '22222222-2222-4222-8222-222222222222',
+        email: 'stay@test.com',
+        sbrt: 'supabase-refresh-token-que-ya-expiro'
+      });
+      var res = await handler({
+        httpMethod: 'POST',
+        path: '/mcp/oauth/token',
+        headers: {
+          'content-type': 'application/json',
+          host: 'nutriplantpro.com',
+          'x-forwarded-proto': 'https'
+        },
+        body: JSON.stringify({
+          grant_type: 'refresh_token',
+          refresh_token: stale.refresh
+        })
+      });
+      assert.equal(res.statusCode, 200);
+      var body = JSON.parse(res.body);
+      assert.ok(body.access_token);
+      assert.ok(body.refresh_token);
+      assert.ok(body.refresh_token_expires_in >= 90 * 24 * 3600);
+      var verified = await mcpAuth.verifySubscriber(body.access_token);
+      assert.equal(verified.ok, true);
+      assert.equal(verified.userId, '22222222-2222-4222-8222-222222222222');
       if (prev == null) delete process.env.NUTRIPLANT_PUBLIC_MCP_OAUTH_SECRET;
       else process.env.NUTRIPLANT_PUBLIC_MCP_OAUTH_SECRET = prev;
     }

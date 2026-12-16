@@ -119,17 +119,28 @@ async function loadCategories(supabase, userId) {
 }
 
 async function loadActivities(supabase, userId, limit) {
-  const { data, error } = await supabase
+  const colsWithMon =
+    'id, unit_id, category_id, title, description, activity_date, activity_time, status, priority, cost_total, cost_currency, follow_up_date, monitor_by, monitor_pest, monitor_population, monitor_threshold, updated_at';
+  const colsBasic =
+    'id, unit_id, category_id, title, description, activity_date, activity_time, status, priority, cost_total, cost_currency, follow_up_date, updated_at';
+  let res = await supabase
     .from('fieldkya_farm_activities')
-    .select(
-      'id, unit_id, category_id, title, description, activity_date, activity_time, status, priority, cost_total, cost_currency, follow_up_date, updated_at'
-    )
+    .select(colsWithMon)
     .eq('user_id', userId)
     .is('deleted_at', null)
     .order('activity_date', { ascending: false })
     .limit(limit || 200);
-  if (error) return { ok: false, error: error.message };
-  return { ok: true, rows: data || [] };
+  if (res.error && /monitor_|column|schema cache/i.test(res.error.message || '')) {
+    res = await supabase
+      .from('fieldkya_farm_activities')
+      .select(colsBasic)
+      .eq('user_id', userId)
+      .is('deleted_at', null)
+      .order('activity_date', { ascending: false })
+      .limit(limit || 200);
+  }
+  if (res.error) return { ok: false, error: res.error.message };
+  return { ok: true, rows: res.data || [] };
 }
 
 async function loadHarvests(supabase, userId, limit) {
@@ -152,22 +163,47 @@ async function loadHarvests(supabase, userId, limit) {
 }
 
 async function loadSales(supabase, userId, limit) {
-  const { data, error } = await supabase
+  const colsWithAbono =
+    'id, unit_id, sale_date, crop, variety, buyer, quantity_kg, unit_price, currency, discounts, gross_income, net_income, amount_collected, collection_status, payment_date, notes';
+  const colsBasic =
+    'id, unit_id, sale_date, crop, variety, buyer, quantity_kg, unit_price, currency, discounts, gross_income, net_income, collection_status, payment_date, notes';
+  let res = await supabase
     .from('fieldkya_farm_sales')
-    .select(
-      'id, unit_id, sale_date, crop, variety, buyer, quantity_kg, unit_price, currency, discounts, gross_income, net_income, collection_status, payment_date, notes'
-    )
+    .select(colsWithAbono)
     .eq('user_id', userId)
     .is('deleted_at', null)
     .order('sale_date', { ascending: false })
     .limit(limit || 120);
-  if (error) {
-    if (/relation|does not exist|schema cache/i.test(error.message || '')) {
+  if (res.error && /amount_collected|column|schema cache/i.test(res.error.message || '')) {
+    res = await supabase
+      .from('fieldkya_farm_sales')
+      .select(colsBasic)
+      .eq('user_id', userId)
+      .is('deleted_at', null)
+      .order('sale_date', { ascending: false })
+      .limit(limit || 120);
+  }
+  if (res.error) {
+    if (/relation|does not exist|schema cache/i.test(res.error.message || '')) {
       return { ok: true, rows: [], tablesMissing: true };
     }
-    return { ok: false, error: error.message };
+    return { ok: false, error: res.error.message };
   }
-  return { ok: true, rows: data || [] };
+  return { ok: true, rows: res.data || [] };
+}
+
+function saleCollectedAmount(s) {
+  if (!s || s.collection_status === 'cancelled') return 0;
+  const net = Number(s.net_income != null ? s.net_income : s.gross_income);
+  const netSafe = isNaN(net) ? 0 : net;
+  if (s.collection_status === 'collected') {
+    const ac = Number(s.amount_collected);
+    if (!isNaN(ac) && ac > 0) return netSafe > 0 ? Math.min(ac, netSafe) : ac;
+    return netSafe;
+  }
+  const ac = Number(s.amount_collected);
+  if (isNaN(ac) || ac < 0) return 0;
+  return netSafe > 0 ? Math.min(ac, netSafe) : ac;
 }
 
 async function loadSupplies(supabase, userId) {
@@ -266,9 +302,9 @@ function computeSummary(acts, hars, sales, catsById) {
     const n = Number(s.net_income != null ? s.net_income : s.gross_income);
     if (isNaN(n)) return;
     sold += n;
-    if (s.collection_status === 'collected') collected += n;
+    collected += saleCollectedAmount(s);
   });
-  const pending = sold - collected;
+  const pending = Math.max(0, sold - collected);
   return {
     activities: (acts || []).length,
     harvests: (hars || []).length,
@@ -289,7 +325,7 @@ function computeSummary(acts, hars, sales, catsById) {
 }
 
 function mapActivity(a, unitsById, catsById) {
-  return {
+  const out = {
     id: a.id,
     title: a.title || '',
     activity_date: a.activity_date,
@@ -299,11 +335,21 @@ function mapActivity(a, unitsById, catsById) {
     unit: unitsById[a.unit_id || ''] || (a.unit_id ? 'Lote' : 'General'),
     unit_id: a.unit_id || null,
     category: (catsById[a.category_id] && catsById[a.category_id].name) || null,
+    category_code: (catsById[a.category_id] && catsById[a.category_id].code) || null,
     cost_total: a.cost_total,
     cost_currency: a.cost_currency || null,
     description: a.description ? String(a.description).slice(0, 400) : '',
     follow_up_date: a.follow_up_date || null
   };
+  if (a.monitor_by || a.monitor_pest || a.monitor_population || a.monitor_threshold) {
+    out.monitor = {
+      by: a.monitor_by || null,
+      pest: a.monitor_pest || null,
+      population: a.monitor_population || null,
+      threshold: a.monitor_threshold || null
+    };
+  }
+  return out;
 }
 
 async function readBundle(supabase, userId, params) {
@@ -496,11 +542,104 @@ async function listMyFarmSales(user, params) {
         buyer: s.buyer || null,
         quantity_kg: s.quantity_kg,
         net_income: net,
+        amount_collected: saleCollectedAmount(s),
+        amount_pending: Math.max(0, (Number(net) || 0) - saleCollectedAmount(s)),
         currency: s.currency || null,
         collection_status: s.collection_status || null,
         payment_date: s.payment_date || null
       };
     })
+  };
+}
+
+async function listMyFarmMonitorFindings(user, params) {
+  const gate = requireUser(user);
+  if (!gate.ok) return gate;
+  const supabase = serviceClient();
+  if (!supabase) return { ok: false, error: 'Supabase no configurado.' };
+  const limit = clampLimit(params && params.limit, 60, 120);
+  let q = supabase
+    .from('fieldkya_farm_monitor_findings')
+    .select(
+      'id, activity_id, problem, sector, indicator_id, indicator_kind, unit_type, affected_n, reviewed_n, individuals_n, trap_captures, trap_count, exposure_days, severity_value, severity_scale, sensor_value, sensor_unit, sensor_method, result_value, result_unit, sample_size_note, notes, threshold_value, threshold_unit, threshold_condition, threshold_source, threshold_status, created_at'
+    )
+    .eq('user_id', gate.userId)
+    .is('deleted_at', null)
+    .order('created_at', { ascending: false })
+    .limit(limit);
+  if (params && params.activity_id) q = q.eq('activity_id', params.activity_id);
+  if (params && params.problem) q = q.ilike('problem', '%' + String(params.problem) + '%');
+  const { data, error } = await q;
+  if (error) {
+    if (/monitor_findings|does not exist|schema cache/i.test(error.message || '')) {
+      return {
+        ok: true,
+        product: 'fieldkya_farm',
+        app_url: FARM_APP,
+        count: 0,
+        findings: [],
+        note: 'Paso 10 (hallazgos/umbrales) aún no corrido en Supabase.',
+        paso10_missing: true
+      };
+    }
+    return { ok: false, error: error.message };
+  }
+  const actsRes = await loadActivities(supabase, gate.userId, 220);
+  const unitsRes = await loadUnits(supabase, gate.userId);
+  const unitsById = unitsRes.ok ? unitTitleMap(unitsRes.rows) : {};
+  const actsById = {};
+  (actsRes.ok ? actsRes.rows : []).forEach(function (a) {
+    actsById[a.id] = a;
+  });
+  let rows = data || [];
+  if (params && params.unit_id) {
+    rows = rows.filter(function (f) {
+      const a = actsById[f.activity_id];
+      return a && String(a.unit_id || '') === String(params.unit_id);
+    });
+  }
+  if (params && params.month) {
+    const m = String(params.month).slice(0, 7);
+    rows = rows.filter(function (f) {
+      const a = actsById[f.activity_id];
+      return a && monthOf(a.activity_date) === m;
+    });
+  }
+  if (params && params.threshold_status) {
+    rows = rows.filter(function (f) {
+      return String(f.threshold_status || '') === String(params.threshold_status);
+    });
+  }
+  return {
+    ok: true,
+    product: 'fieldkya_farm',
+    app_url: FARM_APP + '#monitoreo',
+    count: rows.length,
+    findings: rows.map(function (f) {
+      const a = actsById[f.activity_id] || {};
+      return {
+        id: f.id,
+        activity_id: f.activity_id,
+        activity_date: a.activity_date || null,
+        activity_title: a.title || null,
+        unit: unitsById[a.unit_id || ''] || (a.unit_id ? 'Lote' : 'General'),
+        unit_id: a.unit_id || null,
+        problem: f.problem || '',
+        sector: f.sector || '',
+        indicator_kind: f.indicator_kind || null,
+        result_value: f.result_value,
+        result_unit: f.result_unit || null,
+        sample_size_note: f.sample_size_note || null,
+        threshold_value: f.threshold_value,
+        threshold_unit: f.threshold_unit || null,
+        threshold_condition: f.threshold_condition || null,
+        threshold_status: f.threshold_status || 'none',
+        threshold_source: f.threshold_source || null,
+        notes: f.notes || null
+      };
+    }),
+    note:
+      'Hallazgos de Monitoreo (Paso 10). Agregar lote por conteos originales, no promediar %. Umbral snapshot = el que se usó al capturar. Decisiones las toma el agrónomo.'
   };
 }
 
@@ -549,10 +688,11 @@ async function farmDeepLinks(user) {
       actividades: FARM_APP + '#actividades',
       lotes: FARM_APP + '#unidades',
       insumos: FARM_APP + '#insumos',
-      produccion: FARM_APP + '#produccion',
+      monitoreo: FARM_APP + '#monitoreo',
+      cosecha: FARM_APP + '#cosecha',
       inteligencia: FARM_APP + '#inteligencia'
     },
-    note: 'FieldKYA Farm usa la misma cuenta NutriPlant PRO. No confundir con proyectos de nutrición (dashboard).'
+    note: 'FieldKYA Farm usa la misma cuenta NutriPlant PRO. No confundir con proyectos de nutrición (dashboard). Cobranza: vendido ≠ cobrado (abonos/amount_collected). Monitoreo: hallazgos + umbrales (Paso 10).'
   };
 }
 
@@ -587,6 +727,9 @@ async function adminReadFarm(supabase, userId, mode, params) {
   if (mode === 'harvests') return listMyFarmHarvests(fakeUser, p);
   if (mode === 'sales') return listMyFarmSales(fakeUser, p);
   if (mode === 'supplies') return listMyFarmSupplies(fakeUser);
+  if (mode === 'monitor_findings' || mode === 'findings') {
+    return listMyFarmMonitorFindings(fakeUser, p);
+  }
   return { ok: false, error: 'mode Farm desconocido: ' + mode };
 }
 
@@ -597,6 +740,7 @@ module.exports = {
   listMyFarmHarvests,
   listMyFarmSales,
   listMyFarmSupplies,
+  listMyFarmMonitorFindings,
   farmDeepLinks,
   adminReadFarm,
   computeSummary,

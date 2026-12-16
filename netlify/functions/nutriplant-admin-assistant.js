@@ -7915,8 +7915,8 @@ async function handleCommunityStats(sb, params) {
 async function handleDescribeApi() {
   return {
     ok: true,
-    version: '2.19.0',
-    openapi_version: '2.19.0',
+    version: '2.20.0',
+    openapi_version: '2.20.0',
     chatgpt_tool: {
       operationId: 'nutriplantAdminQuery',
       note:
@@ -7968,7 +7968,7 @@ async function handleDescribeApi() {
         action: 'farm_list_activities',
         params: { email: 'cliente@correo.com', month: '2026-12', status: 'scheduled' }
       },
-      verify: 'Si describe_api devuelve version 2.19.0, el GPT tiene schema y token correctos.'
+      verify: 'Si describe_api devuelve version 2.20.0, el GPT tiene schema y token correctos.'
     },
     mcp: {
       url: nutriProPublicBaseUrl() + '/mcp-admin',
@@ -8039,15 +8039,16 @@ async function handleDescribeApi() {
         'farm_summary',
         'farm_list_harvests',
         'farm_list_sales',
+        'farm_list_monitor_findings',
         'farm_list_supplies'
       ]
     },
     usage:
-      'Suscriptores / cuándo pagaron / cuándo les toca: subscription_roster (lista compacta last_payment_date + next_payment_date; no inventar fechas). Totales: admin_stats. Un usuario: user_summary. Reportes laboratorio (nube): project_analyses. Clima: project_climate mode=saved|live|rainfall_refresh|rolling|all; project_vpd_live. Radar satelital: radar_project. Radar Edáfico (SoilGrids): radar_edafico_project (o radar_project.radar_edafico). AirCI: airci_list_sites / airci_site_detail / airci_save_layer (capa nombrada; no pisa copas). Plan PRO: plan_pro_*. Invest PRO: invest_pro_overview|holdings|lists (solo lectura; no inventar precios). Community PRO (muro suscriptores): community_search|recent|post|comments|categories|stats — solo lectura; opinions de usuarios, no doctrina. FieldKYA Farm: farm_overview|farm_list_units|farm_list_activities|farm_summary|farm_list_harvests|farm_list_sales|farm_list_supplies (params.email o user_id; ≠ projects de nutrición).',
+      'Suscriptores / cuándo pagaron / cuándo les toca: subscription_roster (lista compacta last_payment_date + next_payment_date; no inventar fechas). Totales: admin_stats. Un usuario: user_summary. Reportes laboratorio (nube): project_analyses. Clima: project_climate mode=saved|live|rainfall_refresh|rolling|all; project_vpd_live. Radar satelital: radar_project. Radar Edáfico (SoilGrids): radar_edafico_project (o radar_project.radar_edafico). AirCI: airci_list_sites / airci_site_detail / airci_save_layer (capa nombrada; no pisa copas). Plan PRO: plan_pro_*. Invest PRO: invest_pro_overview|holdings|lists (solo lectura; no inventar precios). Community PRO (muro suscriptores): community_search|recent|post|comments|categories|stats — solo lectura; opinions de usuarios, no doctrina. FieldKYA Farm: farm_overview|farm_list_units|farm_list_activities|farm_summary|farm_list_harvests|farm_list_sales|farm_list_monitor_findings|farm_list_supplies (params.email o user_id; ≠ projects de nutrición). Cobrado = abonos; hallazgos con umbral snapshot.',
     community_pro_gpt:
       'Leer el muro Community PRO: community_search (q), community_recent, community_post (post_id; trae author_email), community_comments, community_categories, community_stats (days). include_deleted=true para ver soft-deleted. No publicar ni moderar desde aquí (moderación en dashboard). Ver docs/COMUNIDAD-PRO-PLAN.md.',
     fieldkya_farm_gpt:
-      'Bitácora de campo FieldKYA Farm (misma cuenta NutriPlant, tablas fieldkya_farm_*). No son projects de nutrición. Acciones: farm_overview (lotes+resumen), farm_list_units, farm_list_activities (month/status/unit_id/q), farm_summary (vendido/cobrado/pendiente/utilidad/costo_kg), farm_list_harvests, farm_list_sales, farm_list_supplies. Siempre params.email o user_id del cliente. Solo lectura.',
+      'Bitácora de campo FieldKYA Farm (misma cuenta NutriPlant, tablas fieldkya_farm_*). No son projects de nutrición. Acciones: farm_overview (lotes+resumen), farm_list_units, farm_list_activities (month/status/unit_id/q; monitor.* en labores de monitoreo), farm_summary (vendido/cobrado vía amount_collected/por cobrar/utilidad/costo_kg), farm_list_harvests, farm_list_sales (amount_collected + amount_pending), farm_list_monitor_findings (hallazgos + threshold_status; no promediar %), farm_list_supplies. Siempre params.email o user_id del cliente. Solo lectura. Paso 9 = abonos; Paso 10 = hallazgos/umbrales.',
     my_programs_gpt:
       'Escritura limitada y segura para laboratorio personal de Jesús: my_program_project_create/list/get/update. Solo opera proyectos del email admin configurado (default admin@nutriplantpro.com) marcados gptPersonalProgram=true y created_by_gpt=true. Nunca edita proyectos de suscriptores.',
     climate_gpt:
@@ -8123,6 +8124,7 @@ const HANDLERS = {
   farm_summary: (sb, p) => handleFarmAction(sb, 'summary', p || {}),
   farm_list_harvests: (sb, p) => handleFarmAction(sb, 'harvests', p || {}),
   farm_list_sales: (sb, p) => handleFarmAction(sb, 'sales', p || {}),
+  farm_list_monitor_findings: (sb, p) => handleFarmAction(sb, 'monitor_findings', p || {}),
   farm_list_supplies: (sb, p) => handleFarmAction(sb, 'supplies', p || {}),
   describe_api: () => handleDescribeApi()
 };
@@ -8133,9 +8135,9 @@ function getOpenApiSpec() {
     openapi: '3.1.0',
     info: {
       title: 'NutriPlant Admin Assistant',
-      version: '2.19.0',
+      version: '2.20.0',
       description:
-        'v2.19.0 — FieldKYA Farm: farm_overview|list_units|list_activities|summary|harvests|sales|supplies. v2.18.0 — Community PRO. v2.17.0 — Radar Edáfico. v2.16.0 — AirCI.'
+        'v2.20.0 — FieldKYA Farm: + farm_list_monitor_findings; cobrado=abonos. v2.19.0 — Farm base. v2.18.0 — Community PRO. v2.17.0 — Radar Edáfico. v2.16.0 — AirCI.'
     },
     servers: [{ url: 'https://nutriplantpro.com' }],
     paths: {
@@ -8144,7 +8146,7 @@ function getOpenApiSpec() {
           operationId: 'nutriplantAdminQuery',
           summary: 'Única Action ChatGPT — consulta NutriPlant, Plan PRO y Nutri PRO',
           description:
-            'Única Action ChatGPT. Body: action + params. Suscriptores/pagos: subscription_roster. FieldKYA Farm: farm_*. Radar satelital: radar_project. Radar Edáfico: radar_edafico_project. Community PRO: community_*. AirCI: airci_*. Invest PRO: invest_pro_*. nutri_pro_ask → si falta contexto: nutri_pro_file_inspect. describe_api → version 2.19.0.',
+            'Única Action ChatGPT. Body: action + params. Suscriptores/pagos: subscription_roster. FieldKYA Farm: farm_* (+ farm_list_monitor_findings). Radar satelital: radar_project. Radar Edáfico: radar_edafico_project. Community PRO: community_*. AirCI: airci_*. Invest PRO: invest_pro_*. nutri_pro_ask → si falta contexto: nutri_pro_file_inspect. describe_api → version 2.20.0.',
           requestBody: {
             required: true,
             content: {

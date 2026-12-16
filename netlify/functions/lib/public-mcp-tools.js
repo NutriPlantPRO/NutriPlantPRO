@@ -18,7 +18,7 @@ const PUBLIC_INSTRUCTIONS = [
   'Método: dato→interpretación→ajuste→programa→seguimiento. Pregunta de método → lookup_chapter (flujo o tema) antes de improvisar.',
   'Cifra → tool. No inventes kPa, g/m³, kg/ha, labs ni clima. Cita URL del capítulo; si hay UI, también URL de herramienta gratis (lookup_free_tool / list_catalog).',
   'Cálculo free (oleadas 2–3): VPD punto, triángulos meq, DU, foliar, ISH, óxido, CIC, dureza, lámina, granular, N mineralizable, pulso hidro, magnitudes, solubilidad/IS, Mulder, extracción etapa, agua suelo, compatibilidad, composición fórmula, pronóstico punto, huella carbono.',
-  'Con sesión: get_my_project (expediente nutrición + flow_status + deep_links + cross). FieldKYA Farm (bitácora de campo, misma cuenta): list_my_farm_units, list_my_farm_activities (filtros unit_id|month|status|q), summarize_my_farm (vendido/cobrado/pendiente/utilidad/costo_kg; mismos filtros), list_my_farm_harvests, list_my_farm_sales, list_my_farm_supplies, farm_deep_links. No mezcles “mi proyecto de nutrición” con “mi lote Farm”. Para fertirriego usa section=fertirriego. Para enmiendas section=enmiendas. Clima/radar section=clima|radar. Labs section=labs. Tools: interpret_project_cross, project_deep_links. Solo su JWT. Lo que venga está completo; no digas que solo viste una parte. En laboratorio usa el reporte más reciente primero; latest_only false si piden historial.',
+  'Con sesión: get_my_project (expediente nutrición + flow_status + deep_links + cross). Fertirriego: si stages_returned < stages_count o has_more_stages, OBLIGATORIO llamar otra vez con stages_from=next_stages_from; prohibido cerrar con «hay más» sin traerlas. FieldKYA Farm: list_my_farm_* (cobrado=abonos; hallazgos list_my_farm_monitor_findings); si hay más filas, filtra month/unit_id o sube limit y vuelve a llamar. No mezcles nutrición con Farm. No inventes umbrales ni promedies %. section=fertirriego|enmiendas|clima|radar|labs. Solo su JWT.',
   'Sin sesión: método + free tools; cross_manual_signals si pasan DOP/VPD/meq a mano.',
   'NO existen aquí: admin, Socio, Plan PRO, Nutri PRO privado, Invest PRO, AirCI, pagos, otros clientes.',
   'No mezclar: ISH≠lámina≠pulso≠VPD≠ventana foliar≠pronóstico; suelo kg/ha≠enmiendas CIC (también “balance de bases” / “ajuste de bases”); % meq solución≠% CIC; seguimiento con ionómetro ≠ diseño de solución ≠ análisis de laboratorio ≠ foliar DOP.',
@@ -555,7 +555,7 @@ const TOOLS = [
   {
     name: 'list_my_farm_sales',
     description:
-      'FieldKYA Farm: ventas del suscriptor (ingreso, cobrado/pendiente). Filtros unit_id, month, q.',
+      'FieldKYA Farm: ventas del suscriptor. Incluye net_income (vendido), amount_collected (abonos), amount_pending y collection_status (pending|partial|collected). Filtros unit_id, month, q.',
     auth: true,
     annotations: { readOnlyHint: true, openWorldHint: false, destructiveHint: false },
     inputSchema: {
@@ -564,6 +564,27 @@ const TOOLS = [
         unit_id: { type: 'string' },
         month: { type: 'string' },
         q: { type: 'string' },
+        limit: { type: 'number' }
+      }
+    }
+  },
+  {
+    name: 'list_my_farm_monitor_findings',
+    description:
+      'FieldKYA Farm · Monitoreo: hallazgos numéricos (incidencia/población/trampas/severidad/sensor) con result_value, sample_size_note, threshold_status (below|above|outside|none) y snapshot de umbral. Filtros unit_id, month, problem, activity_id, threshold_status. No promediar % entre puntos: el panel agrega conteos. Decisiones las toma el agrónomo.',
+    auth: true,
+    annotations: { readOnlyHint: true, openWorldHint: false, destructiveHint: false },
+    inputSchema: {
+      type: 'object',
+      properties: {
+        unit_id: { type: 'string' },
+        month: { type: 'string', description: 'YYYY-MM' },
+        problem: { type: 'string' },
+        activity_id: { type: 'string' },
+        threshold_status: {
+          type: 'string',
+          description: 'below|above|outside|none'
+        },
         limit: { type: 'number' }
       }
     }
@@ -578,7 +599,8 @@ const TOOLS = [
   },
   {
     name: 'farm_deep_links',
-    description: 'URLs a FieldKYA Farm (misma cuenta NutriPlant): inicio, actividades, lotes, insumos, producción, inteligencia.',
+    description:
+      'URLs a FieldKYA Farm (misma cuenta NutriPlant): inicio, actividades, lotes, insumos, monitoreo, cosecha, inteligencia.',
     auth: true,
     annotations: { readOnlyHint: true, openWorldHint: false, destructiveHint: false },
     inputSchema: { type: 'object', properties: {} }
@@ -586,7 +608,7 @@ const TOOLS = [
   {
     name: 'get_my_project',
     description:
-      'Expediente del suscriptor (solo lectura; requiere sesión): resumen, flow_status, labs, enmiendas, programas, VPD/clima, radar satelital, radar_edafico (SoilGrids), extracción, biblioteca de curvas, deep_links y cruce. fertirriego: fertilizantes (incl. personalizados), lámina→ppm/meq/%. enmiendas: meq/% CIC/dosis. clima|radar: clima + links NDVI/NDMI/NDRE/RGB + radar_edafico. edafico|radar_edafico|soilgrids: solo SoilGrids guardado (profundidades, Q05/Q50/Q95, derivados). extraccion|curvas|distribucion_nutrimental: curva activa del proyecto + «Mis curvas guardadas» (biblioteca del usuario). Todo completo; no resumir.',
+      'Expediente del suscriptor (solo lectura; requiere sesión). fertirriego: stages_count = total real; si has_more_stages=true DEBES volver a llamar con stages_from=next_stages_from (no digas solo «hay más»). stages_from/stages_limit paginan etapas. stage_index = etapa activa. Labs/enmiendas/clima/radar/extracción: completo; latest_only=false para más labs. Prohibido inventar etapas no leídas.',
     auth: true,
     annotations: { readOnlyHint: true, openWorldHint: false, destructiveHint: false },
     inputSchema: {
@@ -600,7 +622,15 @@ const TOOLS = [
             'all | labs | programs | enmiendas | balance_de_bases | ajuste_de_bases | vpd | clima | radar | satelite | edafico | radar_edafico | soilgrids | extraccion | distribucion_nutrimental | curvas | biblioteca_curvas | cross | fertirriego | hidro | granular'
         },
         type: { type: 'string', description: 'Filtro lab: suelo | foliar | agua | fruta | extracto_pasta | solucion_nutritiva' },
-        stage_index: { type: 'number', description: 'Etapa fertirriego (0-based)' },
+        stage_index: { type: 'number', description: 'Etapa fertirriego activa (0-based)' },
+        stages_from: {
+          type: 'number',
+          description: 'Fertirriego: índice 0-based de la primera etapa de esta ventana. Usa next_stages_from de la respuesta previa.'
+        },
+        stages_limit: {
+          type: 'number',
+          description: 'Fertirriego: cuántas etapas en esta ventana (default 10 si el programa tiene >12). Sube el resto con otra llamada.'
+        },
         request_id: { type: 'string', description: 'Radar: id de una imagen concreta (history[].id). Sin id = firma las más recientes.' },
         radar_limit: { type: 'number', description: 'Radar: cuántas imágenes recientes firmar (default 8, máx 16).' },
         latest_only: { type: 'boolean', description: 'Solo último reporte por tipo (default true). false = historial completo si el usuario pide más análisis.' },
@@ -825,6 +855,8 @@ async function callTool(name, args, user) {
       return farm.listMyFarmHarvests(user, params);
     case 'list_my_farm_sales':
       return farm.listMyFarmSales(user, params);
+    case 'list_my_farm_monitor_findings':
+      return farm.listMyFarmMonitorFindings(user, params);
     case 'list_my_farm_supplies':
       return farm.listMyFarmSupplies(user);
     case 'farm_deep_links':
