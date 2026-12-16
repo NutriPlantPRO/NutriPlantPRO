@@ -7,11 +7,110 @@
   var TITLES = {
     inicio: 'Inicio',
     actividades: 'Actividades',
-    unidades: 'Lotes de producción',
-    insumos: 'Mis insumos',
-    produccion: 'Producción',
+    unidades: 'Unidades de producción',
     inteligencia: 'Inteligencia',
+    fertilizacion: 'Fertilización',
+    fumigacion: 'Fumigación / foliares',
+    culturales: 'Labores culturales',
+    monitoreo: 'Monitoreo',
+    cosecha: 'Cosecha',
+    manoobra: 'Mano de obra',
+    otros: 'Otras actividades',
+    insumos: 'Mis insumos',
     config: 'Configuración'
+  };
+
+  /** Rubros = carpetas del casillero (unidad). Codes = categorías del sistema. */
+  var RUBROS = {
+    fertilizacion: {
+      codes: ['fertilization', 'irrigation'],
+      listId: 'fkfRubroListFertilizacion',
+      sumId: 'fkfRubroSumFertilizacion',
+      chipsId: 'fkfRubroChipsFertilizacion',
+      dashId: 'fkfRubroDashFertilizacion',
+      label: 'Fertilización',
+      seedTitles: [
+        'Fertilización semanal',
+        'Fertirriego',
+        'Aplicación granular',
+        'Corrección foliar'
+      ]
+    },
+    fumigacion: {
+      codes: ['phytosanitary'],
+      listId: 'fkfRubroListFumigacion',
+      sumId: 'fkfRubroSumFumigacion',
+      chipsId: 'fkfRubroChipsFumigacion',
+      dashId: 'fkfRubroDashFumigacion',
+      label: 'Fumigación / foliares',
+      seedTitles: [
+        'Fumigación preventiva',
+        'Foliar insecticida',
+        'Foliar fungicida',
+        'Tratamiento puntual'
+      ]
+    },
+    culturales: {
+      codes: ['cultural'],
+      listId: 'fkfRubroListCulturales',
+      sumId: 'fkfRubroSumCulturales',
+      chipsId: 'fkfRubroChipsCulturales',
+      dashId: 'fkfRubroDashCulturales',
+      label: 'Labores culturales',
+      seedTitles: ['Poda', 'Deshierbe', 'Cintilla', 'Riego cultural', 'Aclareo']
+    },
+    monitoreo: {
+      codes: ['monitoring'],
+      listId: 'fkfRubroListMonitoreo',
+      sumId: 'fkfRubroSumMonitoreo',
+      chipsId: 'fkfRubroChipsMonitoreo',
+      dashId: 'fkfRubroDashMonitoreo',
+      label: 'Monitoreo',
+      seedTitles: [
+        'Recorrido de plagas',
+        'Muestreo de incidencia',
+        'Trampas / capturas',
+        'Umbral de acción',
+        'Evaluación foliar',
+        'Monitoreo hídrico'
+      ]
+    },
+    cosecha: {
+      codes: ['harvest'],
+      listId: 'fkfRubroListCosecha',
+      sumId: 'fkfRubroSumCosecha',
+      chipsId: 'fkfRubroChipsCosecha',
+      dashId: 'fkfRubroDashCosecha',
+      label: 'Cosecha',
+      seedTitles: ['Corte', 'Recolección', 'Selección', 'Entrega']
+    },
+    manoobra: {
+      codes: ['labor'],
+      listId: 'fkfRubroListManoObra',
+      sumId: 'fkfRubroSumManoObra',
+      chipsId: 'fkfRubroChipsManoObra',
+      dashId: 'fkfRubroDashManoObra',
+      label: 'Mano de obra',
+      seedTitles: [
+        'Chaponeo',
+        'Poda',
+        'Riego',
+        'Cosecha auxiliar',
+        'Aplicación',
+        'Recorrido de campo',
+        'Jornal cuadrilla',
+        'Horas extra'
+      ]
+    },
+    otros: {
+      codes: ['other'],
+      listId: 'fkfRubroListOtros',
+      sumId: 'fkfRubroSumOtros',
+      chipsId: 'fkfRubroChipsOtros',
+      dashId: 'fkfRubroDashOtros',
+      label: 'Otras actividades',
+      seedTitles: ['Visita técnica', 'Capacitación', 'Mantenimiento', 'Otro']
+    }
   };
 
   var STATUS_LABEL = {
@@ -23,6 +122,18 @@
     cancelled: 'Cancelada'
   };
 
+  /** Naturalezas semilla por código de categoría (el usuario puede agregar otras). */
+  var NATURE_DEFAULTS = {
+    fertilization: ['Fertirriego', 'Granular', 'Foliar'],
+    irrigation: ['Riego', 'Fertirriego'],
+    phytosanitary: ['Fumigación', 'Foliar', 'Tratamiento'],
+    cultural: ['Poda', 'Deshierbe', 'Cintilla', 'Laboreo'],
+    monitoring: ['Plagas', 'Enfermedad', 'Nutrición', 'Hídrico', 'Trampas', 'Umbral'],
+    harvest: ['Corte', 'Recolección', 'Selección'],
+    labor: ['Jornal', 'Hora extra', 'Destajo', 'Cuadrilla', 'Supervisor'],
+    other: ['General']
+  };
+
   var state = {
     client: null,
     user: null,
@@ -30,13 +141,18 @@
     units: [],
     categories: [],
     activities: [],
+    activityTitles: [],
     supplies: [],
     harvests: [],
     sales: [],
-    prefs: { preferred_currency: 'MXN' },
+    prefs: { preferred_currency: 'MXN', favorite_currencies: ['MXN', 'USD'] },
+    paso8Ok: true,
     filterUnit: '',
     filterMonth: '',
     agendaScope: 'today',
+    homeView: 'agenda',
+    homeCalMonth: '',
+    homeCalSelectedDate: '',
     actStatusFilter: '',
     actView: 'cards',
     calMonth: '',
@@ -46,7 +162,18 @@
     tablesOk: true,
     draftCostLines: [],
     costsTableOk: true,
-    prodTablesOk: true
+    prodTablesOk: true,
+    paso5Ok: true,
+    paso7Ok: true,
+    titlesOk: true,
+    syncingPlan: false,
+    rubroView: 'lista',
+    rubroAgendaScope: 'week',
+    rubroCalMonth: '',
+    rubroCalSelectedDate: '',
+    harView: 'dash',
+    harCalMonth: '',
+    harCalSelectedDate: ''
   };
 
   function $(id) {
@@ -144,20 +271,357 @@
     }
   }
 
-  function fillCurrencySelects() {
-    var list = (data() && data().CURRENCIES) || ['MXN', 'USD'];
-    ['fkfUnitCurrency', 'fkfSupCur', 'fkfActCostCur', 'fkfPrefCurrency', 'fkfHarCur', 'fkfSaleCur'].forEach(function (id) {
-      var el = $(id);
-      if (!el) return;
-      var cur = el.value;
-      el.innerHTML = list
-        .map(function (c) {
-          return '<option value="' + c + '">' + c + '</option>';
+  function currencyList() {
+    return (data() && data().CURRENCIES) || [
+      'USD',
+      'EUR',
+      'MXN',
+      'COP',
+      'PEN'
+    ];
+  }
+
+  function currencyLabel(code) {
+    var map = (data() && data().CURRENCY_LABELS) || {};
+    if (map[code]) return map[code];
+    return code;
+  }
+
+  function normalizeCurrencyCode(raw) {
+    var code = String(raw || '')
+      .trim()
+      .toUpperCase()
+      .replace(/[^A-Z]/g, '')
+      .slice(0, 3);
+    return code.length === 3 ? code : '';
+  }
+
+  function parseFavoriteCurrencies(raw) {
+    var out = [];
+    String(raw || '')
+      .split(/[,;\s]+/)
+      .forEach(function (part) {
+        var code = normalizeCurrencyCode(part);
+        if (code && out.indexOf(code) < 0) out.push(code);
+      });
+    return out.slice(0, 3);
+  }
+
+  function favoriteCurrencies() {
+    var raw = state.prefs.favorite_currencies;
+    var favs = Array.isArray(raw)
+      ? parseFavoriteCurrencies(raw.join(','))
+      : parseFavoriteCurrencies(raw);
+    var preferred = normalizeCurrencyCode(state.prefs.preferred_currency) || 'MXN';
+    if (!favs.length) {
+      favs = [preferred];
+      if (preferred !== 'USD') favs.push('USD');
+    }
+    if (favs.indexOf(preferred) < 0) favs = [preferred].concat(favs);
+    else {
+      favs = [preferred].concat(
+        favs.filter(function (c) {
+          return c !== preferred;
         })
-        .join('');
-      if (cur) el.value = cur;
-      else el.value = state.prefs.preferred_currency || 'MXN';
+      );
+    }
+    return favs.slice(0, 3);
+  }
+
+  function currencyOptionTag(c, sel) {
+    return (
+      '<option value="' +
+      c +
+      '"' +
+      (c === sel ? ' selected' : '') +
+      '>' +
+      escapeHtml(currencyLabel(c)) +
+      '</option>'
+    );
+  }
+
+  function currencyOptionsHtml(selected) {
+    var all = currencyList().slice();
+    var sel = normalizeCurrencyCode(selected) || '';
+    var favs = favoriteCurrencies();
+    if (sel && favs.indexOf(sel) < 0 && all.indexOf(sel) < 0) {
+      favs = [sel].concat(favs).slice(0, 3);
+    }
+    var favSet = {};
+    favs.forEach(function (c) {
+      favSet[c] = true;
     });
+    var rest = all.filter(function (c) {
+      return !favSet[c];
+    });
+    if (sel && !favSet[sel] && rest.indexOf(sel) < 0) rest = [sel].concat(rest);
+    return (
+      '<optgroup label="Mis monedas">' +
+      favs.map(function (c) {
+        return currencyOptionTag(c, sel);
+      }).join('') +
+      '</optgroup>' +
+      '<optgroup label="Otras">' +
+      rest
+        .map(function (c) {
+          return currencyOptionTag(c, sel);
+        })
+        .join('') +
+      '</optgroup>' +
+      '<option value="__other__">Otra… (código ISO)</option>'
+    );
+  }
+
+  function renderFavCurrencyPickers() {
+    var box = $('fkfPrefFavCurrencies');
+    if (!box) return;
+    var favs = favoriteCurrencies();
+    var picks = currencyList().slice(0, 12);
+    favs.forEach(function (c) {
+      if (picks.indexOf(c) < 0) picks.unshift(c);
+    });
+    box.innerHTML = picks
+      .map(function (c) {
+        var on = favs.indexOf(c) >= 0;
+        return (
+          '<label class="fkf-fav-cur' +
+          (on ? ' is-on' : '') +
+          '"><input type="checkbox" name="fkfFavCur" value="' +
+          escapeHtml(c) +
+          '"' +
+          (on ? ' checked' : '') +
+          '><span>' +
+          escapeHtml(currencyLabel(c)) +
+          '</span></label>'
+        );
+      })
+      .join('');
+  }
+
+  function readFavoriteCurrenciesFromForm() {
+    var checked = Array.prototype.slice.call(
+      document.querySelectorAll('input[name="fkfFavCur"]:checked')
+    );
+    var codes = checked
+      .map(function (el) {
+        return normalizeCurrencyCode(el.value);
+      })
+      .filter(Boolean);
+    var preferred = normalizeCurrencyCode(
+      readCurrencyFromPair($('fkfPrefCurrency'), $('fkfPrefCurOther'), 'MXN')
+    );
+    if (preferred && codes.indexOf(preferred) < 0) codes.unshift(preferred);
+    return codes.slice(0, 3);
+  }
+
+  function syncCurrencyOtherUi(selectEl, otherEl) {
+    if (!selectEl || !otherEl) return;
+    var isOther = selectEl.value === '__other__';
+    otherEl.hidden = !isOther;
+    if (isOther) {
+      otherEl.focus();
+    } else {
+      otherEl.value = '';
+    }
+  }
+
+  function readCurrencyFromPair(selectEl, otherEl, fallback) {
+    if (!selectEl) return fallback || 'MXN';
+    if (selectEl.value === '__other__') {
+      var custom = normalizeCurrencyCode(otherEl && otherEl.value);
+      return custom || fallback || 'MXN';
+    }
+    return selectEl.value || fallback || 'MXN';
+  }
+
+  function fillCurrencySelects() {
+    var preferred = state.prefs.preferred_currency || 'MXN';
+    [
+      ['fkfUnitCurrency', null],
+      ['fkfSupCur', 'fkfSupCurOther'],
+      ['fkfActCostCur', 'fkfActCostCurOther'],
+      ['fkfPrefCurrency', 'fkfPrefCurOther'],
+      ['fkfHarCur', null],
+      ['fkfSaleCur', null],
+      ['fkfQuickSupCur', 'fkfQuickSupCurOther']
+    ].forEach(function (pair) {
+      var el = $(pair[0]);
+      if (!el) return;
+      var other = pair[1] ? $(pair[1]) : null;
+      var cur = el.value === '__other__' ? '' : el.value;
+      if (!cur || cur === '__other__') cur = preferred;
+      el.innerHTML = currencyOptionsHtml(cur);
+      el.value = cur;
+      if (other) {
+        other.hidden = true;
+        other.value = '';
+      }
+    });
+  }
+
+  function quickSupKind() {
+    var el = document.querySelector('input[name="fkfQuickSupKind"]:checked');
+    return (el && el.value) || 'product';
+  }
+
+  function isPersonalSupply(s) {
+    var cat = String((s && s.category) || '').toLowerCase();
+    return cat === 'personal' || cat === 'labor' || cat === 'mano_obra';
+  }
+
+  function syncQuickSupKindUi() {
+    var kind = quickSupKind();
+    var personal = kind === 'personal';
+    var title = $('fkfQuickSupTitle');
+    var nameLbl = $('fkfQuickSupNameLbl');
+    var brandLbl = $('fkfQuickSupBrandLbl');
+    var unitLbl = $('fkfQuickSupUnitLbl');
+    var priceLbl = $('fkfQuickSupPriceLbl');
+    var hint = $('fkfQuickSupHint');
+    var box = $('fkfQuickSupBox');
+    if (title) {
+      title.textContent = personal
+        ? 'Personal / mano de obra al catálogo'
+        : 'Producto al catálogo';
+    }
+    if (nameLbl) nameLbl.textContent = personal ? 'Nombre / rol *' : 'Nombre del producto *';
+    if (brandLbl) brandLbl.textContent = personal ? 'Cuadrilla / contratista' : 'Marca';
+    if (unitLbl) unitLbl.textContent = personal ? 'Unidad de medida *' : 'Unidad de medida *';
+    if (priceLbl) {
+      priceLbl.textContent = personal ? 'Precio por unidad *' : 'Precio por unidad *';
+    }
+    if ($('fkfQuickSupName')) {
+      $('fkfQuickSupName').placeholder = personal
+        ? 'Ej. Jornalero, Operario, Horas extra'
+        : 'Ej. Fungicida X';
+    }
+    if ($('fkfQuickSupBrand')) {
+      $('fkfQuickSupBrand').placeholder = personal
+        ? 'Ej. Cuadrilla norte / Contratista'
+        : 'Ej. Syngenta';
+    }
+    if ($('fkfQuickSupUnit')) {
+      $('fkfQuickSupUnit').placeholder = personal ? 'hora, jornal, día…' : 'kg, L, pza…';
+      if (personal && !$('fkfQuickSupUnit').value) $('fkfQuickSupUnit').value = 'hora';
+    }
+    if (hint) {
+      hint.textContent = personal
+        ? 'Formal: mide en hora, jornal o día. En la actividad pones cuántas horas/jornales aplicaste × precio.'
+        : 'Ej. producto: precio por kg o L. En la actividad pones la cantidad usada.';
+    }
+    if (box) box.classList.toggle('fkf-quick-sup--personal', personal);
+  }
+
+  function showQuickSupForm(on) {
+    var box = $('fkfQuickSupBox');
+    if (!box) return;
+    box.hidden = !on;
+    if (on) {
+      fillCurrencySelects();
+      document.querySelectorAll('input[name="fkfQuickSupKind"]').forEach(function (el) {
+        el.checked = el.value === 'product';
+      });
+      syncQuickSupKindUi();
+      if ($('fkfQuickSupName')) $('fkfQuickSupName').focus();
+    } else {
+      if ($('fkfQuickSupName')) $('fkfQuickSupName').value = '';
+      if ($('fkfQuickSupBrand')) $('fkfQuickSupBrand').value = '';
+      if ($('fkfQuickSupUnit')) $('fkfQuickSupUnit').value = '';
+      if ($('fkfQuickSupPrice')) $('fkfQuickSupPrice').value = '';
+      box.classList.remove('fkf-quick-sup--personal');
+    }
+  }
+
+  async function saveQuickSupply() {
+    if (!state.user || !data().createSupply) return null;
+    var kind = quickSupKind();
+    var personal = kind === 'personal';
+    var name = ($('fkfQuickSupName') && $('fkfQuickSupName').value.trim()) || '';
+    var brand = ($('fkfQuickSupBrand') && $('fkfQuickSupBrand').value.trim()) || '';
+    var unit = ($('fkfQuickSupUnit') && $('fkfQuickSupUnit').value.trim()) || '';
+    var priceRaw = $('fkfQuickSupPrice') && $('fkfQuickSupPrice').value;
+    var cur = readCurrencyFromPair(
+      $('fkfQuickSupCur'),
+      $('fkfQuickSupCurOther'),
+      state.prefs.preferred_currency || 'MXN'
+    );
+    if ($('fkfQuickSupCur') && $('fkfQuickSupCur').value === '__other__' && !normalizeCurrencyCode($('fkfQuickSupCurOther') && $('fkfQuickSupCurOther').value)) {
+      setMsg('fkfAppMsg', 'Escribe el código de moneda (3 letras, ej. PYG).', true);
+      return null;
+    }
+    if (!name) {
+      setMsg(
+        'fkfAppMsg',
+        personal ? 'Pon el nombre o rol del personal.' : 'Pon el nombre del producto.',
+        true
+      );
+      return null;
+    }
+    if (!unit) {
+      setMsg(
+        'fkfAppMsg',
+        personal
+          ? 'Pon la unidad (hora, jornal, día…).'
+          : 'Pon la unidad de medida (kg, L, pza…).',
+        true
+      );
+      return null;
+    }
+    if (priceRaw === '' || priceRaw == null) {
+      setMsg('fkfAppMsg', 'Pon el precio por unidad.', true);
+      return null;
+    }
+    var payload = {
+      user_id: state.user.id,
+      name: name,
+      brand: brand,
+      category: personal ? 'personal' : 'product',
+      presentation: personal ? 'Mano de obra' : '',
+      quote_unit: unit,
+      price_package_qty: 1,
+      price: Number(priceRaw),
+      price_currency: cur
+    };
+    var res = await data().createSupply(payload);
+    if (!res.ok && /price_package_qty|quote_unit|schema cache|column/i.test(res.error || '')) {
+      delete payload.price_package_qty;
+      delete payload.quote_unit;
+      res = await data().createSupply(payload);
+    }
+    if (!res.ok) {
+      setMsg('fkfAppMsg', res.error || 'No se guardó en el catálogo', true);
+      return null;
+    }
+    var newId = res.data && res.data.id;
+    var created = {
+      id: newId,
+      name: name,
+      brand: brand,
+      category: payload.category,
+      presentation: payload.presentation,
+      quote_unit: unit,
+      price_package_qty: 1,
+      price: Number(priceRaw),
+      price_currency: cur
+    };
+    state.supplies = (state.supplies || []).concat([created]);
+    var line = emptyCostLine();
+    line.supply_id = newId || '';
+    line.concept = personal ? 'Personal: ' + name : name;
+    line.currency = cur;
+    line.quantity = '1';
+    recalcCostLineFromSupply(line);
+    state.draftCostLines.push(line);
+    state.costsTableOk = true;
+    showQuickSupForm(false);
+    renderCostLines();
+    setMsg(
+      'fkfAppMsg',
+      personal
+        ? 'Personal agregado al catálogo y a esta actividad.'
+        : 'Producto agregado al catálogo y a esta actividad.'
+    );
+    return created;
   }
 
   function isOverdue(a) {
@@ -186,7 +650,7 @@
     var u = state.units.find(function (x) {
       return x.id === id;
     });
-    return u ? u.title : 'Lote';
+    return u ? u.title : 'Unidad';
   }
 
   function catName(id) {
@@ -281,6 +745,117 @@
     }
   }
 
+  function weekOfMonthFromDate(iso) {
+    var day = Number(String(iso || '').slice(8, 10));
+    if (!day) return '';
+    return String(Math.min(5, Math.max(1, Math.ceil(day / 7))));
+  }
+
+  function dateFromMonthWeek(ym, week) {
+    if (!ym || !week) return '';
+    var p = String(ym).split('-');
+    var y = Number(p[0]);
+    var m = Number(p[1]);
+    if (!y || !m) return '';
+    var w = Number(week);
+    var last = new Date(y, m, 0).getDate();
+    var day = Math.min(last, (w - 1) * 7 + 1);
+    return y + '-' + String(m).padStart(2, '0') + '-' + String(day).padStart(2, '0');
+  }
+
+  function catCode(id) {
+    var c = catMeta(id);
+    return (c && c.code) || '';
+  }
+
+  function naturesForCategory(catId) {
+    var code = catCode(catId);
+    var base = (NATURE_DEFAULTS[code] || NATURE_DEFAULTS.other || []).slice();
+    var seen = {};
+    base.forEach(function (n) {
+      seen[n.toLowerCase()] = true;
+    });
+    (state.activities || []).forEach(function (a) {
+      if (!a.nature_tag) return;
+      if (catId && a.category_id && a.category_id !== catId) return;
+      var t = String(a.nature_tag).trim();
+      if (!t || seen[t.toLowerCase()]) return;
+      seen[t.toLowerCase()] = true;
+      base.push(t);
+    });
+    return base;
+  }
+
+  function rubroKeyForCategory(catId) {
+    var code = catCode(catId);
+    if (!code) return '';
+    var keys = Object.keys(RUBROS);
+    for (var i = 0; i < keys.length; i++) {
+      var def = RUBROS[keys[i]];
+      if (def.codes && def.codes.indexOf(code) >= 0) return keys[i];
+    }
+    return '';
+  }
+
+  function seedTitlesForRubro(rubroKey) {
+    var def = RUBROS[rubroKey];
+    return (def && def.seedTitles ? def.seedTitles : []).slice();
+  }
+
+  function titlesForRubro(rubroKey) {
+    var def = RUBROS[rubroKey];
+    if (!def) return [];
+    var seen = {};
+    var out = [];
+    function pushTitle(t) {
+      var title = String(t || '').trim();
+      var key = title.toLowerCase();
+      if (!key || seen[key]) return;
+      seen[key] = true;
+      out.push(title);
+    }
+    seedTitlesForRubro(rubroKey).forEach(pushTitle);
+    var catIds = categoryIdsForRubro(rubroKey);
+    (state.activityTitles || []).forEach(function (t) {
+      if (t.category_id && catIds.indexOf(t.category_id) < 0) return;
+      pushTitle(t.title);
+    });
+    (state.activities || []).forEach(function (a) {
+      if (!a.title) return;
+      if (a.category_id && catIds.indexOf(a.category_id) < 0) return;
+      pushTitle(a.title);
+    });
+    return out;
+  }
+
+  function titlesForCategory(catId) {
+    var rubroKey = rubroKeyForCategory(catId);
+    if (rubroKey) return titlesForRubro(rubroKey);
+    var list = (state.activityTitles || []).filter(function (t) {
+      return !catId || !t.category_id || t.category_id === catId;
+    });
+    var seen = {};
+    var out = [];
+    list.forEach(function (t) {
+      var key = String(t.title || '').trim().toLowerCase();
+      if (!key || seen[key]) return;
+      seen[key] = true;
+      out.push(t.title);
+    });
+    (state.activities || []).forEach(function (a) {
+      if (!a.title) return;
+      if (catId && a.category_id && a.category_id !== catId) return;
+      var key = String(a.title).trim().toLowerCase();
+      if (!key || seen[key]) return;
+      seen[key] = true;
+      out.push(a.title);
+    });
+    out.sort(function (a, b) {
+      return a.localeCompare(b, 'es');
+    });
+    return out;
+  }
+
   function ensureCalState() {
     if (!state.calMonth) state.calMonth = monthValue();
     if (!state.calSelectedDate) state.calSelectedDate = todayISO();
@@ -312,6 +887,500 @@
     if (name === 'actividades') renderActList();
     if (name === 'unidades') renderUnits();
     if (name === 'inteligencia') renderIntel();
+    if (name === 'cosecha') {
+      renderRubro('cosecha');
+      renderHarvests();
+      renderSales();
+      renderProdSummary();
+    }
+    if (RUBROS[name] && name !== 'cosecha') renderRubro(name);
+  }
+
+  function categoryIdsForRubro(rubroKey) {
+    var def = RUBROS[rubroKey];
+    if (!def) return [];
+    var codes = def.codes || [];
+    return (state.categories || [])
+      .filter(function (c) {
+        return codes.indexOf(c.code) >= 0;
+      })
+      .map(function (c) {
+        return c.id;
+      });
+  }
+
+  function primaryCategoryIdForRubro(rubroKey) {
+    var ids = categoryIdsForRubro(rubroKey);
+    if (!ids.length) return '';
+    var def = RUBROS[rubroKey];
+    var preferred = (def && def.codes && def.codes[0]) || '';
+    var hit = (state.categories || []).find(function (c) {
+      return c.code === preferred;
+    });
+    return (hit && hit.id) || ids[0];
+  }
+
+  function activitiesForRubro(rubroKey) {
+    var ids = categoryIdsForRubro(rubroKey);
+    var list = filteredActivities().filter(function (a) {
+      if (a.status === 'cancelled') return false;
+      if (!ids.length) return false;
+      return ids.indexOf(a.category_id) >= 0;
+    });
+    return sortByDateAsc(list);
+  }
+
+  function renderRubroChips(rubroKey) {
+    var def = RUBROS[rubroKey];
+    if (!def || !def.chipsId) return;
+    var el = $(def.chipsId);
+    if (!el) return;
+    var titles = titlesForRubro(rubroKey);
+    var seeds = seedTitlesForRubro(rubroKey);
+    var seedSet = {};
+    seeds.forEach(function (t) {
+      seedSet[String(t).toLowerCase()] = true;
+    });
+    var html = titles
+      .map(function (t) {
+        var isSeed = !!seedSet[String(t).toLowerCase()];
+        return (
+          '<button type="button" class="fkf-rubro-chip' +
+          (isSeed ? ' fkf-rubro-chip--seed' : '') +
+          '" data-fkf-rubro-title="' +
+          escapeHtml(rubroKey) +
+          '" data-title="' +
+          escapeHtml(t) +
+          '">' +
+          escapeHtml(t) +
+          '</button>'
+        );
+      })
+      .join('');
+    html +=
+      '<button type="button" class="fkf-rubro-chip fkf-rubro-chip--new" data-fkf-rubro-new="' +
+      escapeHtml(rubroKey) +
+      '">＋ Nueva actividad</button>';
+    el.innerHTML = html;
+  }
+
+  function rubroStats(list) {
+    var pending = 0;
+    var done = 0;
+    var overdue = 0;
+    var positive = 0;
+    var negative = 0;
+    var today = todayISO();
+    var upcoming = 0;
+    var weekEnd = new Date();
+    weekEnd.setDate(weekEnd.getDate() + 7);
+    var weekEndIso = weekEnd.toISOString().slice(0, 10);
+    list.forEach(function (a) {
+      if (a.status === 'completed') {
+        done += 1;
+        if (a.outcome_positive === true) positive += 1;
+        if (a.outcome_positive === false) negative += 1;
+      } else {
+        pending += 1;
+        if (isOverdue(a)) overdue += 1;
+        if (a.activity_date >= today && a.activity_date <= weekEndIso) upcoming += 1;
+      }
+    });
+    var total = list.length;
+    var pct = total ? Math.round((done / total) * 100) : 0;
+    return {
+      total: total,
+      pending: pending,
+      done: done,
+      overdue: overdue,
+      upcoming: upcoming,
+      positive: positive,
+      negative: negative,
+      pct: pct
+    };
+  }
+
+  function filterAgendaScope(list, scope) {
+    var today = todayISO();
+    var weekEnd = new Date();
+    weekEnd.setDate(weekEnd.getDate() + 7);
+    var weekEndIso = weekEnd.toISOString().slice(0, 10);
+    var month = state.filterMonth || monthValue();
+    return sortByDateAsc(
+      list.filter(function (a) {
+        if (a.status === 'cancelled') return false;
+        if (scope === 'done') return a.status === 'completed';
+        if (a.status === 'completed') return false;
+        if (scope === 'today') return a.activity_date === today;
+        if (scope === 'week') return a.activity_date >= today && a.activity_date <= weekEndIso;
+        if (scope === 'month') return String(a.activity_date || '').slice(0, 7) === month;
+        if (scope === 'overdue') return isOverdue(a);
+        return true;
+      })
+    );
+  }
+
+  function filterRubroAgenda(list, scope) {
+    return filterAgendaScope(list, scope);
+  }
+
+  function ensureHomeCalState() {
+    if (!state.homeCalMonth) state.homeCalMonth = monthValue();
+    if (!state.homeCalSelectedDate) state.homeCalSelectedDate = todayISO();
+  }
+
+  function setHomeView(view) {
+    state.homeView = view || 'agenda';
+    document.querySelectorAll('[data-fkf-home-view]').forEach(function (btn) {
+      btn.classList.toggle('is-on', btn.getAttribute('data-fkf-home-view') === state.homeView);
+    });
+    var agenda = $('fkfHomeAgendaPane');
+    var cal = $('fkfHomeCalPane');
+    var resumen = $('fkfHomeResumenPane');
+    if (agenda) {
+      agenda.hidden = state.homeView !== 'agenda';
+      agenda.classList.toggle('is-on', state.homeView === 'agenda');
+    }
+    if (cal) {
+      cal.hidden = state.homeView !== 'cal';
+      cal.classList.toggle('is-on', state.homeView === 'cal');
+    }
+    if (resumen) {
+      resumen.hidden = state.homeView !== 'resumen';
+      resumen.classList.toggle('is-on', state.homeView === 'resumen');
+    }
+  }
+
+  function ensureRubroCalState() {
+    if (!state.rubroCalMonth) state.rubroCalMonth = monthValue();
+    if (!state.rubroCalSelectedDate) state.rubroCalSelectedDate = todayISO();
+  }
+
+  function renderRubroDash(rubroKey, list, st, costTxt) {
+    var def = RUBROS[rubroKey];
+    if (!def || !def.dashId) return;
+    var dash = $(def.dashId);
+    if (!dash) return;
+    var view = state.rubroView || 'lista';
+    dash.innerHTML =
+      '<div class="fkf-rubro-stats" aria-label="Resumen del rubro">' +
+      '<div class="fkf-home-unit-stat fkf-home-unit-stat--pending"><strong>' +
+      st.pending +
+      '</strong><span>Pendientes</span></div>' +
+      '<div class="fkf-home-unit-stat fkf-home-unit-stat--done"><strong>' +
+      st.done +
+      '</strong><span>Cumplidas</span></div>' +
+      '<div class="fkf-home-unit-stat fkf-home-unit-stat--overdue"><strong>' +
+      st.overdue +
+      '</strong><span>Vencidas</span></div>' +
+      '<div class="fkf-home-unit-stat"><strong>' +
+      st.upcoming +
+      '</strong><span>Próx. 7 días</span></div>' +
+      '<div class="fkf-home-unit-stat"><strong>' +
+      st.pct +
+      '%</strong><span>Avance</span></div>' +
+      '<div class="fkf-home-unit-stat fkf-home-unit-stat--done"><strong>' +
+      st.positive +
+      '</strong><span>Logradas</span></div>' +
+      '</div>' +
+      '<p class="fkf-rubro-dash-cost">' +
+      escapeHtml(costTxt) +
+      (st.negative
+        ? ' · <span class="fkf-warn">' + st.negative + ' no logradas</span>'
+        : '') +
+      '</p>' +
+      '<div class="fk-ops-views fkf-rubro-views" role="tablist" aria-label="Vista del rubro">' +
+      '<button type="button" class="fk-ops-view' +
+      (view === 'lista' ? ' is-on' : '') +
+      '" data-fkf-rubro-view="lista">Lista</button>' +
+      '<button type="button" class="fk-ops-view' +
+      (view === 'agenda' ? ' is-on' : '') +
+      '" data-fkf-rubro-view="agenda">Agenda</button>' +
+      '<button type="button" class="fk-ops-view' +
+      (view === 'cal' ? ' is-on' : '') +
+      '" data-fkf-rubro-view="cal">Calendario</button>' +
+      '</div>' +
+      '<div class="fkf-rubro-view-pane" data-fkf-rubro-pane="lista"' +
+      (view === 'lista' ? '' : ' hidden') +
+      '></div>' +
+      '<div class="fkf-rubro-view-pane" data-fkf-rubro-pane="agenda"' +
+      (view === 'agenda' ? '' : ' hidden') +
+      '>' +
+      '<div class="fk-home-agenda-scopes" role="tablist">' +
+      ['today', 'week', 'month', 'overdue', 'done']
+        .map(function (sc) {
+          var labels = {
+            today: 'Hoy',
+            week: 'Semana',
+            month: 'Mes',
+            overdue: 'Vencidas',
+            done: 'Cumplidas'
+          };
+          return (
+            '<button type="button" class="fk-home-agenda-scope' +
+            (state.rubroAgendaScope === sc ? ' is-on' : '') +
+            '" data-fkf-rubro-agenda="' +
+            sc +
+            '" role="tab">' +
+            labels[sc] +
+            '</button>'
+          );
+        })
+        .join('') +
+      '</div>' +
+      '<div class="fk-home-list" data-fkf-rubro-agenda-list></div>' +
+      '</div>' +
+      '<div class="fkf-rubro-view-pane" data-fkf-rubro-pane="cal"' +
+      (view === 'cal' ? '' : ' hidden') +
+      '>' +
+      '<div class="fk-cal-layout fkf-cal-layout fkf-rubro-cal">' +
+      '<div class="fk-cal">' +
+      '<div class="fk-cal__toolbar"><div class="fk-cal__nav">' +
+      '<button type="button" class="fk-btn fk-btn--ghost fk-btn--tiny" data-fkf-rubro-cal="prev" aria-label="Mes anterior">‹</button>' +
+      '<h3 class="fk-cal__month" data-fkf-rubro-cal-label>—</h3>' +
+      '<button type="button" class="fk-btn fk-btn--ghost fk-btn--tiny" data-fkf-rubro-cal="next" aria-label="Mes siguiente">›</button>' +
+      '<button type="button" class="fk-btn fk-btn--ghost fk-btn--tiny" data-fkf-rubro-cal="today">Hoy</button>' +
+      '</div></div>' +
+      '<div class="fk-cal__weekdays" aria-hidden="true">' +
+      '<span>Lun</span><span>Mar</span><span>Mié</span><span>Jue</span><span>Vie</span><span>Sáb</span><span>Dom</span>' +
+      '</div>' +
+      '<div class="fk-cal__grid fk-cal__grid--rich" data-fkf-rubro-cal-grid></div>' +
+      '</div>' +
+      '<div class="fk-cal-day">' +
+      '<div class="fk-cal-day__head">' +
+      '<h3 data-fkf-rubro-cal-day-title>Actividades del día</h3>' +
+      '<button type="button" class="fk-cal-day__add" data-fkf-rubro-cal-add="' +
+      escapeHtml(rubroKey) +
+      '">Agregar</button>' +
+      '</div>' +
+      '<div class="fk-cal-day__list" data-fkf-rubro-cal-day></div>' +
+      '</div></div></div>';
+  }
+
+  function fillRubroLista(listEl, rubroKey, list) {
+    if (!listEl) return;
+    if (!list.length) {
+      listEl.innerHTML =
+        '<div class="fkf-rubro-empty">' +
+        '<p class="fk-muted">Aún no hay actividades en este rubro para el filtro.</p>' +
+        '<button type="button" class="fk-btn fk-btn--inline" data-fkf-rubro-new="' +
+        escapeHtml(rubroKey) +
+        '">Agregar la primera</button></div>';
+      return;
+    }
+    listEl.innerHTML = list
+      .slice()
+      .reverse()
+      .map(function (a) {
+        return actRowHtml(a);
+      })
+      .join('');
+  }
+
+  function fillRubroAgenda(dash, list) {
+    if (!dash) return;
+    var box = dash.querySelector('[data-fkf-rubro-agenda-list]');
+    if (!box) return;
+    var scoped = filterRubroAgenda(list, state.rubroAgendaScope || 'week');
+    if (!scoped.length) {
+      box.innerHTML = '<p class="fk-muted">Sin actividades en este alcance. Toca una del calendario o crea una.</p>';
+      return;
+    }
+    box.innerHTML = scoped
+      .map(function (a) {
+        return actRowHtml(a);
+      })
+      .join('');
+  }
+
+  function fillRubroCalendar(dash, rubroKey, list) {
+    if (!dash) return;
+    ensureRubroCalState();
+    var label = dash.querySelector('[data-fkf-rubro-cal-label]');
+    var grid = dash.querySelector('[data-fkf-rubro-cal-grid]');
+    var dayTitle = dash.querySelector('[data-fkf-rubro-cal-day-title]');
+    var dayList = dash.querySelector('[data-fkf-rubro-cal-day]');
+    if (label) label.textContent = monthLabel(state.rubroCalMonth);
+    var byDay = {};
+    list.forEach(function (a) {
+      var key = String(a.activity_date || '').slice(0, 10);
+      if (!key) return;
+      if (!byDay[key]) byDay[key] = [];
+      byDay[key].push(a);
+    });
+    Object.keys(byDay).forEach(function (k) {
+      byDay[k] = sortByDateAsc(byDay[k]);
+    });
+    if (grid) {
+      grid.className = 'fk-cal__grid fk-cal__grid--rich';
+      var parts = String(state.rubroCalMonth).split('-');
+      var y = Number(parts[0]);
+      var m = Number(parts[1]) - 1;
+      var first = new Date(y, m, 1);
+      var startPad = (first.getDay() + 6) % 7;
+      var daysInMonth = new Date(y, m + 1, 0).getDate();
+      var html = '';
+      var i;
+      for (i = 0; i < startPad; i += 1) {
+        html += '<div class="fk-cal__cell fk-cal__cell--rich is-empty"></div>';
+      }
+      for (i = 1; i <= daysInMonth; i += 1) {
+        var iso =
+          y +
+          '-' +
+          String(m + 1).padStart(2, '0') +
+          '-' +
+          String(i).padStart(2, '0');
+        html += calDayCellHtml(iso, byDay[iso] || [], {
+          selected: iso === state.rubroCalSelectedDate,
+          rubro: true
+        });
+      }
+      grid.innerHTML = html;
+    }
+    var dayActs = byDay[state.rubroCalSelectedDate] || [];
+    if (dayTitle) {
+      dayTitle.textContent =
+        'Día ' + formatActDate(state.rubroCalSelectedDate) + ' · ' + dayActs.length;
+    }
+    if (dayList) {
+      dayList.innerHTML = dayActs.length
+        ? dayActs.map(calDayCardHtml).join('')
+        : '<p class="fk-muted">Sin actividades este día. Usa Agregar.</p>';
+    }
+  }
+
+  function renderRubro(rubroKey) {
+    var def = RUBROS[rubroKey];
+    if (!def) return;
+    renderRubroChips(rubroKey);
+    var list = activitiesForRubro(rubroKey);
+    var cost = 0;
+    list.forEach(function (a) {
+      var n = Number(a.cost_total);
+      if (!isNaN(n) && n) cost += n;
+    });
+    var cur = state.prefs.preferred_currency || 'MXN';
+    var costTxt = cost
+      ? cost.toLocaleString('es-MX', { style: 'currency', currency: cur.length === 3 ? cur : 'MXN' })
+      : 'Sin costos';
+    var lotLabel = state.filterUnit ? unitTitle(state.filterUnit) : 'Todas las unidades';
+    var st = rubroStats(list);
+    var sumEl = $(def.sumId);
+    if (sumEl) {
+      sumEl.textContent =
+        lotLabel +
+        ' · ' +
+        st.total +
+        (st.total === 1 ? ' actividad' : ' actividades') +
+        ' · ' +
+        st.pending +
+        ' pend. · ' +
+        st.done +
+        ' cumplidas · ' +
+        costTxt +
+        (state.filterMonth ? ' · ' + monthLabel(state.filterMonth) : '');
+    }
+    renderRubroDash(rubroKey, list, st, lotLabel + ' · ' + costTxt);
+    var dash = def.dashId ? $(def.dashId) : null;
+    var listEl = $(def.listId);
+    var view = state.rubroView || 'lista';
+    var listHead = listEl && listEl.previousElementSibling;
+    if (listHead && listHead.tagName === 'H3') listHead.hidden = view !== 'lista';
+    if (view === 'lista') {
+      fillRubroLista(listEl, rubroKey, list);
+      if (listEl) listEl.hidden = false;
+    } else {
+      if (listEl) {
+        listEl.hidden = true;
+        listEl.innerHTML = '';
+      }
+    }
+    if (dash) {
+      if (view === 'agenda') fillRubroAgenda(dash, list);
+      if (view === 'cal') fillRubroCalendar(dash, rubroKey, list);
+    }
+  }
+
+  function openRubroActivity(rubroKey, presetTitle, opts) {
+    opts = opts || {};
+    var catId = primaryCategoryIdForRubro(rubroKey);
+    var day = opts.activity_date || todayISO();
+    closeActDrawer();
+    openActModal({
+      title: presetTitle || '',
+      unit_id: state.filterUnit || '',
+      category_id: catId,
+      activity_date: day,
+      plan_month: String(day).slice(0, 7),
+      plan_week: weekOfMonthFromDate(day),
+      status: 'scheduled'
+    });
+  }
+
+  function lotTimelineHtml(unitId) {
+    var acts = sortByDateAsc(
+      (state.activities || []).filter(function (a) {
+        return a.unit_id === unitId && a.status !== 'cancelled';
+      })
+    )
+      .slice()
+      .reverse();
+    if (!acts.length) {
+      return '<p class="fk-muted">Sin actividades aún en esta unidad.</p>';
+    }
+    var html = '<div class="fk-timeline fkf-lot-timeline">';
+    var lastMonth = '';
+    acts.slice(0, 40).forEach(function (a, idx) {
+      var mk = String(a.activity_date || '').slice(0, 7);
+      if (mk && mk !== lastMonth) {
+        lastMonth = mk;
+        html +=
+          '<div class="fk-timeline__month">' +
+          escapeHtml(monthLabel(mk)) +
+          '</div>';
+      }
+      var cat = catMeta(a.category_id);
+      var color = (cat && cat.color_hex) || '#64748b';
+      var tClass = trafficClass(a);
+      var day = String(a.activity_date || '').slice(8, 10) || '—';
+      var title = a.title || (cat && cat.name) || 'Actividad';
+      var detail = actDetailSnippet(a, 90);
+      html +=
+        '<article class="fk-timeline__item' +
+        (idx === 0 ? ' is-latest' : '') +
+        '" data-fkf-drawer="' +
+        escapeHtml(a.id) +
+        '" tabindex="0" role="button">' +
+        '<div class="fk-timeline__when" aria-hidden="true">' +
+        '<span class="fk-timeline__day">' +
+        escapeHtml(day) +
+        '</span></div>' +
+        '<div class="fk-timeline__spine" style="--fk-cat:' +
+        escapeHtml(color) +
+        '" aria-hidden="true"><span class="fk-timeline__dot"></span><span class="fk-timeline__line"></span></div>' +
+        '<div class="fk-timeline__card">' +
+        '<div class="fk-timeline__top">' +
+        '<span class="fk-timeline__cat" style="--fk-cat:' +
+        escapeHtml(color) +
+        '">' +
+        escapeHtml((cat && cat.name) || 'Sin categoría') +
+        '</span>' +
+        '<span class="fk-badge fk-badge--' +
+        tClass +
+        '">' +
+        escapeHtml(trafficLabel(a)) +
+        '</span></div>' +
+        '<div class="fk-timeline__title">' +
+        escapeHtml(title) +
+        '</div>' +
+        (detail
+          ? '<p class="fk-timeline__note">' + escapeHtml(detail) + '</p>'
+          : '') +
+        '</div></article>';
+    });
+    html += '</div>';
+    return html;
   }
 
   function renderBarBlock(el, entries, valueKey) {
@@ -371,25 +1440,60 @@
     return extra;
   }
 
+  function rubroKeyForCategoryId(catId) {
+    var keys = Object.keys(RUBROS);
+    var i;
+    for (i = 0; i < keys.length; i += 1) {
+      var ids = categoryIdsForRubro(keys[i]);
+      if (ids.indexOf(catId) >= 0) return keys[i];
+    }
+    return '';
+  }
+
   function computeProductionMetrics() {
     var acts = filteredActivities();
     var hars = filterByUnitMonth(state.harvests, 'harvest_date');
     var sales = filterByUnitMonth(state.sales, 'sale_date');
     var activityCost = 0;
     var byCat = {};
+    var byRubroCount = {};
+    var byRubroCost = {};
     var byStatus = {};
     var incomplete = false;
+    var done = 0;
+    var actPendingN = 0;
+    var overdueN = 0;
+    var positive = 0;
+    var negative = 0;
+    var monitorN = 0;
+    var monitorWithPest = 0;
     acts.forEach(function (a) {
+      if (a.status === 'cancelled') return;
+      var rk = rubroKeyForCategoryId(a.category_id);
+      var rLabel = (rk && RUBROS[rk] && RUBROS[rk].label) || catName(a.category_id) || 'Sin rubro';
+      byRubroCount[rLabel] = (byRubroCount[rLabel] || 0) + 1;
       var n = Number(a.cost_total);
       if (!isNaN(n) && n) {
         activityCost += n;
-        var ck = catName(a.category_id);
-        byCat[ck] = (byCat[ck] || 0) + n;
+        byCat[rLabel] = (byCat[rLabel] || 0) + n;
+        byRubroCost[rLabel] = (byRubroCost[rLabel] || 0) + n;
       } else if (a.status === 'completed') {
         incomplete = true;
       }
       var sk = STATUS_LABEL[a.status] || a.status;
       byStatus[sk] = (byStatus[sk] || 0) + 1;
+      if (a.status === 'completed') {
+        done += 1;
+        if (a.outcome_positive === true) positive += 1;
+        if (a.outcome_positive === false) negative += 1;
+      } else {
+        actPendingN += 1;
+        if (isOverdue(a)) overdueN += 1;
+      }
+      if (rk === 'monitoreo' || isMonitoringCategory(a.category_id)) {
+        monitorN += 1;
+        if (a.monitor_pest || a.monitor_population || a.monitor_threshold) monitorWithPest += 1;
+      }
     });
     var harvestExtra = harvestCostExtra(hars, acts);
     var costSum = activityCost + harvestExtra;
@@ -425,7 +1529,7 @@
       sold += n;
       if (s.collection_status === 'collected') collected += n;
     });
-    var pending = sold - collected;
+    var pendingMoney = sold - collected;
     var util = sold - costSum;
     var costPerKg = kg > 0 ? costSum / kg : null;
     var byLot = {};
@@ -489,15 +1593,26 @@
       sold: sold,
       income: sold,
       collected: collected,
-      pending: pending,
+      pending: pendingMoney,
+      pendingMoney: pendingMoney,
       util: util,
       kg: kg,
       costPerKg: costPerKg,
       incomplete: incomplete,
       byCat: byCat,
+      byRubroCount: byRubroCount,
+      byRubroCost: byRubroCost,
       byStatus: byStatus,
       byCrop: byCrop,
-      lotRows: lotRows
+      lotRows: lotRows,
+      actDone: done,
+      actPending: actPendingN,
+      actOverdue: overdueN,
+      outcomePositive: positive,
+      outcomeNegative: negative,
+      harvestCount: hars.length,
+      monitorN: monitorN,
+      monitorWithDetail: monitorWithPest
     };
   }
 
@@ -528,9 +1643,18 @@
         '<div class="fk-chip fk-chip--units"><span class="fk-chip__n">' +
         m.acts.length +
         '</span><span class="fk-chip__l">Actividades</span></div>' +
+        '<div class="fk-chip fk-chip--todo"><span class="fk-chip__n">' +
+        m.actPending +
+        '</span><span class="fk-chip__l">Pendientes</span></div>' +
+        '<div class="fk-chip fk-chip--done"><span class="fk-chip__n">' +
+        m.harvestCount +
+        '</span><span class="fk-chip__l">Cosechas</span></div>' +
         '<div class="fk-chip fk-chip--done"><span class="fk-chip__n">' +
         m.kg.toLocaleString('es-MX', { maximumFractionDigits: 1 }) +
         '</span><span class="fk-chip__l">kg cosecha</span></div>' +
+        '<div class="fk-chip fk-chip--progress"><span class="fk-chip__n">' +
+        m.monitorN +
+        '</span><span class="fk-chip__l">Monitoreos</span></div>' +
         '<div class="fk-chip fk-chip--todo"><span class="fk-chip__n">' +
         escapeHtml(fmt(m.costSum)) +
         '</span><span class="fk-chip__l">Costos</span></div>' +
@@ -542,38 +1666,41 @@
         '</span><span class="fk-chip__l">Utilidad est.</span></div>';
     }
 
-    var catEntries = Object.keys(m.byCat)
-      .map(function (k) {
-        return { k: k, v: m.byCat[k] };
-      })
-      .sort(function (a, b) {
-        return b.v - a.v;
-      });
-    var statusEntries = Object.keys(m.byStatus)
-      .map(function (k) {
-        return { k: k, v: m.byStatus[k] };
-      })
-      .sort(function (a, b) {
-        return b.v - a.v;
-      });
+    function sortEntries(obj) {
+      return Object.keys(obj || {})
+        .map(function (k) {
+          return { k: k, v: obj[k] };
+        })
+        .sort(function (a, b) {
+          return b.v - a.v;
+        });
+    }
+    var rubroEntries = sortEntries(m.byRubroCount);
+    var catEntries = sortEntries(m.byRubroCost);
+    var statusEntries = sortEntries(m.byStatus);
     var moneyEntries = [
       { k: 'Costos', v: m.costSum },
       { k: 'Vendido', v: m.sold },
       { k: 'Cobrado', v: m.collected },
-      { k: 'Pendiente', v: m.pending }
+      { k: 'Pendiente cobro', v: m.pendingMoney }
     ];
-    var cropEntries = Object.keys(m.byCrop)
-      .map(function (k) {
-        return { k: k, v: m.byCrop[k] };
-      })
-      .sort(function (a, b) {
-        return b.v - a.v;
-      });
+    var cropEntries = sortEntries(m.byCrop);
+    var monitorEntries = [
+      { k: 'Monitoreos', v: m.monitorN },
+      { k: 'Con plaga/umbral', v: m.monitorWithDetail },
+      { k: 'Logradas (cierre)', v: m.outcomePositive },
+      { k: 'No logradas', v: m.outcomeNegative },
+      { k: 'Vencidas', v: m.actOverdue }
+    ].filter(function (e) {
+      return e.v > 0;
+    });
 
+    renderBarBlock($('fkfIntelRubroBars'), rubroEntries);
     renderBarBlock($('fkfIntelCostBars'), catEntries);
     renderBarBlock($('fkfIntelStatusBars'), statusEntries);
     renderBarBlock($('fkfIntelMoneyBars'), moneyEntries);
     renderBarBlock($('fkfIntelHarvestBars'), cropEntries);
+    renderBarBlock($('fkfIntelMonitorBars'), monitorEntries);
 
     var tbody = document.querySelector('#fkfIntelTable tbody');
     if (tbody) {
@@ -581,7 +1708,11 @@
         ['Periodo filtro', state.filterMonth || 'Todos'],
         ['Lote filtro', state.filterUnit ? unitTitle(state.filterUnit) : 'Todos'],
         ['Actividades', m.acts.length],
-        ['Cosechas', m.hars.length],
+        ['Pendientes / cumplidas', m.actPending + ' / ' + m.actDone],
+        ['Vencidas', m.actOverdue],
+        ['Logradas / no logradas', m.outcomePositive + ' / ' + m.outcomeNegative],
+        ['Monitoreos', m.monitorN + (m.monitorWithDetail ? ' (' + m.monitorWithDetail + ' con detalle)' : '')],
+        ['Cosechas (cortes)', m.harvestCount],
         ['Ventas', m.sales.length],
         ['kg cosechados', m.kg],
         ['Costos actividades', fmt(m.activityCost)],
@@ -589,7 +1720,7 @@
         ['Costos totales', fmt(m.costSum)],
         ['Vendido', fmt(m.sold)],
         ['Cobrado', fmt(m.collected)],
-        ['Pendiente de cobro', fmt(m.pending)],
+        ['Pendiente de cobro', fmt(m.pendingMoney)],
         ['Utilidad estimada', fmt(m.util)],
         ['Costo / kg cosechado', m.costPerKg != null ? fmt(m.costPerKg) : '—'],
         ['Relación beneficio/costo', m.costSum > 0 ? (m.sold / m.costSum).toFixed(2) : '—'],
@@ -660,14 +1791,26 @@
     rows.push(['resumen', 'periodo', state.filterMonth || 'todos']);
     rows.push(['resumen', 'lote', state.filterUnit ? unitTitle(state.filterUnit) : 'todos']);
     rows.push(['resumen', 'actividades', m.acts.length]);
+    rows.push(['resumen', 'pendientes', m.actPending]);
+    rows.push(['resumen', 'cumplidas', m.actDone]);
+    rows.push(['resumen', 'monitoreos', m.monitorN]);
+    rows.push(['resumen', 'cosechas_cortes', m.harvestCount]);
     rows.push(['resumen', 'kg_cosecha', m.kg]);
+    rows.push(['resumen', 'logradas', m.outcomePositive]);
+    rows.push(['resumen', 'no_logradas', m.outcomeNegative]);
     rows.push(['resumen', 'costos_totales', m.costSum]);
     rows.push(['resumen', 'vendido', m.sold]);
     rows.push(['resumen', 'cobrado', m.collected]);
-    rows.push(['resumen', 'pendiente', m.pending]);
+    rows.push(['resumen', 'pendiente', m.pendingMoney]);
     rows.push(['resumen', 'utilidad_est', m.util]);
     rows.push(['resumen', 'costo_por_kg', m.costPerKg != null ? m.costPerKg : '']);
     rows.push(['resumen', 'costos_incompletos', m.incomplete ? 'si' : 'no']);
+    Object.keys(m.byRubroCount || {}).forEach(function (k) {
+      rows.push(['rubro_actividades', k, m.byRubroCount[k]]);
+    });
+    Object.keys(m.byRubroCost || {}).forEach(function (k) {
+      rows.push(['rubro_costos', k, m.byRubroCost[k]]);
+    });
     m.lotRows.forEach(function (r) {
       rows.push([
         'margen_lote',
@@ -777,35 +1920,47 @@
       syncCostTotalFromLines();
       return;
     }
-    var curOpts = ((data() && data().CURRENCIES) || ['MXN', 'USD'])
-      .map(function (c) {
-        return '<option value="' + c + '">' + c + '</option>';
-      })
-      .join('');
-    var supOpts =
-      '<option value="">— Insumo —</option>' +
-      state.supplies
-        .map(function (s) {
-          var hint = '';
-          var unit = supplyUnitPrice(s);
-          if (unit != null) {
-            hint =
-              ' (' +
-              unit.toLocaleString('es-MX', { maximumFractionDigits: 4 }) +
-              '/' +
-              (s.quote_unit || 'u') +
-              ')';
-          }
-          return (
-            '<option value="' +
-            s.id +
-            '">' +
-            escapeHtml(s.name) +
-            escapeHtml(hint) +
-            '</option>'
-          );
-        })
-        .join('');
+    var products = (state.supplies || []).filter(function (s) {
+      return !isPersonalSupply(s);
+    });
+    var personal = (state.supplies || []).filter(isPersonalSupply);
+    function supplyOptionHtml(s, prefix) {
+      var hint = '';
+      var unit = supplyUnitPrice(s);
+      if (unit != null) {
+        hint =
+          ' (' +
+          unit.toLocaleString('es-MX', { maximumFractionDigits: 4 }) +
+          '/' +
+          (s.quote_unit || 'u') +
+          ')';
+      }
+      return (
+        '<option value="' +
+        s.id +
+        '">' +
+        escapeHtml((prefix || '') + s.name) +
+        escapeHtml(hint) +
+        '</option>'
+      );
+    }
+    var supOpts = '<option value="">— Insumo —</option>';
+    if (products.length) {
+      supOpts +=
+        '<optgroup label="Productos">' +
+        products.map(function (s) {
+          return supplyOptionHtml(s, '');
+        }).join('') +
+        '</optgroup>';
+    }
+    if (personal.length) {
+      supOpts +=
+        '<optgroup label="Personal / mano de obra">' +
+        personal.map(function (s) {
+          return supplyOptionHtml(s, '');
+        }).join('') +
+        '</optgroup>';
+    }
     wrap.innerHTML = state.draftCostLines
       .map(function (l, i) {
         return (
@@ -825,7 +1980,7 @@
           escapeHtml(l.amount) +
           '"></div>' +
           '<div><label>Moneda</label><select data-fkf-cost="currency">' +
-          curOpts +
+          currencyOptionsHtml(l.currency || state.prefs.preferred_currency || 'MXN') +
           '</select></div>' +
           '<button type="button" class="fk-btn fk-btn--ghost fk-btn--tiny" data-fkf-cost-del="' +
           i +
@@ -840,7 +1995,13 @@
       if (!line) return;
       var curSel = row.querySelector('[data-fkf-cost="currency"]');
       var supSel = row.querySelector('[data-fkf-cost="supply_id"]');
-      if (curSel) curSel.value = line.currency || 'MXN';
+      if (curSel) {
+        var code = normalizeCurrencyCode(line.currency) || 'MXN';
+        if (currencyList().indexOf(code) < 0 && !curSel.querySelector('option[value="' + code + '"]')) {
+          curSel.insertAdjacentHTML('afterbegin', '<option value="' + code + '">' + code + '</option>');
+        }
+        curSel.value = code;
+      }
       if (supSel) supSel.value = line.supply_id || '';
     });
     syncCostTotalFromLines();
@@ -867,18 +2028,27 @@
     if (title) title.textContent = a.title || 'Actividad';
     var done = a.status === 'completed';
     var tClass = trafficClass(a);
+    var planBits = [];
+    if (a.plan_month) planBits.push(monthLabel(a.plan_month));
+    if (a.plan_week) planBits.push('Semana ' + a.plan_week);
     body.innerHTML =
       '<p class="fk-drawer__cat">' +
       escapeHtml(catName(a.category_id)) +
+      (a.nature_tag ? ' · ' + escapeHtml(a.nature_tag) : '') +
       '</p>' +
       '<p><span class="fk-badge fk-badge--' +
       tClass +
       '">' +
       escapeHtml(trafficLabel(a)) +
-      '</span></p>' +
-      '<p><strong>Lote:</strong> ' +
+      '</span> · ' +
+      escapeHtml(STATUS_LABEL[a.status] || a.status) +
+      '</p>' +
+      '<p><strong>Unidad:</strong> ' +
       escapeHtml(unitTitle(a.unit_id)) +
       '</p>' +
+      (planBits.length
+        ? '<p><strong>Plan:</strong> ' + escapeHtml(planBits.join(' · ')) + '</p>'
+        : '') +
       '<p><strong>Fecha:</strong> ' +
       escapeHtml(formatActDate(a.activity_date)) +
       (a.activity_time ? ' · ' + escapeHtml(String(a.activity_time).slice(0, 5)) : '') +
@@ -890,9 +2060,19 @@
           escapeHtml(a.cost_currency || '') +
           '</p>'
         : '') +
-      '<p class="fk-drawer__notes">' +
-      escapeHtml(a.description || 'Sin descripción') +
-      '</p>';
+      (done && a.outcome_positive != null
+        ? '<p><strong>Resultado:</strong> ' +
+          (a.outcome_positive ? 'Se logró' : 'No se logró') +
+          '</p>'
+        : '') +
+      (a.outcome_notes
+        ? '<p><strong>Al culminar:</strong> ' + escapeHtml(a.outcome_notes) + '</p>'
+        : '') +
+      monitorDrawerHtml(a) +
+      '<div class="fk-drawer__notes"><strong>Comentarios</strong><br>' +
+      escapeHtml(a.description || 'Sin comentarios') +
+      '</div>' +
+      '<p class="fk-muted" style="margin-top:12px;font-size:0.78rem;">Toca Editar para ampliar costos, insumos y plan. Culminar abre el cierre (logro / próxima).</p>';
     if (actions) {
       actions.innerHTML =
         '<div class="fk-drawer__actions-grid fkf-drawer-actions">' +
@@ -900,7 +2080,7 @@
           ? ''
           : '<button type="button" class="fk-btn fk-btn--ghost fk-drawer__btn" data-fkf-done-act="' +
             escapeHtml(a.id) +
-            '">Hecha</button>') +
+            '">Culminar</button>') +
         '<button type="button" class="fk-btn fk-btn--ghost fk-drawer__btn" data-fkf-edit-act="' +
         escapeHtml(a.id) +
         '">Editar</button>' +
@@ -913,6 +2093,65 @@
         '</div>';
     }
     drawer.hidden = false;
+  }
+
+  function addDaysISO(iso, days) {
+    var d = new Date(String(iso || todayISO()) + 'T12:00:00');
+    if (isNaN(d.getTime())) d = new Date();
+    d.setDate(d.getDate() + (days || 0));
+    return d.toISOString().slice(0, 10);
+  }
+
+  function syncHowNextWrap() {
+    var nextEl = document.querySelector('input[name="fkfHowNext"]:checked');
+    var wrap = $('fkfHowNextWrap');
+    var input = $('fkfHowNextAction');
+    var on = !!(nextEl && nextEl.value === 'yes');
+    if (wrap) wrap.hidden = !on;
+    if (input) {
+      input.required = on;
+      if (!on) input.value = '';
+    }
+  }
+
+  function openHowModal(actId) {
+    var modal = $('fkfHowModal');
+    if (!modal) return;
+    var src = (state.activities || []).find(function (a) {
+      return a.id === actId;
+    });
+    if ($('fkfHowActivityId')) $('fkfHowActivityId').value = actId || '';
+    if ($('fkfHowResult')) $('fkfHowResult').value = '';
+    if ($('fkfHowNextAction')) $('fkfHowNextAction').value = '';
+    var lead = $('fkfHowLead');
+    if (lead) {
+      if (src) {
+        lead.textContent =
+          (src.title || 'Actividad') +
+          ' · ' +
+          catName(src.category_id) +
+          ' · ' +
+          unitTitle(src.unit_id) +
+          '. ¿Se logró? ¿Qué sigue?';
+      } else {
+        lead.textContent = 'Cierras la actividad, dices si se logró y qué sigue.';
+      }
+    }
+    var titleEl = $('fkfHowTitle');
+    if (titleEl) titleEl.textContent = 'Culminar actividad';
+    document.querySelectorAll('input[name="fkfHowOutcome"]').forEach(function (el) {
+      el.checked = false;
+    });
+    document.querySelectorAll('input[name="fkfHowNext"]').forEach(function (el) {
+      el.checked = el.value === 'no';
+    });
+    syncHowNextWrap();
+    if (typeof modal.showModal === 'function') modal.showModal();
+  }
+
+  function closeHowModal() {
+    var modal = $('fkfHowModal');
+    if (modal && modal.open) modal.close();
   }
 
   async function duplicateActivity(id) {
@@ -931,6 +2170,11 @@
       status: 'scheduled',
       cost_total: src.cost_total,
       cost_currency: src.cost_currency || state.prefs.preferred_currency || 'MXN',
+      nature_tag: src.nature_tag || '',
+      monitor_by: src.monitor_by || '',
+      monitor_pest: src.monitor_pest || '',
+      monitor_population: src.monitor_population || '',
+      monitor_threshold: src.monitor_threshold || '',
       _dupCosts: []
     };
     if (data().listActivityCosts) {
@@ -961,39 +2205,26 @@
     if (!u || !drawer || !body) return;
     state.drawerLotId = id;
     state.drawerActivityId = null;
-    if (title) title.textContent = u.title || 'Lote';
-    var acts = sortByDateAsc(
-      (state.activities || []).filter(function (a) {
-        return a.unit_id === id && a.status !== 'cancelled';
-      })
-    );
-    var upcoming = acts.filter(function (a) {
-      return a.status !== 'completed';
-    }).slice(0, 6);
+    if (title) title.textContent = u.title || 'Unidad de producción';
     body.innerHTML =
-      '<p class="fk-drawer__cat">Lote de producción</p>' +
+      '<p class="fk-drawer__cat">Unidad de producción</p>' +
       '<p><strong>Cultivo:</strong> ' +
       escapeHtml(u.crop || '—') +
       '</p>' +
       '<p><strong>Superficie:</strong> ' +
       (u.area_ha != null ? escapeHtml(String(u.area_ha)) + ' ha' : '—') +
       '</p>' +
+      (u.manager_name
+        ? '<p><strong>Encargado:</strong> ' + escapeHtml(u.manager_name) + '</p>'
+        : '') +
       '<p><strong>Moneda:</strong> ' +
       escapeHtml(u.base_currency || '—') +
       '</p>' +
       (u.notes
         ? '<p class="fk-drawer__notes">' + escapeHtml(u.notes) + '</p>'
         : '') +
-      '<p style="margin-top:14px;font-weight:800;color:#0a205f;">Actividades programadas</p>' +
-      (upcoming.length
-        ? '<div class="fk-home-list">' +
-          upcoming
-            .map(function (a) {
-              return actRowHtml(a, { showLot: false });
-            })
-            .join('') +
-          '</div>'
-        : '<p class="fk-muted">Sin actividades pendientes en este lote.</p>');
+      '<p class="fkf-lot-timeline-label">Historial de la unidad</p>' +
+      lotTimelineHtml(id);
     if (actions) {
       actions.innerHTML =
         '<div class="fk-drawer__actions-grid fkf-drawer-actions">' +
@@ -1020,15 +2251,16 @@
     if (card) card.hidden = false;
     fillCurrencySelects();
     if (unit && unit.id) {
-      if (title) title.textContent = 'Editar lote';
+      if (title) title.textContent = 'Editar unidad de producción';
       if (idEl) idEl.value = unit.id;
       if ($('fkfUnitTitle')) $('fkfUnitTitle').value = unit.title || '';
       if ($('fkfUnitCrop')) $('fkfUnitCrop').value = unit.crop || '';
       if ($('fkfUnitArea')) $('fkfUnitArea').value = unit.area_ha != null ? String(unit.area_ha) : '';
+      if ($('fkfUnitManager')) $('fkfUnitManager').value = unit.manager_name || '';
       if ($('fkfUnitCurrency')) $('fkfUnitCurrency').value = unit.base_currency || state.prefs.preferred_currency || 'MXN';
       if ($('fkfUnitNotes')) $('fkfUnitNotes').value = unit.notes || '';
     } else {
-      if (title) title.textContent = 'Nuevo lote de producción';
+      if (title) title.textContent = 'Nueva unidad de producción';
       if (idEl) idEl.value = '';
       if ($('fkfUnitForm')) $('fkfUnitForm').reset();
       fillCurrencySelects();
@@ -1054,12 +2286,18 @@
     var time = a.activity_time ? String(a.activity_time).slice(0, 5) : '—';
     var tClass = trafficClass(a);
     var title = a.title || catName(a.category_id) || 'Actividad';
+    var planBits = [];
+    if (a.plan_month) planBits.push(monthLabel(a.plan_month));
+    else if (a.activity_date) planBits.push(monthLabel(String(a.activity_date).slice(0, 7)));
+    if (a.plan_week) planBits.push('S' + a.plan_week);
     var meta =
+      (planBits.length ? planBits.join(' · ') + ' · ' : '') +
       formatActDate(a.activity_date) +
       ' · ' +
       unitTitle(a.unit_id) +
       ' · ' +
-      catName(a.category_id);
+      catName(a.category_id) +
+      (a.nature_tag ? ' · ' + a.nature_tag : '');
     var detail = actDetailSnippet(a, opts.detailLen || 110);
     return (
       '<article class="fkf-agenda-item">' +
@@ -1081,10 +2319,17 @@
         : '<span class="fkf-agenda-item__detail fkf-agenda-item__detail--empty">Sin detalle aún</span>') +
       '</span>' +
       '</button>' +
+      '<span class="fkf-agenda-item__side">' +
       '<span class="fkf-agenda-item__badge fk-badge fk-badge--' +
       tClass +
       '">' +
       escapeHtml(trafficLabel(a)) +
+      '</span>' +
+      (a.status !== 'completed' && a.status !== 'cancelled'
+        ? '<button type="button" class="fk-btn fk-btn--ghost fk-btn--tiny" data-fkf-done-act="' +
+          escapeHtml(a.id) +
+          '">Culminar</button>'
+        : '') +
       '</span>' +
       '</article>'
     );
@@ -1166,7 +2411,7 @@
       (a.status !== 'completed'
         ? '<button type="button" class="fk-btn fk-btn--ghost fk-btn--tiny" data-fkf-done-act="' +
           escapeHtml(a.id) +
-          '">Hecha</button>'
+          '">Culminar</button>'
         : '') +
       '<button type="button" class="fk-btn fk-btn--ghost fk-btn--tiny" data-fkf-edit-act="' +
       escapeHtml(a.id) +
@@ -1175,17 +2420,36 @@
     );
   }
 
-  function calDayCellHtml(iso, acts) {
+  function calDayCellHtml(iso, acts, opts) {
+    opts = opts || {};
     var dayNum = Number(String(iso).split('-')[2]);
-    var selected = iso === state.calSelectedDate ? ' is-selected' : '';
+    var selectedIso = opts.rubro
+      ? state.rubroCalSelectedDate
+      : opts.home
+        ? state.homeCalSelectedDate
+        : state.calSelectedDate;
+    var selected = iso === selectedIso ? ' is-selected' : '';
+    if (opts.selected) selected = ' is-selected';
     var today = iso === todayISO() ? ' is-today' : '';
     var overdueCls = (acts || []).some(isOverdue) ? ' is-overdue-day' : '';
     var shown = (acts || []).slice(0, 2);
     var more = Math.max(0, (acts || []).length - shown.length);
+    var dayAttr = opts.rubro
+      ? 'data-fkf-rubro-cal-day'
+      : opts.home
+        ? 'data-fkf-home-cal-day'
+        : 'data-fkf-cal-day';
+    var addAttr = opts.rubro
+      ? 'data-fkf-rubro-cal-add-day'
+      : opts.home
+        ? 'data-fkf-home-cal-add-day'
+        : 'data-fkf-cal-add';
     var chips =
       shown.map(calChipHtml).join('') +
       (more
-        ? '<button type="button" class="fk-cal-more" data-fkf-cal-day="' +
+        ? '<button type="button" class="fk-cal-more" ' +
+          dayAttr +
+          '="' +
           escapeHtml(iso) +
           '">+' +
           more +
@@ -1196,14 +2460,18 @@
       selected +
       today +
       overdueCls +
-      '" data-fkf-cal-day="' +
+      '" ' +
+      dayAttr +
+      '="' +
       escapeHtml(iso) +
       '">' +
       '<div class="fk-cal__cell-top">' +
       '<span class="fk-cal__num">' +
       dayNum +
       '</span>' +
-      '<button type="button" class="fk-cal__add" data-fkf-cal-add="' +
+      '<button type="button" class="fk-cal__add" ' +
+      addAttr +
+      '="' +
       escapeHtml(iso) +
       '" aria-label="Nueva actividad" title="Nueva actividad">+</button>' +
       '</div>' +
@@ -1268,13 +2536,134 @@
       (a.status !== 'completed'
         ? '<button type="button" class="fk-card-action fk-card-action--done" data-fkf-done-act="' +
           escapeHtml(a.id) +
-          '">Hecha</button>'
+          '">Culminar</button>'
         : '') +
       '<button type="button" class="fk-card-action" data-fkf-edit-act="' +
       escapeHtml(a.id) +
       '">Editar</button>' +
       '</div></div></article>'
     );
+  }
+
+  function fillTitlePick(catId, selectedTitle) {
+    var pick = $('fkfActTitlePick');
+    if (!pick) return;
+    var titles = titlesForCategory(catId);
+    pick.innerHTML =
+      '<option value="">— Elegir del catálogo —</option>' +
+      titles
+        .map(function (t) {
+          return '<option value="' + escapeHtml(t) + '">' + escapeHtml(t) + '</option>';
+        })
+        .join('') +
+      '<option value="__new__">＋ Nuevo título…</option>';
+    if (selectedTitle && titles.indexOf(selectedTitle) >= 0) {
+      pick.value = selectedTitle;
+    } else {
+      pick.value = '';
+    }
+  }
+
+  function fillNatureSelect(catId, selected) {
+    var el = $('fkfActNature');
+    if (!el) return;
+    var list = naturesForCategory(catId);
+    el.innerHTML =
+      '<option value="">—</option>' +
+      list
+        .map(function (n) {
+          return '<option value="' + escapeHtml(n) + '">' + escapeHtml(n) + '</option>';
+        })
+        .join('');
+    if (selected && list.indexOf(selected) >= 0) {
+      el.value = selected;
+      if ($('fkfActNatureCustom')) $('fkfActNatureCustom').value = '';
+    } else if (selected) {
+      el.value = '';
+      if ($('fkfActNatureCustom')) $('fkfActNatureCustom').value = selected;
+    } else {
+      el.value = '';
+      if ($('fkfActNatureCustom')) $('fkfActNatureCustom').value = '';
+    }
+  }
+
+  function syncPlanFromDate() {
+    if (state.syncingPlan) return;
+    state.syncingPlan = true;
+    var d = $('fkfActDate') && $('fkfActDate').value;
+    if (d) {
+      if ($('fkfActPlanMonth')) $('fkfActPlanMonth').value = d.slice(0, 7);
+      if ($('fkfActPlanWeek')) $('fkfActPlanWeek').value = weekOfMonthFromDate(d);
+    }
+    state.syncingPlan = false;
+  }
+
+  function syncDateFromPlan() {
+    if (state.syncingPlan) return;
+    state.syncingPlan = true;
+    var ym = $('fkfActPlanMonth') && $('fkfActPlanMonth').value;
+    var w = $('fkfActPlanWeek') && $('fkfActPlanWeek').value;
+    if (ym && w) {
+      var iso = dateFromMonthWeek(ym, w);
+      if (iso && $('fkfActDate')) $('fkfActDate').value = iso;
+    } else if (ym && $('fkfActDate') && !$('fkfActDate').value) {
+      $('fkfActDate').value = ym + '-01';
+    }
+    state.syncingPlan = false;
+  }
+
+  function isMonitoringCategory(catId) {
+    var cat = catMeta(catId);
+    return !!(cat && cat.code === 'monitoring');
+  }
+
+  function syncMonitorBlockVisibility() {
+    var block = $('fkfActMonitorBlock');
+    if (!block) return;
+    var show = isMonitoringCategory($('fkfActCat') && $('fkfActCat').value);
+    block.hidden = !show;
+  }
+
+  function fillMonitorFields(act) {
+    if ($('fkfActMonitorBy')) $('fkfActMonitorBy').value = (act && act.monitor_by) || '';
+    if ($('fkfActMonitorPest')) $('fkfActMonitorPest').value = (act && act.monitor_pest) || '';
+    if ($('fkfActMonitorPop')) $('fkfActMonitorPop').value = (act && act.monitor_population) || '';
+    if ($('fkfActMonitorThreshold')) {
+      $('fkfActMonitorThreshold').value = (act && act.monitor_threshold) || '';
+    }
+    syncMonitorBlockVisibility();
+  }
+
+  function readMonitorFields() {
+    return {
+      monitor_by: ($('fkfActMonitorBy') && $('fkfActMonitorBy').value.trim()) || '',
+      monitor_pest: ($('fkfActMonitorPest') && $('fkfActMonitorPest').value.trim()) || '',
+      monitor_population: ($('fkfActMonitorPop') && $('fkfActMonitorPop').value.trim()) || '',
+      monitor_threshold:
+        ($('fkfActMonitorThreshold') && $('fkfActMonitorThreshold').value.trim()) || ''
+    };
+  }
+
+  function monitorDrawerHtml(a) {
+    if (!a) return '';
+    var bits = [];
+    if (a.monitor_by) bits.push('<p><strong>Monitoreó:</strong> ' + escapeHtml(a.monitor_by) + '</p>');
+    if (a.monitor_pest) bits.push('<p><strong>Plaga / factor:</strong> ' + escapeHtml(a.monitor_pest) + '</p>');
+    if (a.monitor_population) {
+      bits.push('<p><strong>Población:</strong> ' + escapeHtml(a.monitor_population) + '</p>');
+    }
+    if (a.monitor_threshold) {
+      bits.push('<p><strong>Umbral:</strong> ' + escapeHtml(a.monitor_threshold) + '</p>');
+    }
+    if (!bits.length) return '';
+    return '<div class="fkf-drawer-monitor">' + bits.join('') + '</div>';
+  }
+
+  function refreshActCatalogUi(selectedTitle, selectedNature) {
+    var catId = $('fkfActCat') && $('fkfActCat').value;
+    fillTitlePick(catId, selectedTitle || ($('fkfActTitle') && $('fkfActTitle').value) || '');
+    fillNatureSelect(catId, selectedNature);
+    syncMonitorBlockVisibility();
   }
 
   async function openActModal(act) {
@@ -1294,13 +2683,39 @@
     $('fkfActDesc').value = (act && act.description) || '';
     $('fkfActStatus').value = isDup ? 'scheduled' : (act && act.status) || 'scheduled';
     $('fkfActCost').value = act && act.cost_total != null ? act.cost_total : '';
-    var preferredUnit = (act && act.unit_id) || '';
+    var preferredUnit = (act && act.unit_id) || state.filterUnit || '';
     fillUnitSelects();
     fillCatSelect();
     fillCurrencySelects();
-    if ($('fkfActUnit')) $('fkfActUnit').value = preferredUnit;
-    $('fkfActCat').value = (act && act.category_id) || ($('fkfActCat').options[0] && $('fkfActCat').options[0].value) || '';
+    if ($('fkfActUnit')) {
+      $('fkfActUnit').value = preferredUnit;
+      if (preferredUnit && !$('fkfActUnit').value) $('fkfActUnit').value = '';
+    }
+    var unitHint = $('fkfActUnitHint');
+    if (unitHint) {
+      unitHint.hidden = !!(preferredUnit && state.filterUnit);
+      unitHint.textContent = state.filterUnit
+        ? 'Queda ligada a la unidad en uso. Puedes cambiarla si hace falta.'
+        : 'En Inicio estás en “Todas”: elige aquí a qué unidad pertenece esta actividad.';
+    }
+    $('fkfActCat').value =
+      (act && act.category_id) ||
+      ($('fkfActCat').options[0] && $('fkfActCat').options[0].value) ||
+      '';
     $('fkfActCostCur').value = (act && act.cost_currency) || state.prefs.preferred_currency || 'MXN';
+    var planMonth =
+      (act && act.plan_month) ||
+      (act && act.activity_date && String(act.activity_date).slice(0, 7)) ||
+      monthValue();
+    var planWeek =
+      (act && act.plan_week != null && act.plan_week !== ''
+        ? String(act.plan_week)
+        : '') ||
+      weekOfMonthFromDate((act && act.activity_date) || todayISO());
+    if ($('fkfActPlanMonth')) $('fkfActPlanMonth').value = planMonth;
+    if ($('fkfActPlanWeek')) $('fkfActPlanWeek').value = planWeek || '';
+    refreshActCatalogUi((act && act.title) || '', (act && act.nature_tag) || '');
+    fillMonitorFields(act || null);
     state.draftCostLines = [];
     if (isDup && act._dupCosts) {
       state.costsTableOk = true;
@@ -1333,33 +2748,57 @@
   }
 
   function fillUnitSelects() {
-    var opts =
-      '<option value="">General</option>' +
-      state.units
-        .map(function (u) {
-          return '<option value="' + u.id + '">' + escapeHtml(u.title) + '</option>';
-        })
-        .join('');
+    var unitOpts = state.units
+      .map(function (u) {
+        return '<option value="' + u.id + '">' + escapeHtml(u.title) + '</option>';
+      })
+      .join('');
+    var actOpts =
+      '<option value="">— Elegir unidad —</option>' + unitOpts;
+    var looseOpts = '<option value="">General</option>' + unitOpts;
     var act = $('fkfActUnit');
-    if (act) act.innerHTML = opts;
+    if (act) act.innerHTML = actOpts;
     var har = $('fkfHarUnit');
-    if (har) har.innerHTML = opts;
+    if (har) har.innerHTML = looseOpts;
     var sale = $('fkfSaleUnit');
-    if (sale) sale.innerHTML = opts;
+    if (sale) sale.innerHTML = looseOpts;
     var filterHtml =
-      '<option value="">Todos los lotes</option>' +
+      '<option value="">Todas las unidades</option>' +
       state.units
         .map(function (u) {
           return '<option value="' + u.id + '">' + escapeHtml(u.title) + '</option>';
         })
         .join('');
-    ['fkfFilterUnit', 'fkfIntelFilterUnit'].forEach(function (id) {
+    ['fkfFilterUnit', 'fkfIntelFilterUnit', 'fkfHomeUnitPick'].forEach(function (id) {
       var filter = $(id);
       if (!filter) return;
       var cur = filter.value;
       filter.innerHTML = filterHtml;
       filter.value = cur || state.filterUnit || '';
     });
+  }
+
+  function refreshFilteredViews() {
+    renderHome();
+    renderActList();
+    renderHarvests();
+    renderSales();
+    renderProdSummary();
+    if (state.panel === 'inteligencia') renderIntel();
+    if (state.panel === 'unidades') renderUnits();
+    if (RUBROS[state.panel]) renderRubro(state.panel);
+  }
+
+  function setFilterUnit(unitId, opts) {
+    opts = opts || {};
+    state.filterUnit = unitId || '';
+    ['fkfFilterUnit', 'fkfIntelFilterUnit', 'fkfHomeUnitPick'].forEach(function (id) {
+      var el = $(id);
+      if (el) el.value = state.filterUnit || '';
+    });
+    renderSideUnitContext();
+    renderHomeUnitSelected();
+    if (!opts.skipRender) refreshFilteredViews();
   }
 
   function fillCatSelect() {
@@ -1380,6 +2819,87 @@
       .replace(/"/g, '&quot;');
   }
 
+  function currentFilterUnit() {
+    if (!state.filterUnit) return null;
+    return (
+      (state.units || []).find(function (x) {
+        return x.id === state.filterUnit;
+      }) || null
+    );
+  }
+
+  function renderSideUnitContext() {
+    var box = $('fkfSideUnit');
+    var titleEl = $('fkfSideUnitTitle');
+    var metaEl = $('fkfSideUnitMeta');
+    if (!box) return;
+    var u = currentFilterUnit();
+    if (!u) {
+      box.hidden = true;
+      box.classList.remove('is-on');
+      if (titleEl) titleEl.textContent = '—';
+      if (metaEl) {
+        metaEl.textContent = '';
+        metaEl.hidden = true;
+      }
+      return;
+    }
+    box.hidden = false;
+    box.classList.add('is-on');
+    if (titleEl) titleEl.textContent = u.title || 'Unidad de producción';
+    var bits = [];
+    if (u.crop) bits.push(u.crop);
+    if (u.area_ha != null) bits.push(u.area_ha + ' ha');
+    if (metaEl) {
+      if (bits.length) {
+        metaEl.hidden = false;
+        metaEl.textContent = bits.join(' · ');
+      } else {
+        metaEl.hidden = true;
+        metaEl.textContent = '';
+      }
+    }
+  }
+
+  function renderHomeUnitSelected() {
+    var menu = $('fkfHomeUnitMenu');
+    var pill = $('fkfHomeUnitSelected');
+    var titleEl = $('fkfHomeUnitSelectedTitle');
+    var pick = $('fkfHomeUnitPick');
+    var u = currentFilterUnit();
+    if (menu) menu.classList.toggle('has-unit', !!u);
+    if (pick) pick.classList.toggle('is-unit-on', !!u);
+    if (!pill) return;
+    if (!u) {
+      pill.hidden = true;
+      if (titleEl) titleEl.textContent = '—';
+      return;
+    }
+    pill.hidden = false;
+    if (titleEl) titleEl.textContent = u.title || 'Unidad de producción';
+  }
+
+  function renderUnitInUse() {
+    var banner = $('fkfUnitInUse');
+    var u = currentFilterUnit();
+    renderSideUnitContext();
+    renderHomeUnitSelected();
+    if (!banner) return;
+    if (!u) {
+      banner.hidden = true;
+      return;
+    }
+    banner.hidden = false;
+    var titleEl = $('fkfUnitInUseTitle');
+    var metaEl = $('fkfUnitInUseMeta');
+    if (titleEl) titleEl.textContent = u.title || 'Unidad de producción';
+    var bits = [];
+    if (u.crop) bits.push(u.crop);
+    if (u.area_ha != null) bits.push(u.area_ha + ' ha');
+    if (u.manager_name) bits.push('Encargado: ' + u.manager_name);
+    if (metaEl) metaEl.textContent = bits.length ? bits.join(' · ') : 'Unidad de producción en uso';
+  }
+
   function renderHome() {
     var name = (state.user && (state.user.user_metadata && state.user.user_metadata.full_name)) || '';
     var greetEl = $('fkfHomeGreet');
@@ -1388,6 +2908,7 @@
     }
     var dateEl = $('fkfHomeDate');
     if (dateEl) dateEl.textContent = formatDateLong();
+    renderUnitInUse();
 
     var list = filteredActivities();
     var unitsN = state.units.length;
@@ -1407,11 +2928,203 @@
     setText('fkfStatDone', done);
     setText('fkfStatOverdue', overdue);
 
+    renderHomeUnits();
     renderHomePriority(list);
-    renderAgenda(list);
+    renderHomeRubros(list);
+    setHomeView(state.homeView || 'agenda');
+    if (state.homeView === 'cal') renderHomeCalendar(list);
+    else renderAgenda(list);
     renderCosts(list);
     renderCats(list);
     renderProdSummary(list);
+  }
+
+  function homeRubroOrder() {
+    return ['fertilizacion', 'fumigacion', 'culturales', 'monitoreo', 'manoobra', 'cosecha', 'otros'];
+  }
+
+  function renderHomeRubros(list) {
+    var grid = $('fkfHomeRubrosGrid');
+    if (!grid) return;
+    var html = homeRubroOrder()
+      .map(function (key) {
+        var def = RUBROS[key];
+        if (!def) return '';
+        var ids = categoryIdsForRubro(key);
+        var rubroList = (list || []).filter(function (a) {
+          return a.status !== 'cancelled' && ids.indexOf(a.category_id) >= 0;
+        });
+        var st = rubroStats(rubroList);
+        return (
+          '<button type="button" class="fkf-home-rubro-tile' +
+          (st.overdue ? ' has-overdue' : '') +
+          '" data-fkf-jump="' +
+          escapeHtml(key) +
+          '">' +
+          '<span class="fkf-home-rubro-tile__label">' +
+          escapeHtml(def.label) +
+          '</span>' +
+          '<span class="fkf-home-rubro-tile__n">' +
+          st.total +
+          '</span>' +
+          '<span class="fkf-home-rubro-tile__meta">' +
+          st.pending +
+          ' pend. · ' +
+          st.done +
+          ' cumpl.' +
+          (st.overdue ? ' · ' + st.overdue + ' venc.' : '') +
+          '</span>' +
+          '<span class="fkf-home-rubro-tile__bar" aria-hidden="true"><span style="width:' +
+          st.pct +
+          '%"></span></span>' +
+          '<span class="fkf-home-rubro-tile__pct">' +
+          (st.total ? st.pct + '% avance' : 'Sin actividades') +
+          '</span></button>'
+        );
+      })
+      .join('');
+    grid.innerHTML = html || '<p class="fk-muted">Sin rubros.</p>';
+  }
+
+  function unitActivityStats(unitId) {
+    var acts = (state.activities || []).filter(function (a) {
+      if (a.unit_id !== unitId || a.status === 'cancelled') return false;
+      if (state.filterMonth && String(a.activity_date || '').slice(0, 7) !== state.filterMonth) {
+        return false;
+      }
+      return true;
+    });
+    var pending = 0;
+    var done = 0;
+    var overdue = 0;
+    var inProgress = 0;
+    acts.forEach(function (a) {
+      if (a.status === 'completed') done += 1;
+      else {
+        pending += 1;
+        if (a.status === 'in_progress') inProgress += 1;
+        if (isOverdue(a)) overdue += 1;
+      }
+    });
+    var next = sortByDateAsc(
+      acts.filter(function (a) {
+        return a.status !== 'completed';
+      })
+    )[0];
+    return {
+      total: acts.length,
+      pending: pending,
+      done: done,
+      overdue: overdue,
+      inProgress: inProgress,
+      next: next || null
+    };
+  }
+
+  function renderHomeUnits() {
+    var grid = $('fkfHomeUnitsGrid');
+    var nEl = $('fkfHomeUnitsN');
+    if (nEl) nEl.textContent = String((state.units || []).length);
+    if (!grid) return;
+    if (!(state.units || []).length) {
+      grid.innerHTML =
+        '<div class="fkf-home-units-empty">' +
+        '<p class="fk-muted">Aún no tienes unidades de producción.</p>' +
+        '<button type="button" class="fk-btn fk-btn--inline" id="fkfHomeUnitsEmptyAdd">Agregar unidad de producción</button>' +
+        '</div>';
+      var emptyBtn = $('fkfHomeUnitsEmptyAdd');
+      if (emptyBtn) {
+        emptyBtn.onclick = function () {
+          openUnitEditor(null);
+        };
+      }
+      return;
+    }
+    grid.innerHTML = state.units
+      .map(function (u) {
+        var st = unitActivityStats(u.id);
+        var active = state.filterUnit === u.id;
+        var pct = st.total ? Math.round((st.done / st.total) * 100) : 0;
+        var cropLine = [u.crop || 'Sin cultivo', u.variety].filter(Boolean).join(' · ');
+        var manager = String(u.manager_name || '').trim();
+        var nextTxt = st.next
+          ? 'Próxima: ' +
+            (st.next.title || 'Actividad') +
+            ' · ' +
+            formatActDate(st.next.activity_date)
+          : 'Sin pendientes en el periodo';
+        return (
+          '<article class="fkf-home-unit-card' +
+          (active ? ' is-active' : '') +
+          (st.overdue ? ' has-overdue' : '') +
+          '">' +
+          '<button type="button" class="fkf-home-unit-card__main" data-fkf-home-unit="' +
+          escapeHtml(u.id) +
+          '">' +
+          '<div class="fkf-home-unit-card__top">' +
+          '<div>' +
+          '<p class="fkf-home-unit-card__kicker">Unidad de producción</p>' +
+          '<h4 class="fkf-home-unit-card__title">' +
+          escapeHtml(u.title || 'Sin nombre') +
+          '</h4>' +
+          '<p class="fkf-home-unit-card__crop">' +
+          escapeHtml(cropLine) +
+          '</p>' +
+          '</div>' +
+          (active
+            ? '<span class="fkf-home-unit-card__badge">En uso</span>'
+            : '<span class="fkf-home-unit-card__badge fkf-home-unit-card__badge--ghost">Usar</span>') +
+          '</div>' +
+          '<div class="fkf-home-unit-card__meta">' +
+          (u.area_ha != null
+            ? '<span>' + escapeHtml(String(u.area_ha)) + ' ha</span>'
+            : '<span class="is-muted">Sin superficie</span>') +
+          (manager ? '<span>Encargado: ' + escapeHtml(manager) + '</span>' : '') +
+          '<span>' +
+          st.total +
+          (st.total === 1 ? ' actividad' : ' actividades') +
+          (state.filterMonth ? ' · ' + escapeHtml(monthLabel(state.filterMonth)) : '') +
+          '</span>' +
+          '</div>' +
+          '<div class="fkf-home-unit-card__stats" aria-label="Resumen de actividades">' +
+          '<div class="fkf-home-unit-stat fkf-home-unit-stat--pending">' +
+          '<strong>' +
+          st.pending +
+          '</strong><span>Pendientes</span></div>' +
+          '<div class="fkf-home-unit-stat fkf-home-unit-stat--done">' +
+          '<strong>' +
+          st.done +
+          '</strong><span>Cumplidas</span></div>' +
+          '<div class="fkf-home-unit-stat fkf-home-unit-stat--overdue">' +
+          '<strong>' +
+          st.overdue +
+          '</strong><span>Vencidas</span></div>' +
+          '</div>' +
+          '<div class="fkf-home-unit-card__bar" aria-hidden="true">' +
+          '<span style="width:' +
+          pct +
+          '%"></span>' +
+          '</div>' +
+          '<p class="fkf-home-unit-card__pct">' +
+          (st.total
+            ? pct + '% cumplidas · ' + st.done + ' de ' + st.total
+            : 'Sin actividades en el periodo') +
+          '</p>' +
+          '<p class="fkf-home-unit-card__next">' +
+          escapeHtml(nextTxt) +
+          '</p>' +
+          '</button>' +
+          '<div class="fkf-home-unit-card__foot">' +
+          '<button type="button" class="fk-btn fk-btn--ghost fk-btn--tiny" data-fkf-home-unit-act="' +
+          escapeHtml(u.id) +
+          '">+ Actividad</button>' +
+          '<button type="button" class="fk-btn fk-btn--ghost fk-btn--tiny" data-fkf-edit-lot="' +
+          escapeHtml(u.id) +
+          '">Editar</button>' +
+          '</div></article>'
+        );
+      })
+      .join('');
   }
 
   function renderHomePriority(list) {
@@ -1450,29 +3163,99 @@
   function renderAgenda(list) {
     var el = $('fkfHomeAgenda');
     if (!el) return;
-    var scope = state.agendaScope;
-    var today = todayISO();
-    var weekEnd = new Date();
-    weekEnd.setDate(weekEnd.getDate() + 7);
-    var weekEndIso = weekEnd.toISOString().slice(0, 10);
-    var items = list.filter(function (a) {
-      if (a.status === 'completed' || a.status === 'cancelled') return false;
-      if (scope === 'today') return a.activity_date === today;
-      if (scope === 'week') return a.activity_date >= today && a.activity_date <= weekEndIso;
-      if (scope === 'month') return String(a.activity_date).slice(0, 7) === (state.filterMonth || monthValue());
-      return true;
+    document.querySelectorAll('[data-fkf-agenda]').forEach(function (b) {
+      b.classList.toggle('is-on', b.getAttribute('data-fkf-agenda') === state.agendaScope);
     });
-    items = sortByDateAsc(items);
+    var items = filterAgendaScope(list, state.agendaScope || 'today');
     if (!items.length) {
-      el.innerHTML = '<p class="fk-muted">Nada pendiente en este periodo.</p>';
+      el.innerHTML =
+        '<p class="fk-muted">Nada en este alcance. Cambia Hoy / Semana / Mes o crea una actividad.</p>';
       return;
     }
     el.innerHTML = items
-      .slice(0, 12)
       .map(function (a) {
         return actRowHtml(a);
       })
       .join('');
+  }
+
+  function renderHomeCalendar(list) {
+    ensureHomeCalState();
+    var label = $('fkfHomeCalMonthLabel');
+    if (label) label.textContent = monthLabel(state.homeCalMonth);
+    var grid = $('fkfHomeCalGrid');
+    var byDay = {};
+    list.forEach(function (a) {
+      var key = String(a.activity_date || '').slice(0, 10);
+      if (!key) return;
+      if (!byDay[key]) byDay[key] = [];
+      byDay[key].push(a);
+    });
+    Object.keys(byDay).forEach(function (k) {
+      byDay[k] = sortByDateAsc(byDay[k]);
+    });
+    if (grid) {
+      grid.className = 'fk-cal__grid fk-cal__grid--rich';
+      var parts = String(state.homeCalMonth).split('-');
+      var y = Number(parts[0]);
+      var m = Number(parts[1]) - 1;
+      var first = new Date(y, m, 1);
+      var startPad = (first.getDay() + 6) % 7;
+      var daysInMonth = new Date(y, m + 1, 0).getDate();
+      var html = '';
+      var i;
+      for (i = 0; i < startPad; i += 1) {
+        html += '<div class="fk-cal__cell fk-cal__cell--rich is-empty"></div>';
+      }
+      for (i = 1; i <= daysInMonth; i += 1) {
+        var iso =
+          y +
+          '-' +
+          String(m + 1).padStart(2, '0') +
+          '-' +
+          String(i).padStart(2, '0');
+        html += calDayCellHtml(iso, byDay[iso] || [], {
+          selected: iso === state.homeCalSelectedDate,
+          home: true
+        });
+      }
+      grid.innerHTML = html;
+    }
+    var dayActs = byDay[state.homeCalSelectedDate] || [];
+    var dayTitle = $('fkfHomeCalDayTitle');
+    if (dayTitle) {
+      dayTitle.textContent =
+        'Día ' +
+        formatActDate(state.homeCalSelectedDate) +
+        ' · ' +
+        dayActs.length +
+        (dayActs.length === 1 ? ' actividad' : ' actividades');
+    }
+    var dayList = $('fkfHomeCalDayList');
+    if (dayList) {
+      dayList.innerHTML = dayActs.length
+        ? dayActs.map(calDayCardHtml).join('')
+        : '<p class="fk-muted">Sin actividades este día. Usa Agregar.</p>';
+    }
+    var fromDay = state.homeCalSelectedDate || todayISO();
+    var period = sortByDateAsc(
+      list.filter(function (a) {
+        var key = String(a.activity_date || '').slice(0, 10);
+        return key && key.slice(0, 7) === state.homeCalMonth && key >= fromDay;
+      })
+    );
+    var periodTitle = $('fkfHomeCalPeriodTitle');
+    if (periodTitle) {
+      periodTitle.textContent = period.length
+        ? 'Programadas · ' + period.length + (period.length === 1 ? ' actividad' : ' actividades')
+        : 'Programadas del mes';
+    }
+    var periodList = $('fkfHomeCalPeriodList');
+    if (periodList) {
+      periodList.innerHTML = period.length
+        ? period.map(calDayCardHtml).join('')
+        : '<p class="fk-muted">No hay actividades programadas desde el día seleccionado.</p>';
+    }
   }
 
   function renderCosts(list) {
@@ -1524,24 +3307,37 @@
   function renderCats(list) {
     var el = $('fkfDashCats');
     if (!el) return;
-    var counts = {};
-    list.forEach(function (a) {
-      var id = a.category_id || '_none';
-      counts[id] = (counts[id] || 0) + 1;
-    });
-    var tiles = state.categories.map(function (c) {
-      var n = counts[c.id] || 0;
+    var tiles = homeRubroOrder().map(function (key) {
+      var def = RUBROS[key];
+      if (!def) return '';
+      var ids = categoryIdsForRubro(key);
+      var rubroList = (list || []).filter(function (a) {
+        return a.status !== 'cancelled' && ids.indexOf(a.category_id) >= 0;
+      });
+      var st = rubroStats(rubroList);
+      var cat = (state.categories || []).find(function (c) {
+        return ids.indexOf(c.id) >= 0;
+      });
+      var color = (cat && cat.color_hex) || '#64748b';
       return (
-        '<div class="fkf-cat-tile" style="border-left:4px solid ' +
-        escapeHtml(c.color_hex || '#64748b') +
+        '<button type="button" class="fkf-cat-tile fkf-cat-tile--btn" style="border-left:4px solid ' +
+        escapeHtml(color) +
+        '" data-fkf-jump="' +
+        escapeHtml(key) +
         '"><span class="fkf-cat-tile__n">' +
-        n +
+        st.total +
         '</span><span class="fkf-cat-tile__l">' +
-        escapeHtml(c.name) +
-        '</span></div>'
+        escapeHtml(def.label) +
+        '</span><span class="fkf-cat-tile__sub">' +
+        st.pending +
+        ' pend. · ' +
+        st.done +
+        ' cumpl.' +
+        (st.overdue ? ' · ' + st.overdue + ' venc.' : '') +
+        '</span></button>'
       );
     });
-    el.innerHTML = tiles.join('') || '<p class="fk-muted">Sin categorías (corre el SQL Paso 1).</p>';
+    el.innerHTML = tiles.join('') || '<p class="fk-muted">Sin rubros (corre el SQL Paso 1).</p>';
   }
 
   function filterByUnitMonth(rows, dateField) {
@@ -1609,96 +3405,383 @@
       (m.hars.length || m.sales.length ? '' : ' · Aún sin cosechas/ventas en el filtro.');
   }
 
-  function renderHarvests() {
+  function ensureHarCalState() {
+    if (!state.harCalMonth) state.harCalMonth = monthValue();
+    if (!state.harCalSelectedDate) state.harCalSelectedDate = todayISO();
+  }
+
+  function fmtMoneyHar(n, cur) {
+    cur = cur || state.prefs.preferred_currency || 'MXN';
+    try {
+      return Number(n).toLocaleString('es-MX', {
+        style: 'currency',
+        currency: cur.length === 3 ? cur : 'MXN'
+      });
+    } catch (e) {
+      return String(n) + ' ' + cur;
+    }
+  }
+
+  function harvestListFiltered() {
+    return filterByUnitMonth(state.harvests, 'harvest_date')
+      .slice()
+      .sort(function (a, b) {
+        var da = String(a.harvest_date || '');
+        var db = String(b.harvest_date || '');
+        if (da !== db) return db.localeCompare(da);
+        return String(b.id || '').localeCompare(String(a.id || ''));
+      });
+  }
+
+  function setHarView(view) {
+    state.harView = view || 'dash';
+    document.querySelectorAll('[data-fkf-har-view]').forEach(function (btn) {
+      btn.classList.toggle('is-on', btn.getAttribute('data-fkf-har-view') === state.harView);
+    });
+    var dash = $('fkfHarDashPane');
+    var cal = $('fkfHarCalPane');
+    var lista = $('fkfHarListaPane');
+    if (dash) {
+      dash.hidden = state.harView !== 'dash';
+      dash.classList.toggle('is-on', state.harView === 'dash');
+    }
+    if (cal) {
+      cal.hidden = state.harView !== 'cal';
+      cal.classList.toggle('is-on', state.harView === 'cal');
+    }
+    if (lista) {
+      lista.hidden = state.harView !== 'lista';
+      lista.classList.toggle('is-on', state.harView === 'lista');
+    }
+  }
+
+  function harCardHtml(h) {
+    var yieldHa = '';
+    if (h.kg != null && h.area_ha && Number(h.area_ha) > 0) {
+      yieldHa = (Number(h.kg) / Number(h.area_ha)).toFixed(1) + ' kg/ha';
+    }
+    var note = String(h.notes || '')
+      .trim()
+      .replace(/\s+/g, ' ');
+    if (note.length > 100) note = note.slice(0, 100).trim() + '…';
+    var cropLine = [h.crop, h.variety].filter(Boolean).join(' · ') || 'Sin cultivo';
+    var costKg =
+      h.kg != null && Number(h.kg) > 0 && h.cost_harvest != null
+        ? Number(h.cost_harvest) / Number(h.kg)
+        : null;
+    return (
+      '<article class="fkf-har-card">' +
+      '<div class="fkf-har-card__body">' +
+      '<div class="fkf-har-card__head">' +
+      '<p class="fkf-har-card__date">' +
+      escapeHtml(formatActDate(h.harvest_date)) +
+      '</p>' +
+      (h.cut_number != null
+        ? '<span class="fkf-har-card__cut">Corte ' + escapeHtml(String(h.cut_number)) + '</span>'
+        : '') +
+      '</div>' +
+      '<p class="fkf-har-card__crop">' +
+      escapeHtml(cropLine) +
+      '</p>' +
+      '<p class="fkf-har-card__lot">' +
+      escapeHtml(unitTitle(h.unit_id)) +
+      '</p>' +
+      '<div class="fkf-har-card__chips">' +
+      (h.kg != null
+        ? '<span class="fkf-har-card__chip fkf-har-card__chip--kg">' +
+          escapeHtml(String(h.kg)) +
+          ' kg</span>'
+        : '') +
+      (h.boxes != null
+        ? '<span class="fkf-har-card__chip">' + escapeHtml(String(h.boxes)) + ' cajas</span>'
+        : '') +
+      (h.area_ha != null
+        ? '<span class="fkf-har-card__chip">' + escapeHtml(String(h.area_ha)) + ' ha</span>'
+        : '') +
+      (yieldHa ? '<span class="fkf-har-card__chip">' + escapeHtml(yieldHa) + '</span>' : '') +
+      (h.quality
+        ? '<span class="fkf-har-card__chip">' + escapeHtml(h.quality) + '</span>'
+        : '') +
+      (h.cost_harvest != null
+        ? '<span class="fkf-har-card__chip fkf-har-card__chip--cost">' +
+          escapeHtml(String(h.cost_harvest)) +
+          ' ' +
+          escapeHtml(h.cost_currency || '') +
+          '</span>'
+        : '') +
+      (costKg != null
+        ? '<span class="fkf-har-card__chip">' + costKg.toFixed(2) + ' /kg costo</span>'
+        : '') +
+      '</div>' +
+      '<p class="fkf-har-card__notes' +
+      (note ? '' : ' fkf-har-card__notes--empty') +
+      '">' +
+      escapeHtml(note || 'Sin notas') +
+      '</p>' +
+      '</div>' +
+      '<div class="fkf-har-card__foot">' +
+      '<button type="button" class="fk-btn fk-btn--ghost fk-btn--tiny" data-fkf-del-har="' +
+      escapeHtml(h.id) +
+      '">Eliminar</button></div></article>'
+    );
+  }
+
+  function renderHarvestStats(list) {
+    var stats = $('fkfHarStats');
+    var countEl = $('fkfHarCount');
+    var n = (list || []).length;
+    if (countEl) countEl.textContent = String(n);
+    if (!stats) return;
+    var kg = 0;
+    var cost = 0;
+    var boxes = 0;
+    var cuts = {};
+    (list || []).forEach(function (h) {
+      if (h.kg != null && !isNaN(Number(h.kg))) kg += Number(h.kg);
+      if (h.cost_harvest != null && !isNaN(Number(h.cost_harvest))) cost += Number(h.cost_harvest);
+      if (h.boxes != null && !isNaN(Number(h.boxes))) boxes += Number(h.boxes);
+      var crop = String(h.crop || '').trim() || 'Sin cultivo';
+      if (!cuts[crop]) cuts[crop] = 0;
+      cuts[crop] += 1;
+    });
+    var sales = filterByUnitMonth(state.sales, 'sale_date');
+    var saleKg = 0;
+    var saleGross = 0;
+    sales.forEach(function (s) {
+      if (s.quantity_kg != null && !isNaN(Number(s.quantity_kg))) saleKg += Number(s.quantity_kg);
+      var inc = Number(s.net_income != null ? s.net_income : s.gross_income);
+      if (!isNaN(inc) && inc) saleGross += inc;
+    });
+    var avgSale = saleKg > 0 ? saleGross / saleKg : null;
+    var costPerKg = kg > 0 && cost ? cost / kg : null;
+    var cropN = Object.keys(cuts).length;
+    stats.innerHTML =
+      '<div class="fkf-home-unit-stat fkf-home-unit-stat--done"><strong>' +
+      n +
+      '</strong><span>Cosechas</span></div>' +
+      '<div class="fkf-home-unit-stat"><strong>' +
+      cropN +
+      '</strong><span>Cultivos</span></div>' +
+      '<div class="fkf-home-unit-stat fkf-home-unit-stat--done"><strong>' +
+      kg.toLocaleString('es-MX', { maximumFractionDigits: 1 }) +
+      '</strong><span>kg totales</span></div>' +
+      (boxes
+        ? '<div class="fkf-home-unit-stat"><strong>' +
+          boxes.toLocaleString('es-MX', { maximumFractionDigits: 1 }) +
+          '</strong><span>cajas</span></div>'
+        : '') +
+      '<div class="fkf-home-unit-stat"><strong>' +
+      (cost ? escapeHtml(fmtMoneyHar(cost)) : '—') +
+      '</strong><span>Costo cortes</span></div>' +
+      '<div class="fkf-home-unit-stat"><strong>' +
+      (costPerKg != null ? escapeHtml(fmtMoneyHar(costPerKg)) + '/kg' : '—') +
+      '</strong><span>Costo / kg</span></div>' +
+      '<div class="fkf-home-unit-stat fkf-home-unit-stat--pending"><strong>' +
+      (avgSale != null ? escapeHtml(fmtMoneyHar(avgSale)) + '/kg' : '—') +
+      '</strong><span>Precio venta</span></div>';
+  }
+
+  function renderHarvestDash(list) {
+    var bars = $('fkfHarCropBars');
+    var timeline = $('fkfHarTimeline');
+    if (!bars || !timeline) return;
+    if (!(list || []).length) {
+      bars.innerHTML =
+        '<p class="fk-muted">Registra el primer corte para ver el avance por cultivo.</p>';
+      timeline.innerHTML = '';
+      return;
+    }
+    var byCrop = {};
+    var totalKg = 0;
+    list.forEach(function (h) {
+      var crop = String(h.crop || '').trim() || 'Sin cultivo';
+      if (!byCrop[crop]) byCrop[crop] = { kg: 0, n: 0, cost: 0 };
+      byCrop[crop].n += 1;
+      if (h.kg != null) byCrop[crop].kg += Number(h.kg) || 0;
+      if (h.cost_harvest != null) byCrop[crop].cost += Number(h.cost_harvest) || 0;
+      if (h.kg != null) totalKg += Number(h.kg) || 0;
+    });
+    var entries = Object.keys(byCrop).map(function (k) {
+      return { crop: k, kg: byCrop[k].kg, n: byCrop[k].n, cost: byCrop[k].cost };
+    });
+    entries.sort(function (a, b) {
+      return b.kg - a.kg || b.n - a.n;
+    });
+    bars.innerHTML =
+      '<p class="fkf-har-section-label">Avance por cultivo</p>' +
+      entries
+        .map(function (e) {
+          var pct = totalKg > 0 ? Math.round((e.kg / totalKg) * 100) : e.n ? Math.round(100 / entries.length) : 0;
+          return (
+            '<div class="fkf-har-crop-row">' +
+            '<div class="fkf-har-crop-row__top">' +
+            '<strong>' +
+            escapeHtml(e.crop) +
+            '</strong>' +
+            '<span>' +
+            e.n +
+            (e.n === 1 ? ' cosecha' : ' cosechas') +
+            ' · ' +
+            e.kg.toLocaleString('es-MX', { maximumFractionDigits: 1 }) +
+            ' kg' +
+            (e.cost ? ' · ' + escapeHtml(fmtMoneyHar(e.cost)) : '') +
+            '</span></div>' +
+            '<div class="fkf-har-crop-row__bar" aria-hidden="true"><span style="width:' +
+            pct +
+            '%"></span></div>' +
+            '<p class="fkf-har-crop-row__pct">' +
+            pct +
+            '% del volumen</p></div>'
+          );
+        })
+        .join('');
+    var chron = list.slice().sort(function (a, b) {
+      return String(a.harvest_date || '').localeCompare(String(b.harvest_date || ''));
+    });
+    timeline.innerHTML =
+      '<p class="fkf-har-section-label">Línea de cortes</p>' +
+      '<ol class="fkf-har-timeline__list">' +
+      chron
+        .map(function (h, i) {
+          var crop = [h.crop, h.variety].filter(Boolean).join(' · ') || 'Sin cultivo';
+          return (
+            '<li class="fkf-har-timeline__item">' +
+            '<span class="fkf-har-timeline__n">' +
+            (i + 1) +
+            '</span>' +
+            '<div>' +
+            '<strong>' +
+            escapeHtml(formatActDate(h.harvest_date)) +
+            '</strong>' +
+            (h.cut_number != null ? ' · Corte ' + escapeHtml(String(h.cut_number)) : '') +
+            '<p>' +
+            escapeHtml(crop) +
+            (h.kg != null ? ' · ' + escapeHtml(String(h.kg)) + ' kg' : '') +
+            (h.cost_harvest != null
+              ? ' · ' + escapeHtml(String(h.cost_harvest)) + ' ' + escapeHtml(h.cost_currency || '')
+              : '') +
+            '</p></div></li>'
+          );
+        })
+        .join('') +
+      '</ol>';
+  }
+
+  function renderHarvestCalendar(list) {
+    ensureHarCalState();
+    var label = $('fkfHarCalMonthLabel');
+    if (label) label.textContent = monthLabel(state.harCalMonth);
+    var grid = $('fkfHarCalGrid');
+    var byDay = {};
+    (list || []).forEach(function (h) {
+      var key = String(h.harvest_date || '').slice(0, 10);
+      if (!key) return;
+      if (!byDay[key]) byDay[key] = [];
+      byDay[key].push(h);
+    });
+    if (grid) {
+      grid.className = 'fk-cal__grid fk-cal__grid--rich';
+      var parts = String(state.harCalMonth).split('-');
+      var y = Number(parts[0]);
+      var m = Number(parts[1]) - 1;
+      var first = new Date(y, m, 1);
+      var startPad = (first.getDay() + 6) % 7;
+      var daysInMonth = new Date(y, m + 1, 0).getDate();
+      var html = '';
+      var i;
+      for (i = 0; i < startPad; i += 1) {
+        html += '<div class="fk-cal__cell fk-cal__cell--rich is-empty"></div>';
+      }
+      for (i = 1; i <= daysInMonth; i += 1) {
+        var iso =
+          y +
+          '-' +
+          String(m + 1).padStart(2, '0') +
+          '-' +
+          String(i).padStart(2, '0');
+        var dayHars = byDay[iso] || [];
+        var selected = iso === state.harCalSelectedDate ? ' is-selected' : '';
+        var today = iso === todayISO() ? ' is-today' : '';
+        var kgDay = 0;
+        dayHars.forEach(function (h) {
+          if (h.kg != null) kgDay += Number(h.kg) || 0;
+        });
+        html +=
+          '<div class="fk-cal__cell fk-cal__cell--rich' +
+          selected +
+          today +
+          (dayHars.length ? ' has-har' : '') +
+          '" data-fkf-har-cal-day="' +
+          escapeHtml(iso) +
+          '">' +
+          '<div class="fk-cal__cell-top">' +
+          '<span class="fk-cal__num">' +
+          i +
+          '</span></div>' +
+          '<div class="fk-cal__chips">' +
+          (dayHars.length
+            ? '<button type="button" class="fk-cal-chip fk-cal-chip--done" data-fkf-har-cal-day="' +
+              escapeHtml(iso) +
+              '"><span class="fk-cal-chip__txt"><strong>' +
+              dayHars.length +
+              '</strong> corte' +
+              (dayHars.length === 1 ? '' : 's') +
+              (kgDay ? ' · ' + kgDay.toLocaleString('es-MX', { maximumFractionDigits: 0 }) + ' kg' : '') +
+              '</span></button>'
+            : '') +
+          '</div></div>';
+      }
+      grid.innerHTML = html;
+    }
+    var dayList = byDay[state.harCalSelectedDate] || [];
+    var dayTitle = $('fkfHarCalDayTitle');
+    if (dayTitle) {
+      dayTitle.textContent =
+        'Día ' +
+        formatActDate(state.harCalSelectedDate) +
+        ' · ' +
+        dayList.length +
+        (dayList.length === 1 ? ' corte' : ' cortes');
+    }
+    var dayEl = $('fkfHarCalDayList');
+    if (dayEl) {
+      dayEl.innerHTML = dayList.length
+        ? dayList.map(harCardHtml).join('')
+        : '<p class="fk-muted">Sin cortes este día. Usa Registrar.</p>';
+    }
+  }
+
+  function renderHarvestLista(list) {
     var el = $('fkfHarList');
     if (!el) return;
-    if (!state.prodTablesOk) {
-      el.innerHTML = '<p class="fkf-placeholder">Corre <code>supabase-fieldkya-farm-paso3-cosechas-ventas.sql</code>.</p>';
-      return;
-    }
-    var list = filterByUnitMonth(state.harvests, 'harvest_date').slice().sort(function (a, b) {
-      var da = String(a.harvest_date || '');
-      var db = String(b.harvest_date || '');
-      if (da !== db) return db.localeCompare(da);
-      return String(b.id || '').localeCompare(String(a.id || ''));
-    });
     if (!list.length) {
-      el.innerHTML = '<p class="fk-muted">Sin cosechas en el filtro.</p>';
+      el.innerHTML = '<p class="fk-muted">Aún no registras cosechas hechas en este filtro.</p>';
       return;
     }
-    el.innerHTML = list
-      .map(function (h) {
-        var yieldHa = '';
-        if (h.kg != null && h.area_ha && Number(h.area_ha) > 0) {
-          yieldHa = (Number(h.kg) / Number(h.area_ha)).toFixed(1) + ' kg/ha';
-        }
-        var note = String(h.notes || '')
-          .trim()
-          .replace(/\s+/g, ' ');
-        if (note.length > 100) note = note.slice(0, 100).trim() + '…';
-        var cropLine = [h.crop, h.variety].filter(Boolean).join(' · ') || 'Sin cultivo';
-        return (
-          '<article class="fkf-har-card">' +
-          '<div class="fkf-har-card__body">' +
-          '<div class="fkf-har-card__head">' +
-          '<p class="fkf-har-card__date">' +
-          escapeHtml(formatActDate(h.harvest_date)) +
-          '</p>' +
-          (h.cut_number != null
-            ? '<span class="fkf-har-card__cut">Corte ' + escapeHtml(String(h.cut_number)) + '</span>'
-            : '') +
-          '</div>' +
-          '<p class="fkf-har-card__crop">' +
-          escapeHtml(cropLine) +
-          '</p>' +
-          '<p class="fkf-har-card__lot">' +
-          escapeHtml(unitTitle(h.unit_id)) +
-          '</p>' +
-          '<div class="fkf-har-card__chips">' +
-          (h.kg != null
-            ? '<span class="fkf-har-card__chip fkf-har-card__chip--kg">' +
-              escapeHtml(String(h.kg)) +
-              ' kg</span>'
-            : '') +
-          (h.boxes != null
-            ? '<span class="fkf-har-card__chip">' + escapeHtml(String(h.boxes)) + ' cajas</span>'
-            : '') +
-          (h.area_ha != null
-            ? '<span class="fkf-har-card__chip">' + escapeHtml(String(h.area_ha)) + ' ha</span>'
-            : '') +
-          (yieldHa ? '<span class="fkf-har-card__chip">' + escapeHtml(yieldHa) + '</span>' : '') +
-          (h.quality
-            ? '<span class="fkf-har-card__chip">' + escapeHtml(h.quality) + '</span>'
-            : '') +
-          (h.discard_kg != null
-            ? '<span class="fkf-har-card__chip">' +
-              escapeHtml(String(h.discard_kg)) +
-              ' kg descarte</span>'
-            : '') +
-          (h.destination
-            ? '<span class="fkf-har-card__chip">' + escapeHtml(h.destination) + '</span>'
-            : '') +
-          (h.cost_harvest != null
-            ? '<span class="fkf-har-card__chip fkf-har-card__chip--cost">' +
-              escapeHtml(String(h.cost_harvest)) +
-              ' ' +
-              escapeHtml(h.cost_currency || '') +
-              '</span>'
-            : '') +
-          '</div>' +
-          '<p class="fkf-har-card__notes' +
-          (note ? '' : ' fkf-har-card__notes--empty') +
-          '">' +
-          escapeHtml(note || 'Sin notas') +
-          '</p>' +
-          '</div>' +
-          '<div class="fkf-har-card__foot">' +
-          '<button type="button" class="fk-btn fk-btn--ghost fk-btn--tiny" data-fkf-del-har="' +
-          escapeHtml(h.id) +
-          '">Eliminar</button></div></article>'
-        );
-      })
-      .join('');
+    el.innerHTML = list.map(harCardHtml).join('');
+  }
+
+  function renderHarvests() {
+    setHarView(state.harView || 'dash');
+    if (!state.prodTablesOk) {
+      renderHarvestStats([]);
+      var el = $('fkfHarList');
+      if (el) {
+        el.innerHTML =
+          '<p class="fkf-placeholder">Corre <code>supabase-fieldkya-farm-paso3-cosechas-ventas.sql</code>.</p>';
+      }
+      var bars = $('fkfHarCropBars');
+      if (bars) {
+        bars.innerHTML =
+          '<p class="fkf-placeholder">Corre el SQL Paso 3 para el dashboard de cosechas.</p>';
+      }
+      return;
+    }
+    var list = harvestListFiltered();
+    renderHarvestStats(list);
+    if (state.harView === 'cal') renderHarvestCalendar(list);
+    else if (state.harView === 'lista') renderHarvestLista(list);
+    else renderHarvestDash(list);
   }
 
   var SALE_STATUS = {
@@ -1890,7 +3973,8 @@
     var el = $('fkfUnitList');
     if (!el) return;
     if (!state.units.length) {
-      el.innerHTML = '<p class="fk-muted">Aún no hay lotes. Toca «+ Nuevo lote» para crear el primero.</p>';
+      el.innerHTML =
+        '<p class="fk-muted">Aún no hay unidades. Toca «Agregar unidad de producción» para crear la primera tarjeta.</p>';
       return;
     }
     el.innerHTML = state.units
@@ -1918,6 +4002,7 @@
           .replace(/\s+/g, ' ');
         if (note.length > 110) note = note.slice(0, 110).trim() + '…';
         var cropLine = [u.crop || 'Sin cultivo', u.variety].filter(Boolean).join(' · ');
+        var manager = String(u.manager_name || '').trim();
         return (
           '<article class="fkf-lot-card">' +
           '<button type="button" class="fkf-lot-card__main" data-fkf-lot="' +
@@ -1934,6 +4019,9 @@
           '<p class="fkf-lot-card__crop">' +
           escapeHtml(cropLine) +
           '</p>' +
+          (manager
+            ? '<p class="fkf-lot-card__manager">Encargado: ' + escapeHtml(manager) + '</p>'
+            : '') +
           '<div class="fkf-lot-card__meta">' +
           (u.area_ha != null
             ? '<span class="fkf-lot-card__chip">' + escapeHtml(String(u.area_ha)) + ' ha</span>'
@@ -1953,7 +4041,7 @@
           '<p class="fkf-lot-card__detail' +
           (note ? '' : ' fkf-lot-card__detail--empty') +
           '">' +
-          escapeHtml(note || 'Sin notas del lote') +
+          escapeHtml(note || 'Sin información general') +
           '</p>' +
           '<p class="fkf-lot-card__next">' +
           (next
@@ -1987,13 +4075,15 @@
     var el = $('fkfSupList');
     if (!el) return;
     if (!state.supplies.length) {
-      el.innerHTML = '<p class="fk-muted">Catálogo vacío. Agrega fertilizantes, agroquímicos, etc.</p>';
+      el.innerHTML =
+        '<p class="fk-muted">Catálogo vacío. Agrega productos o personal (hora / jornal) desde aquí o al crear una actividad.</p>';
       return;
     }
     el.innerHTML = state.supplies
       .map(function (s) {
         var pkg = Number(s.price_package_qty);
         var unit = s.quote_unit || '';
+        var labor = isPersonalSupply(s);
         var priceLabel =
           s.price != null
             ? Number(s.price).toLocaleString('es-MX', {
@@ -2013,20 +4103,32 @@
               (unit || 'u')
             : '';
         return (
-          '<article class="fkf-sup-card">' +
+          '<article class="fkf-sup-card' +
+          (labor ? ' fkf-sup-card--personal' : '') +
+          '">' +
           '<div class="fkf-sup-card__body">' +
           '<p class="fkf-sup-card__name">' +
           escapeHtml(s.name) +
           '</p>' +
           '<p class="fkf-sup-card__brand">' +
-          escapeHtml(s.brand || 'Sin marca') +
+          escapeHtml(
+            labor
+              ? s.brand
+                ? 'Cuadrilla: ' + s.brand
+                : 'Personal / mano de obra'
+              : s.brand || 'Sin marca'
+          ) +
           '</p>' +
           '<div class="fkf-sup-card__chips">' +
-          '<span class="fkf-sup-card__chip">' +
-          escapeHtml(s.presentation || 'Sin presentación') +
+          '<span class="fkf-sup-card__chip' +
+          (labor ? ' fkf-sup-card__chip--personal' : '') +
+          '">' +
+          escapeHtml(labor ? 'Personal' : s.presentation || 'Producto') +
           '</span>' +
           (unit
-            ? '<span class="fkf-sup-card__chip">' + escapeHtml('Unidad: ' + unit) + '</span>'
+            ? '<span class="fkf-sup-card__chip">' +
+              escapeHtml((labor ? 'Medida: ' : 'Unidad: ') + unit) +
+              '</span>'
             : '') +
           '<span class="fkf-sup-card__chip fkf-sup-card__chip--price">' +
           escapeHtml(priceLabel) +
@@ -2054,6 +4156,7 @@
     var cats = await d.listCategories();
     var units = await d.listUnits(uid);
     var acts = await d.listActivities(uid);
+    var titles = d.listActivityTitles ? await d.listActivityTitles(uid) : { ok: true, data: [] };
     var sups = await d.listSupplies(uid);
     var prefs = await d.getPrefs(uid);
     var hars = d.listHarvests ? await d.listHarvests(uid) : { ok: true, data: [] };
@@ -2082,14 +4185,29 @@
     state.categories = cats.data || [];
     state.units = units.data || [];
     state.activities = acts.data || [];
+    state.activityTitles = titles.data || [];
     state.supplies = sups.data || [];
     state.harvests = hars.data || [];
     state.sales = sales.data || [];
+    if (acts.paso5Ok === false) state.paso5Ok = false;
+    else if (acts.paso5Ok === true) state.paso5Ok = true;
+    if (acts.paso7Ok === false) state.paso7Ok = false;
+    else if (acts.paso7Ok === true) state.paso7Ok = true;
+    if (titles.titlesOk === false) state.titlesOk = false;
+    else if (titles.titlesOk === true) state.titlesOk = true;
+    if (prefs.paso8Ok === false) state.paso8Ok = false;
+    else if (prefs.paso8Ok === true) state.paso8Ok = true;
     if (prefs.data && prefs.data.preferred_currency) {
       state.prefs.preferred_currency = prefs.data.preferred_currency;
     }
+    if (prefs.data && prefs.data.favorite_currencies != null) {
+      state.prefs.favorite_currencies = parseFavoriteCurrencies(prefs.data.favorite_currencies);
+    } else if (!state.prefs.favorite_currencies || !state.prefs.favorite_currencies.length) {
+      state.prefs.favorite_currencies = favoriteCurrencies();
+    }
 
     fillCurrencySelects();
+    renderFavCurrencyPickers();
     fillUnitSelects();
     fillCatSelect();
     var prefEl = $('fkfPrefCurrency');
@@ -2102,7 +4220,9 @@
     renderSupplies();
     renderHarvests();
     renderSales();
+    renderProdSummary();
     if (state.panel === 'inteligencia') renderIntel();
+    if (RUBROS[state.panel]) renderRubro(state.panel);
   }
 
   async function enterApp(sessionUser) {
@@ -2203,34 +4323,45 @@
     document.querySelectorAll('[data-fkf-agenda]').forEach(function (btn) {
       btn.addEventListener('click', function () {
         state.agendaScope = btn.getAttribute('data-fkf-agenda') || 'today';
-        document.querySelectorAll('[data-fkf-agenda]').forEach(function (b) {
-          b.classList.toggle('is-on', b === btn);
-        });
+        state.homeView = 'agenda';
+        setHomeView('agenda');
         renderAgenda(filteredActivities());
+      });
+    });
+
+    document.querySelectorAll('[data-fkf-home-view]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        setHomeView(btn.getAttribute('data-fkf-home-view') || 'agenda');
+        var list = filteredActivities();
+        if (state.homeView === 'cal') renderHomeCalendar(list);
+        else if (state.homeView === 'agenda') renderAgenda(list);
+        else {
+          renderCosts(list);
+          renderCats(list);
+        }
       });
     });
 
     function applySharedFilters(fromIntel) {
       var homeUnit = $('fkfFilterUnit');
+      var homePick = $('fkfHomeUnitPick');
       var homeMonth = $('fkfFilterMonth');
       var intelUnit = $('fkfIntelFilterUnit');
       var intelMonth = $('fkfIntelFilterMonth');
       if (fromIntel) {
         if (intelUnit) state.filterUnit = intelUnit.value;
         if (intelMonth) state.filterMonth = intelMonth.value;
-        if (homeUnit) homeUnit.value = state.filterUnit || '';
-        if (homeMonth) homeMonth.value = state.filterMonth || '';
       } else {
         if (homeUnit) state.filterUnit = homeUnit.value;
         if (homeMonth) state.filterMonth = homeMonth.value;
-        if (intelUnit) intelUnit.value = state.filterUnit || '';
-        if (intelMonth) intelMonth.value = state.filterMonth || '';
       }
-      renderHome();
-      renderActList();
-      renderHarvests();
-      renderSales();
-      if (state.panel === 'inteligencia' || fromIntel) renderIntel();
+      if (homeUnit) homeUnit.value = state.filterUnit || '';
+      if (homePick) homePick.value = state.filterUnit || '';
+      if (homeMonth) homeMonth.value = state.filterMonth || '';
+      if (intelUnit) intelUnit.value = state.filterUnit || '';
+      if (intelMonth) intelMonth.value = state.filterMonth || '';
+      refreshFilteredViews();
+      if (fromIntel && state.panel !== 'inteligencia') renderIntel();
     }
 
     $('fkfFilterUnit') &&
@@ -2253,15 +4384,51 @@
         applySharedFilters(true);
       });
 
+    $('fkfHomeUnitPick') &&
+      $('fkfHomeUnitPick').addEventListener('change', function () {
+        setFilterUnit($('fkfHomeUnitPick').value);
+      });
+
+    $('fkfHomeNewAct') &&
+      $('fkfHomeNewAct').addEventListener('click', function () {
+        closeActDrawer();
+        openActModal({
+          unit_id: state.filterUnit || '',
+          activity_date: todayISO(),
+          status: 'scheduled'
+        });
+      });
+
+    $('fkfHomeNewUnit') &&
+      $('fkfHomeNewUnit').addEventListener('click', function () {
+        closeActDrawer();
+        openUnitEditor(null);
+      });
+
+    document.addEventListener('click', function (ev) {
+      var titleChip = ev.target.closest('[data-fkf-rubro-title]');
+      if (titleChip) {
+        openRubroActivity(
+          titleChip.getAttribute('data-fkf-rubro-title'),
+          titleChip.getAttribute('data-title') || ''
+        );
+        return;
+      }
+      var newBtn = ev.target.closest('[data-fkf-rubro-new]');
+      if (newBtn) {
+        openRubroActivity(newBtn.getAttribute('data-fkf-rubro-new'), '');
+      }
+    });
+
     document.querySelectorAll('[data-fkf-home-jump]').forEach(function (btn) {
       btn.addEventListener('click', function () {
         var jump = btn.getAttribute('data-fkf-home-jump') || 'today';
-        state.actStatusFilter = jump === 'overdue' ? 'overdue' : 'today';
-        var sel = $('fkfActStatusFilter');
-        if (sel) sel.value = state.actStatusFilter;
-        setActView('cards');
-        showPanel('actividades');
-        renderActList();
+        state.agendaScope = jump === 'overdue' ? 'overdue' : 'today';
+        state.homeView = 'agenda';
+        setHomeView('agenda');
+        renderAgenda(filteredActivities());
+        var pane = $('fkfHomeAgendaPane');
+        if (pane && pane.scrollIntoView) pane.scrollIntoView({ behavior: 'smooth', block: 'start' });
       });
     });
 
@@ -2310,13 +4477,24 @@
         openActModal({ activity_date: state.calSelectedDate || todayISO() });
       });
 
+    $('fkfHomeCalDayAdd') &&
+      $('fkfHomeCalDayAdd').addEventListener('click', function () {
+        ensureHomeCalState();
+        closeActDrawer();
+        openActModal({
+          unit_id: state.filterUnit || '',
+          activity_date: state.homeCalSelectedDate || todayISO(),
+          status: 'scheduled'
+        });
+      });
+
     function showUnitForm(on) {
       if (on) openUnitEditor(null);
       else {
         var card = $('fkfUnitFormCard');
         if (card) card.hidden = true;
         if ($('fkfUnitId')) $('fkfUnitId').value = '';
-        if ($('fkfUnitFormTitle')) $('fkfUnitFormTitle').textContent = 'Nuevo lote de producción';
+        if ($('fkfUnitFormTitle')) $('fkfUnitFormTitle').textContent = 'Nueva unidad de producción';
         if ($('fkfUnitForm')) $('fkfUnitForm').reset();
       }
     }
@@ -2331,12 +4509,149 @@
 
     function openNew() {
       closeActDrawer();
-      openActModal(null);
+      openActModal({
+        unit_id: state.filterUnit || '',
+        activity_date: todayISO(),
+        status: 'scheduled'
+      });
     }
     $('fkfNewAct') && $('fkfNewAct').addEventListener('click', openNew);
     $('fkfActCancel') &&
       $('fkfActCancel').addEventListener('click', function () {
         closeActModal();
+      });
+
+    $('fkfActCat') &&
+      $('fkfActCat').addEventListener('change', function () {
+        refreshActCatalogUi($('fkfActTitle') && $('fkfActTitle').value, '');
+      });
+    $('fkfActTitlePick') &&
+      $('fkfActTitlePick').addEventListener('change', function () {
+        var v = $('fkfActTitlePick').value;
+        if (v === '__new__') {
+          if ($('fkfActTitle')) {
+            $('fkfActTitle').value = '';
+            $('fkfActTitle').focus();
+          }
+          return;
+        }
+        if (v && $('fkfActTitle')) $('fkfActTitle').value = v;
+      });
+    $('fkfActDate') &&
+      $('fkfActDate').addEventListener('change', function () {
+        syncPlanFromDate();
+      });
+    $('fkfActPlanMonth') &&
+      $('fkfActPlanMonth').addEventListener('change', function () {
+        syncDateFromPlan();
+      });
+    $('fkfActPlanWeek') &&
+      $('fkfActPlanWeek').addEventListener('change', function () {
+        syncDateFromPlan();
+      });
+    $('fkfActTitleSave') &&
+      $('fkfActTitleSave').addEventListener('click', async function () {
+        if (!state.user) return;
+        var title = ($('fkfActTitle') && $('fkfActTitle').value.trim()) || '';
+        if (!title) {
+          setMsg('fkfAppMsg', 'Escribe un título para guardarlo en el catálogo.', true);
+          return;
+        }
+        if (!data().createActivityTitle) return;
+        var res = await data().createActivityTitle({
+          user_id: state.user.id,
+          category_id: ($('fkfActCat') && $('fkfActCat').value) || null,
+          title: title
+        });
+        if (!res.ok) {
+          setMsg('fkfAppMsg', res.error || 'No se guardó el título (¿Paso 5?)', true);
+          return;
+        }
+        state.activityTitles = (state.activityTitles || []).concat([
+          { id: res.data && res.data.id, title: title, category_id: ($('fkfActCat') && $('fkfActCat').value) || null }
+        ]);
+        refreshActCatalogUi(title, ($('fkfActNatureCustom') && $('fkfActNatureCustom').value) || ($('fkfActNature') && $('fkfActNature').value) || '');
+        setMsg('fkfAppMsg', 'Título guardado en catálogo (nube).');
+      });
+
+    $('fkfHowCancel') &&
+      $('fkfHowCancel').addEventListener('click', function () {
+        closeHowModal();
+      });
+    document.querySelectorAll('input[name="fkfHowNext"]').forEach(function (el) {
+      el.addEventListener('change', syncHowNextWrap);
+    });
+    $('fkfHowForm') &&
+      $('fkfHowForm').addEventListener('submit', async function (ev) {
+        ev.preventDefault();
+        var id = $('fkfHowActivityId') && $('fkfHowActivityId').value;
+        var result = $('fkfHowResult') && $('fkfHowResult').value.trim();
+        var outcomeEl = document.querySelector('input[name="fkfHowOutcome"]:checked');
+        var nextEl = document.querySelector('input[name="fkfHowNext"]:checked');
+        var nextAction = ($('fkfHowNextAction') && $('fkfHowNextAction').value.trim()) || '';
+        var wantNext = !!(nextEl && nextEl.value === 'yes');
+        if (!id || !result || !outcomeEl) {
+          setMsg('fkfAppMsg', 'Indica qué se realizó y si se logró el objetivo.', true);
+          return;
+        }
+        if (wantNext && !nextAction) {
+          setMsg('fkfAppMsg', 'Escribe qué sigue para la próxima actividad relacionada.', true);
+          return;
+        }
+        var src = (state.activities || []).find(function (a) {
+          return a.id === id;
+        });
+        var positive = outcomeEl.value === 'yes';
+        var note = result;
+        var base = src && src.description ? String(src.description).trim() : '';
+        var outcomeTxt = positive ? 'Se logró' : 'No se logró';
+        var description = base
+          ? base + '\n\nResultado: ' + result + ' (' + outcomeTxt + ')'
+          : 'Resultado: ' + result + ' (' + outcomeTxt + ')';
+        if (wantNext && nextAction) {
+          description += '\nPróxima: ' + nextAction;
+        }
+        var patch = {
+          status: 'completed',
+          description: description,
+          outcome_positive: positive,
+          outcome_notes: note
+        };
+        var res = await data().upsertActivity(patch, id);
+        if (!res.ok) {
+          setMsg('fkfAppMsg', res.error || 'No se pudo culminar', true);
+          return;
+        }
+        closeHowModal();
+        await reloadAll();
+        setMsg(
+          'fkfAppMsg',
+          positive ? 'Actividad culminada · se logró.' : 'Actividad culminada · no se logró.'
+        );
+        if (wantNext) {
+          var nextDate = addDaysISO(todayISO(), 7);
+          openActModal({
+            title: nextAction || ('Seguimiento: ' + ((src && src.title) || 'actividad')),
+            description: 'Relacionada a: ' + ((src && src.title) || 'actividad anterior'),
+            unit_id: (src && src.unit_id) || state.filterUnit || '',
+            category_id: (src && src.category_id) || '',
+            nature_tag: (src && src.nature_tag) || '',
+            activity_date: nextDate,
+            plan_month: nextDate.slice(0, 7),
+            plan_week: weekOfMonthFromDate(nextDate),
+            status: 'scheduled'
+          });
+        }
+      });
+
+    $('fkfUnitInUseEdit') &&
+      $('fkfUnitInUseEdit').addEventListener('click', function () {
+        var u = state.filterUnit
+          ? (state.units || []).find(function (x) {
+              return x.id === state.filterUnit;
+            })
+          : null;
+        if (u) openUnitEditor(u);
       });
 
     $('fkfAddCostLine') &&
@@ -2349,6 +4664,51 @@
         renderCostLines();
       });
 
+    $('fkfQuickSupToggle') &&
+      $('fkfQuickSupToggle').addEventListener('click', function () {
+        var box = $('fkfQuickSupBox');
+        showQuickSupForm(!(box && !box.hidden));
+      });
+    $('fkfQuickSupCancel') &&
+      $('fkfQuickSupCancel').addEventListener('click', function () {
+        showQuickSupForm(false);
+      });
+    $('fkfQuickSupSave') &&
+      $('fkfQuickSupSave').addEventListener('click', async function () {
+        await saveQuickSupply();
+      });
+    document.querySelectorAll('input[name="fkfQuickSupKind"]').forEach(function (el) {
+      el.addEventListener('change', syncQuickSupKindUi);
+    });
+    $('fkfSupKind') &&
+      $('fkfSupKind').addEventListener('change', function () {
+        var personal = $('fkfSupKind').value === 'personal';
+        var brandLbl = $('fkfSupBrandLbl');
+        if (brandLbl) {
+          brandLbl.textContent = personal ? 'Cuadrilla / contratista' : 'Marca';
+        }
+        if ($('fkfSupUnit') && personal && !$('fkfSupUnit').value) {
+          $('fkfSupUnit').value = 'hora';
+        }
+        if ($('fkfSupPres') && personal) {
+          $('fkfSupPres').value = 'Mano de obra';
+        }
+      });
+
+    [
+      ['fkfQuickSupCur', 'fkfQuickSupCurOther'],
+      ['fkfSupCur', 'fkfSupCurOther'],
+      ['fkfActCostCur', 'fkfActCostCurOther'],
+      ['fkfPrefCurrency', 'fkfPrefCurOther']
+    ].forEach(function (pair) {
+      var sel = $(pair[0]);
+      var other = $(pair[1]);
+      if (!sel || !other) return;
+      sel.addEventListener('change', function () {
+        syncCurrencyOtherUi(sel, other);
+      });
+    });
+
     var costWrap = $('fkfCostLines');
     if (costWrap) {
       function applyCostField(t, refreshAmountUi) {
@@ -2358,6 +4718,22 @@
         if (!row) return;
         var i = Number(row.getAttribute('data-idx'));
         if (!state.draftCostLines[i]) return;
+        if (field === 'currency' && t.value === '__other__') {
+          var typed = normalizeCurrencyCode(
+            window.prompt('Código de moneda (3 letras ISO). Ej. PYG, BOB, UYU:', '') || ''
+          );
+          if (!typed) {
+            t.value = state.draftCostLines[i].currency || state.prefs.preferred_currency || 'MXN';
+            return;
+          }
+          if (!t.querySelector('option[value="' + typed + '"]')) {
+            t.insertAdjacentHTML('afterbegin', '<option value="' + typed + '">' + typed + '</option>');
+          }
+          t.value = typed;
+          state.draftCostLines[i].currency = typed;
+          syncCostTotalFromLines();
+          return;
+        }
         state.draftCostLines[i][field] = t.value;
         if (field === 'supply_id' || field === 'quantity') {
           recalcCostLineFromSupply(state.draftCostLines[i]);
@@ -2404,23 +4780,57 @@
         if (!state.user) return;
         syncCostTotalFromLines();
         var id = $('fkfActId').value || null;
+        var unitId = ($('fkfActUnit') && $('fkfActUnit').value) || '';
+        if ((state.units || []).length && !unitId) {
+          setMsg('fkfAppMsg', 'Elige a qué unidad de producción pertenece esta actividad.', true);
+          if ($('fkfActUnit')) $('fkfActUnit').focus();
+          return;
+        }
         var costRaw = $('fkfActCost').value;
         var isDupSave =
           !id &&
           $('fkfActModalTitle') &&
           /Duplicar/i.test($('fkfActModalTitle').textContent || '');
+        var nature =
+          (($('fkfActNatureCustom') && $('fkfActNatureCustom').value.trim()) ||
+            ($('fkfActNature') && $('fkfActNature').value) ||
+            '').trim();
+        var planMonth =
+          ($('fkfActPlanMonth') && $('fkfActPlanMonth').value) ||
+          String($('fkfActDate').value || '').slice(0, 7) ||
+          '';
+        var planWeekRaw = $('fkfActPlanWeek') && $('fkfActPlanWeek').value;
         var row = {
           user_id: state.user.id,
           title: $('fkfActTitle').value.trim(),
           activity_date: $('fkfActDate').value,
           activity_time: $('fkfActTime').value || null,
-          unit_id: $('fkfActUnit').value || null,
+          unit_id: unitId || null,
           category_id: $('fkfActCat').value || null,
           status: isDupSave ? 'scheduled' : $('fkfActStatus').value || 'scheduled',
           description: $('fkfActDesc').value || '',
           cost_total: costRaw === '' ? null : Number(costRaw),
-          cost_currency: $('fkfActCostCur').value || state.prefs.preferred_currency || 'MXN'
+          cost_currency: readCurrencyFromPair(
+            $('fkfActCostCur'),
+            $('fkfActCostCurOther'),
+            state.prefs.preferred_currency || 'MXN'
+          ),
+          plan_month: planMonth,
+          plan_week: planWeekRaw ? Number(planWeekRaw) : null,
+          nature_tag: nature
         };
+        var mon = readMonitorFields();
+        if (isMonitoringCategory(row.category_id) || mon.monitor_by || mon.monitor_pest || mon.monitor_population || mon.monitor_threshold) {
+          row.monitor_by = mon.monitor_by;
+          row.monitor_pest = mon.monitor_pest;
+          row.monitor_population = mon.monitor_population;
+          row.monitor_threshold = mon.monitor_threshold;
+        } else {
+          row.monitor_by = '';
+          row.monitor_pest = '';
+          row.monitor_population = '';
+          row.monitor_threshold = '';
+        }
         if (id) {
           delete row.user_id;
         }
@@ -2465,7 +4875,8 @@
           crop: $('fkfUnitCrop').value.trim(),
           area_ha: area === '' ? null : Number(area),
           base_currency: $('fkfUnitCurrency').value || 'MXN',
-          notes: $('fkfUnitNotes').value || ''
+          notes: $('fkfUnitNotes').value || '',
+          manager_name: ($('fkfUnitManager') && $('fkfUnitManager').value.trim()) || ''
         };
         var res = editId
           ? await data().updateUnit(editId, payload)
@@ -2473,17 +4884,23 @@
               Object.assign({ user_id: state.user.id }, payload)
             );
         if (!res.ok) {
-          setMsg('fkfAppMsg', res.error || 'No se guardó el lote', true);
+          setMsg('fkfAppMsg', res.error || 'No se guardó la unidad', true);
           return;
         }
+        var newId = editId || (res.data && res.data.id) || '';
         $('fkfUnitForm').reset();
         if ($('fkfUnitId')) $('fkfUnitId').value = '';
-        if ($('fkfUnitFormTitle')) $('fkfUnitFormTitle').textContent = 'Nuevo lote de producción';
+        if ($('fkfUnitFormTitle')) $('fkfUnitFormTitle').textContent = 'Nueva unidad de producción';
         fillCurrencySelects();
         var unitCard = $('fkfUnitFormCard');
         if (unitCard) unitCard.hidden = true;
         await reloadAll();
-        setMsg('fkfAppMsg', editId ? 'Lote actualizado.' : 'Lote guardado.');
+        if (newId) setFilterUnit(newId);
+        setMsg(
+          'fkfAppMsg',
+          editId ? 'Unidad de producción actualizada.' : 'Unidad de producción creada.'
+        );
+        showPanel('inicio');
       });
 
     $('fkfSupplyForm') &&
@@ -2492,16 +4909,29 @@
         if (!state.user) return;
         var price = $('fkfSupPrice').value;
         var pkgQty = $('fkfSupPkgQty') && $('fkfSupPkgQty').value;
+        var kind = ($('fkfSupKind') && $('fkfSupKind').value) || 'product';
+        var personal = kind === 'personal';
         var payload = {
           user_id: state.user.id,
           name: $('fkfSupName').value.trim(),
           brand: $('fkfSupBrand').value.trim(),
-          presentation: $('fkfSupPres').value.trim(),
+          category: personal ? 'personal' : 'product',
+          presentation: personal
+            ? 'Mano de obra'
+            : $('fkfSupPres').value.trim(),
           quote_unit: ($('fkfSupUnit') && $('fkfSupUnit').value.trim()) || '',
-          price_package_qty: pkgQty === '' || pkgQty == null ? null : Number(pkgQty),
+          price_package_qty: personal
+            ? 1
+            : pkgQty === '' || pkgQty == null
+              ? null
+              : Number(pkgQty),
           price: price === '' ? null : Number(price),
-          price_currency: $('fkfSupCur').value || 'MXN'
+          price_currency: readCurrencyFromPair($('fkfSupCur'), $('fkfSupCurOther'), 'MXN')
         };
+        if ($('fkfSupCur') && $('fkfSupCur').value === '__other__' && !normalizeCurrencyCode($('fkfSupCurOther') && $('fkfSupCurOther').value)) {
+          setMsg('fkfAppMsg', 'Escribe el código de moneda (3 letras, ej. PYG).', true);
+          return;
+        }
         var res = await data().createSupply(payload);
         if (!res.ok && /price_package_qty|quote_unit|schema cache|column/i.test(res.error || '')) {
           delete payload.price_package_qty;
@@ -2518,19 +4948,76 @@
         setMsg('fkfAppMsg', 'Insumo guardado.');
       });
 
+    $('fkfPrefFavCurrencies') &&
+      $('fkfPrefFavCurrencies').addEventListener('change', function (ev) {
+        var t = ev.target;
+        if (!t || t.name !== 'fkfFavCur') return;
+        var checked = document.querySelectorAll('input[name="fkfFavCur"]:checked');
+        if (checked.length > 3) {
+          t.checked = false;
+          setMsg('fkfAppMsg', 'Máximo 3 monedas favoritas.', true);
+          return;
+        }
+        document.querySelectorAll('#fkfPrefFavCurrencies .fkf-fav-cur').forEach(function (lab) {
+          var inp = lab.querySelector('input');
+          lab.classList.toggle('is-on', !!(inp && inp.checked));
+        });
+      });
+
     $('fkfPrefsForm') &&
       $('fkfPrefsForm').addEventListener('submit', async function (ev) {
         ev.preventDefault();
         if (!state.user) return;
-        var cur = $('fkfPrefCurrency').value || 'MXN';
-        var res = await data().upsertPrefs(state.user.id, cur);
+        var cur = readCurrencyFromPair($('fkfPrefCurrency'), $('fkfPrefCurOther'), 'MXN');
+        if ($('fkfPrefCurrency') && $('fkfPrefCurrency').value === '__other__' && !normalizeCurrencyCode($('fkfPrefCurOther') && $('fkfPrefCurOther').value)) {
+          setMsg('fkfAppMsg', 'Escribe el código de moneda (3 letras, ej. PYG).', true);
+          return;
+        }
+        var favs = readFavoriteCurrenciesFromForm();
+        if (!favs.length) favs = [cur];
+        var favStr = favs.join(',');
+        var res = await data().upsertPrefs(state.user.id, cur, favStr);
         if (!res.ok) {
           setMsg('fkfAppMsg', res.error || 'No se guardó', true);
           return;
         }
         state.prefs.preferred_currency = cur;
-        setMsg('fkfAppMsg', 'Preferencias guardadas.');
+        state.prefs.favorite_currencies = favs;
+        fillCurrencySelects();
+        renderFavCurrencyPickers();
+        setMsg(
+          'fkfAppMsg',
+          state.paso8Ok === false
+            ? 'Moneda por defecto guardada. Corre Paso 8 para guardar las favoritas.'
+            : 'Preferencias guardadas · ' + favs.join(', ')
+        );
         renderHome();
+      });
+
+    $('fkfHarFormFocus') &&
+      $('fkfHarFormFocus').addEventListener('click', function () {
+        var card = $('fkfHarRegisterCard');
+        if (card && card.scrollIntoView) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        if ($('fkfHarDate')) {
+          $('fkfHarDate').value = $('fkfHarDate').value || todayISO();
+          $('fkfHarDate').focus();
+        }
+      });
+
+    document.querySelectorAll('[data-fkf-har-view]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        setHarView(btn.getAttribute('data-fkf-har-view') || 'dash');
+        renderHarvests();
+      });
+    });
+
+    $('fkfHarCalDayAdd') &&
+      $('fkfHarCalDayAdd').addEventListener('click', function () {
+        ensureHarCalState();
+        if ($('fkfHarDate')) $('fkfHarDate').value = state.harCalSelectedDate || todayISO();
+        var card = $('fkfHarRegisterCard');
+        if (card && card.scrollIntoView) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        if ($('fkfHarDate')) $('fkfHarDate').focus();
       });
 
     $('fkfHarvestForm') &&
@@ -2542,6 +5029,7 @@
           return;
         }
         var kg = $('fkfHarKg').value;
+        var boxes = $('fkfHarBoxes') && $('fkfHarBoxes').value;
         var area = $('fkfHarArea').value;
         var cut = $('fkfHarCut').value;
         var cost = $('fkfHarCost').value;
@@ -2551,6 +5039,7 @@
           unit_id: $('fkfHarUnit').value || null,
           crop: $('fkfHarCrop').value.trim(),
           kg: kg === '' ? null : Number(kg),
+          boxes: boxes === '' || boxes == null ? null : Number(boxes),
           area_ha: area === '' ? null : Number(area),
           cut_number: cut === '' ? null : Number(cut),
           quality: $('fkfHarQuality').value.trim(),
@@ -2645,6 +5134,154 @@
         return;
       }
 
+      var harCalNav = t.closest('[data-fkf-har-cal]');
+      if (harCalNav) {
+        ensureHarCalState();
+        var harNav = harCalNav.getAttribute('data-fkf-har-cal');
+        if (harNav === 'today') {
+          state.harCalMonth = monthValue();
+          state.harCalSelectedDate = todayISO();
+        } else {
+          var harP = String(state.harCalMonth).split('-');
+          var harD = new Date(Number(harP[0]), Number(harP[1]) - 1 + (harNav === 'next' ? 1 : -1), 1);
+          state.harCalMonth =
+            harD.getFullYear() + '-' + String(harD.getMonth() + 1).padStart(2, '0');
+          if (String(state.harCalSelectedDate).slice(0, 7) !== state.harCalMonth) {
+            state.harCalSelectedDate = state.harCalMonth + '-01';
+          }
+        }
+        state.harView = 'cal';
+        setHarView('cal');
+        renderHarvests();
+        return;
+      }
+      var harCalDay = t.closest('[data-fkf-har-cal-day]');
+      if (harCalDay && !t.closest('[data-fkf-del-har]')) {
+        state.harCalSelectedDate = harCalDay.getAttribute('data-fkf-har-cal-day');
+        state.harView = 'cal';
+        setHarView('cal');
+        renderHarvests();
+        return;
+      }
+
+      var homeCalNav = t.closest('[data-fkf-home-cal]');
+      if (homeCalNav) {
+        ensureHomeCalState();
+        var homeNav = homeCalNav.getAttribute('data-fkf-home-cal');
+        if (homeNav === 'today') {
+          state.homeCalMonth = monthValue();
+          state.homeCalSelectedDate = todayISO();
+        } else {
+          var hp = String(state.homeCalMonth).split('-');
+          var hd = new Date(Number(hp[0]), Number(hp[1]) - 1 + (homeNav === 'next' ? 1 : -1), 1);
+          state.homeCalMonth =
+            hd.getFullYear() + '-' + String(hd.getMonth() + 1).padStart(2, '0');
+          if (String(state.homeCalSelectedDate).slice(0, 7) !== state.homeCalMonth) {
+            state.homeCalSelectedDate = state.homeCalMonth + '-01';
+          }
+        }
+        state.homeView = 'cal';
+        setHomeView('cal');
+        renderHomeCalendar(filteredActivities());
+        return;
+      }
+      var homeCalDay = t.closest('[data-fkf-home-cal-day]');
+      if (homeCalDay && !t.closest('[data-fkf-drawer],[data-fkf-done-act],[data-fkf-edit-act]')) {
+        state.homeCalSelectedDate = homeCalDay.getAttribute('data-fkf-home-cal-day');
+        state.homeView = 'cal';
+        setHomeView('cal');
+        renderHomeCalendar(filteredActivities());
+        return;
+      }
+      var homeCalAddDay = t.closest('[data-fkf-home-cal-add-day]');
+      if (homeCalAddDay) {
+        var homeAddIso = homeCalAddDay.getAttribute('data-fkf-home-cal-add-day');
+        state.homeCalSelectedDate = homeAddIso;
+        closeActDrawer();
+        openActModal({
+          unit_id: state.filterUnit || '',
+          activity_date: homeAddIso || todayISO(),
+          status: 'scheduled'
+        });
+        return;
+      }
+
+      var rubroViewBtn = t.closest('[data-fkf-rubro-view]');
+      if (rubroViewBtn) {
+        state.rubroView = rubroViewBtn.getAttribute('data-fkf-rubro-view') || 'lista';
+        if (RUBROS[state.panel]) renderRubro(state.panel);
+        return;
+      }
+      var rubroAgendaBtn = t.closest('[data-fkf-rubro-agenda]');
+      if (rubroAgendaBtn) {
+        state.rubroAgendaScope = rubroAgendaBtn.getAttribute('data-fkf-rubro-agenda') || 'week';
+        state.rubroView = 'agenda';
+        if (RUBROS[state.panel]) renderRubro(state.panel);
+        return;
+      }
+      var rubroCalNav = t.closest('[data-fkf-rubro-cal]');
+      if (rubroCalNav) {
+        ensureRubroCalState();
+        var nav = rubroCalNav.getAttribute('data-fkf-rubro-cal');
+        if (nav === 'today') {
+          state.rubroCalMonth = monthValue();
+          state.rubroCalSelectedDate = todayISO();
+        } else {
+          var rp = String(state.rubroCalMonth).split('-');
+          var rd = new Date(Number(rp[0]), Number(rp[1]) - 1 + (nav === 'next' ? 1 : -1), 1);
+          state.rubroCalMonth =
+            rd.getFullYear() + '-' + String(rd.getMonth() + 1).padStart(2, '0');
+          if (String(state.rubroCalSelectedDate).slice(0, 7) !== state.rubroCalMonth) {
+            state.rubroCalSelectedDate = state.rubroCalMonth + '-01';
+          }
+        }
+        state.rubroView = 'cal';
+        if (RUBROS[state.panel]) renderRubro(state.panel);
+        return;
+      }
+      var rubroCalDay = t.closest('[data-fkf-rubro-cal-day]');
+      if (rubroCalDay && !t.closest('[data-fkf-drawer],[data-fkf-done-act],[data-fkf-edit-act]')) {
+        state.rubroCalSelectedDate = rubroCalDay.getAttribute('data-fkf-rubro-cal-day');
+        state.rubroView = 'cal';
+        if (RUBROS[state.panel]) renderRubro(state.panel);
+        return;
+      }
+      var rubroCalAdd = t.closest('[data-fkf-rubro-cal-add]');
+      if (rubroCalAdd) {
+        var rk = rubroCalAdd.getAttribute('data-fkf-rubro-cal-add');
+        ensureRubroCalState();
+        openRubroActivity(rk, '', {
+          activity_date: state.rubroCalSelectedDate || todayISO()
+        });
+        return;
+      }
+      var rubroCalAddDay = t.closest('[data-fkf-rubro-cal-add-day]');
+      if (rubroCalAddDay) {
+        var addIso = rubroCalAddDay.getAttribute('data-fkf-rubro-cal-add-day');
+        state.rubroCalSelectedDate = addIso;
+        openRubroActivity(state.panel, '', { activity_date: addIso || todayISO() });
+        return;
+      }
+
+      var homeUnitHit = t.closest('[data-fkf-home-unit]');
+      if (homeUnitHit) {
+        var homeUnitId = homeUnitHit.getAttribute('data-fkf-home-unit');
+        if (state.filterUnit === homeUnitId) setFilterUnit('');
+        else setFilterUnit(homeUnitId);
+        return;
+      }
+      var homeUnitAct = t.closest('[data-fkf-home-unit-act]');
+      if (homeUnitAct) {
+        var actUnitId = homeUnitAct.getAttribute('data-fkf-home-unit-act');
+        closeActDrawer();
+        openActModal({
+          unit_id: actUnitId || '',
+          activity_date: todayISO(),
+          status: 'scheduled'
+        });
+        return;
+      }
+
       var lotHit = t.closest('[data-fkf-lot]');
       if (lotHit && !t.closest('[data-fkf-del-unit]')) {
         openLotDrawer(lotHit.getAttribute('data-fkf-lot'));
@@ -2689,8 +5326,7 @@
       if (doneBtn) {
         var doneId = doneBtn.getAttribute('data-fkf-done-act');
         closeActDrawer();
-        await data().upsertActivity({ status: 'completed' }, doneId);
-        await reloadAll();
+        openHowModal(doneId);
         return;
       }
       var delActBtn = t.closest('[data-fkf-del-act]');
@@ -2706,7 +5342,7 @@
       var delUnitBtn = t.closest('[data-fkf-del-unit]');
       if (delUnitBtn) {
         var delUnit = delUnitBtn.getAttribute('data-fkf-del-unit');
-        if (delUnit && confirm('¿Eliminar este lote?')) {
+        if (delUnit && confirm('¿Eliminar esta unidad de producción?')) {
           await data().softDeleteUnit(delUnit);
           await reloadAll();
         }
@@ -2744,8 +5380,14 @@
       if (ev.key === 'Escape') closeActDrawer();
     });
 
+    /** Móvil en vertical u horizontal (en landscape el ancho suele pasar de 720px). */
     function narrowSide() {
-      return window.matchMedia && window.matchMedia('(max-width: 720px)').matches;
+      if (!window.matchMedia) return window.innerWidth <= 960;
+      return (
+        window.matchMedia('(max-width: 720px)').matches ||
+        window.matchMedia('(max-width: 960px) and (hover: none)').matches ||
+        window.matchMedia('(max-height: 520px) and (pointer: coarse)').matches
+      );
     }
 
     function setSideOpen(open) {
@@ -2773,6 +5415,7 @@
     (function bindSideDrawer() {
       var side = $('fkfSide');
       var menuBtn = $('fkfMenuBtn');
+      var sideTab = $('fkfSideTab');
       var scrim = $('fkfSideScrim');
       if (!side) return;
       function toggleSide(e) {
@@ -2796,6 +5439,7 @@
         true
       );
       if (menuBtn) menuBtn.addEventListener('click', toggleSide);
+      if (sideTab) sideTab.addEventListener('click', toggleSide);
       if (scrim) {
         scrim.addEventListener('click', function () {
           setSideOpen(false);
@@ -2803,6 +5447,9 @@
       }
       document.addEventListener('keydown', function (e) {
         if (e.key === 'Escape' && side.classList.contains('is-open')) setSideOpen(false);
+      });
+      window.addEventListener('orientationchange', function () {
+        if (!narrowSide()) setSideOpen(false);
       });
       document.querySelectorAll('#fkfNav [data-fkf-panel]').forEach(function (btn) {
         btn.addEventListener('click', function () {

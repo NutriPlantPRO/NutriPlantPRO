@@ -110,6 +110,10 @@ BEGIN
     INSERT INTO public.fieldkya_farm_categories (user_id, code, name, color_hex, sort_order)
     VALUES (NULL, 'harvest', 'Cosecha', '#22C55E', 60);
   END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.fieldkya_farm_categories WHERE user_id IS NULL AND code = 'labor') THEN
+    INSERT INTO public.fieldkya_farm_categories (user_id, code, name, color_hex, sort_order)
+    VALUES (NULL, 'labor', 'Mano de obra', '#0EA5E9', 70);
+  END IF;
   IF NOT EXISTS (SELECT 1 FROM public.fieldkya_farm_categories WHERE user_id IS NULL AND code = 'other') THEN
     INSERT INTO public.fieldkya_farm_categories (user_id, code, name, color_hex, sort_order)
     VALUES (NULL, 'other', 'Otros', '#64748B', 100);

@@ -1253,12 +1253,86 @@
     max-height: none !important;
   }
 
-  .login-sibling-row,
-  .login-applicate-teaser,
-  .login-fieldkya-teaser {
+  .login-sibling-row {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
     height: auto !important;
     min-height: 0 !important;
     max-height: none !important;
+  }
+
+  .login-applicate-teaser,
+  .login-fieldkya-teaser:not(.login-fieldkya-teaser--farm) {
+    display: grid;
+    grid-template-columns: minmax(96px, 38%) minmax(0, 1fr);
+    align-items: center;
+    gap: 10px 12px;
+    width: 100%;
+    padding: 12px 14px;
+    overflow: hidden;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+  }
+
+  .login-fieldkya-teaser--farm {
+    display: flex !important;
+    flex-direction: column;
+    gap: 10px;
+    width: 100%;
+    padding: 12px 14px;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+  }
+
+  .login-farm-teaser__actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  .login-farm-teaser__btn {
+    width: 100%;
+  }
+
+  .login-applicate-teaser__logo,
+  .login-fieldkya-teaser__logo {
+    width: 100%;
+    max-width: 100%;
+    height: auto;
+    max-height: 40px;
+    object-fit: contain;
+    object-position: left center;
+  }
+
+  .login-applicate-teaser__copy,
+  .login-fieldkya-teaser__copy {
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  .login-applicate-teaser__kicker,
+  .login-fieldkya-teaser__kicker,
+  .login-applicate-teaser__soon,
+  .login-fieldkya-teaser__soon,
+  .login-applicate-teaser__when,
+  .login-fieldkya-teaser__when {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 100%;
+  }
+
+  .login-applicate-teaser__soon,
+  .login-fieldkya-teaser__soon {
+    white-space: normal;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    line-height: 1.2;
+    font-size: 12px;
   }
 
   .login-split__tools {
@@ -2213,6 +2287,7 @@
   border: 1.5px solid #1e3a8a;
   box-shadow: 0 8px 24px rgba(15, 23, 42, 0.05);
   transition: border-color 0.15s ease;
+  overflow: hidden;
 }
 .login-fieldkya-teaser {
   border-color: #0B3EA8;
@@ -2275,6 +2350,101 @@
   font-weight: 900;
   letter-spacing: 0.04em;
 }
+.login-fieldkya-teaser__farm {
+  color: #16a34a;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+}
+.login-fieldkya-teaser--farm {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+  width: 100%;
+  flex: none;
+  border-color: #0A205F;
+  padding: 14px 14px 12px;
+  cursor: default;
+}
+.login-fieldkya-teaser--farm:hover,
+.login-fieldkya-teaser--farm:focus-visible {
+  border-color: #0A205F;
+  outline: none;
+}
+.login-farm-teaser__top {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.login-fieldkya-teaser--farm .login-fieldkya-teaser__kicker {
+  color: #15803d;
+}
+.login-fieldkya-teaser--farm .login-fieldkya-teaser__logo {
+  height: 40px;
+  max-width: 42%;
+  flex-shrink: 0;
+}
+.login-farm-teaser__legend {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: #334155;
+  font-weight: 600;
+}
+.login-farm-teaser__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.login-farm-teaser__btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 800;
+  text-decoration: none;
+  cursor: pointer;
+  box-sizing: border-box;
+  border: 1.5px solid #cbd5e1;
+  background: #fff;
+  color: #0A205F;
+  line-height: 1.1;
+}
+.login-farm-teaser__btn--ghost:hover,
+.login-farm-teaser__btn--ghost:focus-visible {
+  border-color: #0A205F;
+  outline: none;
+}
+.login-farm-teaser__btn--solid {
+  border-color: #0A205F;
+  background: #0A205F;
+  color: #fff;
+}
+.login-farm-teaser__btn--solid:hover,
+.login-farm-teaser__btn--solid:focus-visible {
+  background: #071A52;
+  outline: none;
+}
+.login-farm-teaser__btn--farm {
+  border-color: #15803d;
+  background: #f0fdf4;
+  color: #14532d;
+}
+.login-farm-teaser__btn--farm:hover,
+.login-farm-teaser__btn--farm:focus-visible {
+  border-color: #16a34a;
+  background: #dcfce7;
+  outline: none;
+  color: #14532d;
+  text-decoration: none;
+}
 .login-applicate-teaser__when,
 .login-fieldkya-teaser__when {
   margin: 0;
@@ -2289,11 +2459,7 @@
   display: none;
 }
 
-@media (max-width: 420px) {
-  .login-sibling-row {
-    flex-direction: column;
-  }
-}
+/* Applicate / FieldKYA: en móvil ya van en columna (<700). */
 
 @media (min-width: 700px) {
   .login-promo-stack {

@@ -6,7 +6,7 @@
   <title data-i18n="auth.document_title">NutriPlant PRO — Iniciar sesión</title>
   <script src="assets/np-prefs-bootstrap.js"></script>
   <script defer src="assets/np-prefs.js"></script>
-  <script defer src="assets/np-i18n.js?v=20261214loginPh"></script>
+  <script defer src="assets/np-i18n.js?v=20261216farmLoginCtas"></script>
   <script defer src="assets/np-units-core.js?v=20260914u2"></script>
   
   <!-- Iconos: escritorio + iOS / acceso directo -->
@@ -37,7 +37,7 @@
   
   <!-- Cel apilado; Fold abierto / tablet / laptop en 2 columnas -->
   <link rel="stylesheet" href="dashboard.css?v=4" />
-  <link rel="stylesheet" href="auth.css?v=20261214fieldkyaSales" />
+  <link rel="stylesheet" href="auth.css?v=20261216farmLoginCtas" />
   <link rel="stylesheet" href="assets/np-community-pro.css?v=20261214loginPh" />
   <script src="app-config.js"></script>
   <script src="subscription-config.js"></script>
@@ -321,7 +321,68 @@
           <p class="login-chatgpt-teaser__hint" data-i18n="auth.chatgpt_teaser_hint">Instálalo una vez y úsalo con @NutriPlant PRO en el chat.</p>
         </a>
 
-        <div class="login-sibling-row" role="group" aria-label="Applicate y FieldKYA">
+        <div
+          class="login-fieldkya-teaser login-fieldkya-teaser--farm"
+          role="region"
+          data-i18n-aria-label="auth.fieldkya_farm_teaser_aria"
+          aria-label="FieldKYA Farm — misma suscripción NutriPlant PRO"
+        >
+          <div class="login-farm-teaser__top">
+            <img
+              src="assets/Logo%20FieldKYA.png"
+              alt="FieldKYA"
+              class="login-fieldkya-teaser__logo"
+              width="160"
+              height="48"
+              decoding="async"
+            />
+            <div class="login-fieldkya-teaser__copy">
+              <p class="login-fieldkya-teaser__kicker" data-i18n="auth.fieldkya_farm_teaser_kicker">Bitácora de campo</p>
+              <p class="login-fieldkya-teaser__soon">
+                FieldKYA <span class="login-fieldkya-teaser__farm">Farm</span>
+              </p>
+            </div>
+          </div>
+          <p class="login-farm-teaser__legend" data-i18n="auth.fieldkya_farm_teaser_legend">
+            La suscripción de FieldKYA Farm es la misma de NutriPlant PRO: un usuario, una contraseña, $49 USD cada 5 meses.
+          </p>
+          <div class="login-farm-teaser__actions">
+            <button
+              type="button"
+              class="login-farm-teaser__btn login-farm-teaser__btn--ghost"
+              id="loginFarmFocusLogin"
+              data-i18n="auth.fieldkya_farm_teaser_login"
+            >
+              Iniciar sesión
+            </button>
+            <button
+              type="button"
+              class="login-farm-teaser__btn login-farm-teaser__btn--ghost"
+              id="loginFarmRegister"
+              data-i18n="auth.fieldkya_farm_teaser_register"
+            >
+              Registrarse
+            </button>
+            <button
+              type="button"
+              class="login-farm-teaser__btn login-farm-teaser__btn--solid"
+              id="loginFarmSubscribe"
+              data-i18n="auth.fieldkya_farm_teaser_subscribe"
+            >
+              Suscribirse
+            </button>
+            <a
+              class="login-farm-teaser__btn login-farm-teaser__btn--farm"
+              href="/fieldkya-farm/"
+              data-i18n="auth.fieldkya_farm_teaser_enter"
+            >
+              Entrar a Farm
+            </a>
+          </div>
+        </div>
+
+        <!-- Ocultos hasta que Applicate / FieldKYA SALES estén listos para el público. -->
+        <div class="login-sibling-row" role="group" aria-label="Applicate y FieldKYA" hidden>
           <a
             class="login-applicate-teaser login-applicate-teaser--compact"
             href="/applicate/"
@@ -3972,6 +4033,9 @@
             <div id="registrationCommunityNotice" style="display: none; margin-bottom: 16px; font-size: 13px; color: #1e3a5f; background: #eff6ff; padding: 12px 14px; border-radius: 8px; border-left: 4px solid #2563eb; line-height: 1.45;" data-i18n="auth.community_reg_notice">
               Llegaste desde Community PRO. Al terminar el registro ya tienes tu cuenta y puedes participar en el muro. PayPal no es obligatorio para Community: sí lo necesitas para el dashboard PRO.
             </div>
+            <div id="registrationFarmNotice" style="display: none; margin-bottom: 16px; font-size: 13px; color: #14532d; background: #f0fdf4; padding: 12px 14px; border-radius: 8px; border-left: 4px solid #16a34a; line-height: 1.45;" data-i18n="auth.farm_reg_notice">
+              Llegaste desde FieldKYA Farm. Es la misma cuenta y suscripción de NutriPlant PRO ($49 USD / 5 meses): un usuario y una contraseña para ambos.
+            </div>
 
             <div style="margin-bottom: 20px;">
               <label id="regActivateSubscriptionLabel" style="display: flex; align-items: center; gap: 12px; cursor: pointer; padding: 16px; background: #f8fafc; border: 2px solid #e5e7eb; border-radius: 8px; transition: all 0.2s;" 
@@ -4173,11 +4237,14 @@
 
     function applyRegistrationSourceUI(source) {
       var fromCommunity = source === 'community_pro';
-      window.__npRegSource = fromCommunity ? 'community_pro' : '';
+      var fromFarm = source === 'farm' || source === 'fieldkya_farm';
+      window.__npRegSource = fromCommunity ? 'community_pro' : fromFarm ? 'farm' : '';
       var notice = document.getElementById('registrationCommunityNotice');
+      var farmNotice = document.getElementById('registrationFarmNotice');
       var skipHint = document.getElementById('regSkipPayPalHint');
       var cb = document.getElementById('reg-activate-subscription');
       if (notice) notice.style.display = fromCommunity ? 'block' : 'none';
+      if (farmNotice) farmNotice.style.display = fromFarm ? 'block' : 'none';
       if (skipHint) skipHint.style.display = fromCommunity ? 'block' : 'none';
       if (cb) {
         if (fromCommunity) {
@@ -4190,6 +4257,50 @@
           cb.title = 'La suscripción con PayPal es obligatoria para crear cuenta.';
         }
       }
+    }
+
+    function focusLoginFromFarm() {
+      var card = document.querySelector('.login-split__login') || document.getElementById('loginForm');
+      var email = document.getElementById('email');
+      if (card && card.scrollIntoView) {
+        try {
+          card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        } catch (e) {
+          card.scrollIntoView(true);
+        }
+      }
+      if (email) {
+        try {
+          email.focus();
+        } catch (e2) {}
+      }
+    }
+
+    function bindFarmLoginTeaser() {
+      var loginBtn = document.getElementById('loginFarmFocusLogin');
+      var regBtn = document.getElementById('loginFarmRegister');
+      var subBtn = document.getElementById('loginFarmSubscribe');
+      if (loginBtn) {
+        loginBtn.addEventListener('click', function () {
+          focusLoginFromFarm();
+        });
+      }
+      if (regBtn) {
+        regBtn.addEventListener('click', function () {
+          showRegistrationModal({ source: 'farm' });
+        });
+      }
+      if (subBtn) {
+        subBtn.addEventListener('click', function () {
+          // Misma suscripción / mismos pasos de registro + PayPal. No hay flujo aparte.
+          showRegistrationModal({ source: 'farm' });
+        });
+      }
+    }
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', bindFarmLoginTeaser);
+    } else {
+      bindFarmLoginTeaser();
     }
 
     function showRegistrationModal(opts) {
@@ -4399,11 +4510,41 @@
         } catch (e) {}
       }
 
+      function isFieldkyaReturn() {
+        try {
+          var from = String(new URLSearchParams(window.location.search).get('from') || '').toLowerCase();
+          return from === 'fieldkya' || from === 'farm' || from === 'fieldkya-farm' || from === 'sales';
+        } catch (e) {
+          return false;
+        }
+      }
+
+      function clearLocalNutriSession() {
+        try {
+          localStorage.removeItem('np_user');
+          localStorage.removeItem('nutriplant_user_id');
+        } catch (e) {}
+      }
+
       function apply() {
         var box = document.getElementById('loginSessionActive');
         var form = document.getElementById('loginForm');
         var footer = document.getElementById('loginFormFooter');
         if (!box) return;
+        // FieldKYA abre en otra ventana. Volver a NutriPlant debe pedir usuario y contraseña,
+        // sin reutilizar la sesión en caché ni entrar al dashboard.
+        if (isFieldkyaReturn()) {
+          clearLocalNutriSession();
+          try {
+            var clean = new URL(window.location.href);
+            clean.searchParams.delete('from');
+            var next = clean.pathname + (clean.searchParams.toString() ? '?' + clean.searchParams.toString() : '') + clean.hash;
+            window.history.replaceState({}, '', next);
+          } catch (e) {}
+          if (window.nutriplantSupabaseAuth && typeof window.nutriplantSupabaseAuth.signOut === 'function') {
+            window.nutriplantSupabaseAuth.signOut().catch(function () {});
+          }
+        }
         var info = readSession();
         if (!info || !info.session) {
           box.style.display = 'none';
@@ -4456,29 +4597,19 @@
           return;
         }
 
-        // Suscripción activa: un solo botón a NutriPlant PRO (sin chooser, sin auto-redirect).
+        // Suscripción activa: NO atajo al dashboard (entra con caché incompleta).
+        // Mostrar correo/contraseña para entrar bien a NutriPlant. Community sigue arriba si aplica.
         if (canDash) {
-          if (hintEl) {
-            hintEl.textContent =
-              authText('session_active_pro_cta') ||
-              'Tu suscripción está activa. Puedes ir a NutriPlant PRO.';
-          }
+          box.style.display = 'none';
           if (btnComm) btnComm.style.display = 'none';
-          if (btnDash) {
-            btnDash.style.display = 'block';
-            btnDash.style.fontWeight = '800';
-            var dashLabel = btnDash.querySelector('.button-text');
-            if (dashLabel) {
-              dashLabel.textContent = authText('go_dashboard') || 'Ir a nuestro NutriPlant PRO';
-              dashLabel.style.fontWeight = '800';
-            }
-          }
+          if (btnDash) btnDash.style.display = 'none';
           if (btnPay) btnPay.style.display = 'none';
-          box.style.display = 'block';
-          if (form) form.style.display = 'none';
-          if (footer) footer.style.display = 'none';
+          if (form) form.style.display = '';
+          if (footer) footer.style.display = '';
           var emailInputD = document.getElementById('email');
           if (emailInputD && email) emailInputD.value = email;
+          var passInputD = document.getElementById('password');
+          if (passInputD) passInputD.value = '';
           return;
         }
 
@@ -4511,7 +4642,18 @@
         var goDash = document.getElementById('loginSessionGoDashboard');
         if (goDash) {
           goDash.addEventListener('click', function () {
-            location.href = 'dashboard.html';
+            // No entrar al dashboard por atajo: pedir contraseña en el formulario.
+            var box = document.getElementById('loginSessionActive');
+            var form = document.getElementById('loginForm');
+            var footer = document.getElementById('loginFormFooter');
+            if (box) box.style.display = 'none';
+            if (form) form.style.display = '';
+            if (footer) footer.style.display = '';
+            var pass = document.getElementById('password');
+            if (pass) {
+              pass.value = '';
+              try { pass.focus(); } catch (e) {}
+            }
           });
         }
         var pay = document.getElementById('loginSessionActivatePayPal');
