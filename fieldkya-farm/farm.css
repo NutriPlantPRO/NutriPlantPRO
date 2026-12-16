@@ -8,6 +8,94 @@
   color: #86efac;
 }
 
+/* Separadores del menú: título de sección (no solo rayita tenue) */
+#fkfSide .fk-nav__heading {
+  margin: 12px 8px 6px;
+  padding: 6px 8px 4px;
+  border-top: 1px solid rgba(148, 163, 184, 0.35);
+  font-size: 0.65rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #94a3b8;
+  line-height: 1.2;
+  flex-shrink: 0;
+}
+#fkfSide .fk-nav__heading .fk-lbl {
+  display: block;
+}
+#fkfSide .fk-nav__heading--rubros {
+  margin-top: 14px;
+  border-top-color: rgba(134, 239, 172, 0.55);
+  color: #86efac;
+}
+#fkfSide .fkf-nav-rubros {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0 4px 4px;
+  padding: 6px 4px 8px;
+  border-radius: 12px;
+  background: rgba(34, 197, 94, 0.1);
+  border: 1px solid rgba(134, 239, 172, 0.22);
+}
+.fk-app.is-on #fkfSide:hover .fk-nav__heading,
+#fkfSide.is-open .fk-nav__heading {
+  margin-left: 10px;
+  margin-right: 10px;
+  padding-left: 10px;
+  padding-right: 10px;
+}
+.fk-app.is-on #fkfSide:hover .fkf-nav-rubros,
+#fkfSide.is-open .fkf-nav-rubros {
+  margin-left: 6px;
+  margin-right: 6px;
+  padding: 8px 6px 10px;
+}
+/* Minimizado: se ve el bloque verde de rubros aunque no haya texto */
+#fkfSide:not(:hover):not(.is-open) .fk-nav__heading {
+  min-height: 10px;
+  padding-top: 8px;
+  margin-top: 10px;
+  margin-bottom: 4px;
+}
+#fkfSide:not(:hover):not(.is-open) .fk-nav__heading--rubros {
+  border-top-width: 2px;
+}
+
+/*
+ * Escritorio: al desplegar el menú se SUPERPONE al contenido.
+ * Así título + “Nueva actividad” no saltan (misma alineación minimizado/abierto).
+ */
+@media (min-width: 721px) {
+  .fk-app.is-on #fkfSide {
+    flex: 0 0 72px;
+    width: 72px;
+    z-index: 40;
+  }
+  .fk-app.is-on #fkfSide.is-open,
+  .fk-app.is-on #fkfSide:hover {
+    width: 232px;
+    margin-right: -160px; /* 232 − 72: no empuja .fk-content */
+    box-shadow: 8px 0 28px rgba(10, 32, 95, 0.22);
+  }
+  .fk-app.is-on .fk-content__bar {
+    flex-wrap: nowrap;
+    align-items: center;
+  }
+  .fk-app.is-on .fk-content__lead {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .fk-app.is-on .fk-bar-tools {
+    flex: 0 0 auto;
+    margin-left: auto;
+  }
+  .fk-app.is-on .fk-bar-cta {
+    flex-shrink: 0;
+  }
+}
+
 /* Menú largo: scroll en nav; Salir siempre abajo */
 #fkfSide {
   overflow: hidden;
@@ -31,17 +119,23 @@
   background: var(--fk-navy, #071a52);
 }
 
-/* Logo FieldKYA completo en el riel (no cortar arriba/abajo) */
+/* Logo FieldKYA centrado en su caja blanca (sin “carga” a un lado) */
 #fkfSide .fk-side__brand {
-  overflow: visible;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
   height: 58px;
   padding: 6px 8px;
   flex: 0 0 auto;
+  box-sizing: border-box;
 }
 #fkfSide .fk-side__mark {
   width: 52px;
   height: 52px;
   background-size: contain;
+  background-position: center;
+  flex: 0 0 auto;
 }
 #fkfSide.is-open .fk-side__brand,
 .fk-app.is-on #fkfSide:hover .fk-side__brand {
@@ -49,14 +143,35 @@
   padding: 10px 12px;
   overflow: hidden;
 }
+/* El mark colapsado no debe empujar el logo a la derecha */
+#fkfSide.is-open .fk-side__mark,
+.fk-app.is-on #fkfSide:hover .fk-side__mark {
+  display: none !important;
+}
 #fkfSide.is-open .fk-side__logo,
 .fk-app.is-on #fkfSide:hover .fk-side__logo {
+  display: block;
+  flex: 0 1 auto;
   width: 100%;
+  max-width: 100%;
   height: 56px;
   max-height: 56px;
+  margin: 0 auto;
   opacity: 1;
   background-size: contain;
-  background-position: center;
+  background-position: center center;
+  background-repeat: no-repeat;
+}
+#fkfSide .fk-side__tag {
+  text-align: center;
+  padding-left: 4px;
+  padding-right: 4px;
+}
+#fkfSide .fkf-side-unit {
+  margin-left: 4px;
+  margin-right: 4px;
+  width: auto;
+  box-sizing: border-box;
 }
 
 @media (max-width: 720px), (max-width: 960px) and (hover: none), (max-height: 520px) and (pointer: coarse) {
@@ -207,6 +322,18 @@
   gap: 14px;
   margin: 0 0 14px;
   align-items: flex-end;
+}
+
+.fkf-filters--home {
+  width: 100%;
+}
+
+.fkf-filters__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-left: auto;
 }
 
 .fkf-filter {
@@ -629,7 +756,8 @@ button.fkf-item:focus-visible {
   flex-direction: column;
   align-items: flex-end;
   gap: 10px;
-  min-width: min(280px, 100%);
+  min-width: min(520px, 100%);
+  flex: 1 1 320px;
 }
 
 .fkf-home-unit-menu {
@@ -652,8 +780,12 @@ button.fkf-item:focus-visible {
 }
 
 .fkf-home-unit-row .fkf-select {
-  min-width: min(200px, 100%);
-  flex: 1 1 160px;
+  min-width: min(180px, 100%);
+  flex: 1 1 140px;
+}
+
+.fkf-home-unit-row #fkfHomeNewAct {
+  margin-left: auto;
 }
 
 .fkf-rubro-head {
@@ -1748,10 +1880,199 @@ button.fkf-item:focus-visible {
   }
 }
 
+.fkf-units-layout {
+  display: grid;
+  grid-template-columns: minmax(240px, 320px) minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+
+@media (max-width: 900px) {
+  .fkf-units-layout {
+    grid-template-columns: 1fr;
+  }
+}
+
 .fkf-lot-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  grid-template-columns: 1fr;
   gap: 12px;
+}
+
+.fkf-lot-card.is-active {
+  border-color: #16a34a;
+  box-shadow: 0 0 0 2px rgba(22, 163, 74, 0.22);
+}
+
+.fkf-lot-board {
+  min-height: 280px;
+  padding: 14px 16px 16px;
+  border-radius: 14px;
+  border: 1px solid rgba(10, 32, 95, 0.1);
+  background: linear-gradient(180deg, #f8fafc 0%, #fff 48%);
+  box-sizing: border-box;
+}
+
+.fkf-lot-board__empty {
+  margin: 28px 8px;
+  text-align: center;
+}
+
+.fkf-lot-board__head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: flex-start;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.fkf-lot-board__kicker {
+  margin: 0;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #15803d;
+}
+
+.fkf-lot-board__title {
+  margin: 2px 0 4px;
+  font-size: 1.25rem;
+  color: #0a205f;
+}
+
+.fkf-lot-board__meta {
+  margin: 0;
+  font-size: 0.85rem;
+}
+
+.fkf-lot-board__stats {
+  margin: 6px 0 0;
+  font-size: 0.84rem;
+  color: #334155;
+}
+
+.fkf-lot-board__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.fkf-lot-board__hint {
+  margin: 0 0 12px;
+  font-size: 0.8rem;
+}
+
+.fkf-lot-map {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.fkf-lot-lane {
+  display: grid;
+  grid-template-columns: minmax(120px, 150px) minmax(0, 1fr);
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(10, 32, 95, 0.08);
+  background: #fff;
+}
+
+@media (max-width: 640px) {
+  .fkf-lot-lane {
+    grid-template-columns: 1fr;
+  }
+}
+
+.fkf-lot-lane__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.fkf-lot-lane__label {
+  margin: 0;
+  font-size: 0.86rem;
+  font-weight: 800;
+  color: #0a205f;
+  line-height: 1.25;
+}
+
+.fkf-lot-lane__n {
+  margin: 2px 0 0;
+  font-size: 0.72rem;
+}
+
+.fkf-lot-lane__rail {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: stretch;
+  min-height: 44px;
+  padding: 4px 0 2px;
+  border-left: 2px dashed rgba(22, 163, 74, 0.28);
+  padding-left: 12px;
+}
+
+.fkf-lot-lane__empty {
+  margin: auto 0;
+  font-size: 0.78rem;
+  color: #94a3b8;
+}
+
+.fkf-lot-chip {
+  appearance: none;
+  -webkit-appearance: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 112px;
+  max-width: 180px;
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(10, 32, 95, 0.12);
+  background: #f8fafc;
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+  color: inherit;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.fkf-lot-chip:hover,
+.fkf-lot-chip:focus-visible {
+  border-color: #0b3ea8;
+  box-shadow: 0 0 0 3px rgba(11, 62, 168, 0.12);
+  outline: none;
+}
+
+.fkf-lot-chip__when {
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: #64748b;
+}
+
+.fkf-lot-chip__title {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #0a205f;
+  line-height: 1.25;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.fkf-lot-chip__st {
+  font-size: 0.66rem;
+  font-weight: 700;
+  color: #475569;
 }
 
 .fkf-sup-grid,
