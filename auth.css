@@ -2414,6 +2414,64 @@
   border-color: #0A205F;
   outline: none;
 }
+
+/* CTA único: logo izquierda · texto derecha (no amontonado) */
+a.login-fieldkya-teaser--farm-cta {
+  display: flex !important;
+  flex-direction: row !important;
+  flex-wrap: nowrap !important;
+  align-items: center !important;
+  justify-content: flex-start;
+  gap: 16px !important;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 14px 16px !important;
+  cursor: pointer;
+  text-decoration: none;
+  color: inherit;
+  border: 1px solid #86efac;
+  background: linear-gradient(135deg, #f0fdf4 0%, #ffffff 60%);
+  box-shadow: 0 4px 14px rgba(22, 163, 74, 0.08);
+}
+a.login-fieldkya-teaser--farm-cta:hover,
+a.login-fieldkya-teaser--farm-cta:focus-visible {
+  border-color: #16a34a;
+  outline: none;
+  box-shadow: 0 6px 18px rgba(22, 163, 74, 0.14);
+}
+a.login-fieldkya-teaser--farm-cta .login-fieldkya-teaser__logo {
+  display: block;
+  flex: 0 0 auto !important;
+  width: auto !important;
+  max-width: 160px !important;
+  height: 48px !important;
+  object-fit: contain;
+  margin: 0;
+}
+a.login-fieldkya-teaser--farm-cta .login-fieldkya-teaser__copy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  flex: 1 1 auto;
+  min-width: 0;
+  gap: 2px;
+  text-align: left;
+}
+a.login-fieldkya-teaser--farm-cta .login-fieldkya-teaser__kicker {
+  margin: 0;
+}
+a.login-fieldkya-teaser--farm-cta .login-fieldkya-teaser__soon {
+  margin: 0;
+}
+a.login-fieldkya-teaser--farm-cta .login-fieldkya-teaser__when {
+  margin: 4px 0 0;
+  font-size: 0.9rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: #166534;
+}
 .login-farm-teaser__top {
   display: flex;
   flex-direction: row;
