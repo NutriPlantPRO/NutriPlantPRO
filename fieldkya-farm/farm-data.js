@@ -166,7 +166,7 @@
       .order('activity_time', { ascending: false });
     if (userId) q = q.eq('user_id', userId);
     var res = await q;
-    if (res.error && /cycle_id|schema cache|column/i.test(res.error.message || '')) {
+    if (res.error && /cycle_id/i.test(res.error.message || '')) {
       var q11 = sb
         .from('fieldkya_farm_activities')
         .select(ACT_COLS_PASO11)
@@ -333,7 +333,7 @@
     } else {
       res = await sb.from('fieldkya_farm_activities').insert(row).select('id').single();
     }
-    if (res.error && /cycle_id|schema cache|column/i.test(res.error.message || '')) {
+    if (res.error && /cycle_id/i.test(res.error.message || '')) {
       var noCycle = stripPaso12ActivityFields(row);
       if (id) {
         res = await sb.from('fieldkya_farm_activities').update(noCycle).eq('id', id).select('id').single();
@@ -374,7 +374,7 @@
     if (!sb) return { ok: false, error: 'Sin Supabase' };
     if (!rows || !rows.length) return { ok: true, data: [] };
     var res = await sb.from('fieldkya_farm_activities').insert(rows).select('id');
-    if (res.error && /cycle_id|schema cache|column/i.test(res.error.message || '')) {
+    if (res.error && /cycle_id/i.test(res.error.message || '')) {
       var stripped = (rows || []).map(function (r) {
         return stripPaso12ActivityFields(r);
       });
@@ -651,7 +651,7 @@
       .order('harvest_date', { ascending: false });
     if (userId) q = q.eq('user_id', userId);
     var res = await q;
-    if (res.error && /cycle_id|schema cache|column/i.test(res.error.message || '')) {
+    if (res.error && /cycle_id/i.test(res.error.message || '')) {
       var q2 = sb
         .from('fieldkya_farm_harvests')
         .select(colsBasic)
@@ -670,7 +670,7 @@
     var sb = client();
     if (!sb) return { ok: false, error: 'Sin Supabase' };
     var res = await sb.from('fieldkya_farm_harvests').insert(row).select('id').single();
-    if (res.error && /cycle_id|schema cache|column/i.test(res.error.message || '')) {
+    if (res.error && /cycle_id/i.test(res.error.message || '')) {
       var fallback = Object.assign({}, row);
       delete fallback.cycle_id;
       res = await sb.from('fieldkya_farm_harvests').insert(fallback).select('id').single();
@@ -723,7 +723,7 @@
       return q;
     }
     var res = await run(colsWithCycle);
-    if (res.error && /cycle_id|schema cache|column/i.test(errMsg(res) || '')) {
+    if (res.error && /cycle_id/i.test(errMsg(res) || '')) {
       res = await run(colsWithAbono);
       if (res.error && /amount_collected/i.test(errMsg(res) || '')) {
         res = await run(colsBasic);
@@ -742,7 +742,7 @@
     var sb = client();
     if (!sb) return { ok: false, error: 'Sin Supabase' };
     var res = await sb.from('fieldkya_farm_sales').insert(row).select('id').single();
-    if (res.error && /cycle_id|schema cache|column/i.test(res.error.message || '')) {
+    if (res.error && /cycle_id/i.test(res.error.message || '')) {
       var fallback = Object.assign({}, row);
       delete fallback.cycle_id;
       res = await sb.from('fieldkya_farm_sales').insert(fallback).select('id').single();

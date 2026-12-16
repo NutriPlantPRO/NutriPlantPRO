@@ -9,10 +9,15 @@
 }
 
 /*
- * Columna de iconos FIJA (abierto = minimizado).
- * Solo cambia opacity del texto / display del glifo. Sin retocar padding/margin
- * al abrir-cerrar → no “salta” el icono.
+ * Rail 72px: iconos centrados al minimizar.
+ * Abierto/hover: misma columna a la izquierda + texto (sin cápsulas raras).
  */
+#fkfSide {
+  padding-left: 14px;
+  padding-right: 14px;
+  box-sizing: border-box;
+}
+
 #fkfSide .fk-nav__heading {
   position: relative;
   display: flex;
@@ -45,6 +50,7 @@
   align-items: center;
   justify-content: center;
   width: 24px;
+  height: 24px;
   flex: 0 0 24px;
   font-size: 0.95rem;
   line-height: 1;
@@ -52,6 +58,16 @@
   text-transform: none;
   font-weight: 400;
   text-align: center;
+  color: inherit;
+}
+#fkfSide .fk-nav__heading .fkf-nav-glyph .fk-ico {
+  width: 22px;
+  height: 22px;
+  flex: 0 0 22px;
+  margin: 0;
+  color: inherit;
+  background: currentColor;
+  opacity: 0.95;
 }
 #fkfSide .fk-nav__heading--rubros {
   margin-top: 12px;
@@ -72,9 +88,11 @@
   box-sizing: border-box;
 }
 
-/* Iconos siempre en la misma X (como menú abierto) */
-#fkfSide .fk-nav__btn,
-#fkfSide .fk-side__out {
+/* Abierto / hover: fila con texto */
+#fkfSide.is-open .fk-nav__btn,
+#fkfSide:hover .fk-nav__btn,
+#fkfSide.is-open .fk-side__out,
+#fkfSide:hover .fk-side__out {
   justify-content: flex-start !important;
   align-items: center;
   gap: 12px !important;
@@ -87,15 +105,22 @@
   margin: 0 !important;
   flex: 0 0 24px;
   width: 24px;
+  height: 24px;
 }
 
+/* Solo nombre de la unidad · altura fija (no crece al abrir → no empuja iconos) */
 #fkfSide .fkf-side-unit.is-on {
   display: flex !important;
+  flex-direction: row;
   align-items: center;
   justify-content: flex-start;
-  gap: 12px;
-  margin: 0 0 10px;
-  padding: 8px 10px;
+  gap: 10px;
+  margin: 0 0 6px;
+  padding: 0 10px;
+  min-height: 42px;
+  height: 42px;
+  max-height: 42px;
+  width: 100%;
   box-sizing: border-box;
   overflow: hidden;
 }
@@ -104,11 +129,35 @@
   align-items: center;
   justify-content: center;
   width: 24px;
+  height: 24px;
   flex: 0 0 24px;
+  line-height: 1;
   text-align: center;
+  color: #86efac;
+}
+#fkfSide .fkf-side-unit__glyph .fk-ico {
+  width: 22px;
+  height: 22px;
+  flex: 0 0 22px;
+  margin: 0;
+  color: inherit;
+  background: currentColor;
+  opacity: 0.95;
+}
+#fkfSide .fkf-side-unit__title {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  margin: 0;
+  font-size: 0.82rem;
+  font-weight: 800;
+  line-height: 1.2;
+  color: #f8fafc;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-/* Escritorio expandido / hover: texto; glifo oculto */
 @media (min-width: 721px) {
   #fkfSide.is-open .fk-nav__heading .fkf-nav-glyph,
   #fkfSide:hover .fk-nav__heading .fkf-nav-glyph,
@@ -119,9 +168,24 @@
 }
 
 /*
- * Minimizado: SOLO ocultar etiquetas / mostrar glifo.
- * Prohibido cambiar padding, margin, gap o justify.
+ * Minimizado: columna centrada + chips del mismo tamaño.
+ * Sin barras a todo el ancho (eso desalineaba 📍 / ◎ / activo).
  */
+#fkfSide:not(:hover):not(.is-open) .fk-nav__btn,
+#fkfSide:not(:hover):not(.is-open) .fk-side__out {
+  justify-content: center !important;
+  align-items: center;
+  gap: 0 !important;
+  padding: 9px 0 !important;
+  width: 44px;
+  margin-left: auto;
+  margin-right: auto;
+  box-sizing: border-box;
+}
+#fkfSide:not(:hover):not(.is-open) .fk-nav__btn.is-on {
+  width: 44px;
+  padding: 9px 0 !important;
+}
 #fkfSide:not(:hover):not(.is-open) .fk-nav__btn .fk-lbl,
 #fkfSide:not(:hover):not(.is-open) .fk-side__out .fk-lbl,
 #fkfSide:not(:hover):not(.is-open) .fk-nav__heading .fk-lbl,
@@ -135,22 +199,55 @@
   margin: 0 !important;
   padding: 0 !important;
   flex: 0 0 0 !important;
+  transform: none !important;
+}
+#fkfSide:not(:hover):not(.is-open) .fk-nav__heading {
+  justify-content: center;
+  width: 44px;
+  margin-left: auto;
+  margin-right: auto;
+  margin-top: 8px;
+  margin-bottom: 4px;
+  padding: 8px 0;
+  min-height: 36px;
 }
 #fkfSide:not(:hover):not(.is-open) .fk-nav__heading .fkf-nav-glyph,
 #fkfSide:not(:hover):not(.is-open) .fkf-side-unit__glyph {
   display: flex !important;
 }
+#fkfSide:not(:hover):not(.is-open) .fkf-side-unit.is-on {
+  justify-content: center;
+  width: 44px;
+  margin-left: auto;
+  margin-right: auto;
+  margin-bottom: 6px;
+  padding: 0;
+  gap: 0;
+}
+#fkfSide:not(:hover):not(.is-open) .fkf-nav-rubros {
+  padding-left: 0;
+  padding-right: 0;
+  align-items: center;
+}
 #fkfSide:not(:hover):not(.is-open) .fk-side__tag {
   min-height: 18px;
   max-height: 18px;
   margin: 0 0 6px;
-  padding: 0 8px;
+  padding: 0;
   opacity: 0.35;
   overflow: hidden;
 }
 #fkfSide:not(:hover):not(.is-open) .fk-side__tag .fk-lbl {
   opacity: 0 !important;
   visibility: hidden !important;
+}
+#fkfSide:not(:hover):not(.is-open) .fk-side__brand {
+  width: 44px;
+  height: 44px;
+  margin-left: auto;
+  margin-right: auto;
+  margin-bottom: 8px;
+  padding: 4px;
 }
 
 /*
@@ -243,21 +340,12 @@
   background-position: center;
   flex: 0 0 auto;
 }
-/* Minimizado: caja cuadrada del logo alineada con la columna de iconos */
-#fkfSide:not(:hover):not(.is-open) .fk-side__brand {
-  width: 52px;
-  height: 52px;
-  margin-left: 10px;
-  margin-right: auto;
-  margin-bottom: 8px;
-  padding: 4px;
-}
 #fkfSide:not(:hover):not(.is-open) .fk-side__logo {
   display: none !important;
 }
 #fkfSide:not(:hover):not(.is-open) .fk-side__mark {
-  width: 44px;
-  height: 44px;
+  width: 36px;
+  height: 36px;
 }
 
 /* Inicio / contenido: menos aire muerto arriba */
@@ -322,8 +410,8 @@
   overflow: visible;
 }
 #fkfSide .fkf-side-unit {
-  margin-left: 4px;
-  margin-right: 4px;
+  margin-left: 0;
+  margin-right: 0;
   width: auto;
   box-sizing: border-box;
 }
@@ -357,24 +445,15 @@
 .fkf-side-unit {
   display: none;
   position: relative;
-  margin: 0 10px 10px;
-  padding: 8px 10px;
   border-radius: 10px;
   background: rgba(34, 197, 94, 0.16);
   border: 1px solid rgba(134, 239, 172, 0.45);
   text-align: left;
 }
 
-.fkf-side-unit__glyph {
-  display: none;
-  font-size: 1.15rem;
-  line-height: 1;
-  text-align: center;
-}
-
 .fk-app.is-on .fk-side:hover .fkf-side-unit.is-on,
 .fk-side.is-open .fkf-side-unit.is-on {
-  display: block;
+  display: flex !important;
 }
 
 @media (min-width: 721px) {
@@ -384,30 +463,6 @@
   }
 }
 
-.fkf-side-unit__kicker {
-  margin: 0 0 2px;
-  font-size: 0.65rem;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: #86efac;
-  opacity: 0.9;
-}
-
-.fkf-side-unit__title {
-  margin: 0;
-  font-size: 0.82rem;
-  font-weight: 800;
-  line-height: 1.25;
-  color: #f8fafc;
-}
-
-.fkf-side-unit__meta {
-  margin: 3px 0 0;
-  font-size: 0.68rem;
-  color: #cbd5e1;
-  line-height: 1.3;
-}
 
 .fkf-home-unit-menu.has-unit {
   padding: 10px 12px;
@@ -682,10 +737,15 @@
   max-width: min(520px, 94vw);
   width: 100%;
   box-shadow: 0 20px 50px rgba(7, 26, 82, 0.25);
+  z-index: 240;
 }
 
 .fkf-modal::backdrop {
   background: rgba(7, 26, 82, 0.45);
+}
+
+#fkfAbonoModal[open] {
+  display: block;
 }
 
 .fkf-modal__body {
@@ -1989,16 +2049,43 @@ button.fkf-item:focus-visible {
     box-shadow: 8px 0 28px rgba(10, 32, 95, 0.35) !important;
   }
 
-  /* Cel: misma geometría; solo hide/show de labels (sin mover X) */
+  /* Cel cerrado: chips centrados (misma lógica que desktop minimizado) */
   #fkfSide:not(.is-open) .fk-nav__btn,
   #fkfSide:not(.is-open) .fk-side__out,
   .fk-app.is-on #fkfSide:not(.is-open):hover .fk-nav__btn,
   .fk-app.is-on #fkfSide:not(.is-open):hover .fk-side__out {
-    justify-content: flex-start !important;
-    gap: 12px !important;
-    padding-left: 10px !important;
-    padding-right: 10px !important;
+    justify-content: center !important;
+    gap: 0 !important;
+    padding: 9px 0 !important;
+    width: 44px;
+    margin-left: auto;
+    margin-right: auto;
     min-height: 42px;
+    box-sizing: border-box;
+  }
+  #fkfSide:not(.is-open) .fk-nav__heading,
+  .fk-app.is-on #fkfSide:not(.is-open):hover .fk-nav__heading {
+    justify-content: center;
+    width: 44px;
+    margin-left: auto;
+    margin-right: auto;
+    padding: 8px 0;
+    min-height: 36px;
+  }
+  #fkfSide:not(.is-open) .fkf-side-unit.is-on,
+  .fk-app.is-on #fkfSide:not(.is-open):hover .fkf-side-unit.is-on {
+    justify-content: center;
+    width: 44px;
+    margin-left: auto;
+    margin-right: auto;
+    padding: 0;
+    gap: 0;
+  }
+  #fkfSide:not(.is-open) .fkf-nav-rubros,
+  .fk-app.is-on #fkfSide:not(.is-open):hover .fkf-nav-rubros {
+    padding-left: 0;
+    padding-right: 0;
+    align-items: center;
   }
   #fkfSide:not(.is-open) .fk-nav__btn .fk-lbl,
   #fkfSide:not(.is-open) .fk-side__out .fk-lbl,
@@ -2017,6 +2104,7 @@ button.fkf-item:focus-visible {
     margin: 0 !important;
     padding: 0 !important;
     flex: 0 0 0 !important;
+    transform: none !important;
   }
   #fkfSide:not(.is-open) .fk-ico {
     margin: 0 !important;
@@ -2024,7 +2112,7 @@ button.fkf-item:focus-visible {
   #fkfSide:not(.is-open) .fk-side__brand {
     width: 42px;
     height: 42px;
-    margin-left: 7px;
+    margin-left: auto;
     margin-right: auto;
     padding: 3px !important;
     display: flex;

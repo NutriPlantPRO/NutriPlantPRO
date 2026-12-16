@@ -203,8 +203,9 @@
         fieldkya_teaser_when: "Próximamente",
         fieldkya_teaser_aria: "FieldKYA, Know Your Activities. SALES, próximamente",
         fieldkya_farm_teaser_kicker: "Bitácora de campo",
+        fieldkya_farm_teaser_tagline: "Know Your Activities.",
         fieldkya_farm_teaser_when: "Misma cuenta NutriPlant PRO",
-        fieldkya_farm_teaser_aria: "FieldKYA Farm — misma suscripción NutriPlant PRO",
+        fieldkya_farm_teaser_aria: "FieldKYA Farm — Know Your Activities. Misma suscripción NutriPlant PRO",
         fieldkya_farm_teaser_legend:
           "La suscripción de FieldKYA Farm es la misma de NutriPlant PRO: un usuario, una contraseña, $49 USD cada 5 meses.",
         fieldkya_farm_teaser_login: "Iniciar sesión",
@@ -1734,8 +1735,9 @@
         fieldkya_teaser_when: "Coming soon",
         fieldkya_teaser_aria: "FieldKYA, Know Your Activities. SALES, coming soon",
         fieldkya_farm_teaser_kicker: "Field logbook",
+        fieldkya_farm_teaser_tagline: "Know Your Activities.",
         fieldkya_farm_teaser_when: "Same NutriPlant PRO account",
-        fieldkya_farm_teaser_aria: "FieldKYA Farm — same NutriPlant PRO subscription",
+        fieldkya_farm_teaser_aria: "FieldKYA Farm — Know Your Activities. Same NutriPlant PRO subscription",
         fieldkya_farm_teaser_legend:
           "FieldKYA Farm uses the same NutriPlant PRO subscription: one user, one password, $49 USD every 5 months.",
         fieldkya_farm_teaser_login: "Sign in",

@@ -2474,6 +2474,14 @@ a.login-fieldkya-teaser--farm-cta .login-fieldkya-teaser__copy {
 a.login-fieldkya-teaser--farm-cta .login-fieldkya-teaser__kicker {
   margin: 0;
 }
+a.login-fieldkya-teaser--farm-cta .login-fieldkya-teaser__tagline {
+  margin: 0;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: #0a205f;
+  line-height: 1.25;
+}
 a.login-fieldkya-teaser--farm-cta .login-fieldkya-teaser__soon {
   margin: 0;
 }

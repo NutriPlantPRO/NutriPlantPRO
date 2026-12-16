@@ -776,7 +776,15 @@
   }
 
   async function openCycleForUnitAction(unitId) {
-    if (!state.user || !state.paso12Ok || !unitId) return;
+    if (!state.user || !unitId) return;
+    if (!state.paso12Ok) {
+      setMsg(
+        'fkfAppMsg',
+        'Para ciclos: corre en Supabase supabase-fieldkya-farm-paso12-ciclos.sql y recarga Farm.',
+        true
+      );
+      return;
+    }
     if (openCycleForUnit(unitId)) {
       setMsg('fkfAppMsg', 'Ya hay un ciclo abierto en esta unidad.', true);
       return;
@@ -1132,6 +1140,8 @@
     if (name === 'unidades') renderUnits();
     if (name === 'inteligencia') renderIntel();
     if (name === 'cosecha') {
+      fillUnitSelects();
+      syncProdUnitSelects();
       renderRubro('cosecha');
       renderHarvests();
       renderSales();
@@ -1730,34 +1740,38 @@
       (state.paso12Ok ? '' : ' disabled') +
       '>' +
       '<option value="">' +
-      (state.paso12Ok ? 'Todos / sin filtrar' : 'Corre el SQL Paso 12') +
+      (state.paso12Ok ? 'Todos / sin filtrar' : 'Sin ciclos (falta SQL Paso 12)') +
       '</option>' +
-      unitCycles
-        .map(function (c) {
-          var sel = state.filterCycle === c.id ? ' selected' : '';
-          return (
-            '<option value="' +
-            c.id +
-            '"' +
-            sel +
-            '>' +
-            escapeHtml(cycleLabel(c) + (c.status === 'closed' ? ' · cerrado' : ' · abierto')) +
-            '</option>'
-          );
-        })
-        .join('') +
+      (state.paso12Ok
+        ? unitCycles
+            .map(function (c) {
+              var sel = state.filterCycle === c.id ? ' selected' : '';
+              return (
+                '<option value="' +
+                c.id +
+                '"' +
+                sel +
+                '>' +
+                escapeHtml(cycleLabel(c) + (c.status === 'closed' ? ' · cerrado' : ' · abierto')) +
+                '</option>'
+              );
+            })
+            .join('')
+        : '') +
       '</select></div>' +
-      (activeCycle
-        ? '<p class="fkf-lot-cycle__meta">' +
-          escapeHtml(
-            (activeCycle.status === 'closed' ? 'Cerrado' : 'Abierto') +
-              (activeCycle.started_on ? ' · desde ' + formatActDate(activeCycle.started_on) : '') +
-              (activeCycle.ended_on ? ' · hasta ' + formatActDate(activeCycle.ended_on) : '')
-          ) +
-          '</p>'
-        : '<p class="fk-muted fkf-lot-cycle__meta">La unidad no cambia: abre un ciclo para agrupar actividades, cosecha y ventas.</p>') +
+      (!state.paso12Ok
+        ? '<p class="fk-muted fkf-lot-cycle__meta">Corre en Supabase <code>supabase-fieldkya-farm-paso12-ciclos.sql</code> y recarga.</p>'
+        : activeCycle
+          ? '<p class="fkf-lot-cycle__meta">' +
+            escapeHtml(
+              (activeCycle.status === 'closed' ? 'Cerrado' : 'Abierto') +
+                (activeCycle.started_on ? ' · desde ' + formatActDate(activeCycle.started_on) : '') +
+                (activeCycle.ended_on ? ' · hasta ' + formatActDate(activeCycle.ended_on) : '')
+            ) +
+            '</p>'
+          : '<p class="fk-muted fkf-lot-cycle__meta">La unidad no cambia: abre un ciclo para agrupar actividades, cosecha y ventas.</p>') +
       '<div class="fkf-lot-cycle__actions">' +
-      (state.paso12Ok && !openCycleForUnit(unitId)
+      (!openCycleForUnit(unitId)
         ? '<button type="button" class="fk-btn fk-btn--inline fk-btn--tiny" data-fkf-cycle-open="' +
           escapeHtml(u.id) +
           '">Abrir ciclo</button>'
@@ -3567,8 +3581,29 @@
         };
       });
 
+    /** Misma lógica que gráfica/titular: recalcular, no solo el status guardado. */
+    function analysisStatus(r) {
+      if (!r || r.result_value == null) return r && r.threshold_status ? r.threshold_status : 'none';
+      var snap =
+        r.threshold_value != null
+          ? {
+              value: r.threshold_value,
+              value_max: r.threshold_value_max,
+              condition: r.threshold_condition || 'gt'
+            }
+          : M.matchThreshold(r, state.monitorThresholds, {
+              unitId: r.unit_id,
+              crop: unitCrop(r.unit_id)
+            });
+      if (snap && snap.value != null) {
+        return M.evaluateThresholdStatus(r.result_value, snap);
+      }
+      return r.threshold_status || 'none';
+    }
+
     var over = comparable.filter(function (r) {
-      return r.threshold_status === 'above' || r.threshold_status === 'outside';
+      var st = analysisStatus(r);
+      return st === 'above' || st === 'outside';
     });
     var pendingDec = (state.monitorDecisions || []).filter(function (d) {
       return d.action === 'observe' || d.action === 'resample';
@@ -3763,6 +3798,38 @@
     return state.filterUnit || state.selectedLotId || '';
   }
 
+  function unitOptionsHtml(preferred, emptyLabel) {
+    var html =
+      '<option value="">' + escapeHtml(emptyLabel || 'General') + '</option>';
+    (state.units || []).forEach(function (u) {
+      var sel = preferred && u.id === preferred ? ' selected' : '';
+      html +=
+        '<option value="' +
+        escapeHtml(u.id) +
+        '"' +
+        sel +
+        '>' +
+        escapeHtml(u.title) +
+        '</option>';
+    });
+    return html;
+  }
+
+  function syncProdUnitSelects() {
+    var preferred = preferredUnitId();
+    if (!preferred && state.units && state.units.length === 1) {
+      preferred = state.units[0].id;
+    }
+    ['fkfHarUnit', 'fkfSaleUnit', 'fkfActUnit'].forEach(function (id) {
+      var el = $(id);
+      if (!el || !preferred) return;
+      var ok = Array.prototype.some.call(el.options, function (o) {
+        return o.value === preferred;
+      });
+      if (ok) el.value = preferred;
+    });
+  }
+
   function fillCycleSelects() {
     var unitScope = state.filterUnit || '';
     var list = cyclesForUnit(unitScope);
@@ -3785,13 +3852,17 @@
     ['fkfFilterCycle', 'fkfIntelFilterCycle'].forEach(function (id) {
       var el = $(id);
       if (!el) return;
-      el.innerHTML = opts;
-      if (state.filterCycle && list.some(function (c) { return c.id === state.filterCycle; })) {
-        el.value = state.filterCycle;
-      } else {
-        el.value = '';
-      }
+      el.innerHTML = state.paso12Ok
+        ? opts
+        : '<option value="">Corre el SQL Paso 12 (ciclos)</option>';
       el.disabled = !state.paso12Ok;
+      if (state.paso12Ok) {
+        if (state.filterCycle && list.some(function (c) { return c.id === state.filterCycle; })) {
+          el.value = state.filterCycle;
+        } else {
+          el.value = '';
+        }
+      }
     });
     if (state.filterCycle && !list.some(function (c) { return c.id === state.filterCycle; })) {
       state.filterCycle = '';
@@ -3799,30 +3870,23 @@
   }
 
   function fillUnitSelects() {
-    var unitOpts = state.units
-      .map(function (u) {
-        return '<option value="' + u.id + '">' + escapeHtml(u.title) + '</option>';
-      })
-      .join('');
-    var actOpts =
-      '<option value="">— Elegir unidad —</option>' + unitOpts;
-    var looseOpts = '<option value="">General</option>' + unitOpts;
     var preferred = preferredUnitId();
+    if (!preferred && state.units && state.units.length === 1) {
+      preferred = state.units[0].id;
+    }
     var act = $('fkfActUnit');
     if (act) {
-      act.innerHTML = actOpts;
-      if (preferred) act.value = preferred;
+      act.innerHTML = unitOptionsHtml(preferred, '— Elegir unidad —');
     }
     var har = $('fkfHarUnit');
     if (har) {
-      har.innerHTML = looseOpts;
-      har.value = preferred || '';
+      har.innerHTML = unitOptionsHtml(preferred, 'General');
     }
     var sale = $('fkfSaleUnit');
     if (sale) {
-      sale.innerHTML = looseOpts;
-      sale.value = preferred || '';
+      sale.innerHTML = unitOptionsHtml(preferred, 'General');
     }
+    syncProdUnitSelects();
     var filterHtml =
       '<option value="">Todas las unidades</option>' +
       state.units
@@ -3833,9 +3897,9 @@
     ['fkfFilterUnit', 'fkfIntelFilterUnit'].forEach(function (id) {
       var filter = $(id);
       if (!filter) return;
-      var cur = filter.value;
+      var cur = filter.value || state.filterUnit || '';
       filter.innerHTML = filterHtml;
-      filter.value = cur || state.filterUnit || '';
+      filter.value = cur || '';
     });
     fillCycleSelects();
   }
@@ -3931,38 +3995,31 @@
   function renderSideUnitContext() {
     var box = $('fkfSideUnit');
     var titleEl = $('fkfSideUnitTitle');
-    var metaEl = $('fkfSideUnitMeta');
     if (!box) return;
     var u = currentFilterUnit();
     if (!u) {
       box.hidden = true;
       box.classList.remove('is-on');
       if (titleEl) titleEl.textContent = '—';
-      if (metaEl) {
-        metaEl.textContent = '';
-        metaEl.hidden = true;
-      }
+      box.title = 'Unidad en uso';
       return;
     }
     box.hidden = false;
     box.classList.add('is-on');
-    if (titleEl) titleEl.textContent = u.title || 'Unidad de producción';
-    var bits = [];
-    if (u.crop) bits.push(u.crop);
-    if (u.area_ha != null) bits.push(u.area_ha + ' ha');
+    var fullTitle = String(u.title || 'Unidad de producción').trim();
+    var tipBits = [fullTitle];
+    if (u.crop) tipBits.push(u.crop);
+    if (u.area_ha != null) tipBits.push(u.area_ha + ' ha');
     if (state.filterCycle) {
       var sc = cycleById(state.filterCycle);
-      if (sc) bits.push('Ciclo: ' + cycleLabel(sc));
+      if (sc) tipBits.push('Ciclo: ' + cycleLabel(sc));
     }
-    if (metaEl) {
-      if (bits.length) {
-        metaEl.hidden = false;
-        metaEl.textContent = bits.join(' · ');
-      } else {
-        metaEl.hidden = true;
-        metaEl.textContent = '';
-      }
+    var tip = tipBits.join(' · ');
+    if (titleEl) {
+      titleEl.textContent = fullTitle;
+      titleEl.title = tip;
     }
+    box.title = tip;
   }
 
   function renderHome() {
@@ -4972,6 +5029,116 @@
     if (input && st === 'collected') input.value = '';
   }
 
+  function openAbonoModal(saleId) {
+    var saleRow = (state.sales || []).find(function (x) {
+      return x.id === saleId;
+    });
+    if (!saleRow) {
+      setMsg('fkfAppMsg', 'No se encontró la venta.', true);
+      return;
+    }
+    if (!data() || !data().updateSale) {
+      setMsg('fkfAppMsg', 'Actualiza farm-data.js para abonos.', true);
+      return;
+    }
+    var modal = $('fkfAbonoModal');
+    if (!modal) {
+      setMsg('fkfAppMsg', 'Falta el modal de abono. Recarga con Ctrl+Shift+R.', true);
+      return;
+    }
+    var netAmt = saleNetAmount(saleRow);
+    var already = saleCollectedAmount(saleRow);
+    var pend = salePendingAmount(saleRow);
+    var curLbl = saleRow.currency || 'MXN';
+    if ($('fkfAbonoSaleId')) $('fkfAbonoSaleId').value = saleId || '';
+    if ($('fkfAbonoSummary')) {
+      $('fkfAbonoSummary').textContent =
+        (saleRow.buyer ? saleRow.buyer + ' · ' : '') +
+        'Vendido ' +
+        fmtSaleMoney(netAmt, curLbl) +
+        ' · Cobrado ' +
+        fmtSaleMoney(already, curLbl) +
+        ' · Pendiente ' +
+        fmtSaleMoney(pend, curLbl);
+    }
+    if ($('fkfAbonoAmount')) {
+      $('fkfAbonoAmount').value = pend > 0 ? String(Math.round(pend * 100) / 100) : '';
+    }
+    try {
+      if (typeof modal.showModal === 'function') modal.showModal();
+      else {
+        modal.setAttribute('open', 'open');
+        modal.style.display = 'block';
+      }
+    } catch (err) {
+      modal.setAttribute('open', 'open');
+      modal.style.display = 'block';
+    }
+    setTimeout(function () {
+      if ($('fkfAbonoAmount')) $('fkfAbonoAmount').focus();
+    }, 40);
+  }
+
+  function closeAbonoModal() {
+    var modal = $('fkfAbonoModal');
+    if (!modal) return;
+    try {
+      if (typeof modal.close === 'function') modal.close();
+    } catch (e) {
+      /* ignore */
+    }
+    modal.removeAttribute('open');
+    modal.style.display = '';
+  }
+
+  async function submitAbonoModal(ev) {
+    if (ev) ev.preventDefault();
+    if (!state.user || !data().updateSale) return;
+    var abonoId = $('fkfAbonoSaleId') && $('fkfAbonoSaleId').value;
+    var saleRow = (state.sales || []).find(function (x) {
+      return x.id === abonoId;
+    });
+    if (!saleRow) {
+      setMsg('fkfAppMsg', 'No se encontró la venta.', true);
+      return;
+    }
+    var raw = $('fkfAbonoAmount') && $('fkfAbonoAmount').value;
+    var add = Number(String(raw || '').replace(',', '.').trim());
+    if (isNaN(add) || add <= 0) {
+      setMsg('fkfAppMsg', 'Indica un abono válido mayor a 0.', true);
+      return;
+    }
+    var netAmt = saleNetAmount(saleRow);
+    var already = saleCollectedAmount(saleRow);
+    var curLbl = saleRow.currency || 'MXN';
+    var nextCollected = already + add;
+    var coll = resolveSaleCollection(netAmt, nextCollected, 'partial');
+    var patch = {
+      amount_collected: coll.amount_collected,
+      collection_status: coll.collection_status
+    };
+    if (coll.collection_status === 'collected') {
+      patch.payment_date = todayISO();
+    }
+    var up = await data().updateSale(abonoId, patch);
+    if (!up.ok) {
+      setMsg(
+        'fkfAppMsg',
+        up.error || 'No se registró el abono. ¿Corriste el SQL Paso 9?',
+        true
+      );
+      return;
+    }
+    closeAbonoModal();
+    await reloadAll();
+    setMsg(
+      'fkfAppMsg',
+      'Abono registrado · cobrado ' +
+        fmtSaleMoney(coll.amount_collected, curLbl) +
+        (coll.collection_status === 'collected' ? ' (liquidada)' : '')
+    );
+  }
+
   function renderSales() {
     var el = $('fkfSaleList');
     if (!el) return;
@@ -5492,15 +5659,10 @@
     } else if (monFind.ok !== false) {
       state.paso10Ok = true;
     }
-    if (
-      cycles.error === 'paso12' ||
-      cycles.paso12Ok === false ||
-      acts.paso12Ok === false ||
-      hars.paso12Ok === false ||
-      sales.paso12Ok === false
-    ) {
+    /* Fuente de verdad: tabla cycles. No tumbar por fallbacks de otras listas. */
+    if (cycles.error === 'paso12' || cycles.paso12Ok === false) {
       state.paso12Ok = false;
-    } else if (cycles.paso12Ok === true) {
+    } else if (cycles.ok && cycles.paso12Ok !== false) {
       state.paso12Ok = true;
     }
     if (state.filterCycle && !cycleById(state.filterCycle)) state.filterCycle = '';
@@ -5526,6 +5688,7 @@
     fillCurrencySelects();
     renderFavCurrencyPickers();
     fillUnitSelects();
+    syncProdUnitSelects();
     fillCatSelect();
     var prefEl = $('fkfPrefCurrency');
     if (prefEl) prefEl.value = state.prefs.preferred_currency;
@@ -5538,6 +5701,7 @@
     renderHarvests();
     renderSales();
     renderProdSummary();
+    syncProdUnitSelects();
     if (state.panel === 'inteligencia') renderIntel();
     if (RUBROS[state.panel]) renderRubro(state.panel);
   }
@@ -5705,6 +5869,7 @@
       if (intelUnit) intelUnit.value = state.filterUnit || '';
       if (intelMonth) intelMonth.value = state.filterMonth || '';
       fillCycleSelects();
+      syncProdUnitSelects();
       renderSideUnitContext();
       refreshFilteredViews();
       if (fromIntel && state.panel !== 'inteligencia') renderIntel();
@@ -6817,6 +6982,7 @@
 
     $('fkfHarFormFocus') &&
       $('fkfHarFormFocus').addEventListener('click', function () {
+        syncProdUnitSelects();
         var card = $('fkfHarRegisterCard');
         if (card && card.scrollIntoView) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
         if ($('fkfHarDate')) {
@@ -6879,7 +7045,9 @@
         $('fkfHarDate').value = todayISO();
         fillCurrencySelects();
         fillUnitSelects();
+        syncProdUnitSelects();
         await reloadAll();
+        syncProdUnitSelects();
         setMsg('fkfAppMsg', 'Cosecha guardada.');
       });
 
@@ -6937,10 +7105,47 @@
         if ($('fkfSaleAbono')) $('fkfSaleAbono').value = '';
         fillCurrencySelects();
         fillUnitSelects();
+        syncProdUnitSelects();
         syncSaleAbonoField();
         await reloadAll();
+        syncProdUnitSelects();
         setMsg('fkfAppMsg', 'Venta guardada.');
       });
+
+    $('fkfAbonoCancel') &&
+      $('fkfAbonoCancel').addEventListener('click', function () {
+        closeAbonoModal();
+      });
+    $('fkfAbonoForm') &&
+      $('fkfAbonoForm').addEventListener('submit', function (ev) {
+        submitAbonoModal(ev);
+      });
+
+    /* Captura: el click no se pierde si otro handler hace return antes */
+    document.addEventListener(
+      'click',
+      function (ev) {
+        var el = ev.target;
+        if (!el) return;
+        if (el.nodeType === 3) el = el.parentElement;
+        if (!el || !el.closest) return;
+        var btn = el.closest('[data-fkf-abono-sale]');
+        if (!btn) return;
+        ev.preventDefault();
+        ev.stopPropagation();
+        openAbonoModal(btn.getAttribute('data-fkf-abono-sale'));
+      },
+      true
+    );
+
+    var harCard = $('fkfHarRegisterCard');
+    if (harCard) {
+      harCard.addEventListener('focusin', syncProdUnitSelects);
+    }
+    var saleForm = $('fkfSaleForm');
+    if (saleForm) {
+      saleForm.addEventListener('focusin', syncProdUnitSelects);
+    }
 
     document.addEventListener('change', function (ev) {
       var t = ev.target;
@@ -7349,64 +7554,6 @@
           await data().softDeleteHarvest(delHar);
           await reloadAll();
         }
-        return;
-      }
-      var abonoSaleBtn = t.closest('[data-fkf-abono-sale]');
-      if (abonoSaleBtn) {
-        var abonoId = abonoSaleBtn.getAttribute('data-fkf-abono-sale');
-        var saleRow = (state.sales || []).find(function (x) {
-          return x.id === abonoId;
-        });
-        if (!saleRow) return;
-        if (!data().updateSale) {
-          setMsg('fkfAppMsg', 'Actualiza farm-data.js para abonos.', true);
-          return;
-        }
-        var netAmt = saleNetAmount(saleRow);
-        var already = saleCollectedAmount(saleRow);
-        var pend = salePendingAmount(saleRow);
-        var curLbl = saleRow.currency || 'MXN';
-        var tip =
-          'Abono (' +
-          curLbl +
-          '). Vendido ' +
-          fmtSaleMoney(netAmt, curLbl) +
-          ' · Ya cobrado ' +
-          fmtSaleMoney(already, curLbl) +
-          ' · Pendiente ' +
-          fmtSaleMoney(pend, curLbl);
-        var raw = window.prompt(tip, pend > 0 ? String(pend) : '');
-        if (raw == null) return;
-        var add = Number(String(raw).replace(',', '.').trim());
-        if (isNaN(add) || add <= 0) {
-          setMsg('fkfAppMsg', 'Indica un abono válido mayor a 0.', true);
-          return;
-        }
-        var nextCollected = already + add;
-        var coll = resolveSaleCollection(netAmt, nextCollected, 'partial');
-        var patch = {
-          amount_collected: coll.amount_collected,
-          collection_status: coll.collection_status
-        };
-        if (coll.collection_status === 'collected') {
-          patch.payment_date = todayISO();
-        }
-        var up = await data().updateSale(abonoId, patch);
-        if (!up.ok) {
-          setMsg(
-            'fkfAppMsg',
-            up.error || 'No se registró el abono. ¿Corriste el SQL Paso 9?',
-            true
-          );
-          return;
-        }
-        await reloadAll();
-        setMsg(
-          'fkfAppMsg',
-          'Abono registrado · cobrado ' +
-            fmtSaleMoney(coll.amount_collected, curLbl) +
-            (coll.collection_status === 'collected' ? ' (liquidada)' : '')
-        );
         return;
       }
       var delSaleBtn = t.closest('[data-fkf-del-sale]');

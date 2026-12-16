@@ -17,7 +17,7 @@
   <meta name="robots" content="noindex">
   <link rel="canonical" href="https://nutriplantpro.com/fieldkya-farm">
   <link rel="stylesheet" href="../fieldkya/fieldkya.css?v=124">
-  <link rel="stylesheet" href="farm.css?v=79">
+  <link rel="stylesheet" href="farm.css?v=81">
 </head>
 <body class="fk-body">
   <header class="fk-top" id="fkfTopGate">
@@ -61,11 +61,9 @@
           <span class="fk-side__logo" aria-hidden="true"></span>
         </button>
         <p class="fk-side__tag"><span class="fk-lbl">FieldKYA <span class="fk-farm">FARM</span></span></p>
-        <div class="fkf-side-unit" id="fkfSideUnit" hidden>
-          <span class="fkf-side-unit__glyph" aria-hidden="true" title="Unidad en uso">📍</span>
-          <p class="fkf-side-unit__kicker fk-lbl">Unidad en uso</p>
+        <div class="fkf-side-unit" id="fkfSideUnit" hidden title="Unidad en uso">
+          <span class="fkf-side-unit__glyph" aria-hidden="true"><span class="fk-ico fk-ico--map"></span></span>
           <p class="fkf-side-unit__title fk-lbl" id="fkfSideUnitTitle">—</p>
-          <p class="fkf-side-unit__meta fk-lbl" id="fkfSideUnitMeta" hidden></p>
         </div>
         <nav class="fk-nav" id="fkfNav">
           <button type="button" class="fk-nav__btn is-on" data-fkf-panel="inicio"><span class="fk-ico fk-ico--home" aria-hidden="true"></span><span class="fk-lbl">Inicio</span></button>
@@ -73,7 +71,7 @@
           <button type="button" class="fk-nav__btn" data-fkf-panel="actividades"><span class="fk-ico fk-ico--act" aria-hidden="true"></span><span class="fk-lbl">Actividades</span></button>
           <button type="button" class="fk-nav__btn" data-fkf-panel="unidades"><span class="fk-ico fk-ico--map" aria-hidden="true"></span><span class="fk-lbl">Unidad de producción</span></button>
           <button type="button" class="fk-nav__btn" data-fkf-panel="inteligencia"><span class="fk-ico fk-ico--team" aria-hidden="true"></span><span class="fk-lbl">Inteligencia</span></button>
-          <p class="fk-nav__heading fk-nav__heading--rubros" data-fkf-nav-group="rubros"><span class="fk-lbl">Rubros del campo</span><span class="fkf-nav-glyph" aria-hidden="true" title="Rubros del campo">🌿</span></p>
+          <p class="fk-nav__heading fk-nav__heading--rubros" data-fkf-nav-group="rubros"><span class="fk-lbl">Rubros del campo</span><span class="fkf-nav-glyph" aria-hidden="true" title="Rubros del campo"><span class="fk-ico fk-ico--live"></span></span></p>
           <div class="fkf-nav-rubros" role="group" aria-label="Rubros del campo">
             <button type="button" class="fk-nav__btn" data-fkf-panel="fertilizacion"><span class="fk-ico fk-ico--live" aria-hidden="true"></span><span class="fk-lbl">Riego y fertilización</span></button>
             <button type="button" class="fk-nav__btn" data-fkf-panel="fumigacion"><span class="fk-ico fk-ico--opp" aria-hidden="true"></span><span class="fk-lbl">Fumigación</span></button>
@@ -83,9 +81,9 @@
             <button type="button" class="fk-nav__btn" data-fkf-panel="manoobra"><span class="fk-ico fk-ico--team" aria-hidden="true"></span><span class="fk-lbl">Mano de obra</span></button>
             <button type="button" class="fk-nav__btn" data-fkf-panel="otros"><span class="fk-ico fk-ico--act" aria-hidden="true"></span><span class="fk-lbl">Otras actividades</span></button>
           </div>
-          <p class="fk-nav__heading" data-fkf-nav-group="catalogo"><span class="fk-lbl">Catálogo</span><span class="fkf-nav-glyph" aria-hidden="true" title="Catálogo">📦</span></p>
+          <p class="fk-nav__heading" data-fkf-nav-group="catalogo"><span class="fk-lbl">Catálogo</span><span class="fkf-nav-glyph" aria-hidden="true" title="Catálogo"><span class="fk-ico fk-ico--intel"></span></span></p>
           <button type="button" class="fk-nav__btn" data-fkf-panel="insumos"><span class="fk-ico fk-ico--intel" aria-hidden="true"></span><span class="fk-lbl">Mis insumos</span></button>
-          <p class="fk-nav__heading" data-fkf-nav-group="admin"><span class="fk-lbl">Cuenta</span><span class="fkf-nav-glyph" aria-hidden="true" title="Cuenta">⚙️</span></p>
+          <p class="fk-nav__heading" data-fkf-nav-group="admin"><span class="fk-lbl">Cuenta</span><span class="fkf-nav-glyph" aria-hidden="true" title="Cuenta"><span class="fk-ico fk-ico--cfg"></span></span></p>
           <button type="button" class="fk-nav__btn fk-nav__btn--quiet" data-fkf-panel="config"><span class="fk-ico fk-ico--cfg" aria-hidden="true"></span><span class="fk-lbl">Configuración</span></button>
         </nav>
         <button type="button" class="fk-side__out" id="fkfLogoutBtn">
@@ -1226,10 +1224,26 @@
     </form>
   </dialog>
 
+  <dialog id="fkfAbonoModal" class="fkf-modal">
+    <form id="fkfAbonoForm" class="fkf-modal__body fk-form">
+      <h2>Registrar abono</h2>
+      <input type="hidden" id="fkfAbonoSaleId" value="">
+      <p class="fk-muted" id="fkfAbonoSummary" style="margin:0 0 12px;">—</p>
+      <div class="fk-field">
+        <label for="fkfAbonoAmount">Monto del abono *</label>
+        <input id="fkfAbonoAmount" type="number" min="0.01" step="0.01" required placeholder="Ej. 500">
+      </div>
+      <div class="fkf-modal__actions">
+        <button type="button" class="fk-btn fk-btn--ghost" id="fkfAbonoCancel">Cancelar</button>
+        <button type="submit" class="fk-btn fk-btn--cta" id="fkfAbonoSave">Guardar abono</button>
+      </div>
+    </form>
+  </dialog>
+
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="../supabase-config.js"></script>
-  <script src="farm-data.js?v=18"></script>
+  <script src="farm-data.js?v=20"></script>
   <script src="farm-monitor.js?v=1"></script>
-  <script src="farm-app.js?v=59"></script>
+  <script src="farm-app.js?v=62"></script>
 </body>
 </html>
