@@ -212,6 +212,7 @@
         fieldkya_farm_teaser_register: "Registrarse",
         fieldkya_farm_teaser_subscribe: "Suscribirse",
         fieldkya_farm_teaser_enter: "Entrar a Farm",
+        fieldkya_farm_teaser_enter_short: "Entrar",
         farm_reg_notice:
           "Llegaste desde FieldKYA Farm. Es la misma cuenta y suscripción de NutriPlant PRO ($49 USD / 5 meses): un usuario y una contraseña para ambos.",
         fieldkya_soon_title: "FieldKYA · Próximamente",
@@ -1744,6 +1745,7 @@
         fieldkya_farm_teaser_register: "Register",
         fieldkya_farm_teaser_subscribe: "Subscribe",
         fieldkya_farm_teaser_enter: "Enter Farm",
+        fieldkya_farm_teaser_enter_short: "Enter",
         farm_reg_notice:
           "You came from FieldKYA Farm. Same NutriPlant PRO account and subscription ($49 USD / 5 months): one user and password for both.",
         fieldkya_soon_title: "FieldKYA · Coming soon",

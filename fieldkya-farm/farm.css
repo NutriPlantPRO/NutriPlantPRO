@@ -9,12 +9,12 @@
 }
 
 /*
- * Rail 72px: iconos centrados al minimizar.
- * Abierto/hover: misma columna a la izquierda + texto (sin cápsulas raras).
+ * Columna de iconos FIJA (minimizado = abierto).
+ * Solo se oculta el texto / se muestra el glifo. Sin cambiar padding ni justify.
  */
 #fkfSide {
-  padding-left: 14px;
-  padding-right: 14px;
+  padding-left: 8px;
+  padding-right: 8px;
   box-sizing: border-box;
 }
 
@@ -81,23 +81,26 @@
   flex-direction: column;
   gap: 4px;
   margin: 0 0 6px;
-  padding: 6px 0 8px;
+  padding: 4px 0 6px;
   border-radius: 12px;
   background: rgba(34, 197, 94, 0.1);
-  border: 1px solid rgba(134, 239, 172, 0.22);
+  /* sombra en vez de border → misma columna X que el resto del nav */
+  border: 0;
+  box-shadow: inset 0 0 0 1px rgba(134, 239, 172, 0.22);
   box-sizing: border-box;
 }
 
-/* Abierto / hover: fila con texto */
-#fkfSide.is-open .fk-nav__btn,
-#fkfSide:hover .fk-nav__btn,
-#fkfSide.is-open .fk-side__out,
-#fkfSide:hover .fk-side__out {
+/* Siempre la misma geometría (abierto o minimizado) */
+#fkfSide .fk-nav__btn,
+#fkfSide .fk-side__out {
   justify-content: flex-start !important;
   align-items: center;
   gap: 12px !important;
   padding-left: 10px !important;
   padding-right: 10px !important;
+  width: 100%;
+  margin-left: 0;
+  margin-right: 0;
   box-sizing: border-box;
 }
 #fkfSide .fk-nav__btn .fk-ico,
@@ -108,88 +111,30 @@
   height: 24px;
 }
 
-/* Solo nombre de la unidad · altura fija (no crece al abrir → no empuja iconos) */
-#fkfSide .fkf-side-unit.is-on {
-  display: flex !important;
-  flex-direction: row;
-  align-items: center;
-  justify-content: flex-start;
-  gap: 10px;
-  margin: 0 0 6px;
-  padding: 0 10px;
-  min-height: 42px;
-  height: 42px;
-  max-height: 42px;
-  width: 100%;
-  box-sizing: border-box;
-  overflow: hidden;
-}
-#fkfSide .fkf-side-unit__glyph {
-  display: none;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 24px;
-  flex: 0 0 24px;
-  line-height: 1;
-  text-align: center;
-  color: #86efac;
-}
-#fkfSide .fkf-side-unit__glyph .fk-ico {
-  width: 22px;
-  height: 22px;
-  flex: 0 0 22px;
-  margin: 0;
-  color: inherit;
-  background: currentColor;
-  opacity: 0.95;
-}
-#fkfSide .fkf-side-unit__title {
-  flex: 1 1 auto;
-  min-width: 0;
-  max-width: 100%;
-  margin: 0;
-  font-size: 0.82rem;
-  font-weight: 800;
-  line-height: 1.2;
-  color: #f8fafc;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
 @media (min-width: 721px) {
   #fkfSide.is-open .fk-nav__heading .fkf-nav-glyph,
-  #fkfSide:hover .fk-nav__heading .fkf-nav-glyph,
-  #fkfSide.is-open .fkf-side-unit__glyph,
-  #fkfSide:hover .fkf-side-unit__glyph {
+  #fkfSide:hover .fk-nav__heading .fkf-nav-glyph {
     display: none !important;
   }
 }
 
 /*
- * Minimizado: columna centrada + chips del mismo tamaño.
- * Sin barras a todo el ancho (eso desalineaba 📍 / ◎ / activo).
+ * Minimizado: SOLO ocultar etiquetas / mostrar glifo.
+ * Misma padding / justify / width que abierto → el icono no “recorre”.
  */
 #fkfSide:not(:hover):not(.is-open) .fk-nav__btn,
 #fkfSide:not(:hover):not(.is-open) .fk-side__out {
-  justify-content: center !important;
-  align-items: center;
-  gap: 0 !important;
-  padding: 9px 0 !important;
-  width: 44px;
-  margin-left: auto;
-  margin-right: auto;
-  box-sizing: border-box;
-}
-#fkfSide:not(:hover):not(.is-open) .fk-nav__btn.is-on {
-  width: 44px;
-  padding: 9px 0 !important;
+  justify-content: flex-start !important;
+  gap: 12px !important;
+  padding-left: 10px !important;
+  padding-right: 10px !important;
+  width: 100%;
+  margin-left: 0;
+  margin-right: 0;
 }
 #fkfSide:not(:hover):not(.is-open) .fk-nav__btn .fk-lbl,
 #fkfSide:not(:hover):not(.is-open) .fk-side__out .fk-lbl,
-#fkfSide:not(:hover):not(.is-open) .fk-nav__heading .fk-lbl,
-#fkfSide:not(:hover):not(.is-open) .fkf-side-unit .fk-lbl {
+#fkfSide:not(:hover):not(.is-open) .fk-nav__heading .fk-lbl {
   opacity: 0 !important;
   visibility: hidden !important;
   width: 0 !important;
@@ -202,38 +147,28 @@
   transform: none !important;
 }
 #fkfSide:not(:hover):not(.is-open) .fk-nav__heading {
-  justify-content: center;
-  width: 44px;
-  margin-left: auto;
-  margin-right: auto;
+  justify-content: flex-start;
+  width: 100%;
+  margin-left: 0;
+  margin-right: 0;
   margin-top: 8px;
   margin-bottom: 4px;
-  padding: 8px 0;
+  padding: 6px 10px;
   min-height: 36px;
 }
-#fkfSide:not(:hover):not(.is-open) .fk-nav__heading .fkf-nav-glyph,
-#fkfSide:not(:hover):not(.is-open) .fkf-side-unit__glyph {
+#fkfSide:not(:hover):not(.is-open) .fk-nav__heading .fkf-nav-glyph {
   display: flex !important;
-}
-#fkfSide:not(:hover):not(.is-open) .fkf-side-unit.is-on {
-  justify-content: center;
-  width: 44px;
-  margin-left: auto;
-  margin-right: auto;
-  margin-bottom: 6px;
-  padding: 0;
-  gap: 0;
 }
 #fkfSide:not(:hover):not(.is-open) .fkf-nav-rubros {
   padding-left: 0;
   padding-right: 0;
-  align-items: center;
+  align-items: stretch;
 }
 #fkfSide:not(:hover):not(.is-open) .fk-side__tag {
   min-height: 18px;
   max-height: 18px;
   margin: 0 0 6px;
-  padding: 0;
+  padding: 0 8px;
   opacity: 0.35;
   overflow: hidden;
 }
@@ -244,7 +179,7 @@
 #fkfSide:not(:hover):not(.is-open) .fk-side__brand {
   width: 44px;
   height: 44px;
-  margin-left: auto;
+  margin-left: 10px;
   margin-right: auto;
   margin-bottom: 8px;
   padding: 4px;
@@ -348,14 +283,111 @@
   height: 36px;
 }
 
-/* Inicio / contenido: menos aire muerto arriba */
+/* Inicio / contenido: aire arriba + hueco abajo para el FAB del lote */
 .fk-app.is-on .fk-content {
   padding-top: 10px;
-  padding-bottom: 32px;
+  padding-bottom: 96px;
 }
 .fk-app.is-on .fk-content__bar {
   margin-bottom: 10px;
   align-items: center;
+}
+
+.fk-app.is-on .fk-bar-tools {
+  align-items: flex-end;
+  gap: 10px;
+}
+
+/* Lote flotante · esquina inferior derecha (por encima del contenido) */
+.fkf-lot-fab {
+  display: none;
+  position: fixed;
+  right: max(14px, env(safe-area-inset-right, 0px));
+  bottom: max(16px, env(safe-area-inset-bottom, 0px));
+  z-index: 70;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  width: min(248px, calc(100vw - 88px));
+  pointer-events: none;
+}
+
+.fk-app.is-on .fkf-lot-fab:not([hidden]) {
+  display: flex;
+  pointer-events: auto;
+}
+
+.fkf-lot-fab__lbl {
+  margin: 0 2px;
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #64748b;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.85);
+}
+
+.fkf-lot-fab__btn {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 100%;
+  margin: 0;
+  padding: 12px 34px 12px 14px;
+  border: 0;
+  border-radius: 14px;
+  background: #0a205f
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='%23ffffff' d='M1 1l5 5 5-5'/%3E%3C/svg%3E")
+    no-repeat right 12px center;
+  color: #fff;
+  font-size: 0.88rem;
+  font-weight: 800;
+  line-height: 1.25;
+  text-align: left;
+  cursor: pointer;
+  box-shadow:
+    0 10px 28px rgba(7, 26, 82, 0.32),
+    0 1px 0 rgba(255, 255, 255, 0.12) inset;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.fkf-lot-fab.has-unit .fkf-lot-fab__btn {
+  background-color: #065f46;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='%23ffffff' d='M1 1l5 5 5-5'/%3E%3C/svg%3E");
+  box-shadow:
+    0 10px 28px rgba(6, 95, 70, 0.35),
+    0 1px 0 rgba(255, 255, 255, 0.14) inset;
+}
+
+.fkf-lot-fab__btn:hover {
+  filter: brightness(1.06);
+}
+
+.fkf-lot-fab__btn:focus {
+  outline: none;
+  box-shadow:
+    0 0 0 3px rgba(45, 212, 191, 0.55),
+    0 10px 28px rgba(7, 26, 82, 0.32);
+}
+
+@media (max-width: 720px), (max-width: 960px) and (hover: none) {
+  .fkf-lot-fab {
+    right: max(10px, env(safe-area-inset-right, 0px));
+    bottom: max(78px, calc(16px + env(safe-area-inset-bottom, 0px)));
+    width: min(220px, calc(100vw - 72px));
+  }
+
+  .fkf-lot-fab__btn {
+    padding: 11px 30px 11px 12px;
+    font-size: 0.8rem;
+    border-radius: 12px;
+  }
+
+  .fk-app.is-on .fk-bar-cta {
+    padding-left: 10px;
+    padding-right: 10px;
+  }
 }
 .fk-app.is-on .fk-content__title {
   margin-top: 2px;
@@ -409,13 +441,6 @@
   padding-bottom: 2px;
   overflow: visible;
 }
-#fkfSide .fkf-side-unit {
-  margin-left: 0;
-  margin-right: 0;
-  width: auto;
-  box-sizing: border-box;
-}
-
 @media (max-width: 720px), (max-width: 960px) and (hover: none), (max-height: 520px) and (pointer: coarse) {
   #fkfSide .fk-side__brand {
     height: 52px;
@@ -441,28 +466,6 @@
     overflow: visible;
   }
 }
-
-.fkf-side-unit {
-  display: none;
-  position: relative;
-  border-radius: 10px;
-  background: rgba(34, 197, 94, 0.16);
-  border: 1px solid rgba(134, 239, 172, 0.45);
-  text-align: left;
-}
-
-.fk-app.is-on .fk-side:hover .fkf-side-unit.is-on,
-.fk-side.is-open .fkf-side-unit.is-on {
-  display: flex !important;
-}
-
-@media (min-width: 721px) {
-  #fkfSide.is-open .fkf-side-unit__glyph,
-  #fkfSide:hover .fkf-side-unit__glyph {
-    display: none !important;
-  }
-}
-
 
 .fkf-home-unit-menu.has-unit {
   padding: 10px 12px;
@@ -744,7 +747,8 @@
   background: rgba(7, 26, 82, 0.45);
 }
 
-#fkfAbonoModal[open] {
+#fkfAbonoModal[open],
+#fkfCycleOpenModal[open] {
   display: block;
 }
 
@@ -1583,8 +1587,40 @@ button.fkf-item:focus-visible {
   color: #64748b;
 }
 
-.fkf-account-card {
-  margin-bottom: 12px;
+.fkf-config-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-width: 440px;
+  width: 100%;
+}
+
+.fkf-config-title {
+  margin: 0 0 4px;
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: #0a205f;
+}
+
+.fkf-config-lead {
+  margin: 0 0 12px;
+  font-size: 0.8rem;
+  line-height: 1.35;
+  color: #64748b;
+}
+
+.fkf-config-note {
+  margin: 10px 0 0;
+  font-size: 0.75rem;
+  color: #64748b;
+}
+
+.fkf-account-card,
+.fkf-prefs-card {
+  margin: 0;
+  width: 100%;
+  max-width: none;
+  box-sizing: border-box;
 }
 
 .fkf-account-who {
@@ -1631,40 +1667,122 @@ button.fkf-item:focus-visible {
   color: #fff !important;
 }
 
-.fkf-prefs-card {
-  max-width: 560px;
+.fkf-prefs-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
 }
 
-.fkf-fav-curs {
+.fkf-prefs-line {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
-  gap: 6px;
+  grid-template-columns: 88px minmax(0, 1fr);
+  gap: 8px 12px;
+  align-items: start;
 }
 
-.fkf-fav-cur {
+.fkf-prefs-label {
+  padding-top: 8px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #334155;
+  line-height: 1.2;
+}
+
+.fkf-prefs-control {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.fkf-prefs-control select,
+.fkf-prefs-control .fkf-cur-other {
+  width: 100%;
+  max-width: 280px;
+}
+
+.fkf-prefs-favs {
+  gap: 8px;
+}
+
+.fkf-fav-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-height: 28px;
+  align-items: center;
+}
+
+.fkf-fav-chip {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 6px 8px;
-  border-radius: 8px;
-  border: 1px solid #e2e8f0;
-  background: #fff;
-  font-size: 0.72rem;
-  line-height: 1.25;
-  cursor: pointer;
-  user-select: none;
-}
-
-.fkf-fav-cur.is-on {
-  border-color: #0a205f;
-  background: #eff6ff;
+  gap: 4px;
+  padding: 4px 4px 4px 8px;
+  border-radius: 999px;
+  border: 1px solid #c7d2fe;
+  background: #eef2ff;
   color: #0a205f;
+  font-size: 0.72rem;
   font-weight: 700;
+  line-height: 1.2;
 }
 
-.fkf-fav-cur input {
+.fkf-fav-chip__code {
+  letter-spacing: 0.02em;
+}
+
+.fkf-fav-chip__x {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
   margin: 0;
-  flex-shrink: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: #64748b;
+  font-size: 0.85rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.fkf-fav-chip__x:hover {
+  background: rgba(10, 32, 95, 0.08);
+  color: #0a205f;
+}
+
+.fkf-fav-chip.is-locked .fkf-fav-chip__x {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.fkf-prefs-favs #fkfPrefFavAdd {
+  max-width: 200px;
+}
+
+.fkf-prefs-actions {
+  display: flex;
+  justify-content: flex-start;
+  padding-top: 2px;
+}
+
+@media (max-width: 420px) {
+  .fkf-prefs-line {
+    grid-template-columns: 1fr;
+    gap: 4px;
+  }
+
+  .fkf-prefs-label {
+    padding-top: 0;
+  }
+
+  .fkf-prefs-control select,
+  .fkf-prefs-control .fkf-cur-other,
+  .fkf-prefs-favs #fkfPrefFavAdd {
+    max-width: none;
+  }
 }
 
 .fkf-har-dash-card {
@@ -2019,9 +2137,9 @@ button.fkf-item:focus-visible {
   }
   #fkfSide {
     cursor: pointer;
-    /* Riel simétrico: iconos centrados en su contorno */
-    padding-left: 6px !important;
-    padding-right: 6px !important;
+    /* Misma columna que desktop (no centrar chips) */
+    padding-left: 8px !important;
+    padding-right: 8px !important;
     box-sizing: border-box;
     z-index: 80 !important;
   }
@@ -2049,52 +2167,42 @@ button.fkf-item:focus-visible {
     box-shadow: 8px 0 28px rgba(10, 32, 95, 0.35) !important;
   }
 
-  /* Cel cerrado: chips centrados (misma lógica que desktop minimizado) */
+  /* Cel cerrado: misma geometría que abierto (solo se oculta texto) */
   #fkfSide:not(.is-open) .fk-nav__btn,
   #fkfSide:not(.is-open) .fk-side__out,
   .fk-app.is-on #fkfSide:not(.is-open):hover .fk-nav__btn,
   .fk-app.is-on #fkfSide:not(.is-open):hover .fk-side__out {
-    justify-content: center !important;
-    gap: 0 !important;
-    padding: 9px 0 !important;
-    width: 44px;
-    margin-left: auto;
-    margin-right: auto;
+    justify-content: flex-start !important;
+    gap: 12px !important;
+    padding-left: 10px !important;
+    padding-right: 10px !important;
+    width: 100%;
+    margin-left: 0;
+    margin-right: 0;
     min-height: 42px;
     box-sizing: border-box;
   }
   #fkfSide:not(.is-open) .fk-nav__heading,
   .fk-app.is-on #fkfSide:not(.is-open):hover .fk-nav__heading {
-    justify-content: center;
-    width: 44px;
-    margin-left: auto;
-    margin-right: auto;
-    padding: 8px 0;
+    justify-content: flex-start;
+    width: 100%;
+    margin-left: 0;
+    margin-right: 0;
+    padding: 6px 10px;
     min-height: 36px;
-  }
-  #fkfSide:not(.is-open) .fkf-side-unit.is-on,
-  .fk-app.is-on #fkfSide:not(.is-open):hover .fkf-side-unit.is-on {
-    justify-content: center;
-    width: 44px;
-    margin-left: auto;
-    margin-right: auto;
-    padding: 0;
-    gap: 0;
   }
   #fkfSide:not(.is-open) .fkf-nav-rubros,
   .fk-app.is-on #fkfSide:not(.is-open):hover .fkf-nav-rubros {
     padding-left: 0;
     padding-right: 0;
-    align-items: center;
+    align-items: stretch;
   }
   #fkfSide:not(.is-open) .fk-nav__btn .fk-lbl,
   #fkfSide:not(.is-open) .fk-side__out .fk-lbl,
   #fkfSide:not(.is-open) .fk-nav__heading .fk-lbl,
-  #fkfSide:not(.is-open) .fkf-side-unit .fk-lbl,
   .fk-app.is-on #fkfSide:not(.is-open):hover .fk-nav__btn .fk-lbl,
   .fk-app.is-on #fkfSide:not(.is-open):hover .fk-side__out .fk-lbl,
-  .fk-app.is-on #fkfSide:not(.is-open):hover .fk-nav__heading .fk-lbl,
-  .fk-app.is-on #fkfSide:not(.is-open):hover .fkf-side-unit .fk-lbl {
+  .fk-app.is-on #fkfSide:not(.is-open):hover .fk-nav__heading .fk-lbl {
     opacity: 0 !important;
     visibility: hidden !important;
     width: 0 !important;
@@ -2112,7 +2220,7 @@ button.fkf-item:focus-visible {
   #fkfSide:not(.is-open) .fk-side__brand {
     width: 42px;
     height: 42px;
-    margin-left: auto;
+    margin-left: 10px;
     margin-right: auto;
     padding: 3px !important;
     display: flex;
@@ -2130,14 +2238,9 @@ button.fkf-item:focus-visible {
     display: none !important;
   }
   #fkfSide:not(.is-open) .fk-nav__heading .fkf-nav-glyph,
-  #fkfSide:not(.is-open) .fkf-side-unit__glyph,
-  .fk-app.is-on #fkfSide:not(.is-open):hover .fk-nav__heading .fkf-nav-glyph,
-  .fk-app.is-on #fkfSide:not(.is-open):hover .fkf-side-unit__glyph {
+  .fk-app.is-on #fkfSide:not(.is-open):hover .fk-nav__heading .fkf-nav-glyph {
     display: flex !important;
   }
-  #fkfSide.is-open .fkf-side-unit__glyph,
-  .fk-app.is-on #fkfSide.is-open .fkf-side-unit__glyph,
-  .fk-app.is-on #fkfSide.is-open:hover .fkf-side-unit__glyph,
   #fkfSide.is-open .fk-nav__heading .fkf-nav-glyph,
   .fk-app.is-on #fkfSide.is-open .fk-nav__heading .fkf-nav-glyph,
   .fk-app.is-on #fkfSide.is-open:hover .fk-nav__heading .fkf-nav-glyph {
@@ -2376,6 +2479,12 @@ button.fkf-item:focus-visible {
 .fk-badge--scheduled {
   background: #e0e7ff;
   color: #3730a3;
+}
+
+.fk-badge--cancelled {
+  background: #f1f5f9;
+  color: #64748b;
+  text-decoration: line-through;
 }
 
 /* Lista Actividades: labor grande · lote/fecha · estado a la derecha */
@@ -3311,7 +3420,8 @@ button.fk-cal__cell {
   .fk-content__bar,
   .fkf-intel-toolbar .fkf-intel-actions,
   #fkfAppMsg,
-  .fk-bar-tools {
+  .fk-bar-tools,
+  .fkf-lot-fab {
     display: none !important;
   }
   .fk-content {

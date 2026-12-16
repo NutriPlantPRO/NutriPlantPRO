@@ -387,25 +387,108 @@
     return { ok: true, data: res.data || [] };
   }
 
-  /** Cancela futuras pendientes de la serie (no borra hechas). fromDate exclusive by default. */
-  async function cancelSeriesFuture(userId, seriesId, fromDateExclusive) {
+  /**
+   * Cancela futuras pendientes de la serie (no toca hechas ni la del día de corte).
+   * fromDateExclusive: YYYY-MM-DD — se cancelan activity_date > esa fecha.
+   * opts.ids: ids ya resueltos en cliente (más fiable que solo el filtro por fecha).
+   */
+  async function cancelSeriesFuture(userId, seriesId, fromDateExclusive, opts) {
     var sb = client();
     if (!sb) return { ok: false, error: 'Sin Supabase' };
     if (!seriesId) return { ok: false, error: 'Sin serie.' };
-    var q = sb
+    opts = opts || {};
+    var fromDate = fromDateExclusive ? String(fromDateExclusive).slice(0, 10) : '';
+    var ids = Array.isArray(opts.ids)
+      ? opts.ids.filter(Boolean).map(function (id) {
+          return String(id);
+        })
+      : [];
+
+    if (!ids.length) {
+      var sel = sb
+        .from('fieldkya_farm_activities')
+        .select('id')
+        .eq('user_id', userId)
+        .eq('series_id', seriesId)
+        .in('status', ['draft', 'scheduled', 'in_progress'])
+        .is('deleted_at', null);
+      if (fromDate) sel = sel.gt('activity_date', fromDate);
+      var found = await sel;
+      if (found.error && /series_id|schema cache|column/i.test(found.error.message || '')) {
+        return { ok: false, error: 'Corre el SQL Paso 11 (recurrencia).', needPaso11: true };
+      }
+      if (found.error) return { ok: false, error: errMsg(found) };
+      ids = (found.data || []).map(function (r) {
+        return r.id;
+      });
+    }
+
+    if (!ids.length) return { ok: true, data: [], count: 0 };
+
+    var patch = { status: 'cancelled', recur_freq: 'none' };
+    if (fromDate) patch.recur_until = fromDate;
+
+    var res = await sb
       .from('fieldkya_farm_activities')
-      .update({ status: 'cancelled' })
+      .update(patch)
+      .in('id', ids)
       .eq('user_id', userId)
-      .eq('series_id', seriesId)
-      .in('status', ['draft', 'scheduled', 'in_progress'])
-      .is('deleted_at', null);
-    if (fromDateExclusive) q = q.gt('activity_date', fromDateExclusive);
-    var res = await q.select('id');
+      .is('deleted_at', null)
+      .select('id, status');
+    if (res.error && /recur_|series_id|schema cache|column/i.test(res.error.message || '')) {
+      res = await sb
+        .from('fieldkya_farm_activities')
+        .update({ status: 'cancelled' })
+        .in('id', ids)
+        .eq('user_id', userId)
+        .is('deleted_at', null)
+        .select('id, status');
+    }
     if (res.error && /series_id|schema cache|column/i.test(res.error.message || '')) {
       return { ok: false, error: 'Corre el SQL Paso 11 (recurrencia).', needPaso11: true };
     }
     if (res.error) return { ok: false, error: errMsg(res) };
-    return { ok: true, data: res.data || [], count: (res.data || []).length };
+
+    var updated = res.data || [];
+    var okIds = {};
+    updated.forEach(function (r) {
+      if (r && r.status === 'cancelled') okIds[r.id] = true;
+    });
+    var missing = ids.filter(function (id) {
+      return !okIds[id];
+    });
+    for (var i = 0; i < missing.length; i += 1) {
+      var one = await sb
+        .from('fieldkya_farm_activities')
+        .update({ status: 'cancelled' })
+        .eq('id', missing[i])
+        .eq('user_id', userId)
+        .select('id, status');
+      if (one.error) return { ok: false, error: errMsg(one) };
+      var row = one.data && one.data[0];
+      if (row && row.status === 'cancelled') {
+        updated.push(row);
+        okIds[row.id] = true;
+      }
+    }
+
+    /* Cierra la serie en todos los miembros (hechas / corte / canceladas). */
+    if (fromDate) {
+      var close = await sb
+        .from('fieldkya_farm_activities')
+        .update({ recur_freq: 'none', recur_until: fromDate })
+        .eq('user_id', userId)
+        .eq('series_id', seriesId)
+        .is('deleted_at', null);
+      if (close.error && !/recur_|series_id|schema cache|column/i.test(close.error.message || '')) {
+        return { ok: false, error: errMsg(close) };
+      }
+    }
+
+    var cancelled = updated.filter(function (r) {
+      return r && r.status === 'cancelled';
+    });
+    return { ok: true, data: cancelled, count: cancelled.length };
   }
 
   async function updateSeriesFollowing(userId, seriesId, fromDateInclusive, patch) {

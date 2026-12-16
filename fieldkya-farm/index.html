@@ -17,7 +17,7 @@
   <meta name="robots" content="noindex">
   <link rel="canonical" href="https://nutriplantpro.com/fieldkya-farm">
   <link rel="stylesheet" href="../fieldkya/fieldkya.css?v=124">
-  <link rel="stylesheet" href="farm.css?v=81">
+  <link rel="stylesheet" href="farm.css?v=87">
 </head>
 <body class="fk-body">
   <header class="fk-top" id="fkfTopGate">
@@ -61,10 +61,6 @@
           <span class="fk-side__logo" aria-hidden="true"></span>
         </button>
         <p class="fk-side__tag"><span class="fk-lbl">FieldKYA <span class="fk-farm">FARM</span></span></p>
-        <div class="fkf-side-unit" id="fkfSideUnit" hidden title="Unidad en uso">
-          <span class="fkf-side-unit__glyph" aria-hidden="true"><span class="fk-ico fk-ico--map"></span></span>
-          <p class="fkf-side-unit__title fk-lbl" id="fkfSideUnitTitle">—</p>
-        </div>
         <nav class="fk-nav" id="fkfNav">
           <button type="button" class="fk-nav__btn is-on" data-fkf-panel="inicio"><span class="fk-ico fk-ico--home" aria-hidden="true"></span><span class="fk-lbl">Inicio</span></button>
           <p class="fk-nav__heading" data-fkf-nav-group="ver"><span class="fk-lbl">General</span><span class="fkf-nav-glyph" aria-hidden="true" title="General">◎</span></p>
@@ -122,12 +118,6 @@
               </div>
             </div>
             <div class="fkf-filters fkf-filters--home">
-              <div class="fkf-filter">
-                <label class="fk-muted" for="fkfFilterUnit">Unidad de producción</label>
-                <select id="fkfFilterUnit" class="fkf-select">
-                  <option value="">Todas las unidades</option>
-                </select>
-              </div>
               <div class="fkf-filter">
                 <label class="fk-muted" for="fkfFilterCycle">Ciclo</label>
                 <select id="fkfFilterCycle" class="fkf-select" aria-label="Ciclo de producción">
@@ -283,6 +273,7 @@
                 <option value="completed">Realizadas</option>
                 <option value="overdue">Vencidas</option>
                 <option value="draft">Borrador</option>
+                <option value="cancelled">Canceladas</option>
               </select>
             </div>
             <div class="fk-ops-views" role="tablist" aria-label="Vista de actividades">
@@ -909,51 +900,66 @@
         </section>
 
         <section class="fk-panel" data-fkf-panel-view="config">
-          <div class="fk-card fk-card--flat fkf-account-card">
-            <h2 style="margin:0 0 6px;">Mi cuenta</h2>
-            <p class="fk-muted" style="margin:0 0 12px;font-size:0.82rem;">Misma suscripción NutriPlant PRO · info, soporte y cancelación.</p>
-            <div class="fkf-account-who">
-              <p class="fkf-account-who__name" id="fkfAccountName">—</p>
-              <p class="fkf-account-who__email" id="fkfAccountEmail">—</p>
+          <div class="fkf-config-stack">
+            <div class="fk-card fk-card--flat fkf-account-card">
+              <h2 class="fkf-config-title">Mi cuenta</h2>
+              <p class="fkf-config-lead">Misma suscripción NutriPlant PRO · info, soporte y cancelación.</p>
+              <div class="fkf-account-who">
+                <p class="fkf-account-who__name" id="fkfAccountName">—</p>
+                <p class="fkf-account-who__email" id="fkfAccountEmail">—</p>
+              </div>
+              <div class="fkf-account-actions">
+                <a
+                  class="fk-btn fk-btn--inline fkf-account-wa"
+                  href="https://wa.me/13868044542?text=Hola%2C%20quiero%20informaci%C3%B3n%20sobre%20NutriPlant%20PRO%20%2F%20FieldKYA%20Farm"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >WhatsApp</a>
+                <a
+                  class="fk-btn fk-btn--inline fkf-account-cancel"
+                  href="https://www.paypal.com/myaccount/autopay/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >Cancelar suscripción</a>
+                <a class="fk-btn fk-btn--ghost fk-btn--inline" href="/dashboard.html" target="_blank" rel="noopener noreferrer">Perfil completo en NutriPlant</a>
+              </div>
+              <p class="fkf-config-note">La cancelación se hace en PayPal → Pagos automáticos (igual que en el dashboard).</p>
             </div>
-            <div class="fkf-account-actions">
-              <a
-                class="fk-btn fk-btn--inline fkf-account-wa"
-                href="https://wa.me/13868044542?text=Hola%2C%20quiero%20informaci%C3%B3n%20sobre%20NutriPlant%20PRO%20%2F%20FieldKYA%20Farm"
-                target="_blank"
-                rel="noopener noreferrer"
-              >WhatsApp</a>
-              <a
-                class="fk-btn fk-btn--inline fkf-account-cancel"
-                href="https://www.paypal.com/myaccount/autopay/"
-                target="_blank"
-                rel="noopener noreferrer"
-              >Cancelar suscripción</a>
-              <a class="fk-btn fk-btn--ghost fk-btn--inline" href="/dashboard.html" target="_blank" rel="noopener noreferrer">Perfil completo en NutriPlant</a>
-            </div>
-            <p class="fk-muted" style="margin:10px 0 0;font-size:0.75rem;">La cancelación se hace en PayPal → Pagos automáticos (igual que en el dashboard).</p>
-          </div>
-          <div class="fk-card fk-card--flat fkf-prefs-card">
-            <h2 style="margin:0 0 4px;font-size:1.05rem;">Monedas</h2>
-            <p class="fk-muted" style="margin:0 0 10px;font-size:0.78rem;">Preferencias de FieldKYA Farm (no reescribe el historial).</p>
-            <form id="fkfPrefsForm" class="fk-form">
-              <div class="fk-row fkf-prefs-row">
-                <div class="fk-field">
-                  <label for="fkfPrefCurrency">Moneda por defecto</label>
-                  <select id="fkfPrefCurrency"></select>
-                  <input id="fkfPrefCurOther" class="fkf-cur-other" maxlength="3" placeholder="ISO ej. PYG" hidden aria-label="Otra moneda">
+            <div class="fk-card fk-card--flat fkf-prefs-card">
+              <h2 class="fkf-config-title">Monedas</h2>
+              <p class="fkf-config-lead">Por defecto y hasta 3 favoritas (salen primero en los desplegables). No reescribe el historial.</p>
+              <form id="fkfPrefsForm" class="fk-form fkf-prefs-form">
+                <div class="fkf-prefs-line">
+                  <label class="fkf-prefs-label" for="fkfPrefCurrency">Por defecto</label>
+                  <div class="fkf-prefs-control">
+                    <select id="fkfPrefCurrency"></select>
+                    <input id="fkfPrefCurOther" class="fkf-cur-other" maxlength="3" placeholder="ISO ej. PYG" hidden aria-label="Otra moneda">
+                  </div>
                 </div>
-              </div>
-              <div class="fk-field" style="margin-top:10px;">
-                <label>Mis monedas (hasta 3)</label>
-                <p class="fk-muted" style="margin:2px 0 6px;font-size:0.75rem;">Salen primero en los desplegables.</p>
-                <div id="fkfPrefFavCurrencies" class="fkf-fav-curs" role="group" aria-label="Monedas favoritas"></div>
-              </div>
-              <button class="fk-btn fk-btn--inline" type="submit" style="margin-top:10px;">Guardar monedas</button>
-            </form>
+                <div class="fkf-prefs-line">
+                  <span class="fkf-prefs-label" id="fkfPrefFavLabel">Favoritas</span>
+                  <div class="fkf-prefs-control fkf-prefs-favs" aria-labelledby="fkfPrefFavLabel">
+                    <div id="fkfPrefFavCurrencies" class="fkf-fav-chips" role="list" aria-label="Monedas favoritas"></div>
+                    <select id="fkfPrefFavAdd" aria-label="Añadir moneda favorita">
+                      <option value="">Añadir…</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="fkf-prefs-actions">
+                  <button class="fk-btn fk-btn--inline" type="submit">Guardar monedas</button>
+                </div>
+              </form>
+            </div>
           </div>
         </section>
       </div>
+    </div>
+
+    <div class="fkf-lot-fab" id="fkfLotFab" hidden title="Cambia la unidad en vista">
+      <span class="fkf-lot-fab__lbl" id="fkfLotFabLbl">Lote en vista</span>
+      <select id="fkfFilterUnit" class="fkf-lot-fab__btn" aria-labelledby="fkfLotFabLbl">
+        <option value="">Todas las unidades</option>
+      </select>
     </div>
   </div>
 
@@ -1240,10 +1246,30 @@
     </form>
   </dialog>
 
+  <dialog id="fkfCycleOpenModal" class="fkf-modal">
+    <form id="fkfCycleOpenForm" class="fkf-modal__body fk-form">
+      <h2>Abrir ciclo</h2>
+      <input type="hidden" id="fkfCycleOpenUnitId" value="">
+      <p class="fk-muted" id="fkfCycleOpenHint" style="margin:0 0 12px;">Agrupa actividades, cosecha y ventas de esta unidad.</p>
+      <div class="fk-field">
+        <label for="fkfCycleOpenName">Nombre del ciclo</label>
+        <input id="fkfCycleOpenName" maxlength="80" placeholder="Ej. Tomate · 2026-12" autocomplete="off">
+      </div>
+      <div class="fk-field">
+        <label for="fkfCycleOpenStart">Fecha de inicio</label>
+        <input id="fkfCycleOpenStart" type="date" required>
+      </div>
+      <div class="fkf-modal__actions">
+        <button type="button" class="fk-btn fk-btn--ghost" id="fkfCycleOpenCancel">Cancelar</button>
+        <button type="submit" class="fk-btn fk-btn--cta" id="fkfCycleOpenSave">Abrir ciclo</button>
+      </div>
+    </form>
+  </dialog>
+
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="../supabase-config.js"></script>
-  <script src="farm-data.js?v=20"></script>
+  <script src="farm-data.js?v=21"></script>
   <script src="farm-monitor.js?v=1"></script>
-  <script src="farm-app.js?v=62"></script>
+  <script src="farm-app.js?v=67"></script>
 </body>
 </html>
