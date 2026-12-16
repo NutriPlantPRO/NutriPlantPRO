@@ -37,7 +37,7 @@
   
   <!-- Cel apilado; Fold abierto / tablet / laptop en 2 columnas -->
   <link rel="stylesheet" href="dashboard.css?v=4" />
-  <link rel="stylesheet" href="auth.css?v=20261216farmLoginCtas" />
+  <link rel="stylesheet" href="auth.css?v=20261216farmCtaOnly" />
   <link rel="stylesheet" href="assets/np-community-pro.css?v=20261214loginPh" />
   <script src="app-config.js"></script>
   <script src="subscription-config.js"></script>
@@ -321,65 +321,29 @@
           <p class="login-chatgpt-teaser__hint" data-i18n="auth.chatgpt_teaser_hint">Instálalo una vez y úsalo con @NutriPlant PRO en el chat.</p>
         </a>
 
-        <div
-          class="login-fieldkya-teaser login-fieldkya-teaser--farm"
-          role="region"
+        <!-- Un solo botón grande (como Applicate). Login/registro viven en /fieldkya-farm/ -->
+        <a
+          class="login-fieldkya-teaser login-fieldkya-teaser--farm login-fieldkya-teaser--farm-cta"
+          href="/fieldkya-farm/"
           data-i18n-aria-label="auth.fieldkya_farm_teaser_aria"
           aria-label="FieldKYA Farm — misma suscripción NutriPlant PRO"
         >
-          <div class="login-farm-teaser__top">
-            <img
-              src="assets/Logo%20FieldKYA.png"
-              alt="FieldKYA"
-              class="login-fieldkya-teaser__logo"
-              width="160"
-              height="48"
-              decoding="async"
-            />
-            <div class="login-fieldkya-teaser__copy">
-              <p class="login-fieldkya-teaser__kicker" data-i18n="auth.fieldkya_farm_teaser_kicker">Bitácora de campo</p>
-              <p class="login-fieldkya-teaser__soon">
-                FieldKYA <span class="login-fieldkya-teaser__farm">Farm</span>
-              </p>
-            </div>
+          <img
+            src="assets/Logo%20FieldKYA.png"
+            alt="FieldKYA"
+            class="login-fieldkya-teaser__logo"
+            width="160"
+            height="48"
+            decoding="async"
+          />
+          <div class="login-fieldkya-teaser__copy">
+            <p class="login-fieldkya-teaser__kicker" data-i18n="auth.fieldkya_farm_teaser_kicker">Bitácora de campo</p>
+            <p class="login-fieldkya-teaser__soon">
+              FieldKYA <span class="login-fieldkya-teaser__farm">Farm</span>
+            </p>
+            <p class="login-fieldkya-teaser__when" data-i18n="auth.fieldkya_farm_teaser_enter">Entrar a Farm</p>
           </div>
-          <p class="login-farm-teaser__legend" data-i18n="auth.fieldkya_farm_teaser_legend">
-            La suscripción de FieldKYA Farm es la misma de NutriPlant PRO: un usuario, una contraseña, $49 USD cada 5 meses.
-          </p>
-          <div class="login-farm-teaser__actions">
-            <button
-              type="button"
-              class="login-farm-teaser__btn login-farm-teaser__btn--ghost"
-              id="loginFarmFocusLogin"
-              data-i18n="auth.fieldkya_farm_teaser_login"
-            >
-              Iniciar sesión
-            </button>
-            <button
-              type="button"
-              class="login-farm-teaser__btn login-farm-teaser__btn--ghost"
-              id="loginFarmRegister"
-              data-i18n="auth.fieldkya_farm_teaser_register"
-            >
-              Registrarse
-            </button>
-            <button
-              type="button"
-              class="login-farm-teaser__btn login-farm-teaser__btn--solid"
-              id="loginFarmSubscribe"
-              data-i18n="auth.fieldkya_farm_teaser_subscribe"
-            >
-              Suscribirse
-            </button>
-            <a
-              class="login-farm-teaser__btn login-farm-teaser__btn--farm"
-              href="/fieldkya-farm/"
-              data-i18n="auth.fieldkya_farm_teaser_enter"
-            >
-              Entrar a Farm
-            </a>
-          </div>
-        </div>
+        </a>
 
         <!-- Ocultos hasta que Applicate / FieldKYA SALES estén listos para el público. -->
         <div class="login-sibling-row" role="group" aria-label="Applicate y FieldKYA" hidden>
@@ -4277,24 +4241,20 @@
     }
 
     function bindFarmLoginTeaser() {
-      var loginBtn = document.getElementById('loginFarmFocusLogin');
-      var regBtn = document.getElementById('loginFarmRegister');
-      var subBtn = document.getElementById('loginFarmSubscribe');
-      if (loginBtn) {
-        loginBtn.addEventListener('click', function () {
+      /* Teaser Farm en login = solo CTA a /fieldkya-farm/. Auth en la gate de Farm. */
+      var params = new URLSearchParams(window.location.search || '');
+      var from = String(params.get('from') || '').toLowerCase();
+      var open = String(params.get('open') || '').toLowerCase();
+      var fromFarm =
+        from === 'farm' ||
+        from === 'fieldkya' ||
+        from === 'fieldkya-farm' ||
+        from === 'fieldkya_farm';
+      if (fromFarm && (open === 'register' || open === 'subscribe' || open === 'reg')) {
+        showRegistrationModal({ source: 'farm' });
+        try {
           focusLoginFromFarm();
-        });
-      }
-      if (regBtn) {
-        regBtn.addEventListener('click', function () {
-          showRegistrationModal({ source: 'farm' });
-        });
-      }
-      if (subBtn) {
-        subBtn.addEventListener('click', function () {
-          // Misma suscripción / mismos pasos de registro + PayPal. No hay flujo aparte.
-          showRegistrationModal({ source: 'farm' });
-        });
+        } catch (e) {}
       }
     }
     if (document.readyState === 'loading') {

@@ -93,6 +93,44 @@
   color: #16a34a;
 }
 
+.fkf-gate-lead {
+  margin: 0 0 14px;
+  font-size: 0.88rem;
+  line-height: 1.4;
+}
+
+.fkf-gate-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 16px 0 8px;
+}
+
+.fkf-gate-link {
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: #0a205f;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.fkf-gate-link:hover {
+  color: #16a34a;
+}
+
+.fkf-gate-sep {
+  color: #94a3b8;
+}
+
+.fkf-gate-note {
+  margin: 0;
+  font-size: 0.75rem;
+  text-align: center;
+  line-height: 1.35;
+}
+
 .fkf-filters {
   display: flex;
   flex-wrap: wrap;

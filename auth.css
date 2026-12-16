@@ -1253,7 +1253,7 @@
     max-height: none !important;
   }
 
-  .login-sibling-row {
+  .login-sibling-row:not([hidden]) {
     display: flex;
     flex-direction: column;
     gap: 10px;
@@ -1276,16 +1276,53 @@
     max-height: none !important;
   }
 
-  .login-fieldkya-teaser--farm {
-    display: flex !important;
-    flex-direction: column;
-    gap: 10px;
-    width: 100%;
-    padding: 12px 14px;
-    height: auto !important;
-    min-height: 0 !important;
-    max-height: none !important;
-  }
+.login-fieldkya-teaser--farm {
+  display: flex !important;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  padding: 12px 14px;
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+}
+
+.login-fieldkya-teaser--farm-cta {
+  flex-direction: row !important;
+  align-items: center;
+  gap: 12px 14px;
+  text-decoration: none;
+  color: inherit;
+  cursor: pointer;
+  border: 1px solid #86efac;
+  background: linear-gradient(135deg, #f0fdf4 0%, #ffffff 55%);
+  box-shadow: 0 4px 14px rgba(22, 163, 74, 0.08);
+}
+
+.login-fieldkya-teaser--farm-cta:hover,
+.login-fieldkya-teaser--farm-cta:focus-visible {
+  border-color: #16a34a;
+  box-shadow: 0 6px 18px rgba(22, 163, 74, 0.14);
+}
+
+.login-fieldkya-teaser--farm-cta .login-fieldkya-teaser__logo {
+  flex: 0 0 auto;
+  height: 44px;
+  width: auto;
+  max-width: 42%;
+}
+
+.login-fieldkya-teaser--farm-cta .login-fieldkya-teaser__copy {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.login-fieldkya-teaser--farm-cta .login-fieldkya-teaser__when {
+  margin: 4px 0 0;
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: #166534;
+}
 
   .login-farm-teaser__actions {
     display: grid;
@@ -2257,7 +2294,13 @@
   text-align: center;
 }
 
-/* Applicate + FieldKYA: fila a mitades bajo ChatGPT. */
+/* Applicate + FieldKYA SALES: ocultos al público hasta que estén listos.
+   display:flex abajo pisa el atributo HTML hidden si no se fuerza. */
+.login-sibling-row[hidden] {
+  display: none !important;
+}
+
+/* Applicate + FieldKYA: fila a mitades bajo ChatGPT (cuando se quite hidden). */
 .login-sibling-row {
   display: flex;
   flex-direction: row;
