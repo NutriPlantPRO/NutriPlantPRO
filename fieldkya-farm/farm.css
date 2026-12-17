@@ -181,15 +181,16 @@
   border-radius: 0;
 }
 #fkfSide:not(:hover):not(.is-open) .fk-side__tag {
-  /* Minimizado: sin hueco fantasma de «FieldKYA FARM» (no empuja los iconos) */
-  height: 0 !important;
-  min-height: 0 !important;
-  max-height: 0 !important;
-  margin: 0 !important;
-  padding: 0 !important;
+  /* Misma caja que abierto: texto invisible, altura idéntica → sin salto */
+  height: 24px !important;
+  min-height: 24px !important;
+  max-height: 24px !important;
+  margin: 2px 0 8px !important;
+  padding: 0 4px !important;
   opacity: 0 !important;
   overflow: hidden !important;
   pointer-events: none;
+  visibility: hidden;
 }
 #fkfSide:not(:hover):not(.is-open) .fk-side__tag .fk-lbl {
   opacity: 0 !important;
@@ -547,7 +548,7 @@
   box-sizing: border-box;
   line-height: 1.2;
 }
-/* Abierto / hover: solo aquí se muestra «FieldKYA FARM» */
+/* Abierto / hover: misma caja; solo cambia que el texto se ve */
 #fkfSide.is-open .fk-side__tag,
 .fk-app.is-on #fkfSide:hover .fk-side__tag {
   height: 24px !important;
@@ -557,6 +558,8 @@
   margin: 2px 0 8px !important;
   padding: 0 4px !important;
   overflow: hidden;
+  visibility: visible;
+  pointer-events: auto;
 }
 @media (max-width: 720px), (max-width: 960px) and (hover: none), (max-height: 520px) and (pointer: coarse) {
   /* Misma altura minimizado / abierto también en móvil */
@@ -2430,15 +2433,16 @@ button.fkf-item:focus-visible {
   .fk-app.is-on #fkfSide.is-open:hover .fk-nav__heading .fkf-nav-glyph {
     display: none !important;
   }
-  /* Solo colapsado real (sin hover): al hover se muestra con la regla abierta */
+  /* Colapsado sin hover: misma reserva que abierto (texto oculto) */
   #fkfSide:not(.is-open):not(:hover) .fk-side__tag {
-    height: 0 !important;
-    min-height: 0 !important;
-    max-height: 0 !important;
-    margin: 0 !important;
-    padding: 0 !important;
+    height: 24px !important;
+    min-height: 24px !important;
+    max-height: 24px !important;
+    margin: 2px 0 8px !important;
+    padding: 0 4px !important;
     opacity: 0 !important;
     overflow: hidden !important;
+    visibility: hidden;
   }
 
   #fkfSide.is-open .fk-lbl,
@@ -2461,6 +2465,7 @@ button.fkf-item:focus-visible {
     opacity: 1 !important;
     margin: 2px 0 8px !important;
     overflow: hidden;
+    visibility: visible;
   }
   #fkfSide.is-open .fk-nav__btn,
   #fkfSide.is-open .fk-side__out {
