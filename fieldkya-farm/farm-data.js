@@ -107,13 +107,14 @@
     var sb = client();
     if (!sb) return { ok: false, error: 'Sin Supabase' };
     var res = await sb.from('fieldkya_farm_units').insert(row).select('id').single();
-    if (res.error && /manager_name|schema cache|column/i.test(res.error.message || '')) {
+    if (res.error && /manager_name|variety|schema cache|column/i.test(res.error.message || '')) {
       var fallback = Object.assign({}, row);
       if (fallback.manager_name) {
         var enc = 'Encargado: ' + fallback.manager_name;
         fallback.notes = fallback.notes ? enc + '\n' + fallback.notes : enc;
       }
       delete fallback.manager_name;
+      if (/variety/i.test(res.error.message || '')) delete fallback.variety;
       res = await sb.from('fieldkya_farm_units').insert(fallback).select('id').single();
     }
     if (res.error) return { ok: false, error: errMsg(res) };
@@ -124,9 +125,10 @@
     var sb = client();
     if (!sb) return { ok: false, error: 'Sin Supabase' };
     var res = await sb.from('fieldkya_farm_units').update(row).eq('id', id).select('id').single();
-    if (res.error && /manager_name|schema cache|column/i.test(res.error.message || '')) {
+    if (res.error && /manager_name|variety|schema cache|column/i.test(res.error.message || '')) {
       var fallback = Object.assign({}, row);
       delete fallback.manager_name;
+      if (/variety/i.test(res.error.message || '')) delete fallback.variety;
       res = await sb.from('fieldkya_farm_units').update(fallback).eq('id', id).select('id').single();
     }
     if (res.error) return { ok: false, error: errMsg(res) };
@@ -920,9 +922,14 @@
     var res = await sb
       .from('fieldkya_farm_sales')
       .update({ deleted_at: new Date().toISOString() })
-      .eq('id', id);
+      .eq('id', id)
+      .is('deleted_at', null)
+      .select('id');
     if (res.error) return { ok: false, error: errMsg(res) };
-    return { ok: true };
+    if (!(res.data || []).length) {
+      return { ok: false, error: 'No se eliminó la venta (sin filas afectadas).' };
+    }
+    return { ok: true, data: res.data };
   }
 
   /* ---------- Monitoreo Paso 10 ---------- */
@@ -1047,33 +1054,86 @@
   async function replaceMonitorFindings(activityId, userId, rows) {
     var sb = client();
     if (!sb) return { ok: false, error: 'Sin Supabase' };
-    var soft = await sb
+    rows = rows || [];
+    var keepIds = {};
+    rows.forEach(function (r) {
+      if (r && r.id) keepIds[String(r.id)] = true;
+    });
+
+    var existing = await sb
       .from('fieldkya_farm_monitor_findings')
-      .update({ deleted_at: new Date().toISOString() })
+      .select('id')
       .eq('activity_id', activityId)
       .is('deleted_at', null);
-    if (soft.error) {
-      if (/monitor_findings|does not exist|schema cache/i.test(errMsg(soft) || '')) {
+    if (existing.error) {
+      if (/monitor_findings|does not exist|schema cache/i.test(errMsg(existing) || '')) {
         return { ok: false, error: 'Corre el SQL Paso 10 (hallazgos).' };
       }
-      return { ok: false, error: errMsg(soft) };
+      return { ok: false, error: errMsg(existing) };
     }
-    if (!rows || !rows.length) return { ok: true, data: [] };
-    var payload = rows.map(function (r, i) {
-      var row = Object.assign({}, r, {
+
+    var toSoft = (existing.data || []).filter(function (r) {
+      return r && r.id && !keepIds[String(r.id)];
+    });
+    for (var si = 0; si < toSoft.length; si += 1) {
+      var softOne = await sb
+        .from('fieldkya_farm_monitor_findings')
+        .update({ deleted_at: new Date().toISOString() })
+        .eq('id', toSoft[si].id)
+        .eq('activity_id', activityId)
+        .select('id');
+      if (softOne.error) return { ok: false, error: errMsg(softOne) };
+    }
+
+    if (!rows.length) return { ok: true, data: [] };
+
+    var out = [];
+    for (var i = 0; i < rows.length; i += 1) {
+      var src = rows[i] || {};
+      var row = Object.assign({}, src, {
         activity_id: activityId,
         user_id: userId,
-        sort_order: r.sort_order != null ? r.sort_order : i,
+        sort_order: src.sort_order != null ? src.sort_order : i,
         deleted_at: null
       });
-      delete row.id;
       delete row.created_at;
       delete row.updated_at;
-      return row;
-    });
-    var ins = await sb.from('fieldkya_farm_monitor_findings').insert(payload).select(FINDING_COLS);
-    if (ins.error) return { ok: false, error: errMsg(ins) };
-    return { ok: true, data: ins.data || [] };
+      var findId = row.id || null;
+      delete row.id;
+
+      if (findId) {
+        var up = await sb
+          .from('fieldkya_farm_monitor_findings')
+          .update(row)
+          .eq('id', findId)
+          .eq('activity_id', activityId)
+          .is('deleted_at', null)
+          .select(FINDING_COLS);
+        if (up.error) return { ok: false, error: errMsg(up) };
+        if (up.data && up.data[0]) {
+          out.push(up.data[0]);
+          continue;
+        }
+      }
+
+      var ins = await sb
+        .from('fieldkya_farm_monitor_findings')
+        .insert(row)
+        .select(FINDING_COLS)
+        .single();
+      if (ins.error) return { ok: false, error: errMsg(ins) };
+      if (ins.data) out.push(ins.data);
+    }
+
+    /* Verifica que el valor calculado quedó persistido. */
+    var verify = await sb
+      .from('fieldkya_farm_monitor_findings')
+      .select(FINDING_COLS)
+      .eq('activity_id', activityId)
+      .is('deleted_at', null)
+      .order('sort_order', { ascending: true });
+    if (verify.error) return { ok: false, error: errMsg(verify) };
+    return { ok: true, data: verify.data || out };
   }
 
   async function listMonitorDecisions(opts) {

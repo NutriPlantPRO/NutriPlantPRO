@@ -17,7 +17,7 @@
   <meta name="robots" content="noindex">
   <link rel="canonical" href="https://nutriplantpro.com/fieldkya-farm">
   <link rel="stylesheet" href="../fieldkya/fieldkya.css?v=124">
-  <link rel="stylesheet" href="farm.css?v=90">
+  <link rel="stylesheet" href="farm.css?v=92">
 </head>
 <body class="fk-body">
   <header class="fk-top" id="fkfTopGate">
@@ -351,7 +351,12 @@
                 </div>
                 <div class="fk-field">
                   <label for="fkfUnitCrop">Cultivo</label>
-                  <input id="fkfUnitCrop" maxlength="80" placeholder="Ej. Aguacate Hass">
+                  <input id="fkfUnitCrop" maxlength="80" placeholder="Ej. Aguacate" list="fkfCropDatalist">
+                </div>
+                <div class="fk-field">
+                  <label for="fkfUnitVariety">Variedades</label>
+                  <input id="fkfUnitVariety" maxlength="200" placeholder="Ej. Hass, Méndez">
+                  <p class="fk-muted" style="margin:4px 0 0;font-size:0.72rem;">Separa con coma. Se reutilizan en cosecha y ventas.</p>
                 </div>
               </div>
               <div class="fk-row">
@@ -687,8 +692,12 @@
                   <select id="fkfHarUnit"><option value="">General</option></select>
                 </div>
                 <div class="fk-field">
-                  <label for="fkfHarCrop">Qué cosechaste</label>
-                  <input id="fkfHarCrop" maxlength="80" placeholder="Cultivo / variedad">
+                  <label for="fkfHarCrop">Cultivo</label>
+                  <input id="fkfHarCrop" maxlength="80" placeholder="Cultivo" list="fkfCropDatalist">
+                </div>
+                <div class="fk-field">
+                  <label for="fkfHarVariety">Variedad</label>
+                  <input id="fkfHarVariety" maxlength="80" placeholder="Ej. Hass" list="fkfVarietyDatalist">
                 </div>
               </div>
               <div class="fk-row">
@@ -764,7 +773,11 @@
               <div class="fk-row">
                 <div class="fk-field">
                   <label for="fkfSaleCrop">Cultivo</label>
-                  <input id="fkfSaleCrop" maxlength="80">
+                  <input id="fkfSaleCrop" maxlength="80" list="fkfCropDatalist">
+                </div>
+                <div class="fk-field">
+                  <label for="fkfSaleVariety">Variedad</label>
+                  <input id="fkfSaleVariety" maxlength="80" placeholder="Ej. Hass" list="fkfVarietyDatalist">
                 </div>
                 <div class="fk-field">
                   <label for="fkfSaleKg">Cantidad (kg)</label>
@@ -802,8 +815,11 @@
                 <label for="fkfSaleNotes">Notas</label>
                 <textarea id="fkfSaleNotes" rows="2"></textarea>
               </div>
+              <p class="fk-muted" id="fkfSaleCycleHint" style="margin:0 0 10px;font-size:0.8rem;">—</p>
               <button class="fk-btn fk-btn--inline" type="submit">Guardar venta</button>
             </form>
+            <datalist id="fkfCropDatalist"></datalist>
+            <datalist id="fkfVarietyDatalist"></datalist>
           </div>
           <div class="fk-card fk-card--flat">
             <h2>Ventas</h2>
@@ -1288,8 +1304,8 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="../supabase-config.js"></script>
-  <script src="farm-data.js?v=21"></script>
-  <script src="farm-monitor.js?v=1"></script>
-  <script src="farm-app.js?v=76"></script>
+  <script src="farm-data.js?v=22"></script>
+  <script src="farm-monitor.js?v=2"></script>
+  <script src="farm-app.js?v=77"></script>
 </body>
 </html>

@@ -971,7 +971,8 @@
     );
   }
 
-  function filteredActivities() {
+  function filteredActivities(opts) {
+    opts = opts || {};
     var list = state.activities.slice();
     if (state.filterUnit) {
       list = list.filter(function (a) {
@@ -981,7 +982,7 @@
     if (state.filterCycle) {
       list = list.filter(matchesCycleFilter);
     }
-    if (state.filterMonth) {
+    if (state.filterMonth && !opts.ignoreMonth) {
       list = list.filter(function (a) {
         return String(a.activity_date || '').slice(0, 7) === state.filterMonth;
       });
@@ -2185,12 +2186,16 @@
     var costSum = activityCost + harvestExtra;
     var kg = 0;
     var byCrop = {};
+    var byCropVariety = {};
     hars.forEach(function (h) {
       var n = Number(h.kg);
       if (!isNaN(n)) {
         kg += n;
-        var crop = h.crop || 'Sin cultivo';
+        var crop = String(h.crop || '').trim() || 'Sin cultivo';
+        var vari = varietyLabel(h.variety);
         byCrop[crop] = (byCrop[crop] || 0) + n;
+        if (!byCropVariety[crop]) byCropVariety[crop] = {};
+        byCropVariety[crop][vari] = (byCropVariety[crop][vari] || 0) + n;
       }
       if (n > 0) {
         var coveredByAct = (acts || []).some(function (a) {
@@ -2207,17 +2212,57 @@
     var sold = 0;
     var collected = 0;
     var soldKg = 0;
+    var moneyByCur = {};
+    var soldKgByCur = {};
+    var costByCur = {};
+    function bumpCur(map, cur, n) {
+      cur = normalizeCurrencyCode(cur) || 'MXN';
+      map[cur] = (map[cur] || 0) + (n || 0);
+    }
+    acts.forEach(function (a) {
+      if (a.status === 'cancelled') return;
+      if (!costIsPositive(a.cost_total)) return;
+      bumpCur(costByCur, a.cost_currency || state.prefs.preferred_currency || 'MXN', Number(a.cost_total) || 0);
+    });
+    /* Costo extra de cosecha: misma moneda del corte. */
+    hars.forEach(function (h) {
+      var extra = harvestCostExtra([h], acts);
+      if (extra) bumpCur(costByCur, h.cost_currency || state.prefs.preferred_currency || 'MXN', extra);
+    });
     sales.forEach(function (s) {
-      if (s.collection_status === 'cancelled') return;
-      sold += saleNetAmount(s);
-      collected += saleCollectedAmount(s);
+      if (effectiveSaleStatus(s) === 'cancelled') return;
+      var cur = normalizeCurrencyCode(s.currency) || 'MXN';
+      var net = saleNetAmount(s);
+      var cob = saleCollectedAmount(s);
+      var pend = Math.max(0, net - cob);
+      sold += net;
+      collected += cob;
+      if (!moneyByCur[cur]) moneyByCur[cur] = { sold: 0, collected: 0, pending: 0 };
+      moneyByCur[cur].sold += net;
+      moneyByCur[cur].collected += cob;
+      moneyByCur[cur].pending += pend;
       var q = Number(s.quantity_kg);
-      if (!isNaN(q) && q > 0) soldKg += q;
+      if (!isNaN(q) && q > 0) {
+        soldKg += q;
+        soldKgByCur[cur] = (soldKgByCur[cur] || 0) + q;
+      }
     });
     var availableKg = Math.max(0, kg - soldKg);
     var pendingMoney = Math.max(0, sold - collected);
     var util = sold - costSum;
     var costPerKg = kg > 0 ? costSum / kg : null;
+    var utilByCur = {};
+    var pricePerKgByCur = {};
+    Object.keys(moneyByCur).forEach(function (cur) {
+      utilByCur[cur] = (moneyByCur[cur].sold || 0) - (costByCur[cur] || 0);
+      var sk = soldKgByCur[cur] || 0;
+      if (sk > 0) pricePerKgByCur[cur] = moneyByCur[cur].sold / sk;
+    });
+    Object.keys(costByCur).forEach(function (cur) {
+      if (!utilByCur[cur] && utilByCur[cur] !== 0) {
+        utilByCur[cur] = 0 - (costByCur[cur] || 0);
+      }
+    });
     var byLot = {};
     function lotKey(id) {
       return id || '__general__';
@@ -2292,6 +2337,12 @@
       byRubroCost: byRubroCost,
       byStatus: byStatus,
       byCrop: byCrop,
+      byCropVariety: byCropVariety,
+      moneyByCur: moneyByCur,
+      costByCur: costByCur,
+      utilByCur: utilByCur,
+      pricePerKgByCur: pricePerKgByCur,
+      soldKgByCur: soldKgByCur,
       lotRows: lotRows,
       actDone: done,
       actPending: actPendingN,
@@ -2467,12 +2518,24 @@
     /* Costos: categorías sueltas (Riego / Fertilización) cuando existen ambas. */
     var catEntries = sortEntries(m.byCat);
     var statusEntries = sortEntries(m.byStatus);
-    var moneyEntries = [
-      { k: 'Costos', v: m.costSum },
-      { k: 'Vendido', v: m.sold },
-      { k: 'Cobrado', v: m.collected },
-      { k: 'Por cobrar', v: m.pendingMoney }
-    ];
+    var moneyEntries = [];
+    Object.keys(m.moneyByCur || {}).forEach(function (c) {
+      var row = m.moneyByCur[c];
+      moneyEntries.push({ k: 'Vendido ' + c, v: row.sold });
+      moneyEntries.push({ k: 'Cobrado ' + c, v: row.collected });
+      moneyEntries.push({ k: 'Por cobrar ' + c, v: row.pending });
+    });
+    Object.keys(m.costByCur || {}).forEach(function (c) {
+      moneyEntries.push({ k: 'Costos ' + c, v: m.costByCur[c] });
+    });
+    if (!moneyEntries.length) {
+      moneyEntries = [
+        { k: 'Costos', v: m.costSum },
+        { k: 'Vendido', v: m.sold },
+        { k: 'Cobrado', v: m.collected },
+        { k: 'Por cobrar', v: m.pendingMoney }
+      ];
+    }
     var cropEntries = sortEntries(m.byCrop);
     var monitorEntries = [
       { k: 'Monitoreos', v: m.monitorN },
@@ -2510,13 +2573,17 @@
         ['kg cosechados', m.kg],
         ['Costos actividades', fmt(m.activityCost)],
         ['Costos cosecha (extra)', fmt(m.harvestExtra)],
-        ['Costos totales', fmt(m.costSum)],
-        ['Vendido', fmt(m.sold)],
-        ['Cobrado', fmt(m.collected)],
-        ['Por cobrar', fmt(m.pendingMoney)],
-        ['Utilidad estimada', fmt(m.util)],
-        ['Costo / kg cosechado', m.costPerKg != null ? fmt(m.costPerKg) : '—'],
-        ['Relación beneficio/costo', m.costSum > 0 ? (m.sold / m.costSum).toFixed(2) : '—'],
+        ['Costos totales', moneyFmtByCurMap(m.costByCur, null) || fmt(m.costSum)],
+        ['Vendido', moneyFmtByCurMap(m.moneyByCur, 'sold') || fmt(m.sold)],
+        ['Cobrado', moneyFmtByCurMap(m.moneyByCur, 'collected') || fmt(m.collected)],
+        ['Por cobrar', moneyFmtByCurMap(m.moneyByCur, 'pending') || fmt(m.pendingMoney)],
+        ['Utilidad estimada', moneyFmtByCurMap(m.utilByCur, null) || fmt(m.util)],
+        [
+          'Precio / kg venta',
+          m.pricePerKgByCur && Object.keys(m.pricePerKgByCur).length
+            ? moneyFmtByCurMap(m.pricePerKgByCur, null) + '/kg'
+            : '—'
+        ],
         ['Costos incompletos', m.incomplete ? 'Sí' : 'No']
       ];
       tbody.innerHTML = rows
@@ -2596,13 +2663,27 @@
     rows.push(['resumen', 'kg_cosecha', m.kg]);
     rows.push(['resumen', 'logradas', m.outcomePositive]);
     rows.push(['resumen', 'no_logradas', m.outcomeNegative]);
-    rows.push(['resumen', 'costos_totales', m.costSum]);
-    rows.push(['resumen', 'vendido', m.sold]);
-    rows.push(['resumen', 'cobrado', m.collected]);
-    rows.push(['resumen', 'pendiente', m.pendingMoney]);
-    rows.push(['resumen', 'utilidad_est', m.util]);
-    rows.push(['resumen', 'costo_por_kg', m.costPerKg != null ? m.costPerKg : '']);
+    rows.push(['resumen', 'costos_totales', moneyFmtByCurMap(m.costByCur, null) || m.costSum]);
+    Object.keys(m.moneyByCur || {}).forEach(function (c) {
+      var row = m.moneyByCur[c];
+      rows.push(['resumen', 'vendido_' + c, row.sold]);
+      rows.push(['resumen', 'cobrado_' + c, row.collected]);
+      rows.push(['resumen', 'pendiente_' + c, row.pending]);
+    });
+    Object.keys(m.utilByCur || {}).forEach(function (c) {
+      rows.push(['resumen', 'utilidad_' + c, m.utilByCur[c]]);
+    });
+    Object.keys(m.pricePerKgByCur || {}).forEach(function (c) {
+      rows.push(['resumen', 'precio_por_kg_' + c, m.pricePerKgByCur[c]]);
+    });
     rows.push(['resumen', 'costos_incompletos', m.incomplete ? 'si' : 'no']);
+    Object.keys(m.byCropVariety || {}).forEach(function (crop) {
+      var vars = m.byCropVariety[crop] || {};
+      rows.push(['cosecha_cultivo', crop, m.byCrop[crop] || 0]);
+      Object.keys(vars).forEach(function (v) {
+        rows.push(['cosecha_variedad', crop + ' · ' + v, vars[v]]);
+      });
+    });
     Object.keys(m.byRubroCount || {}).forEach(function (k) {
       rows.push(['rubro_actividades', k, m.byRubroCount[k]]);
     });
@@ -2624,13 +2705,25 @@
       ]);
     });
     m.hars.forEach(function (h) {
-      rows.push(['cosecha', h.harvest_date, [h.crop, h.kg, 'kg', unitTitle(h.unit_id)].join(' | ')]);
+      rows.push([
+        'cosecha',
+        h.harvest_date,
+        [h.crop, h.variety || 'Sin especificar', h.kg, 'kg', unitTitle(h.unit_id)].join(' | ')
+      ]);
     });
     m.sales.forEach(function (s) {
       rows.push([
         'venta',
         s.sale_date,
-        [s.buyer, s.quantity_kg, s.net_income != null ? s.net_income : s.gross_income, s.currency, effectiveSaleStatus(s)].join(' | ')
+        [
+          s.buyer,
+          s.crop,
+          s.variety || 'Sin especificar',
+          s.quantity_kg,
+          s.net_income != null ? s.net_income : s.gross_income,
+          s.currency,
+          effectiveSaleStatus(s)
+        ].join(' | ')
       ]);
     });
     var stamp = todayISO();
@@ -3157,6 +3250,7 @@
       if (idEl) idEl.value = unit.id;
       if ($('fkfUnitTitle')) $('fkfUnitTitle').value = unit.title || '';
       if ($('fkfUnitCrop')) $('fkfUnitCrop').value = unit.crop || '';
+      if ($('fkfUnitVariety')) $('fkfUnitVariety').value = unit.variety || '';
       if ($('fkfUnitArea')) $('fkfUnitArea').value = unit.area_ha != null ? String(unit.area_ha) : '';
       if ($('fkfUnitManager')) $('fkfUnitManager').value = unit.manager_name || '';
       if ($('fkfUnitCurrency')) $('fkfUnitCurrency').value = unit.base_currency || state.prefs.preferred_currency || 'MXN';
@@ -3492,6 +3586,97 @@
       return x.id === unitId;
     });
     return (u && (u.crop || u.crop_name || u.title)) || '';
+  }
+
+  function parseVarietyList(raw) {
+    return String(raw || '')
+      .split(/[,;|/]+/)
+      .map(function (s) {
+        return s.trim();
+      })
+      .filter(Boolean);
+  }
+
+  function varietyLabel(v) {
+    var s = String(v || '').trim();
+    return s || 'Sin especificar';
+  }
+
+  /** Catálogo cultivo → variedades desde unidades + historial de cosechas/ventas. */
+  function cropVarietyCatalog(unitId) {
+    var map = {};
+    function add(crop, variety) {
+      var c = String(crop || '').trim();
+      if (!c) return;
+      if (!map[c]) map[c] = {};
+      var vs = parseVarietyList(variety);
+      if (!vs.length) {
+        map[c][''] = true;
+        return;
+      }
+      vs.forEach(function (v) {
+        map[c][v] = true;
+      });
+    }
+    (state.units || []).forEach(function (u) {
+      if (unitId && u.id !== unitId) return;
+      add(u.crop, u.variety);
+    });
+    (state.harvests || []).forEach(function (h) {
+      if (unitId && h.unit_id !== unitId) return;
+      add(h.crop, h.variety);
+    });
+    (state.sales || []).forEach(function (s) {
+      if (unitId && s.unit_id !== unitId) return;
+      add(s.crop, s.variety);
+    });
+    return map;
+  }
+
+  function fillCropVarietyDatalists(unitId) {
+    var cropDl = $('fkfCropDatalist');
+    var varDl = $('fkfVarietyDatalist');
+    var cat = cropVarietyCatalog(unitId || ($('fkfSaleUnit') && $('fkfSaleUnit').value) || ($('fkfHarUnit') && $('fkfHarUnit').value) || '');
+    var crops = Object.keys(cat).sort(function (a, b) {
+      return a.localeCompare(b, 'es');
+    });
+    if (cropDl) {
+      cropDl.innerHTML = crops
+        .map(function (c) {
+          return '<option value="' + escapeHtml(c) + '">';
+        })
+        .join('');
+    }
+    var vars = {};
+    crops.forEach(function (c) {
+      Object.keys(cat[c] || {}).forEach(function (v) {
+        if (v) vars[v] = true;
+      });
+    });
+    if (varDl) {
+      varDl.innerHTML = Object.keys(vars)
+        .sort(function (a, b) {
+          return a.localeCompare(b, 'es');
+        })
+        .map(function (v) {
+          return '<option value="' + escapeHtml(v) + '">';
+        })
+        .join('');
+    }
+  }
+
+  function prefillCropVarietyFromUnit(unitId, cropEl, varietyEl) {
+    if (!unitId) return;
+    var u = (state.units || []).find(function (x) {
+      return x.id === unitId;
+    });
+    if (!u) return;
+    if (cropEl && !cropEl.value && u.crop) cropEl.value = u.crop;
+    if (varietyEl && !varietyEl.value) {
+      var vs = parseVarietyList(u.variety);
+      if (vs.length === 1) varietyEl.value = vs[0];
+    }
+    fillCropVarietyDatalists(unitId);
   }
 
   function enrichFindingWithThreshold(row) {
@@ -4020,7 +4205,8 @@
     return html;
   }
 
-  function syncProdUnitSelects() {
+  function syncProdUnitSelects(opts) {
+    opts = opts || {};
     var preferred = preferredUnitId();
     if (!preferred && state.units && state.units.length === 1) {
       preferred = state.units[0].id;
@@ -4028,11 +4214,35 @@
     ['fkfHarUnit', 'fkfSaleUnit', 'fkfActUnit'].forEach(function (id) {
       var el = $(id);
       if (!el || !preferred) return;
+      /* No pisar una captura en curso: solo rellenar si está vacío o force. */
+      if (!opts.force && el.value) return;
       var ok = Array.prototype.some.call(el.options, function (o) {
         return o.value === preferred;
       });
       if (ok) el.value = preferred;
     });
+  }
+
+  function syncSaleCycleHint() {
+    var hint = $('fkfSaleCycleHint');
+    if (!hint) return;
+    if (!state.paso12Ok) {
+      hint.textContent = 'Ciclo: sin Paso 12 · la venta no lleva ciclo.';
+      return;
+    }
+    var unitId = ($('fkfSaleUnit') && $('fkfSaleUnit').value) || '';
+    var cid = resolveCycleIdForUnit(unitId || null);
+    if (!cid) {
+      hint.textContent =
+        'Ciclo destino: ninguno (no hay ciclo abierto en esta unidad). «Todos los ciclos» solo filtra la consulta.';
+      return;
+    }
+    var c = cycleById(cid);
+    hint.textContent =
+      'Se guardará en el ciclo: ' +
+      cycleLabel(c) +
+      (c && c.status === 'open' ? ' (abierto)' : '') +
+      '. «Todos los ciclos» es solo filtro de consulta.';
   }
 
   function fillCycleSelects() {
@@ -4079,19 +4289,28 @@
     if (!preferred && state.units && state.units.length === 1) {
       preferred = state.units[0].id;
     }
-    var act = $('fkfActUnit');
-    if (act) {
-      act.innerHTML = unitOptionsHtml(preferred, '— Elegir unidad —');
+    function refillKeep(id, emptyLabel) {
+      var el = $(id);
+      if (!el) return;
+      var cur = el.value || '';
+      el.innerHTML = unitOptionsHtml('', emptyLabel);
+      var okCur = cur && Array.prototype.some.call(el.options, function (o) {
+        return o.value === cur;
+      });
+      if (okCur) el.value = cur;
+      else if (preferred) {
+        var okPref = Array.prototype.some.call(el.options, function (o) {
+          return o.value === preferred;
+        });
+        if (okPref && !cur) el.value = preferred;
+      }
     }
-    var har = $('fkfHarUnit');
-    if (har) {
-      har.innerHTML = unitOptionsHtml(preferred, 'General');
-    }
-    var sale = $('fkfSaleUnit');
-    if (sale) {
-      sale.innerHTML = unitOptionsHtml(preferred, 'General');
-    }
+    refillKeep('fkfActUnit', '— Elegir unidad —');
+    refillKeep('fkfHarUnit', 'General');
+    refillKeep('fkfSaleUnit', 'General');
     syncProdUnitSelects();
+    syncSaleCycleHint();
+    fillCropVarietyDatalists();
     var filterHtml =
       '<option value="">Todas las unidades</option>' +
       state.units
@@ -4135,11 +4354,8 @@
       }
     }
     fillCycleSelects();
-    var pref = preferredUnitId();
-    ['fkfHarUnit', 'fkfSaleUnit', 'fkfActUnit'].forEach(function (id) {
-      var el = $(id);
-      if (el && pref) el.value = pref;
-    });
+    syncProdUnitSelects();
+    syncSaleCycleHint();
     renderSideUnitContext();
     if (!opts.skipRender) refreshFilteredViews();
   }
@@ -4162,11 +4378,8 @@
       if (open) state.filterCycle = open.id;
     }
     fillCycleSelects();
-    var pref = preferredUnitId();
-    ['fkfHarUnit', 'fkfSaleUnit', 'fkfActUnit'].forEach(function (id) {
-      var el = $(id);
-      if (el && pref) el.value = pref;
-    });
+    syncProdUnitSelects();
+    syncSaleCycleHint();
     renderSideUnitContext();
     if (!opts.skipRender) refreshFilteredViews();
   }
@@ -4586,10 +4799,13 @@
     if (label) label.textContent = monthLabel(state.homeCalMonth);
     var grid = $('fkfHomeCalGrid');
     var byDay = {};
-    list.forEach(function (a) {
+    /* El mes del calendario manda: no ocultar enero solo porque el filtro periodo sea diciembre. */
+    var calList = filteredActivities({ ignoreMonth: true });
+    calList.forEach(function (a) {
       if (a.status === 'cancelled') return;
       var key = String(a.activity_date || '').slice(0, 10);
       if (!key) return;
+      if (String(key).slice(0, 7) !== state.homeCalMonth) return;
       if (!byDay[key]) byDay[key] = [];
       byDay[key].push(a);
     });
@@ -4773,24 +4989,59 @@
     }
   }
 
+  /** No mezcla monedas: "MXN $2,700 · USD $10". */
+  function moneyFmtByCurMap(map, field, fallbackCur) {
+    map = map || {};
+    var keys = Object.keys(map).filter(function (c) {
+      var row = map[c];
+      var n = field ? Number(row && row[field]) : Number(row);
+      return !isNaN(n) && Math.abs(n) > 1e-9;
+    });
+    if (!keys.length) {
+      return moneyFmtCur(0, fallbackCur || state.prefs.preferred_currency || 'MXN');
+    }
+    keys.sort(function (a, b) {
+      return a.localeCompare(b);
+    });
+    return keys
+      .map(function (c) {
+        var row = map[c];
+        var n = field ? Number(row && row[field]) : Number(row);
+        return moneyFmtCur(n, c);
+      })
+      .join(' · ');
+  }
+
   function collectionMoneyTriadHtml(m, cur) {
+    var soldTxt =
+      m.moneyByCur && Object.keys(m.moneyByCur).length
+        ? moneyFmtByCurMap(m.moneyByCur, 'sold', cur)
+        : moneyFmtCur(m.sold, cur);
+    var colTxt =
+      m.moneyByCur && Object.keys(m.moneyByCur).length
+        ? moneyFmtByCurMap(m.moneyByCur, 'collected', cur)
+        : moneyFmtCur(m.collected, cur);
+    var pendTxt =
+      m.moneyByCur && Object.keys(m.moneyByCur).length
+        ? moneyFmtByCurMap(m.moneyByCur, 'pending', cur)
+        : moneyFmtCur(m.pendingMoney != null ? m.pendingMoney : m.pending, cur);
     return (
       '<div class="fkf-money-triad" role="group" aria-label="Vendido, cobrado y por cobrar">' +
       '<div class="fkf-money-block fkf-money-block--sold">' +
       '<span class="fkf-money-block__n">' +
-      escapeHtml(moneyFmtCur(m.sold, cur)) +
+      escapeHtml(soldTxt) +
       '</span>' +
       '<span class="fkf-money-block__l">Vendido</span>' +
       '</div>' +
       '<div class="fkf-money-block fkf-money-block--collected">' +
       '<span class="fkf-money-block__n">' +
-      escapeHtml(moneyFmtCur(m.collected, cur)) +
+      escapeHtml(colTxt) +
       '</span>' +
       '<span class="fkf-money-block__l">Cobrado</span>' +
       '</div>' +
       '<div class="fkf-money-block fkf-money-block--pending">' +
       '<span class="fkf-money-block__n">' +
-      escapeHtml(moneyFmtCur(m.pendingMoney != null ? m.pendingMoney : m.pending, cur)) +
+      escapeHtml(pendTxt) +
       '</span>' +
       '<span class="fkf-money-block__l">Por cobrar</span>' +
       '</div>' +
@@ -4813,6 +5064,52 @@
     var fmtKg = function (n) {
       return (n || 0).toLocaleString('es-MX', { maximumFractionDigits: 2 });
     };
+    var utilTxt =
+      m.utilByCur && Object.keys(m.utilByCur).length
+        ? moneyFmtByCurMap(m.utilByCur, null, cur)
+        : fmt(m.util);
+    var costTxt =
+      m.costByCur && Object.keys(m.costByCur).length
+        ? moneyFmtByCurMap(m.costByCur, null, cur)
+        : fmt(m.costSum);
+    var priceTxt =
+      m.pricePerKgByCur && Object.keys(m.pricePerKgByCur).length
+        ? moneyFmtByCurMap(m.pricePerKgByCur, null, cur) + '/kg'
+        : m.costPerKg != null
+          ? fmt(m.costPerKg) + '/kg'
+          : '';
+    var cropBreak = '';
+    if (m.byCropVariety && Object.keys(m.byCropVariety).length) {
+      cropBreak =
+        '<div class="fkf-prod-crop-break" style="margin-top:10px;">' +
+        Object.keys(m.byCropVariety)
+          .sort(function (a, b) {
+            return a.localeCompare(b, 'es');
+          })
+          .map(function (crop) {
+            var vars = m.byCropVariety[crop] || {};
+            var total = m.byCrop[crop] || 0;
+            var parts = Object.keys(vars)
+              .sort(function (a, b) {
+                return a.localeCompare(b, 'es');
+              })
+              .map(function (v) {
+                return escapeHtml(v) + ' ' + fmtKg(vars[v]) + ' kg';
+              })
+              .join(' · ');
+            return (
+              '<p style="margin:0 0 4px;font-size:0.82rem;"><strong>' +
+              escapeHtml(crop) +
+              '</strong> ' +
+              fmtKg(total) +
+              ' kg' +
+              (parts ? ' → ' + parts : '') +
+              '</p>'
+            );
+          })
+          .join('') +
+        '</div>';
+    }
     el.innerHTML =
       '<div class="fkf-prod-stock" aria-label="Inventario de kilos">' +
       '<div class="fkf-prod-stock__cell">' +
@@ -4828,22 +5125,16 @@
       escapeHtml(fmtKg(m.availableKg)) +
       '</strong><span>kg disponibles</span></div>' +
       '</div>' +
+      cropBreak +
       collectionMoneyTriadHtml(m, cur) +
       '<p class="fkf-prod-summary__meta">' +
       'Costos: <strong>' +
-      fmt(m.costSum) +
+      escapeHtml(costTxt) +
       '</strong>' +
-      (m.harvestExtra
-        ? ' <span class="fk-muted">(act. ' +
-          fmt(m.activityCost) +
-          ' + cosecha ' +
-          fmt(m.harvestExtra) +
-          ')</span>'
-        : '') +
       ' · Utilidad est.: <strong>' +
-      fmt(m.util) +
+      escapeHtml(utilTxt) +
       '</strong>' +
-      (m.costPerKg != null ? ' · Costo/kg: <strong>' + fmt(m.costPerKg) + '</strong>' : '') +
+      (priceTxt ? ' · Precio/kg: <strong>' + escapeHtml(priceTxt) + '</strong>' : '') +
       (m.incomplete ? ' · <span class="fkf-warn">Costos incompletos</span>' : '') +
       (m.hars.length || m.sales.length ? '' : ' · Aún sin cosechas/ventas en el filtro.') +
       '</p>';
@@ -5039,14 +5330,25 @@
     var totalKg = 0;
     list.forEach(function (h) {
       var crop = String(h.crop || '').trim() || 'Sin cultivo';
-      if (!byCrop[crop]) byCrop[crop] = { kg: 0, n: 0, cost: 0 };
+      var vari = varietyLabel(h.variety);
+      if (!byCrop[crop]) byCrop[crop] = { kg: 0, n: 0, cost: 0, vars: {} };
       byCrop[crop].n += 1;
-      if (h.kg != null) byCrop[crop].kg += Number(h.kg) || 0;
+      if (h.kg != null) {
+        var hk = Number(h.kg) || 0;
+        byCrop[crop].kg += hk;
+        byCrop[crop].vars[vari] = (byCrop[crop].vars[vari] || 0) + hk;
+        totalKg += hk;
+      }
       if (h.cost_harvest != null) byCrop[crop].cost += Number(h.cost_harvest) || 0;
-      if (h.kg != null) totalKg += Number(h.kg) || 0;
     });
     var entries = Object.keys(byCrop).map(function (k) {
-      return { crop: k, kg: byCrop[k].kg, n: byCrop[k].n, cost: byCrop[k].cost };
+      return {
+        crop: k,
+        kg: byCrop[k].kg,
+        n: byCrop[k].n,
+        cost: byCrop[k].cost,
+        vars: byCrop[k].vars
+      };
     });
     entries.sort(function (a, b) {
       return b.kg - a.kg || b.n - a.n;
@@ -5056,6 +5358,19 @@
       entries
         .map(function (e) {
           var pct = totalKg > 0 ? Math.round((e.kg / totalKg) * 100) : e.n ? Math.round(100 / entries.length) : 0;
+          var varLine = Object.keys(e.vars || {})
+            .sort(function (a, b) {
+              return a.localeCompare(b, 'es');
+            })
+            .map(function (v) {
+              return (
+                escapeHtml(v) +
+                ' ' +
+                Number(e.vars[v] || 0).toLocaleString('es-MX', { maximumFractionDigits: 1 }) +
+                ' kg'
+              );
+            })
+            .join(' · ');
           return (
             '<div class="fkf-har-crop-row">' +
             '<div class="fkf-har-crop-row__top">' +
@@ -5070,6 +5385,9 @@
             ' kg' +
             (e.cost ? ' · ' + escapeHtml(fmtMoneyHar(e.cost)) : '') +
             '</span></div>' +
+            (varLine
+              ? '<p class="fk-muted" style="margin:4px 0 0;font-size:0.78rem;">' + varLine + '</p>'
+              : '') +
             '<div class="fkf-har-crop-row__bar" aria-hidden="true"><span style="width:' +
             pct +
             '%"></span></div>' +
@@ -5255,9 +5573,10 @@
     return String(r);
   }
 
-  /** Inventario físico del lote (+ cultivo si viene): cosechado − vendido (no canceladas). */
-  function availableSaleKg(unitId, crop) {
+  /** Inventario físico del lote (+ cultivo/variedad si vienen): cosechado − vendido (no canceladas). */
+  function availableSaleKg(unitId, crop, variety) {
     var cropKey = normalizeCropKey(crop);
+    var varKey = normalizeCropKey(variety);
     var harvested = 0;
     (state.harvests || []).forEach(function (h) {
       if (unitId) {
@@ -5266,6 +5585,7 @@
         return;
       }
       if (cropKey && normalizeCropKey(h.crop) !== cropKey) return;
+      if (varKey && normalizeCropKey(h.variety) !== varKey) return;
       var n = Number(h.kg);
       if (!isNaN(n) && n > 0) harvested += n;
     });
@@ -5278,6 +5598,7 @@
         return;
       }
       if (cropKey && normalizeCropKey(s.crop) !== cropKey) return;
+      if (varKey && normalizeCropKey(s.variety) !== varKey) return;
       var q = Number(s.quantity_kg);
       if (!isNaN(q) && q > 0) sold += q;
     });
@@ -5299,6 +5620,9 @@
   }
 
   function salePendingAmount(s) {
+    if (!s || s.collection_status === 'cancelled' || effectiveSaleStatus(s) === 'cancelled') {
+      return 0;
+    }
     return Math.max(0, saleNetAmount(s) - saleCollectedAmount(s));
   }
 
@@ -5321,13 +5645,13 @@
     if (isNaN(n) || n < 0) n = 0;
     var c = Number(collectedSoFar);
     if (isNaN(c) || c < 0) c = 0;
-    if (n > 0 && c > n) c = n;
     var st = preferredStatus || 'pending';
     if (st === 'cancelled') {
       return { amount_collected: c, collection_status: 'cancelled' };
     }
     /* «Cobrada» sin abono = liquidación completa al crear. */
     if (st === 'collected' && c === 0) c = n;
+    if (n > 0 && c > n) c = n;
     if (n > 0 && c >= n) {
       return { amount_collected: n, collection_status: 'collected' };
     }
@@ -5447,7 +5771,16 @@
     }
     var netAmt = saleNetAmount(saleRow);
     var already = saleCollectedAmount(saleRow);
+    var pend = salePendingAmount(saleRow);
     var curLbl = saleRow.currency || 'MXN';
+    if (add > pend + 1e-9) {
+      setMsg(
+        'fkfAppMsg',
+        'El saldo pendiente es ' + fmtSaleMoney(pend, curLbl),
+        true
+      );
+      return;
+    }
     var nextCollected = already + add;
     var coll = resolveSaleCollection(netAmt, nextCollected, 'partial');
     var patch = {
@@ -5496,11 +5829,23 @@
         var st = effectiveSaleStatus(s);
         var cur = s.currency || '';
         var canAbono = st !== 'cancelled' && st !== 'collected' && (net <= 0 || pendiente > 0);
+        var canDelete = st !== 'collected' && cobrado <= 1e-9;
+        var moneyLine =
+          st === 'cancelled'
+            ? 'Cancelada · Sin saldo por cobrar · Importe ' + fmtSaleMoney(net, cur)
+            : 'Vendido ' +
+              fmtSaleMoney(net, cur) +
+              ' · Cobrado ' +
+              fmtSaleMoney(cobrado, cur) +
+              ' · Pendiente ' +
+              fmtSaleMoney(pendiente, cur);
         return (
           '<div class="fkf-item">' +
           '<p class="fkf-item__title">' +
           escapeHtml(s.sale_date) +
           (s.buyer ? ' · ' + escapeHtml(s.buyer) : '') +
+          (s.crop ? ' · ' + escapeHtml(s.crop) : '') +
+          (s.variety ? ' ' + escapeHtml(s.variety) : '') +
           '</p>' +
           '<p class="fkf-item__meta">' +
           escapeHtml(unitTitle(s.unit_id)) +
@@ -5509,12 +5854,7 @@
           escapeHtml(SALE_STATUS[st] || st) +
           '</p>' +
           '<p class="fkf-item__meta">' +
-          'Vendido ' +
-          escapeHtml(fmtSaleMoney(net, cur)) +
-          ' · Cobrado ' +
-          escapeHtml(fmtSaleMoney(cobrado, cur)) +
-          ' · Pendiente ' +
-          escapeHtml(fmtSaleMoney(pendiente, cur)) +
+          escapeHtml(moneyLine) +
           '</p>' +
           '<div class="fkf-item__actions">' +
           (canAbono
@@ -5522,9 +5862,12 @@
               s.id +
               '">Registrar abono</button>'
             : '') +
-          '<button type="button" class="fk-btn fk-btn--ghost fk-btn--tiny" data-fkf-del-sale="' +
-          s.id +
-          '">Eliminar</button></div></div>'
+          (canDelete
+            ? '<button type="button" class="fk-btn fk-btn--ghost fk-btn--tiny" data-fkf-del-sale="' +
+              s.id +
+              '">Eliminar</button>'
+            : '<span class="fk-muted" style="font-size:0.75rem;">No se puede eliminar: ya tiene cobro</span>') +
+          '</div></div>'
         );
       })
       .join('');
@@ -5598,10 +5941,12 @@
     if (label) label.textContent = monthLabel(state.calMonth);
     var grid = $('fkfCalGrid');
     var byDay = {};
-    list.forEach(function (a) {
+    var calList = filteredActivities({ ignoreMonth: true });
+    calList.forEach(function (a) {
       if (a.status === 'cancelled') return;
       var key = String(a.activity_date || '').slice(0, 10);
       if (!key) return;
+      if (String(key).slice(0, 7) !== state.calMonth) return;
       if (!byDay[key]) byDay[key] = [];
       byDay[key].push(a);
     });
@@ -6208,6 +6553,7 @@
       if (intelMonth) intelMonth.value = state.filterMonth || '';
       fillCycleSelects();
       syncProdUnitSelects();
+      syncSaleCycleHint();
       renderSideUnitContext();
       refreshFilteredViews();
       if (fromIntel && state.panel !== 'inteligencia') renderIntel();
@@ -7171,6 +7517,7 @@
             description: row.description,
             nature_tag: row.nature_tag,
             cost_currency: row.cost_currency,
+            status: row.status,
             monitor_by: row.monitor_by,
             monitor_pest: row.monitor_pest,
             monitor_population: row.monitor_population,
@@ -7180,10 +7527,11 @@
             return (
               a.series_id === srcAct.series_id &&
               a.id !== id &&
-              String(a.activity_date || '') > String(srcAct.activity_date || '') &&
+              String(a.activity_date || '').slice(0, 10) > String(srcAct.activity_date || '').slice(0, 10) &&
               isPendingStatus(a.status)
             );
           });
+          var followOk = 0;
           for (var oi = 0; oi < others.length; oi += 1) {
             var o = others[oi];
             var patchO = Object.assign({}, followPatch);
@@ -7198,12 +7546,14 @@
               warnExtra = ' · siguientes: ' + (uo.error || 'error');
               break;
             }
+            followOk += 1;
+            o.status = row.status;
           }
           if (!warnExtra) {
             msgOk =
               'Cambios guardados en esta y ' +
-              others.length +
-              (others.length === 1 ? ' siguiente' : ' siguientes') +
+              followOk +
+              (followOk === 1 ? ' siguiente' : ' siguientes') +
               '.';
           }
         }
@@ -7238,7 +7588,28 @@
             }
             var frep = await data().replaceMonitorFindings(actId, state.user.id, findRows);
             if (!frep.ok && isMonSave) {
-              warnExtra += ' · hallazgos: ' + (frep.error || 'error');
+              setMsg(
+                'fkfAppMsg',
+                'No se guardaron los hallazgos: ' + (frep.error || 'error') + '. Corrige e intenta de nuevo.',
+                true
+              );
+              return;
+            }
+            if (frep.ok && isMonSave && findRows.length) {
+              var saved = frep.data || [];
+              var mismatch = findRows.some(function (want, wi) {
+                var got = saved[wi];
+                if (!got || want.result_value == null) return false;
+                return Math.abs(Number(got.result_value) - Number(want.result_value)) > 0.001;
+              });
+              if (mismatch) {
+                setMsg(
+                  'fkfAppMsg',
+                  'Los hallazgos no coinciden con lo capturado. No se marcó como guardado.',
+                  true
+                );
+                return;
+              }
             }
           }
         }
@@ -7254,6 +7625,7 @@
         var payload = {
           title: $('fkfUnitTitle').value.trim(),
           crop: $('fkfUnitCrop').value.trim(),
+          variety: ($('fkfUnitVariety') && $('fkfUnitVariety').value.trim()) || '',
           area_ha: area === '' ? null : Number(area),
           base_currency: $('fkfUnitCurrency').value || 'MXN',
           notes: $('fkfUnitNotes').value || '',
@@ -7465,6 +7837,7 @@
           unit_id: harUnitId,
           cycle_id: harCycleId || null,
           crop: $('fkfHarCrop').value.trim(),
+          variety: ($('fkfHarVariety') && $('fkfHarVariety').value.trim()) || '',
           kg: kg === '' ? null : Number(kg),
           boxes: boxes === '' || boxes == null ? null : Number(boxes),
           area_ha: area === '' ? null : Number(area),
@@ -7504,13 +7877,14 @@
         }
         var saleUnitId = $('fkfSaleUnit').value || null;
         var saleCrop = ($('fkfSaleCrop') && $('fkfSaleCrop').value.trim()) || '';
+        var saleVariety = ($('fkfSaleVariety') && $('fkfSaleVariety').value.trim()) || '';
         if (kg > 0) {
-          var stock = availableSaleKg(saleUnitId, saleCrop);
+          var stock = availableSaleKg(saleUnitId, saleCrop, saleVariety);
           var avail = stock.available;
           if (kg > avail + 1e-9) {
             setMsg(
               'fkfAppMsg',
-              'Solo quedan ' + fmtStockKg(avail) + ' kg disponibles en este lote',
+              'Solo hay ' + fmtStockKg(avail) + ' kg disponibles',
               true
             );
             return;
@@ -7538,6 +7912,7 @@
           unit_id: saleUnitId,
           cycle_id: saleCycleId || null,
           crop: saleCrop,
+          variety: saleVariety,
           buyer: $('fkfSaleBuyer').value.trim(),
           quantity_kg: kgRaw === '' ? null : kg,
           unit_price: $('fkfSalePrice').value === '' ? null : price,
@@ -7604,12 +7979,35 @@
 
     var harCard = $('fkfHarRegisterCard');
     if (harCard) {
-      harCard.addEventListener('focusin', syncProdUnitSelects);
+      harCard.addEventListener('focusin', function () {
+        syncSaleCycleHint();
+        fillCropVarietyDatalists(($('fkfHarUnit') && $('fkfHarUnit').value) || '');
+      });
     }
     var saleForm = $('fkfSaleForm');
     if (saleForm) {
-      saleForm.addEventListener('focusin', syncProdUnitSelects);
+      saleForm.addEventListener('focusin', function () {
+        syncSaleCycleHint();
+        fillCropVarietyDatalists(($('fkfSaleUnit') && $('fkfSaleUnit').value) || '');
+      });
     }
+    $('fkfSaleUnit') &&
+      $('fkfSaleUnit').addEventListener('change', function () {
+        syncSaleCycleHint();
+        prefillCropVarietyFromUnit(
+          $('fkfSaleUnit').value,
+          $('fkfSaleCrop'),
+          $('fkfSaleVariety')
+        );
+      });
+    $('fkfHarUnit') &&
+      $('fkfHarUnit').addEventListener('change', function () {
+        prefillCropVarietyFromUnit(
+          $('fkfHarUnit').value,
+          $('fkfHarCrop'),
+          $('fkfHarVariety')
+        );
+      });
 
     document.addEventListener('change', function (ev) {
       var t = ev.target;
@@ -8023,9 +8421,25 @@
       var delSaleBtn = t.closest('[data-fkf-del-sale]');
       if (delSaleBtn) {
         var delSale = delSaleBtn.getAttribute('data-fkf-del-sale');
+        var saleDel = (state.sales || []).find(function (x) {
+          return x.id === delSale;
+        });
+        if (saleDel && (effectiveSaleStatus(saleDel) === 'collected' || saleCollectedAmount(saleDel) > 0)) {
+          setMsg(
+            'fkfAppMsg',
+            'No se puede eliminar una venta con cobro. Conserva el cobro y la venta.',
+            true
+          );
+          return;
+        }
         if (delSale && confirm('¿Eliminar esta venta?')) {
-          await data().softDeleteSale(delSale);
+          var delRes = await data().softDeleteSale(delSale);
+          if (!delRes.ok) {
+            setMsg('fkfAppMsg', delRes.error || 'No se eliminó la venta', true);
+            return;
+          }
           await reloadAll();
+          setMsg('fkfAppMsg', 'Venta eliminada.');
         }
       }
     });

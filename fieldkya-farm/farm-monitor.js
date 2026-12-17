@@ -238,16 +238,28 @@
     var cond = thr.condition || 'gt';
     var tv = Number(thr.value);
     var tmax = thr.value_max != null ? Number(thr.value_max) : null;
-    if (cond === 'gt' || cond === 'gte') {
-      var crossed = cond === 'gte' ? v >= tv : v > tv;
-      return crossed ? 'above' : 'below';
+    var eps = 1e-9;
+    if (cond === 'gt') {
+      /* Alerta solo si supera el umbral. Exacto = en el umbral (sin alerta). */
+      if (Math.abs(v - tv) <= eps) return 'at';
+      return v > tv + eps ? 'above' : 'below';
     }
-    if (cond === 'lt' || cond === 'lte') {
-      var crossedL = cond === 'lte' ? v <= tv : v < tv;
-      return crossedL ? 'above' : 'below';
+    if (cond === 'gte') {
+      if (Math.abs(v - tv) <= eps) return 'at';
+      return v > tv + eps ? 'above' : 'below';
+    }
+    if (cond === 'lt') {
+      if (Math.abs(v - tv) <= eps) return 'at';
+      return v < tv - eps ? 'above' : 'below';
+    }
+    if (cond === 'lte') {
+      if (Math.abs(v - tv) <= eps) return 'at';
+      return v < tv - eps ? 'above' : 'below';
     }
     if (cond === 'outside_range' && tmax != null) {
-      return v < tv || v > tmax ? 'outside' : 'below';
+      if (v < tv - eps || v > tmax + eps) return 'outside';
+      if (Math.abs(v - tv) <= eps || Math.abs(v - tmax) <= eps) return 'at';
+      return 'below';
     }
     return 'none';
   }
@@ -284,6 +296,7 @@
   function statusLabel(st) {
     if (st === 'above') return 'Sobre umbral';
     if (st === 'outside') return 'Fuera de rango';
+    if (st === 'at') return 'En el umbral';
     if (st === 'below') return 'Bajo umbral';
     return 'Sin umbral configurado';
   }
@@ -441,7 +454,16 @@
     return (
       '<div class="fkf-find-row" data-fkf-find-row="' +
       idx +
-      '">' +
+      '"' +
+      (row.id ? ' data-find-id="' + escapeHtml(row.id) + '"' : '') +
+      '>' +
+      (row.id
+        ? '<input type="hidden" data-fkf-find="' +
+          idx +
+          '" data-k="id" value="' +
+          escapeHtml(row.id) +
+          '">'
+        : '') +
       '<div class="fkf-find-row__top">' +
       '<input type="text" class="fkf-find-problem" data-fkf-find="' +
       idx +
@@ -491,9 +513,15 @@
     var rows = [];
     root.querySelectorAll('[data-fkf-find-row]').forEach(function (el, idx) {
       var row = { sort_order: idx, trap_detail: [] };
+      var sid = el.getAttribute('data-find-id');
+      if (sid) row.id = sid;
       el.querySelectorAll('[data-fkf-find][data-k]').forEach(function (inp) {
         var k = inp.getAttribute('data-k');
         var v = inp.value;
+        if (k === 'id') {
+          if (v) row.id = v;
+          return;
+        }
         if (
           [
             'affected_n',
