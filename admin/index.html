@@ -9051,6 +9051,13 @@
             <div id="duplicateProjectContent"></div>
         </div>
     </div>
+
+    <!-- Modal: copiar secciones/análisis a un proyecto de la cuenta admin -->
+    <div id="copySectionsToAdminModal" class="modal-overlay" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 55310; overflow-y: auto;">
+        <div class="modal-content" style="background: white; margin: 20px auto; max-width: 720px; border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,0.3); padding: 24px;">
+            <div id="copySectionsToAdminContent"></div>
+        </div>
+    </div>
     
     <!-- Modal Bloc de notas del usuario (solo lectura, desde nube) -->
     <div id="adminUserNotesModal" class="modal-overlay" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 55200; justify-content: center; align-items: center;">
@@ -9483,6 +9490,7 @@
                         html += '<button onclick="' + viewProjCall + '" style="background: #10b981; color: white; border: none; padding: 6px 12px; border-radius: 6px; cursor: pointer; font-size: 12px; display:inline-flex; align-items:center; justify-content:center; gap:6px;">👁️ Ver</button><button onclick="editProject(\'' + safeId + '\')" style="background: #60a5fa; color: white; border: none; padding: 6px 12px; border-radius: 6px; cursor: pointer; font-size: 12px;">✏️ Editar</button>';
                         if (!config.deletedProjectsMode) {
                             html += '<button type="button" onclick="openDuplicateProjectModal(\'' + safeId + '\')" title="Crear una copia independiente en la cuenta de otro usuario" style="background: #0f766e; color: white; border: none; padding: 6px 12px; border-radius: 6px; cursor: pointer; font-size: 12px;">📋 Duplicar</button>';
+                            html += '<button type="button" onclick="openCopySectionsToAdminModal(\'' + safeId + '\')" title="Copiar secciones o análisis a un proyecto de tu cuenta admin" style="background: #1d4ed8; color: white; border: none; padding: 6px 12px; border-radius: 6px; cursor: pointer; font-size: 12px;">📎 Copiar a mi proyecto</button>';
                         }
                     } else {
                         var prevCall = config.previousView ? ('viewUserDetails(\'' + safeUserRef + '\', ' + (config.previousView.name || 'null') + ', ' + JSON.stringify(config.previousViewParams || []) + ')') : ('viewUserDetails(\'' + safeUserRef + '\')');
@@ -13773,6 +13781,543 @@
         window.renderDuplicateProjectUserList = renderDuplicateProjectUserList;
         window.selectDuplicateProjectUser = selectDuplicateProjectUser;
         window.submitDuplicateProjectToUser = submitDuplicateProjectToUser;
+
+        // ——— Copiar secciones / análisis a un proyecto de la cuenta admin ———
+        function adminCopyHasRealData(obj) {
+            if (!obj || typeof obj !== 'object') return false;
+            var keys = Object.keys(obj).filter(function(key) {
+                return key !== 'lastUpdated' && key !== 'savedAt' && key !== 'isUserSaved' && key !== 'timestamp';
+            });
+            if (keys.length === 0) return false;
+            return keys.some(function(key) {
+                var v = obj[key];
+                if (v == null || v === '') return false;
+                if (typeof v === 'number' && v !== 0) return true;
+                if (typeof v === 'string' && v.trim() !== '') return true;
+                if (Array.isArray(v) && v.length > 0) return true;
+                if (typeof v === 'object' && Object.keys(v).length > 0) return true;
+                return false;
+            });
+        }
+
+        function adminCopyDeepClone(value) {
+            return JSON.parse(JSON.stringify(value));
+        }
+
+        function adminNewCopiedAnalysisId() {
+            return 'copy_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 9);
+        }
+
+        function adminGetAdminOwnerIdSet() {
+            var ids = new Set();
+            var users = (window._adminCloudCache && Array.isArray(window._adminCloudCache.users))
+                ? window._adminCloudCache.users
+                : [];
+            users.forEach(function(u) {
+                if (!isNutriplantAdminAccount(u)) return;
+                if (u.id) ids.add(String(u.id));
+                if (u.userId) ids.add(String(u.userId));
+            });
+            return ids;
+        }
+
+        function adminListAdminDestinationProjects(excludeId) {
+            var adminIds = adminGetAdminOwnerIdSet();
+            var projects = (window._adminCloudCache && Array.isArray(window._adminCloudCache.projects))
+                ? window._adminCloudCache.projects
+                : [];
+            var out = [];
+            projects.forEach(function(p) {
+                if (!p || !p.id) return;
+                if (excludeId && String(p.id) === String(excludeId)) return;
+                if (adminProjectRowIsDeleted(p)) return;
+                var body = (p.data && typeof p.data === 'object') ? p.data : {};
+                var uid = String(p.user_id || body.user_id || body.userId || '');
+                var email = String(p.user_email || body.user_email || body.userEmail || '').trim().toLowerCase();
+                var isAdminOwned = (uid && adminIds.has(uid)) || email === ADMIN_EMAIL;
+                if (!isAdminOwned) return;
+                out.push({
+                    id: p.id,
+                    name: p.name || p.title || body.name || body.title || 'Sin nombre',
+                    user_id: uid
+                });
+            });
+            out.sort(function(a, b) {
+                return String(a.name || '').localeCompare(String(b.name || ''), 'es');
+            });
+            return out;
+        }
+
+        function adminHasVpdCopyData(vpd) {
+            if (!vpd || typeof vpd !== 'object') return false;
+            if (vpd.environmental && (vpd.environmental.vpd != null || vpd.environmental.temperature != null)) return true;
+            if (vpd.advanced && (vpd.advanced.vpd != null || vpd.advanced.airTemperature != null)) return true;
+            if (Array.isArray(vpd.history) && vpd.history.length > 0) return true;
+            if (vpd.currentRangeTable && Array.isArray(vpd.currentRangeTable.summaryRows) && vpd.currentRangeTable.summaryRows.length > 0) return true;
+            if (Array.isArray(vpd.rangeTables) && vpd.rangeTables.length > 0) return true;
+            return adminCopyHasRealData(vpd);
+        }
+
+        function adminCollectCopyablePieces(project) {
+            var pieces = { sections: [], analyses: [] };
+            if (!project || typeof project !== 'object') return pieces;
+
+            var soil = project.soilAnalysis || (project.sections && project.sections.analisis) || null;
+            if (soil && adminCopyHasRealData(soil)) {
+                pieces.sections.push({
+                    key: 'soil',
+                    label: 'Suelo (meq)',
+                    data: adminCopyDeepClone(soil)
+                });
+            }
+
+            var amendments = project.amendments || (project.sections && project.sections.enmiendas) || null;
+            if (amendments && adminCopyHasRealData(amendments)) {
+                pieces.sections.push({
+                    key: 'amendments',
+                    label: 'Enmiendas',
+                    data: adminCopyDeepClone(amendments)
+                });
+            }
+
+            var climate = project.climateAnalysis || null;
+            var vpd = (project.sections && project.sections.vpd) || project.vpdAnalysis || null;
+            var hasClimate = !!(climate && adminCopyHasRealData(climate));
+            var hasVpd = adminHasVpdCopyData(vpd);
+            if (hasClimate || hasVpd) {
+                pieces.sections.push({
+                    key: 'climate_vpd',
+                    label: 'Clima / VPD',
+                    data: {
+                        climateAnalysis: hasClimate ? adminCopyDeepClone(climate) : null,
+                        vpdAnalysis: hasVpd ? adminCopyDeepClone(vpd) : null
+                    }
+                });
+            }
+
+            var granular = project.granular || (project.sections && project.sections.programa_granular) || null;
+            if (granular && adminCopyHasRealData(granular)) {
+                pieces.sections.push({
+                    key: 'granular',
+                    label: 'Nutrición granular',
+                    data: adminCopyDeepClone(granular)
+                });
+            }
+
+            var fertirriego = project.fertirriego || (project.sections && project.sections.fertirriego) || null;
+            if (fertirriego && adminCopyHasRealData(fertirriego)) {
+                pieces.sections.push({
+                    key: 'fertirriego',
+                    label: 'Fertirriego',
+                    data: adminCopyDeepClone(fertirriego)
+                });
+            }
+
+            var hidro = project.hidroponia || project.hydroponics || (project.sections && project.sections.hidroponia) || null;
+            if (hidro && adminCopyHasRealData(hidro)) {
+                pieces.sections.push({
+                    key: 'hidroponia',
+                    label: 'Hidroponía',
+                    data: adminCopyDeepClone(hidro)
+                });
+            }
+
+            var analysisTypes = [
+                { key: 'soilAnalyses', label: 'Análisis de Suelo' },
+                { key: 'solucionNutritivaAnalyses', label: 'Solución nutritiva' },
+                { key: 'extractoPastaAnalyses', label: 'Extracto de pasta' },
+                { key: 'aguaAnalyses', label: 'Análisis de Agua' },
+                { key: 'foliarAnalyses', label: 'Análisis Foliar' },
+                { key: 'frutaAnalyses', label: 'Análisis de Fruta' }
+            ];
+            analysisTypes.forEach(function(t) {
+                var list = Array.isArray(project[t.key]) ? project[t.key] : [];
+                list.forEach(function(item, index) {
+                    if (!item || typeof item !== 'object') return;
+                    if (!adminCopyHasRealData(item)) return;
+                    var name = item.title || item.name || (item.meta && item.meta.title) || ('Reporte ' + (index + 1));
+                    var date = item.date || (item.meta && item.meta.date) || '';
+                    if (!date && item.calculatedAt) {
+                        try { date = new Date(item.calculatedAt).toLocaleDateString('es-MX'); } catch (e) { date = ''; }
+                    }
+                    pieces.analyses.push({
+                        ref: t.key + ':' + index,
+                        arrayKey: t.key,
+                        typeLabel: t.label,
+                        index: index,
+                        sourceId: item.id || null,
+                        label: String(name) + (date ? (' · ' + date) : ''),
+                        data: adminCopyDeepClone(item)
+                    });
+                });
+            });
+
+            return pieces;
+        }
+
+        function adminApplyCopiedPieces(destData, selection, pieces) {
+            var dest = adminCopyDeepClone(destData && typeof destData === 'object' ? destData : {});
+            if (!dest.sections || typeof dest.sections !== 'object') dest.sections = {};
+            var overwritten = [];
+            var addedAnalyses = 0;
+            var sectionKeys = (selection && selection.sectionKeys) || [];
+            var analysisRefs = (selection && selection.analysisRefs) || [];
+
+            sectionKeys.forEach(function(key) {
+                var sec = (pieces.sections || []).find(function(s) { return s.key === key; });
+                if (!sec) return;
+                var payload = adminCopyDeepClone(sec.data);
+                if (key === 'soil') {
+                    dest.soilAnalysis = payload;
+                    dest.sections.analisis = payload;
+                } else if (key === 'amendments') {
+                    dest.amendments = payload;
+                    dest.sections.enmiendas = payload;
+                } else if (key === 'climate_vpd') {
+                    if (payload.climateAnalysis != null) dest.climateAnalysis = payload.climateAnalysis;
+                    if (payload.vpdAnalysis != null) {
+                        dest.vpdAnalysis = payload.vpdAnalysis;
+                        dest.sections.vpd = payload.vpdAnalysis;
+                    }
+                } else if (key === 'granular') {
+                    dest.granular = payload;
+                    dest.sections.programa_granular = payload;
+                } else if (key === 'fertirriego') {
+                    dest.fertirriego = payload;
+                    dest.sections.fertirriego = payload;
+                } else if (key === 'hidroponia') {
+                    dest.hidroponia = payload;
+                    dest.hydroponics = payload;
+                    dest.sections.hidroponia = payload;
+                } else {
+                    return;
+                }
+                overwritten.push(sec.label);
+            });
+
+            analysisRefs.forEach(function(ref) {
+                var piece = (pieces.analyses || []).find(function(a) { return a.ref === ref; });
+                if (!piece || !piece.arrayKey) return;
+                var copy = adminCopyDeepClone(piece.data);
+                var newId = adminNewCopiedAnalysisId();
+                copy.id = newId;
+                if (copy.meta && typeof copy.meta === 'object') {
+                    copy.meta = adminCopyDeepClone(copy.meta);
+                    if (copy.meta.id != null) copy.meta.id = newId;
+                }
+                if (!Array.isArray(dest[piece.arrayKey])) dest[piece.arrayKey] = [];
+                dest[piece.arrayKey].push(copy);
+                addedAnalyses++;
+            });
+
+            var now = new Date().toISOString();
+            dest.updated_at = now;
+            dest.updatedAt = now;
+            return { data: dest, overwritten: overwritten, addedAnalyses: addedAnalyses };
+        }
+
+        function renderCopySectionsDestList() {
+            var state = window._copySectionsState;
+            var box = document.getElementById('copy-sections-dest-list');
+            var qInput = document.getElementById('copy-sections-dest-search');
+            if (!state || !box) return;
+            var q = (qInput && qInput.value ? qInput.value : '').trim().toLowerCase();
+            var matches = (state.destProjects || []).filter(function(p) {
+                if (!q) return true;
+                return String(p.name || '').toLowerCase().indexOf(q) !== -1 || String(p.id || '').toLowerCase().indexOf(q) !== -1;
+            });
+            var shown = matches.slice(0, 80);
+            if (!shown.length) {
+                box.innerHTML = '<div style="padding: 12px; color: #64748b; font-size: 13px;">No hay proyectos de tu cuenta admin' + (q ? ' que coincidan' : '') + '.</div>';
+                return;
+            }
+            var html = '';
+            shown.forEach(function(p) {
+                var selected = String(state.selectedDestId || '') === String(p.id);
+                html += '<button type="button" data-copy-dest="' + escapeHtmlAttr(String(p.id)) + '" style="display: block; width: 100%; text-align: left; padding: 8px 10px; border: none; border-bottom: 1px solid #f1f5f9; background: ' + (selected ? '#dbeafe' : 'white') + '; cursor: pointer; font-size: 13px;">' +
+                    '<strong style="color: #1e3a8a;">' + escapeHtml(p.name || 'Sin nombre') + '</strong>' +
+                    '<span style="color: #64748b;"> · ' + escapeHtml(String(p.id)) + '</span>' +
+                    '</button>';
+            });
+            if (matches.length > shown.length) {
+                html += '<div style="padding: 8px 10px; color: #64748b; font-size: 12px;">Hay ' + matches.length + ' coincidencias. Escribe más para acotar.</div>';
+            }
+            box.innerHTML = html;
+        }
+
+        function selectCopySectionsDest(projectId) {
+            var state = window._copySectionsState;
+            if (!state) return;
+            state.selectedDestId = String(projectId || '');
+            var picked = (state.destProjects || []).find(function(p) { return String(p.id) === state.selectedDestId; });
+            var label = document.getElementById('copy-sections-dest-selected');
+            if (label) {
+                label.textContent = picked
+                    ? ('Destino: ' + (picked.name || picked.id))
+                    : 'Elige un proyecto destino de tu cuenta admin.';
+            }
+            renderCopySectionsDestList();
+        }
+
+        function toggleCopySectionsSelectAll(checked) {
+            var root = document.getElementById('copy-sections-checks');
+            if (!root) return;
+            root.querySelectorAll('input[type="checkbox"][data-copy-section], input[type="checkbox"][data-copy-analysis]').forEach(function(cb) {
+                cb.checked = !!checked;
+            });
+        }
+
+        function closeCopySectionsToAdminModal() {
+            var modal = document.getElementById('copySectionsToAdminModal');
+            if (modal) modal.style.display = 'none';
+            window._copySectionsState = null;
+        }
+
+        async function openCopySectionsToAdminModal(projectId) {
+            if (!projectId) return;
+            var modal = document.getElementById('copySectionsToAdminModal');
+            var content = document.getElementById('copySectionsToAdminContent');
+            if (!modal || !content) return;
+            content.innerHTML = '<p style="margin: 0; color: #64748b;">Cargando proyecto…</p>';
+            modal.style.display = 'flex';
+
+            if ((!window._adminCloudCache || !Array.isArray(window._adminCloudCache.users) || !window._adminCloudCache.users.length) && typeof window.nutriplantAdminLoadFromCloud === 'function') {
+                try { await window.nutriplantAdminLoadFromCloud(); } catch (e) { console.warn('openCopySectionsToAdminModal: load cloud', e); }
+            }
+
+            var row = null;
+            try {
+                row = await adminFetchProjectRow(projectId);
+            } catch (e) {
+                console.warn('openCopySectionsToAdminModal:', e);
+            }
+            if (!row || !row.data) {
+                content.innerHTML = '<p style="margin: 0 0 12px; color: #b91c1c;">No se encontró el proyecto.</p><button type="button" onclick="closeCopySectionsToAdminModal()" style="padding: 10px 14px; border: none; border-radius: 8px; background: #e5e7eb; cursor: pointer;">Cerrar</button>';
+                return;
+            }
+            if (adminProjectRowIsDeleted(row)) {
+                content.innerHTML = '<p style="margin: 0 0 12px; color: #b91c1c;">Este proyecto está en la papelera. Restáuralo antes de copiar secciones.</p><button type="button" onclick="closeCopySectionsToAdminModal()" style="padding: 10px 14px; border: none; border-radius: 8px; background: #e5e7eb; cursor: pointer;">Cerrar</button>';
+                return;
+            }
+
+            var pieces = adminCollectCopyablePieces(row.data);
+            var destProjects = adminListAdminDestinationProjects(row.id);
+            window._copySectionsState = {
+                sourceId: row.id,
+                sourceName: row.name || row.title || 'Sin nombre',
+                pieces: pieces,
+                destProjects: destProjects,
+                selectedDestId: ''
+            };
+
+            if (!pieces.sections.length && !pieces.analyses.length) {
+                content.innerHTML =
+                    '<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; gap: 12px;">' +
+                        '<h2 style="margin: 0; color: #1e293b; font-size: 22px;">Copiar a mi proyecto</h2>' +
+                        '<button type="button" onclick="closeCopySectionsToAdminModal()" style="background: none; border: none; font-size: 24px; color: #64748b; cursor: pointer; padding: 4px 12px;">×</button>' +
+                    '</div>' +
+                    '<p style="margin: 0 0 12px; color: #64748b;">Origen: <strong>' + escapeHtml(window._copySectionsState.sourceName) + '</strong></p>' +
+                    '<p style="margin: 0 0 16px; color: #b45309;">Este proyecto no tiene secciones ni análisis con datos para copiar.</p>' +
+                    '<button type="button" onclick="closeCopySectionsToAdminModal()" style="padding: 10px 14px; border: none; border-radius: 8px; background: #e5e7eb; cursor: pointer;">Cerrar</button>';
+                return;
+            }
+
+            var checksHtml = '';
+            if (pieces.sections.length) {
+                checksHtml += '<div style="margin-bottom: 14px;"><div style="font-weight: 700; color: #1e293b; margin-bottom: 8px;">Secciones</div>';
+                pieces.sections.forEach(function(sec) {
+                    checksHtml += '<label style="display: flex; align-items: center; gap: 8px; padding: 6px 0; font-size: 14px; color: #334155; cursor: pointer;">' +
+                        '<input type="checkbox" data-copy-section="' + escapeHtmlAttr(sec.key) + '" checked style="width: 16px; height: 16px;">' +
+                        '<span>' + escapeHtml(sec.label) + '</span></label>';
+                });
+                checksHtml += '</div>';
+            }
+            if (pieces.analyses.length) {
+                checksHtml += '<div style="margin-bottom: 8px;"><div style="font-weight: 700; color: #1e293b; margin-bottom: 8px;">Análisis (elige uno por uno)</div>';
+                var currentType = '';
+                pieces.analyses.forEach(function(a) {
+                    if (a.typeLabel !== currentType) {
+                        currentType = a.typeLabel;
+                        checksHtml += '<div style="margin: 10px 0 4px; font-size: 12px; font-weight: 600; color: #64748b; text-transform: uppercase; letter-spacing: 0.02em;">' + escapeHtml(currentType) + '</div>';
+                    }
+                    checksHtml += '<label style="display: flex; align-items: flex-start; gap: 8px; padding: 5px 0; font-size: 13px; color: #334155; cursor: pointer;">' +
+                        '<input type="checkbox" data-copy-analysis="' + escapeHtmlAttr(a.ref) + '" style="width: 16px; height: 16px; margin-top: 2px;">' +
+                        '<span>' + escapeHtml(a.label) + '</span></label>';
+                });
+                checksHtml += '</div>';
+            }
+
+            content.innerHTML =
+                '<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; gap: 12px;">' +
+                    '<h2 style="margin: 0; color: #1e293b; font-size: 22px;">Copiar a mi proyecto</h2>' +
+                    '<button type="button" onclick="closeCopySectionsToAdminModal()" style="background: none; border: none; font-size: 24px; color: #64748b; cursor: pointer; padding: 4px 12px;">×</button>' +
+                '</div>' +
+                '<p style="margin: 0 0 8px; color: #334155; font-size: 14px;">Origen: <strong>' + escapeHtml(window._copySectionsState.sourceName) + '</strong></p>' +
+                '<p style="margin: 0 0 16px; color: #64748b; font-size: 13px; line-height: 1.45;">Las secciones marcadas <strong>reemplazan</strong> lo que haya en tu proyecto destino. Los análisis marcados se <strong>agregan</strong> sin borrar los que ya tengas. El proyecto original no cambia.</p>' +
+                '<form id="copySectionsForm" onsubmit="submitCopySectionsToAdmin(event)">' +
+                    '<label style="display: block; margin-bottom: 6px; font-weight: 600; color: #374151;">Proyecto destino (tu cuenta admin)</label>' +
+                    '<input id="copy-sections-dest-search" type="search" placeholder="Buscar por nombre o id" oninput="renderCopySectionsDestList()" style="width: 100%; box-sizing: border-box; padding: 10px; border: 1px solid #e5e7eb; border-radius: 8px; font-size: 14px; margin-bottom: 8px;">' +
+                    '<div id="copy-sections-dest-list" style="max-height: 180px; overflow: auto; border: 1px solid #e5e7eb; border-radius: 8px; margin-bottom: 8px;"></div>' +
+                    '<div id="copy-sections-dest-selected" style="min-height: 20px; margin-bottom: 16px; color: #1d4ed8; font-size: 13px; font-weight: 600;">Elige un proyecto destino de tu cuenta admin.</div>' +
+                    '<div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px;">' +
+                        '<span style="font-weight: 600; color: #374151;">Qué copiar</span>' +
+                        '<label style="font-size: 13px; color: #475569; cursor: pointer; display: flex; align-items: center; gap: 6px;">' +
+                            '<input type="checkbox" id="copy-sections-select-all" onchange="toggleCopySectionsSelectAll(this.checked)" style="width: 15px; height: 15px;"> Seleccionar todo' +
+                        '</label>' +
+                    '</div>' +
+                    '<div id="copy-sections-checks" style="max-height: 280px; overflow: auto; border: 1px solid #e5e7eb; border-radius: 8px; padding: 10px 12px; margin-bottom: 16px; background: #f8fafc;">' +
+                        checksHtml +
+                    '</div>' +
+                    '<div style="display: flex; gap: 12px;">' +
+                        '<button type="button" onclick="closeCopySectionsToAdminModal()" style="flex: 1; padding: 12px; background: #e5e7eb; color: #374151; border: none; border-radius: 8px; font-weight: 600; cursor: pointer;">Cancelar</button>' +
+                        '<button type="submit" id="copy-sections-submit" style="flex: 1; padding: 12px; background: #1d4ed8; color: white; border: none; border-radius: 8px; font-weight: 600; cursor: pointer;">Copiar</button>' +
+                    '</div>' +
+                '</form>';
+
+            var listEl = document.getElementById('copy-sections-dest-list');
+            if (listEl) {
+                listEl.addEventListener('click', function(ev) {
+                    var btn = ev.target.closest('button[data-copy-dest]');
+                    if (!btn) return;
+                    selectCopySectionsDest(btn.getAttribute('data-copy-dest'));
+                });
+            }
+            // Secciones vienen checked; "Seleccionar todo" refleja si también hay análisis sin marcar
+            var selectAll = document.getElementById('copy-sections-select-all');
+            if (selectAll) {
+                selectAll.checked = pieces.sections.length > 0 && pieces.analyses.length === 0;
+                selectAll.indeterminate = pieces.sections.length > 0 && pieces.analyses.length > 0;
+            }
+            renderCopySectionsDestList();
+        }
+
+        async function submitCopySectionsToAdmin(e) {
+            e.preventDefault();
+            var state = window._copySectionsState;
+            if (!state || !state.sourceId || !state.pieces) return;
+
+            if (!state.selectedDestId) {
+                alert('Elige el proyecto destino de tu cuenta admin.');
+                return;
+            }
+            if (String(state.selectedDestId) === String(state.sourceId)) {
+                alert('El destino no puede ser el mismo proyecto de origen.');
+                return;
+            }
+
+            var sectionKeys = [];
+            var analysisRefs = [];
+            var checksRoot = document.getElementById('copy-sections-checks');
+            if (checksRoot) {
+                checksRoot.querySelectorAll('input[type="checkbox"][data-copy-section]:checked').forEach(function(cb) {
+                    sectionKeys.push(cb.getAttribute('data-copy-section'));
+                });
+                checksRoot.querySelectorAll('input[type="checkbox"][data-copy-analysis]:checked').forEach(function(cb) {
+                    analysisRefs.push(cb.getAttribute('data-copy-analysis'));
+                });
+            }
+            if (!sectionKeys.length && !analysisRefs.length) {
+                alert('Marca al menos una sección o un análisis para copiar.');
+                return;
+            }
+
+            if (!window.getSupabaseClient || !window.getSupabaseClient()) {
+                alert('No hay sesión con la nube. Entra al admin con la cuenta de Supabase e inténtalo de nuevo.');
+                return;
+            }
+
+            var submitBtn = document.getElementById('copy-sections-submit');
+            if (submitBtn) {
+                submitBtn.disabled = true;
+                submitBtn.textContent = 'Copiando…';
+            }
+
+            try {
+                var destRow = await adminFetchProjectRow(state.selectedDestId);
+                if (!destRow || !destRow.data) {
+                    alert('No se pudo leer el proyecto destino.');
+                    return;
+                }
+                if (adminProjectRowIsDeleted(destRow)) {
+                    alert('El proyecto destino está en la papelera. Restáuralo o elige otro.');
+                    return;
+                }
+
+                var adminIds = adminGetAdminOwnerIdSet();
+                var destUid = String(destRow.user_id || destRow.data.user_id || destRow.data.userId || '');
+                var destEmail = String(destRow.data.user_email || destRow.data.userEmail || '').trim().toLowerCase();
+                if (!(adminIds.has(destUid) || destEmail === ADMIN_EMAIL)) {
+                    alert('El destino debe ser un proyecto de tu cuenta admin.');
+                    return;
+                }
+
+                var result = adminApplyCopiedPieces(destRow.data, {
+                    sectionKeys: sectionKeys,
+                    analysisRefs: analysisRefs
+                }, state.pieces);
+
+                var updated = result.data;
+                updated.id = destRow.id;
+                updated.user_id = destUid;
+                updated.userId = destUid;
+
+                var now = new Date().toISOString();
+                var client = window.getSupabaseClient();
+                var upserted = await client.from('projects').upsert({
+                    id: destRow.id,
+                    user_id: destUid,
+                    name: destRow.name || updated.name || updated.title || 'Sin nombre',
+                    title: destRow.title || updated.title || updated.name || '',
+                    data: updated,
+                    updated_at: now
+                }, { onConflict: 'id' });
+
+                if (upserted.error) {
+                    var msg = upserted.error.message || '';
+                    var hint = /row-level security|permission|policy/i.test(msg)
+                        ? '\n\nEl admin necesita permiso para actualizar proyectos. Revisa las policies de Supabase.'
+                        : '';
+                    alert('No se pudo guardar en la nube. ' + msg + hint);
+                    return;
+                }
+
+                if (window._adminCloudCache && Array.isArray(window._adminCloudCache.projects)) {
+                    var idx = window._adminCloudCache.projects.findIndex(function(p) { return String(p.id) === String(destRow.id); });
+                    if (idx >= 0) {
+                        var cached = window._adminCloudCache.projects[idx];
+                        cached.data = updated;
+                        cached.name = destRow.name || cached.name;
+                        cached.title = destRow.title || cached.title;
+                        cached.updated_at = now;
+                        window._adminCloudCache.projects[idx] = cached;
+                    }
+                }
+
+                var destName = (state.destProjects || []).find(function(p) { return String(p.id) === String(state.selectedDestId); });
+                destName = destName ? destName.name : (destRow.name || destRow.id);
+                var summaryParts = [];
+                if (result.overwritten.length) summaryParts.push('Secciones reemplazadas: ' + result.overwritten.join(', '));
+                if (result.addedAnalyses > 0) summaryParts.push('Análisis agregados: ' + result.addedAnalyses);
+                closeCopySectionsToAdminModal();
+                alert('Listo. Se copió a «' + destName + '».\n\n' + summaryParts.join('\n'));
+                if (typeof loadAdminStats === 'function') loadAdminStats();
+            } catch (err) {
+                console.error('submitCopySectionsToAdmin:', err);
+                alert('No se pudo copiar. ' + (err && err.message ? err.message : ''));
+            } finally {
+                if (submitBtn) {
+                    submitBtn.disabled = false;
+                    submitBtn.textContent = 'Copiar';
+                }
+            }
+        }
+
+        window.openCopySectionsToAdminModal = openCopySectionsToAdminModal;
+        window.closeCopySectionsToAdminModal = closeCopySectionsToAdminModal;
+        window.renderCopySectionsDestList = renderCopySectionsDestList;
+        window.selectCopySectionsDest = selectCopySectionsDest;
+        window.toggleCopySectionsSelectAll = toggleCopySectionsSelectAll;
+        window.submitCopySectionsToAdmin = submitCopySectionsToAdmin;
         
         async function deleteUser(userId) {
             let user = findUserForAdmin(userId);
