@@ -21418,7 +21418,7 @@ function createVPDReportSectionHTML(chartImages, reportLanguage, reportUnitSyste
     return `
       <tr>
         <td>${idx + 1}</td>
-        <td>${reportEscapeHtml(meta.granularity === 'hourly' ? rt('Horario', 'Hourly') : (meta.granularity === 'weekly' ? rt('Semanal', 'Weekly') : (meta.granularity === 'monthly' ? rt('Mensual', 'Monthly') : rt('Diario', 'Daily'))))}</td>
+        <td>${reportEscapeHtml(meta.granularity === 'hourly' ? rt('Horario', 'Hourly') : (meta.granularity === 'weekly' ? rt('Semanal', 'Weekly') : (meta.granularity === 'monthly' ? rt('Mensual', 'Monthly') : (meta.granularity === 'yearly' ? rt('Un año (mensual)', 'One year (monthly)') : rt('Diario', 'Daily')))))}</td>
         <td>${reportEscapeHtml(meta.startDate ? reportFormatDate(meta.startDate, reportLang) : '—')}</td>
         <td>${reportEscapeHtml(meta.endDate ? reportFormatDate(meta.endDate, reportLang) : '—')}</td>
         <td>${rows.length}</td>
@@ -21483,6 +21483,7 @@ function createVPDReportSectionHTML(chartImages, reportLanguage, reportUnitSyste
             if (g === 'hourly' || g === 'horario') return rt('Horario', 'Hourly');
             if (g === 'weekly' || g === 'semanal') return rt('Semanal', 'Weekly');
             if (g === 'monthly' || g === 'mensual') return rt('Mensual', 'Monthly');
+            if (g === 'yearly' || g === 'anual' || g === 'un_ano' || g === 'un año') return rt('Un año (mensual)', 'One year (monthly)');
             if (g === 'daily' || g === 'diario') return rt('Diario', 'Daily');
             return String(g);
           })())}
@@ -26674,6 +26675,16 @@ function compareIsoDates(a, b) {
   return String(a).localeCompare(String(b));
 }
 
+function addYearsIso(isoDate, years) {
+  var d = new Date(isoDate + 'T00:00:00');
+  if (isNaN(d.getTime())) return isoDate;
+  d.setFullYear(d.getFullYear() + (Number(years) || 0));
+  var y = d.getFullYear();
+  var m = String(d.getMonth() + 1).padStart(2, '0');
+  var day = String(d.getDate()).padStart(2, '0');
+  return y + '-' + m + '-' + day;
+}
+
 function addDaysIso(isoDate, days) {
   var d = new Date(isoDate + 'T00:00:00');
   if (isNaN(d.getTime())) return isoDate;
@@ -26814,9 +26825,14 @@ function vpdRangeLimitsHintHtml(granularity) {
           '<strong>Aviso Vista Hora:</strong> puedes elegir el rango que quieras. El <strong>pronóstico confiable</strong> llega ~<strong>7 días hacia adelante</strong>; el histórico reciente de esta vista está pensado ~<strong>15 días hacia atrás</strong>. Más allá, la fuente puede traer menos datos o fallar.',
           '<strong>Hourly view notice:</strong> you can pick any range. <strong>Reliable forecast</strong> goes ~<strong>7 days ahead</strong>; recent history for this view is meant ~<strong>15 days back</strong>. Beyond that, the source may return less data or fail.'
         )
+      : granularity === 'yearly'
+        ? vpdUiT(
+            '<strong>Vista Un año:</strong> al elegirlo se fija solo el rango <strong>hoy − 1 año → hoy</strong> y el resumen es <strong>mensual</strong> (una fila por mes). Puedes ajustar las fechas si quieres.',
+            '<strong>One-year view:</strong> selecting it sets the range to <strong>today − 1 year → today</strong> with a <strong>monthly</strong> summary (one row per month). You can still tweak the dates.'
+          )
       : vpdUiT(
-          '<strong>Aviso (todas las vistas):</strong> puedes seleccionar fechas a futuro. El <strong>pronóstico confiable</strong> solo llega ~<strong>7 días adelante</strong> (ej. si hoy es 1 ene y pones 15 ene, se descarga lo disponible; no esperes buen pronóstico de todo el rango). Hacia atrás, Diario / Semanal / Mensual permiten histórico más largo.',
-          '<strong>Notice (all views):</strong> you can select future dates. <strong>Reliable forecast</strong> only goes ~<strong>7 days ahead</strong> (e.g. if today is Jan 1 and you pick Jan 15, whatever is available is downloaded; do not expect a solid forecast for the whole range). Looking back, Daily / Weekly / Monthly allow a longer history.'
+          '<strong>Aviso (todas las vistas):</strong> puedes seleccionar fechas a futuro. El <strong>pronóstico confiable</strong> solo llega ~<strong>7 días adelante</strong> (ej. si hoy es 1 ene y pones 15 ene, se descarga lo disponible; no esperes buen pronóstico de todo el rango). Hacia atrás, Diario / Semanal / Mensual / Un año permiten histórico más largo.',
+          '<strong>Notice (all views):</strong> you can select future dates. <strong>Reliable forecast</strong> only goes ~<strong>7 days ahead</strong> (e.g. if today is Jan 1 and you pick Jan 15, whatever is available is downloaded; do not expect a solid forecast for the whole range). Looking back, Daily / Weekly / Monthly / One year allow a longer history.'
         );
   return (
     '<p id="vpd-range-limits-hint" style="margin:0 0 12px 0;color:#9a3412;font-size:12px;line-height:1.45;background:#fff7ed;border:1px dashed #fdba74;border-radius:6px;padding:8px 10px;">' +
@@ -27358,6 +27374,7 @@ function createVPDSectionHTML() {
     rangeState.granularity === 'hourly' ||
     rangeState.granularity === 'weekly' ||
     rangeState.granularity === 'monthly' ||
+    rangeState.granularity === 'yearly' ||
     rangeState.granularity === 'daily'
       ? rangeState.granularity
       : 'daily';
@@ -27458,13 +27475,13 @@ function createVPDSectionHTML() {
       ${hasPolygon ? `
       <div style="background: #fff7ed; border: 2px solid #fb923c; border-radius: 12px; padding: 24px; margin-bottom: 32px;">
         <h3 style="margin: 0 0 12px 0; color: #9a3412; font-size: 18px; font-weight: 600;">
-          🗓️ Serie VPD por Rango (hora / diario / semanal / mensual)
+          🗓️ Serie VPD por Rango (hora / diario / semanal / mensual / un año)
         </h3>
         <p style="margin: 0 0 8px 0; color: #7c2d12; font-size: 13px;">
           Fuente geográfica: <strong>centro del polígono del proyecto</strong> (${vpdLocation.lat.toFixed(5)}, ${vpdLocation.lng.toFixed(5)}).
         </p>
         <p style="margin: 0 0 14px 0; color: #7c2d12; font-size: 13px;">
-          Fechas y horas del clima: zona horaria local del punto indicado arriba (latitud y longitud del centro del polígono). Vista <strong>Hora</strong>: elige un rango de fechas y verás la curva VPD hora a hora.
+          Fechas y horas del clima: zona horaria local del punto indicado arriba (latitud y longitud del centro del polígono). Vista <strong>Hora</strong>: elige un rango de fechas y verás la curva VPD hora a hora. Vista <strong>Un año</strong>: último año hasta hoy, resumen mensual.
         </p>
         ${vpdRangeLimitsHintHtml(rangeGranularity)}
         <div style="display:grid;grid-template-columns:repeat(3,minmax(160px,1fr));gap:12px;align-items:end;margin-bottom:12px;">
@@ -27475,6 +27492,7 @@ function createVPDSectionHTML() {
               <option value="daily" ${rangeGranularity === 'daily' ? 'selected' : ''}>Diario</option>
               <option value="weekly" ${rangeGranularity === 'weekly' ? 'selected' : ''}>Semanal</option>
               <option value="monthly" ${rangeGranularity === 'monthly' ? 'selected' : ''}>Mensual</option>
+              <option value="yearly" ${rangeGranularity === 'yearly' ? 'selected' : ''}>Un año</option>
             </select>
           </div>
           <div>
@@ -27687,7 +27705,11 @@ function syncVpdRangeGranularityUi() {
   if (endWrap) endWrap.style.display = '';
   if (startLabel) startLabel.textContent = vpdUiT('Fecha inicio', 'Start date');
   clearVpdRangeDateInputHardLimits(startEl, endEl);
-  if (startEl && endEl) {
+  if (granularity === 'yearly' && startEl && endEl) {
+    var todayIso = getTodayIsoDate();
+    startEl.value = addYearsIso(todayIso, -1);
+    endEl.value = todayIso;
+  } else if (startEl && endEl) {
     if (!endEl.value && startEl.value) endEl.value = startEl.value;
     if (startEl.value && endEl.value && compareIsoDates(dateToIsoLike(startEl.value), dateToIsoLike(endEl.value)) > 0) {
       endEl.value = startEl.value;
@@ -27730,7 +27752,15 @@ function vpdGranularityLabel(granularity) {
   if (granularity === 'hourly') return vpdUiT('Horario', 'Hourly');
   if (granularity === 'weekly') return vpdUiT('Semanal', 'Weekly');
   if (granularity === 'monthly') return vpdUiT('Mensual', 'Monthly');
+  if (granularity === 'yearly') return vpdUiT('Un año (mensual)', 'One year (monthly)');
   return vpdUiT('Diario', 'Daily');
+}
+
+/** Agregación interna: Un año usa buckets mensuales. */
+function vpdAggregateGranularity(granularity) {
+  if (granularity === 'yearly') return 'monthly';
+  if (granularity === 'hourly') return 'daily';
+  return granularity || 'daily';
 }
 
 function loadVPDRangeSavedResults(opts) {
@@ -28133,6 +28163,19 @@ function formatEventTimestampLabel(ts) {
   }
 }
 
+async function fetchOpenMeteoHourlyChunked(lat, lng, startDate, endDate, sourceType, options) {
+  var out = [];
+  var cursor = startDate;
+  var chunkDays = 90;
+  while (compareIsoDates(cursor, endDate) <= 0) {
+    var chunkEnd = addDaysIso(cursor, chunkDays - 1);
+    if (compareIsoDates(chunkEnd, endDate) > 0) chunkEnd = endDate;
+    out = out.concat(await fetchOpenMeteoHourly(lat, lng, cursor, chunkEnd, sourceType, options));
+    cursor = addDaysIso(chunkEnd, 1);
+  }
+  return out;
+}
+
 async function fetchOpenMeteoHourly(lat, lng, startDate, endDate, sourceType, options) {
   options = options || {};
   var timeoutMs = Number.isFinite(Number(options.timeoutMs)) ? Number(options.timeoutMs) : 28000;
@@ -28222,7 +28265,10 @@ async function fetchVPDRangeHourlyRows(lat, lng, startDate, endDate) {
         : addDaysIso(forecastFloor, -1);
       if (compareIsoDates(startDate, archiveEnd) <= 0) {
         try {
-          hourlyRows = hourlyRows.concat(await fetchOpenMeteoHourly(lat, lng, startDate, archiveEnd, 'archive'));
+          // Tramos de ~90 días: un año completo en una sola llamada a archive suele colgar/timeout.
+          hourlyRows = hourlyRows.concat(
+            await fetchOpenMeteoHourlyChunked(lat, lng, startDate, archiveEnd, 'archive')
+          );
         } catch (archiveErr) {
           console.warn('fetchVPDRangeHourlyRows: archive falló, se continúa con forecast reciente', archiveErr);
         }
@@ -28584,7 +28630,7 @@ function renderSavedVPDRangeTableHtml(tbl) {
     <div class="np-vpd-saved-row" style="display:grid;grid-template-columns:1fr auto;gap:8px;align-items:start;margin-bottom:8px;">
     <details style="background:#fff;border:1px solid #fed7aa;border-radius:8px;padding:8px 10px;margin:0;min-width:0;">
       <summary style="cursor:pointer;font-weight:600;color:#9a3412;display:block;list-style-position:outside;">
-        <span style="display:block;min-width:0;">${meta.granularity === 'hourly' ? 'Horario' : (meta.granularity === 'weekly' ? 'Semanal' : (meta.granularity === 'monthly' ? 'Mensual' : 'Diario'))} · ${meta.startDate || '—'} a ${meta.endDate || '—'} · periodos ${summaryRows.length} · críticos ${criticalOnlyCount}</span>
+        <span style="display:block;min-width:0;">${vpdGranularityLabel(meta.granularity)} · ${meta.startDate || '—'} a ${meta.endDate || '—'} · periodos ${summaryRows.length} · críticos ${criticalOnlyCount}</span>
       </summary>
       <div style="margin-top:8px;margin-bottom:8px;font-size:12px;color:#9a3412;background:#fff7ed;border:1px dashed #fdba74;border-radius:6px;padding:6px 8px;">
         <strong>Rango Óptimo:</strong> 0.5 - 1.5 kPa
@@ -28696,7 +28742,7 @@ async function fetchVPDRangeData(evt) {
     hourlyRows.sort(function(a, b) {
       return String(a.at || '').localeCompare(String(b.at || ''));
     });
-    var summaryAggGranularity = granularity === 'hourly' ? 'daily' : granularity;
+    var summaryAggGranularity = vpdAggregateGranularity(granularity);
     var summaryRows = aggregateVPDStressRows(hourlyRows, summaryAggGranularity);
     var dailySummaryRows = aggregateVPDStressRows(hourlyRows, 'daily');
     var criticalRows = extractVPDCriticalEvents(hourlyRows, startDate, endDate);

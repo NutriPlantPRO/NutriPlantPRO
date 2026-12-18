@@ -377,9 +377,9 @@
 
   function criticalChartViewportHtml(prefix) {
     return (
-      '<div class="np-vpd-critical-chart-viewport" data-np-chart-mode="dashboard" style="width:100%;max-width:100%;min-height:' +
+      '<div class="np-vpd-critical-chart-viewport" data-np-chart-mode="dashboard" style="width:100%;max-width:100%;min-width:0;min-height:' +
       CRITICAL_CHART_DASHBOARD_HEIGHT +
-      'px;box-sizing:border-box;overflow:hidden;border:1px solid #fed7aa;border-radius:8px;background:#fff;padding:4px 6px;position:relative;">' +
+      'px;box-sizing:border-box;overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;border:1px solid #fed7aa;border-radius:8px;background:#fff;padding:4px 6px;position:relative;">' +
       '<div data-np-critical-chart-status style="display:flex;align-items:center;justify-content:center;position:absolute;inset:4px 6px;z-index:2;background:#fff;color:#9a3412;font-size:12px;font-weight:600;text-align:center;padding:12px;box-sizing:border-box;">' +
       chartT('Cargando gráfica…', 'Loading chart…') +
       '</div>' +
@@ -1679,8 +1679,16 @@
         ? isoDateSpanInclusiveDays(prep.windowStart, prep.windowEnd)
         : CRITICAL_DISPLAY_DAYS;
     var layout = measureDashboardCriticalChartLayout(days, viewport || graphPanel);
-    // Multi-día en Vista Hora: gráfica más ancha + scroll lateral (no comprimir todo el rango).
+    // Multi-día en Vista Hora: gráfica más ancha + scroll DENTRO del viewport (no ensanchar la página).
     var hourlyScroll = isHourly && hourlyDaySpan > 1;
+    var graphHost = viewport && viewport.parentElement;
+    if (graphHost && graphHost.id && /critical-graph$/.test(graphHost.id)) {
+      graphHost.style.width = '100%';
+      graphHost.style.maxWidth = '100%';
+      graphHost.style.minWidth = '0';
+      graphHost.style.boxSizing = 'border-box';
+      graphHost.style.overflowX = 'hidden';
+    }
     if (hourlyScroll) {
       var needW = Math.max(
         layout.canvasWidth,
@@ -1694,13 +1702,22 @@
         barSlotPx: layout.barSlotPx
       };
       if (viewport) {
+        viewport.style.width = '100%';
+        viewport.style.maxWidth = '100%';
+        viewport.style.minWidth = '0';
+        viewport.style.boxSizing = 'border-box';
         viewport.style.overflowX = 'auto';
         viewport.style.overflowY = 'hidden';
         viewport.style.webkitOverflowScrolling = 'touch';
+        viewport.classList.add('is-hourly-scroll');
       }
     } else if (viewport && isHourly) {
+      viewport.style.width = '100%';
+      viewport.style.maxWidth = '100%';
+      viewport.style.minWidth = '0';
       viewport.style.overflow = 'hidden';
       viewport.style.overflowX = 'hidden';
+      viewport.classList.remove('is-hourly-scroll');
     }
     applyCriticalChartLayout(inner, canvas, layout, !hourlyScroll);
     try {
@@ -1885,6 +1902,8 @@
         ? chartT('Vista semanal: máximos y mínimos por semana.', 'Weekly view: maxima and minima per week.')
         : cfg.granularity === 'monthly'
           ? chartT('Vista mensual: máximos y mínimos por mes.', 'Monthly view: maxima and minima per month.')
+          : cfg.granularity === 'yearly'
+            ? chartT('Vista un año: resumen mensual del último año hasta hoy.', 'One-year view: monthly summary from one year ago through today.')
           : chartT('Vista diaria: resumen por día.', 'Daily view: summary per day.');
     var summaryTitle = isHourly
       ? hourlyMulti
@@ -1943,7 +1962,7 @@
         : '') +
       '<div id="' +
       prefix +
-      '-critical-graph" style="display:block;width:100%;max-width:100%;box-sizing:border-box;min-height:' +
+      '-critical-graph" class="np-vpd-critical-graph-host" style="display:block;width:100%;max-width:100%;min-width:0;box-sizing:border-box;overflow-x:hidden;min-height:' +
       CRITICAL_CHART_DASHBOARD_HEIGHT +
       'px;">' +
       criticalChartViewportHtml(prefix) +
