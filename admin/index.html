@@ -13862,6 +13862,16 @@
             var pieces = { sections: [], analyses: [] };
             if (!project || typeof project !== 'object') return pieces;
 
+            var location = project.location || (project.sections && project.sections.ubicacion) || null;
+            if (location && typeof location === 'object' && Array.isArray(location.polygon) && location.polygon.length >= 3) {
+                var vertexCount = location.polygon.length;
+                pieces.sections.push({
+                    key: 'location',
+                    label: 'Ubicación / polígono (' + vertexCount + ' puntos)',
+                    data: adminCopyDeepClone(location)
+                });
+            }
+
             var soil = project.soilAnalysis || (project.sections && project.sections.analisis) || null;
             if (soil && adminCopyHasRealData(soil)) {
                 pieces.sections.push({
@@ -13967,7 +13977,17 @@
                 var sec = (pieces.sections || []).find(function(s) { return s.key === key; });
                 if (!sec) return;
                 var payload = adminCopyDeepClone(sec.data);
-                if (key === 'soil') {
+                if (key === 'location') {
+                    var destName = dest.name || dest.title || '';
+                    var destId = dest.id || dest.code || '';
+                    if (payload && typeof payload === 'object') {
+                        if (destId) payload.projectId = destId;
+                        if (destName) payload.projectName = destName;
+                        payload.lastUpdated = new Date().toISOString();
+                    }
+                    dest.location = payload;
+                    dest.sections.ubicacion = payload;
+                } else if (key === 'soil') {
                     dest.soilAnalysis = payload;
                     dest.sections.analisis = payload;
                 } else if (key === 'amendments') {
