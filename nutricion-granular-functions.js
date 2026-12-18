@@ -20,6 +20,8 @@ const MATERIALS_DB = {
   'Silicato de Potasio': { N: 0, P2O5: 0, K2O: 23, CaO: 0, S: 0, SO4: 0, MgO: 0, SiO2: 26, Zn: 0, Fe: 0, B: 0, Mn: 0, Cu: 0, Mo: 0 },
   // Calcio
   'Nitrato de Calcio': { N: 15.5, P2O5: 0, K2O: 0, CaO: 26, S: 0, SO4: 0, MgO: 0, SiO2: 0, Zn: 0, Fe: 0, B: 0, Mn: 0, Cu: 0, Mo: 0 },
+  // Equivalente tipo Nitrabor (Yara): nitrato de calcio con boro; nombre genérico en catálogo
+  'Nitrato de Calcio + Boro': { N: 15.4, P2O5: 0, K2O: 0, CaO: 25.6, S: 0, SO4: 0, MgO: 0, SiO2: 0, Zn: 0, Fe: 0, B: 0.3, Mn: 0, Cu: 0, Mo: 0 },
   // Magnesio (K+Mg, sulfato Mg)
   'Sulfato de K y Mg': { N: 0, P2O5: 0, K2O: 22, CaO: 0, S: 0, SO4: 68.91, MgO: 18, SiO2: 0, Zn: 0, Fe: 0, B: 0, Mn: 0, Cu: 0, Mo: 0 },
   'Sulfato de Magnesio': { N: 0, P2O5: 0, K2O: 0, CaO: 0, S: 0, SO4: 40, MgO: 16, SiO2: 0, Zn: 0, Fe: 0, B: 0, Mn: 0, Cu: 0, Mo: 0 },

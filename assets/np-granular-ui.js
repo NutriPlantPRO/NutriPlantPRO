@@ -112,6 +112,7 @@
     'Nitrato de Potasio': 'Potassium Nitrate',
     'Silicato de Potasio': 'Potassium Silicate',
     'Nitrato de Calcio': 'Calcium Nitrate',
+    'Nitrato de Calcio + Boro': 'Calcium Nitrate + Boron',
     'Sulfato de K y Mg': 'Potassium Magnesium Sulfate',
     'Sulfato de Magnesio': 'Magnesium Sulfate',
     'Sulfato de Hierro': 'Iron Sulfate',
