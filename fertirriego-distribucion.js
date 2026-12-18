@@ -426,11 +426,56 @@
     ensurePct();
   }
 
+  function surgicalTimeUnitKey(pid) {
+    return 'np_ferti_time_unit_' + String(pid || '');
+  }
+
+  function readSurgicalTimeUnit(pid) {
+    try {
+      var raw = localStorage.getItem(surgicalTimeUnitKey(pid));
+      if (!raw) return null;
+      var tu = JSON.parse(raw);
+      if (tu && (tu.unit === 'mes' || tu.unit === 'semana')) {
+        return { unit: tu.unit, updatedAt: Number(tu.updatedAt) || 0 };
+      }
+    } catch (e) {}
+    return null;
+  }
+
+  function writeSurgicalTimeUnit(unit, pid) {
+    var next = unit === 'mes' ? 'mes' : 'semana';
+    var id = pid || projectId();
+    if (!id) return;
+    try {
+      localStorage.setItem(surgicalTimeUnitKey(id), JSON.stringify({ unit: next, updatedAt: Date.now() }));
+    } catch (e0) {}
+    try {
+      if (typeof w.persistFertiTimeUnitNow === 'function') w.persistFertiTimeUnitNow(next, id);
+    } catch (e1) {}
+  }
+
+  function stateUpdatedAt(state) {
+    if (!state) return 0;
+    var n = Number(state.updatedAt);
+    if (n) return n;
+    return Date.parse(state.timestamp || state.updated_at || 0) || 0;
+  }
+
+  function applySurgicalAxis(state, pid) {
+    if (!state || typeof state !== 'object') return state;
+    var tu = readSurgicalTimeUnit(pid);
+    if (tu && (tu.unit === 'mes' || tu.unit === 'semana')) {
+      state.axis = tu.unit;
+    }
+    return state;
+  }
+
   function saveProjectCurve() {
     var pid = projectId();
     var uid = userId();
     if (!pid || !uid) return;
     var state = snapshotState();
+    try { writeSurgicalTimeUnit(state.axis, pid); } catch (eTu) {}
     try {
       localStorage.setItem('np_extraccion_etapa_' + uid + '_' + pid, JSON.stringify(state));
     } catch (e0) {}
@@ -455,20 +500,36 @@
     var pid = projectId();
     var uid = userId();
     if (!pid) return null;
-    try {
-      if (typeof w.nutriplantLoadExtractionStageFromCloud === 'function') {
-        var cloud = w.nutriplantLoadExtractionStageFromCloud({ userId: uid, projectId: pid });
-        if (cloud && cloud.then) cloud = await cloud;
-        if (cloud && Array.isArray(cloud.stages)) {
-          try { localStorage.setItem('np_extraccion_etapa_' + uid + '_' + pid, JSON.stringify(cloud)); } catch (e0) {}
-          return cloud;
-        }
-      }
-    } catch (e) {}
+    var local = null;
     try {
       var raw = localStorage.getItem('np_extraccion_etapa_' + uid + '_' + pid);
-      if (raw) return JSON.parse(raw);
+      if (raw) local = JSON.parse(raw);
     } catch (e2) {}
+    var cloud = null;
+    try {
+      if (typeof w.nutriplantLoadExtractionStageFromCloud === 'function') {
+        cloud = w.nutriplantLoadExtractionStageFromCloud({ userId: uid, projectId: pid });
+        if (cloud && cloud.then) cloud = await cloud;
+      }
+    } catch (e) {}
+    var best = null;
+    var localOk = !!(local && Array.isArray(local.stages));
+    var cloudOk = !!(cloud && Array.isArray(cloud.stages));
+    if (localOk && cloudOk) {
+      // Antes la nube ganaba siempre y pisaba un Mes local recién elegido.
+      best = stateUpdatedAt(local) >= stateUpdatedAt(cloud) ? local : cloud;
+    } else if (localOk) {
+      best = local;
+    } else if (cloudOk) {
+      best = cloud;
+    }
+    if (best) {
+      best = applySurgicalAxis(Object.assign({}, best), pid);
+      try { localStorage.setItem('np_extraccion_etapa_' + uid + '_' + pid, JSON.stringify(best)); } catch (e0) {}
+      return best;
+    }
+    var tuOnly = readSurgicalTimeUnit(pid);
+    if (tuOnly) return { axis: tuOnly.unit, updatedAt: tuOnly.updatedAt, stages: [] };
     return null;
   }
 
@@ -1478,6 +1539,7 @@
     if (next === axis) return false;
     axis = next;
     normalizePhenologyNames();
+    try { writeSurgicalTimeUnit(next); } catch (eTu) {}
     if (!opts.silent) syncProgramTimeUnit(next);
     // Persistir al instante: si solo hay debounce, un remount puede volver a Semana.
     if (!booting) {
@@ -2044,12 +2106,15 @@
         }
       } catch (eProg) {}
       // Prioridad al boot (evita flash Semana):
+      // 0) clave quirúrgica np_ferti_time_unit_*
       // 1) Programa ya cargado en memoria
       // 2) timeUnit guardado del programa
       // 3) eje guardado de Distribución
-      // No usar pick+Date.now() aquí: una Dist a medias en Semana ganaba al Mes real.
       try {
-        if (w.fertiProgramInitialized && typeof w.getFertiTimeUnit === 'function') {
+        var surgical = readSurgicalTimeUnit(pid);
+        if (surgical && (surgical.unit === 'mes' || surgical.unit === 'semana')) {
+          axis = surgical.unit;
+        } else if (w.fertiProgramInitialized && typeof w.getFertiTimeUnit === 'function') {
           var liveUnit = w.getFertiTimeUnit();
           if (liveUnit === 'mes' || liveUnit === 'semana') {
             axis = liveUnit;
@@ -2064,10 +2129,13 @@
           axis = saved.axis;
         }
       } catch (e4) {
-        if (progSnap && (progSnap.timeUnit === 'mes' || progSnap.timeUnit === 'semana')) axis = progSnap.timeUnit;
+        var surgical2 = readSurgicalTimeUnit(pid);
+        if (surgical2 && (surgical2.unit === 'mes' || surgical2.unit === 'semana')) axis = surgical2.unit;
+        else if (progSnap && (progSnap.timeUnit === 'mes' || progSnap.timeUnit === 'semana')) axis = progSnap.timeUnit;
         else if (saved && (saved.axis === 'mes' || saved.axis === 'semana')) axis = saved.axis;
       }
       if (axis !== 'mes') axis = 'semana';
+      try { writeSurgicalTimeUnit(axis, pid); } catch (eWriteTu) {}
       var migratedWater = false;
       if (!saved || !Array.isArray(saved.waterDepthByStageM3ha)) {
         try {
