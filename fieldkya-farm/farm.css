@@ -484,7 +484,8 @@
 @media (max-width: 720px), (max-width: 960px) and (hover: none) {
   .fkf-lot-fab {
     right: max(10px, env(safe-area-inset-right, 0px));
-    bottom: max(78px, calc(16px + env(safe-area-inset-bottom, 0px)));
+    /* Misma esquina inferior que laptop; el 78px anterior lo dejaba a media pantalla */
+    bottom: max(12px, calc(10px + env(safe-area-inset-bottom, 0px)));
     width: min(240px, calc(100vw - 72px));
   }
 
