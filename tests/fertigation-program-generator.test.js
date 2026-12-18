@@ -459,6 +459,26 @@ function close(actual, expected, eps = 1e-6) {
   assert.strictEqual(result.stages[0].rows[0].materialId, 'acido_nitrico_55');
 })();
 
+(function preferredNpkStillDosesWhenSulfateAlreadyFullFromWater() {
+  const withNpk = materials.concat([
+    { id: 'npk_13_04_25_znb', N_NO3: 5.3, N_NH4: 7.7, P2O5: 4, K2O: 25, SO4: 27, Zn: 0.08, B: 0.08 }
+  ]);
+  const result = generator.generate({
+    axis: 'semana',
+    stages: ['Semana 1'],
+    targetsByStage: [{ N: 40, CaO: 20, K2O: 50, SO4: 10, P2O5: 10, MgO: 8 }],
+    waterContribution: { SO4: 40 },
+    waterDepths: [100],
+    materials: withNpk,
+    preferredMaterials: ['npk_13_04_25_znb']
+  });
+  assert.strictEqual(result.ok, true);
+  assert.ok(result.materialIds.includes('npk_13_04_25_znb'), result.materialIds.join(','));
+  const row = result.stages[0].rows.find(r => r.materialId === 'npk_13_04_25_znb');
+  assert.ok(row && row.doseKgHa > 0, 'preferred blocked by excess water SO4');
+  assert.ok(result.stages[0].excess.SO4 > 0, 'water already over SO4');
+})();
+
 (function withoutPreferredMatchesBaselineCalciumFirst() {
   const baseline = generator.generate({
     axis: 'semana',

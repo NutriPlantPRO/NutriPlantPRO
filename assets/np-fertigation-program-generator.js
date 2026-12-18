@@ -385,18 +385,39 @@
         if (!material) return;
         var targetKey = preferredTargetKey(material);
         if (!targetKey) return;
-        // Micros traza (B/Zn del NPK, etc.) no deben anular la dosis si la meta de micro ya está en 0.
+        // Micros traza (B/Zn del NPK) no anulan la dosis si la meta de micro ya está en 0.
+        // Si el agua/ácido ya cubrieron SO₄ (remaining ~0), no bloquear el preferido: igual que NKS/SOP.
         var ignoreKeys = [];
         if (PREFERRED_MACRO_TARGETS.indexOf(targetKey) >= 0) {
           ignoreKeys = PREFERRED_MICRO_TARGETS.slice();
+          if (!(remaining.SO4 > tolerance)) ignoreKeys.push('SO4');
         }
-        applyStep({
+        var dose = applyStep({
           id: id,
           target: targetKey,
           order: 5 + index,
           ignoreKeys: ignoreKeys,
           preferred: true
         });
+        // Si el dominante quedó bloqueado, intentar otros macros del mismo producto.
+        if (!(dose > tolerance)) {
+          var contribution = materialContributionPerKg(material);
+          var altTargets = PREFERRED_MACRO_TARGETS.filter(function (key) {
+            return key !== targetKey && contribution[key] > 1e-10 && remaining[key] > tolerance;
+          });
+          for (var a = 0; a < altTargets.length; a++) {
+            var altIgnore = PREFERRED_MICRO_TARGETS.slice();
+            if (!(remaining.SO4 > tolerance)) altIgnore.push('SO4');
+            dose = applyStep({
+              id: id,
+              target: altTargets[a],
+              order: 5 + index,
+              ignoreKeys: altIgnore,
+              preferred: true
+            });
+            if (dose > tolerance) break;
+          }
+        }
       });
     }
 
