@@ -1712,7 +1712,7 @@
         }
     </style>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <script src="../assets/np-lectura-satelital.js?v=20261201chartBlank1"></script>
+    <script src="../assets/np-lectura-satelital.js?v=20261218dupNoGhostImg"></script>
     <script src="../assets/np-edafico-viz.js?v=20261201edaficoViz21"></script>
     <script src="../assets/np-vpd-range-charts.js?v=20261218vpdPeriodChart"></script>
     <script src="../config-no-traducir-terminos.js"></script>
@@ -13726,6 +13726,8 @@
                     copy.location.projectName = title;
                     copy.location.lastUpdated = now;
                 }
+                // Polígono sí; imágenes Radar/Lectura no (otro proyecto/créditos del suscriptor).
+                adminStripSatelliteImageryFromProjectData(copy);
                 var client = window.getSupabaseClient();
                 var inserted = await client.from('projects').insert({
                     id: newId,
@@ -13760,7 +13762,7 @@
                     });
                 }
                 closeDuplicateProjectModal();
-                alert('Listo. «' + title + '» quedó en la cuenta de ' + (dest.email || dest.name) + '.\n\nEs un proyecto nuevo, con otro id. El original sigue igual. Lo verá al entrar o al actualizar con la nube.');
+                alert('Listo. «' + title + '» quedó en la cuenta de ' + (dest.email || dest.name) + '.\n\nEs un proyecto nuevo (otro id). El polígono sí se copia; las imágenes Radar/Lectura Satelital no — el suscriptor las genera con sus créditos. El original sigue igual.');
                 if (typeof loadAdminStats === 'function') loadAdminStats();
                 if (typeof closeDataViewer === 'function') closeDataViewer();
                 setTimeout(function() {
@@ -13798,6 +13800,28 @@
                 if (typeof v === 'object' && Object.keys(v).length > 0) return true;
                 return false;
             });
+        }
+
+        /** Quita refs de Radar/Lectura Satelital al copiar/duplicar. Conserva polígono y el resto de location. */
+        function adminStripSatelliteImageryFromLocation(loc) {
+            if (!loc || typeof loc !== 'object') return loc;
+            delete loc.lecturaSatelital;
+            delete loc.radarSelectedRequestId;
+            delete loc.dem;
+            delete loc.demCache;
+            delete loc.radarDem;
+            delete loc.radarStatus;
+            delete loc.lastRadarRequestId;
+            return loc;
+        }
+        function adminStripSatelliteImageryFromProjectData(data) {
+            if (!data || typeof data !== 'object') return data;
+            if (data.location) adminStripSatelliteImageryFromLocation(data.location);
+            if (data.sections && typeof data.sections === 'object') {
+                if (data.sections.ubicacion) adminStripSatelliteImageryFromLocation(data.sections.ubicacion);
+                if (data.sections.location) adminStripSatelliteImageryFromLocation(data.sections.location);
+            }
+            return data;
         }
 
         function adminCopyDeepClone(value) {
@@ -13984,6 +14008,7 @@
                         if (destId) payload.projectId = destId;
                         if (destName) payload.projectName = destName;
                         payload.lastUpdated = new Date().toISOString();
+                        adminStripSatelliteImageryFromLocation(payload);
                     }
                     dest.location = payload;
                     dest.sections.ubicacion = payload;

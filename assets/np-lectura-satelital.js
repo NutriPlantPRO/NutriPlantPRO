@@ -626,6 +626,44 @@
     return state;
   }
 
+  /** URLs firmadas no deben pintarse desde un JSON copiado (duplicado/asignado): suelen estar rotas o de otro dueño. */
+  function scrubEphemeralImageUrlsFromState(state) {
+    if (!state) return state;
+    function scrubRow(r) {
+      if (!r || typeof r !== 'object') return;
+      r.signed_url = null;
+      r.ndmi_signed_url = null;
+      r.ndre_signed_url = null;
+      r.rgb_signed_url = null;
+      r.cloud_mask_signed_url = null;
+    }
+    if (Array.isArray(state.rows)) state.rows.forEach(scrubRow);
+    if (Array.isArray(state.runs)) {
+      state.runs.forEach(function (run) {
+        if (run && Array.isArray(run.rows)) run.rows.forEach(scrubRow);
+      });
+    }
+    return state;
+  }
+
+  /** Si todos los request_id son not_found (p. ej. proyecto duplicado), vaciar Lectura: sin recuadros fantasma. */
+  function purgeOrphanLecturaState(state, items) {
+    if (!state || !items || !items.length) return false;
+    var known = 0;
+    var orphans = 0;
+    items.forEach(function (it) {
+      if (!it || it.id == null) return;
+      known++;
+      if (String(it.status || '') === 'not_found') orphans++;
+    });
+    if (!known || orphans < known) return false;
+    state.rows = [];
+    state.runs = [];
+    state.activeRunId = null;
+    state.updatedAt = new Date().toISOString();
+    return true;
+  }
+
   function loadState() {
     var proj = getProject();
     if (!proj || !proj.id) return null;
@@ -635,7 +673,8 @@
     } else {
       loc = (proj.location) || {};
     }
-    return ensureRuns(loc.lecturaSatelital || null);
+    // No pintar miniaturas con URLs firmadas viejas; «Mostrar imágenes» las rehidrata si son de este proyecto.
+    return scrubEphemeralImageUrlsFromState(ensureRuns(loc.lecturaSatelital || null));
   }
   function saveState(state) {
     var proj = getProject();
@@ -2888,6 +2927,18 @@
       var row = state.rows.find(function (r) { return String(r.request_id) === String(it.id); });
       if (!row) return;
       row.status = it.status;
+      if (String(it.status || '') === 'not_found') {
+        // Ref de otro proyecto (duplicado/asignado) o borrada: sin recuadro fantasma.
+        row.signed_url = null;
+        row.ndmi_signed_url = null;
+        row.ndre_signed_url = null;
+        row.rgb_signed_url = null;
+        row.cloud_mask_signed_url = null;
+        row.request_id = null;
+        row.error_message = null;
+        row.error_code = null;
+        return;
+      }
       if (it.ndvi_mean != null) row.ndvi_mean = it.ndvi_mean;
       if (it.ndmi_mean != null) row.ndmi_mean = it.ndmi_mean;
       if (it.ndre_mean != null) row.ndre_mean = it.ndre_mean;
@@ -3239,6 +3290,12 @@
     try {
       var items = await fetchLecturaStatus(ids);
       mergeStatusIntoState(state, items);
+      if (purgeOrphanLecturaState(state, items)) {
+        saveState(state);
+        renderAll(state);
+        setStatus(lecturaT('radar.history_none_here', 'Aún no hay histórico en este proyecto. Configura y pulsa «Generar histórico».'));
+        return;
+      }
       saveState(state);
       // Índices/estado llegan aquí: parchea celdas al instante; miniaturas siguen cargando.
       renderAll(state, 'live');

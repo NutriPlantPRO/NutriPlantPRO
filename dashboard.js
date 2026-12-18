@@ -6497,6 +6497,31 @@ function np_duplicateProject(id) {
         duplicatedData.location.projectId = newId;
         duplicatedData.location.projectName = copy.title;
       }
+      // Polígono sí; imágenes Radar/Lectura no (hay que regenerarlas en el proyecto nuevo).
+      try {
+        delete duplicatedData.location.lecturaSatelital;
+        delete duplicatedData.location.radarSelectedRequestId;
+        delete duplicatedData.location.dem;
+        delete duplicatedData.location.demCache;
+        delete duplicatedData.location.radarDem;
+        delete duplicatedData.location.radarStatus;
+        delete duplicatedData.location.lastRadarRequestId;
+      } catch (eStripSat) {}
+      if (duplicatedData.sections && typeof duplicatedData.sections === 'object') {
+        ['ubicacion', 'location'].forEach(function (k) {
+          var sec = duplicatedData.sections[k];
+          if (!sec || typeof sec !== 'object') return;
+          try {
+            delete sec.lecturaSatelital;
+            delete sec.radarSelectedRequestId;
+            delete sec.dem;
+            delete sec.demCache;
+            delete sec.radarDem;
+            delete sec.radarStatus;
+            delete sec.lastRadarRequestId;
+          } catch (eSec) {}
+        });
+      }
     } else {
       console.log('ℹ️ No hay location para copiar');
     }
