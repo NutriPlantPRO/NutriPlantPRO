@@ -213,6 +213,8 @@
     'Dureza total como CaCO₃ (resultado)': 'Total hardness as CaCO₃ (result)',
     'ppm o mg/L': 'ppm or mg/L',
     'ppm o meq/L': 'ppm or meq/L',
+    'Calcio (Ca)': 'Calcium (Ca)',
+    'Magnesio (Mg)': 'Magnesium (Mg)',
     ' o en ': ' or in ',
     'ej.': 'e.g.',
     'Introduce dureza en cualquier unidad (ppm, meq/L, °dH, °e, °fH).': 'Enter hardness in any unit (ppm, meq/L, °dH, °e, °fH).',

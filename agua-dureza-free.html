@@ -9,7 +9,7 @@
   <script src="assets/np-i18n.js?v=20260730a"></script>
   <script src="assets/np-units-core.js?v=20260730a"></script>
   <script src="assets/np-agronomic-units.js?v=20260730a"></script>
-  <script src="assets/np-water-climate-ui.js?v=20260801c"></script>
+  <script src="assets/np-water-climate-ui.js?v=20261218caMgAlign"></script>
   <script src="assets/free-tools-embed.js?v=20260830fitH"></script>
   <title>💦 Diagnóstico de agua y acondicionamiento</title>
   <style>
@@ -122,7 +122,17 @@
       font-weight: 600;
       font-size: 12px;
       color: #334155;
-      margin-bottom: 6px;
+      margin-bottom: 4px;
+    }
+    /* Hint de unidad debajo del nombre: misma altura en Ca y Mg → inputs alineados en móvil */
+    .field .field-hint {
+      display: block;
+      font-size: 11px;
+      font-weight: 500;
+      color: #64748b;
+      line-height: 1.25;
+      min-height: 1.25em;
+      margin: 0 0 6px;
     }
     .field input.hardness-in,
     .field input.acid-in {
@@ -477,7 +487,8 @@
         <div class="input-matrix">
           <div class="input-matrix__grid">
             <div class="field field--violet">
-              <label for="caLab">Calcio (Ca) — ppm o meq/L</label>
+              <label for="caLab">Calcio (Ca)</label>
+              <span class="field-hint">ppm o meq/L</span>
               <div class="ion-row">
                 <input id="caLab" class="ion-in" type="text" inputmode="decimal" autocomplete="off" value="" placeholder="ej. 40" data-ion="ca" />
                 <select id="caLabUnit" class="ion-unit" data-ion-unit="ca" aria-label="Unidad de calcio">
@@ -487,7 +498,8 @@
               </div>
             </div>
             <div class="field field--violet">
-              <label for="mgLab">Magnesio (Mg) — ppm o meq/L</label>
+              <label for="mgLab">Magnesio (Mg)</label>
+              <span class="field-hint">ppm o meq/L</span>
               <div class="ion-row">
                 <input id="mgLab" class="ion-in" type="text" inputmode="decimal" autocomplete="off" value="" placeholder="ej. 12" data-ion="mg" />
                 <select id="mgLabUnit" class="ion-unit" data-ion-unit="mg" aria-label="Unidad de magnesio">
