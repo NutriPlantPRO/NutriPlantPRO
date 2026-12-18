@@ -535,7 +535,7 @@
             '<button type="button" class="btn btn-ghost btn-sm" id="fertiDistDeletePreset" disabled>' + escapeHtml(t('dist_delete_catalog', '🗑 Eliminar del catálogo')) + '</button>' +
           '</div>' +
           '<p class="ferti-dist-hint" id="fertiDistCatalogStatus" role="status" aria-live="polite" hidden></p>' +
-          '<p class="ferti-dist-hint">' + escapeHtml(t('dist_catalog_hint', 'El catálogo es tuyo (dashboard). Guarda etapas y %. Las dosis se recalculan en cada proyecto con su requerimiento.')) + '</p>' +
+          '<p class="ferti-dist-hint">' + escapeHtml(t('dist_catalog_hint', 'El catálogo son plantillas tuyas. Lo que ves en la tabla/gráfica es siempre la curva de este proyecto. Si el desplegable está en «— Elegir curva —», no hay plantilla cargada: es la del proyecto (aunque la hayas editado o se haya movido con el programa).')) + '</p>' +
         '</div>' +
         '<div class="ferti-dist-panel">' +
           '<div class="ferti-dist-panel-head">' +
@@ -854,9 +854,79 @@
   function markProgramDrivesDist() {
     distDrivesProgram = false;
     w._fertiDistDrivesProgram = false;
+    // El programa movió los %: soltar plantilla del catálogo (aunque el fingerprint aún no se haya recalculado).
+    if (activePresetId) {
+      activePresetId = '';
+      try {
+        var selProg = document.getElementById('fertiDistPresetSelect');
+        if (selProg) selProg.value = '';
+        syncSaveCatalogButtonLabel();
+      } catch (eClr) {}
+    }
   }
+
+  /** Huella de etapas + % (+ eje) para saber si la curva del proyecto sigue igual a una plantilla del catálogo. */
+  function curveFingerprint(stateLike) {
+    if (!stateLike) return '';
+    var stStages = Array.isArray(stateLike.stages) ? stateLike.stages : [];
+    var stPct = stateLike.pct && typeof stateLike.pct === 'object' ? stateLike.pct : {};
+    var stAxis = stateLike.axis === 'mes' ? 'mes' : (stateLike.axis === 'semana' ? 'semana' : '');
+    var parts = [stAxis, stStages.join('|')];
+    NUTS.forEach(function (n) {
+      var arr = Array.isArray(stPct[n.id]) ? stPct[n.id] : [];
+      parts.push(
+        n.id +
+          ':' +
+          arr
+            .map(function (v) {
+              return (Number(v) || 0).toFixed(1);
+            })
+            .join(',')
+      );
+    });
+    return parts.join(';;');
+  }
+
+  function currentCurveFingerprint() {
+    return curveFingerprint({ stages: stages, pct: pct, axis: axis });
+  }
+
+  function findPresetById(id) {
+    if (!id) return null;
+    for (var i = 0; i < presetsList.length; i++) {
+      if (presetsList[i] && presetsList[i].id === id) return presetsList[i];
+    }
+    return null;
+  }
+
+  /**
+   * Si la curva del proyecto ya no coincide con la plantilla marcada en el desplegable,
+   * dejar «— Elegir curva —». Así al recargar no parece que “eligió” otra plantilla.
+   */
+  function clearActivePresetIfDiverged(opts) {
+    opts = opts || {};
+    if (!activePresetId) return false;
+    var preset = findPresetById(activePresetId);
+    if (!preset || !preset.state) {
+      activePresetId = '';
+      if (!opts.silentUi) {
+        renderPresetSelect('');
+        if (!opts.skipSave) scheduleSave();
+      }
+      return true;
+    }
+    if (curveFingerprint(preset.state) === currentCurveFingerprint()) return false;
+    activePresetId = '';
+    if (!opts.silentUi) {
+      renderPresetSelect('');
+      if (!opts.skipSave) scheduleSave();
+    }
+    return true;
+  }
+
   function commitPctIds(ids, opts) {
     ensurePct();
+    clearActivePresetIfDiverged({ skipSave: true });
     scheduleSave();
     syncPctInputsFromData();
     refreshKgCells();
@@ -973,6 +1043,7 @@
       if (typeof w.setFertiTimeUnit === 'function') {
         try { w.setFertiTimeUnit(axis, { fromDistribution: true }); } catch (e) {}
       }
+      clearActivePresetIfDiverged({ skipSave: true });
     } finally {
       distProgramSync = false;
     }
@@ -1132,6 +1203,7 @@
     w._fertiDistStructureEdited = true;
     distDrivesProgram = true;
     w._fertiDistDrivesProgram = true;
+    clearActivePresetIfDiverged({ skipSave: true });
   }
 
   function refreshAfterStageCountChange() {
@@ -1407,7 +1479,12 @@
     axis = next;
     normalizePhenologyNames();
     if (!opts.silent) syncProgramTimeUnit(next);
-    scheduleSave();
+    // Persistir al instante: si solo hay debounce, un remount puede volver a Semana.
+    if (!booting) {
+      try { saveProjectCurve(); } catch (eSave) {}
+    } else {
+      scheduleSave();
+    }
     try { if (typeof w.saveFertirriegoProgram === 'function' && w.fertiProgramInitialized) w.saveFertirriegoProgram(); } catch (e) {}
     renderAll();
     return true;
@@ -1945,8 +2022,33 @@
       if (saved) applyPctFromState(saved);
       var progSnap = null;
       try {
+        var pidProg = projectId();
+        if (pidProg) {
+          var rawProg = localStorage.getItem('nutriplant_project_' + pidProg);
+          if (rawProg) {
+            var oProg = JSON.parse(rawProg);
+            var prog =
+              (oProg && oProg.fertirriego && oProg.fertirriego.program) ||
+              (oProg && oProg.fertirriegoProgram) ||
+              null;
+            if (prog && (prog.timeUnit === 'mes' || prog.timeUnit === 'semana')) {
+              progSnap = {
+                timeUnit: prog.timeUnit,
+                timestamp: prog.timestamp || prog.updatedAt || oProg.updated_at || oProg.updatedAt || null
+              };
+            }
+          }
+        }
+      } catch (eProg) {}
+      try {
         if (typeof w.getFertiTimeUnit === 'function') {
-          progSnap = { timeUnit: w.getFertiTimeUnit() };
+          var liveUnit = w.getFertiTimeUnit();
+          if (liveUnit === 'mes' || liveUnit === 'semana') {
+            if (!progSnap || progSnap.timeUnit !== liveUnit) {
+              // Unidad en memoria del programa (p. ej. acaba de elegir Mes): gana sobre curva dist vieja.
+              progSnap = { timeUnit: liveUnit, _liveUnit: true, timestamp: new Date().toISOString() };
+            }
+          }
         }
       } catch (e4) {}
       if (typeof w.pickFertiSharedTimeUnit === 'function') {
@@ -1971,6 +2073,8 @@
         } catch (e3) {}
       }
       await hydratePresets();
+      // Tras cargar: solo dejar plantilla seleccionada si sigue coincidiendo con la curva del proyecto.
+      clearActivePresetIfDiverged({ silentUi: true, skipSave: true });
       host.dataset.ready = '1';
       host.dataset.pid = pid;
       mounted = true;
@@ -1986,6 +2090,7 @@
           w.fertiAdoptDistributionFromProgram({ auto: true });
         }
       } catch (e6) {}
+      clearActivePresetIfDiverged();
       return;
     }
     renderAll();

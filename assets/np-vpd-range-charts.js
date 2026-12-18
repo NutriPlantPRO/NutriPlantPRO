@@ -67,6 +67,162 @@
     return chartT('1 mes (' + CRITICAL_DISPLAY_DAYS + ' días)', '1 month (' + CRITICAL_DISPLAY_DAYS + ' days)');
   }
 
+  /** Semanal / mensual / un año: la gráfica usa summaryRows (una barra por periodo), no la ventana de 30 días. */
+  function isPeriodSummaryGranularity(granularity) {
+    return granularity === 'weekly' || granularity === 'monthly' || granularity === 'yearly';
+  }
+
+  function periodUnitLabel(granularity) {
+    if (granularity === 'weekly') return chartT('semana', 'week');
+    return chartT('mes', 'month');
+  }
+
+  function periodAxisTitle(granularity) {
+    if (granularity === 'weekly') return chartT('Semana', 'Week');
+    return chartT('Mes', 'Month');
+  }
+
+  function periodViewLabel(granularity) {
+    if (granularity === 'yearly') return chartT('Un año', 'One year');
+    if (granularity === 'monthly') return chartT('Mensual', 'Monthly');
+    if (granularity === 'weekly') return chartT('Semanal', 'Weekly');
+    return chartT('Periodo', 'Period');
+  }
+
+  function computeHoursAxisMax(items) {
+    var maxTotal = 0;
+    (items || []).forEach(function (i) {
+      var t =
+        (Number(i.low) || 0) + (Number(i.optimal) || 0) + (Number(i.high) || 0);
+      if (t > maxTotal) maxTotal = t;
+    });
+    if (maxTotal <= 24) return 24;
+    var step = maxTotal <= 120 ? 20 : maxTotal <= 400 ? 50 : 100;
+    return Math.ceil(maxTotal / step) * step;
+  }
+
+  function periodChartTooltipCallbacks(metaItems) {
+    return {
+      callbacks: {
+        title: function (items) {
+          var idx = items[0] && items[0].dataIndex;
+          return idx != null && metaItems[idx] ? metaItems[idx].period : '';
+        },
+        label: function (ctx) {
+          var row = metaItems[ctx.dataIndex];
+          if (!row) return '';
+          var dsLabel = String(ctx.dataset.label || '');
+          if (dsLabel.indexOf('VPD mín') >= 0 || dsLabel.indexOf('Min VPD') >= 0) {
+            return (
+              chartT('VPD mín:', 'Min VPD:') +
+              ' ' +
+              (Number.isFinite(row.minVpd) ? row.minVpd.toFixed(2) : '—') +
+              ' kPa · ' +
+              chartT('hora', 'time') +
+              ' ' +
+              String(row.minAt || '—')
+            );
+          }
+          if (dsLabel.indexOf('VPD máx') >= 0 || dsLabel.indexOf('Max VPD') >= 0) {
+            return (
+              chartT('VPD máx:', 'Max VPD:') +
+              ' ' +
+              (Number.isFinite(row.maxVpd) ? row.maxVpd.toFixed(2) : '—') +
+              ' kPa · ' +
+              chartT('hora', 'time') +
+              ' ' +
+              String(row.maxAt || '—')
+            );
+          }
+          var h = ctx.raw;
+          var pct = row.total > 0 ? Math.round((h / row.total) * 100) : 0;
+          return (
+            dsLabel +
+            ': ' +
+            h +
+            ' h (' +
+            pct +
+            '% ' +
+            chartT('del periodo', 'of the period') +
+            ')'
+          );
+        },
+        afterBody: function (items) {
+          var idx = items[0] && items[0].dataIndex;
+          var row = idx != null ? metaItems[idx] : null;
+          if (!row) return [];
+          return [
+            chartT('VPD mín:', 'Min VPD:') +
+              ' ' +
+              (Number.isFinite(row.minVpd) ? row.minVpd.toFixed(2) : '—') +
+              ' kPa @ ' +
+              row.minAt,
+            chartT('VPD máx:', 'Max VPD:') +
+              ' ' +
+              (Number.isFinite(row.maxVpd) ? row.maxVpd.toFixed(2) : '—') +
+              ' kPa @ ' +
+              row.maxAt,
+            chartT('Horas:', 'Hours:') +
+              ' ' +
+              chartT('bajo', 'low') +
+              ' ' +
+              row.low +
+              ' + ' +
+              chartT('óptimo', 'optimal') +
+              ' ' +
+              row.optimal +
+              ' + ' +
+              chartT('alto', 'high') +
+              ' ' +
+              row.high
+          ];
+        }
+      }
+    };
+  }
+
+  function periodDistributionBlockTitle(cfg, critPrep) {
+    cfg = cfg || {};
+    var n = cfg.summaryCount != null ? cfg.summaryCount : 0;
+    var g = cfg.granularity;
+    var head =
+      g === 'weekly'
+        ? chartT('Distribución VPD por semana', 'VPD distribution by week')
+        : chartT('Distribución VPD por mes', 'VPD distribution by month');
+    var span = '';
+    if (critPrep && critPrep.rangeStart && critPrep.rangeEnd) {
+      span =
+        ' · ' +
+        critPrep.rangeStart +
+        ' ' +
+        chartT('a', 'to') +
+        ' ' +
+        critPrep.rangeEnd;
+    }
+    return head + ' (' + n + ') · ' + periodViewLabel(g) + span;
+  }
+
+  function buildPeriodScopeNoteHtml(cfg) {
+    cfg = cfg || {};
+    var unit = periodUnitLabel(cfg.granularity);
+    return (
+      chartT(
+        'Gráfica: <strong>una barra por {unit}</strong> con horas en cada zona VPD (eje izquierdo) y líneas de VPD máx/mín (eje derecho). Cubre <strong>todo el periodo</strong> de la tabla de arriba, no solo 30 días.',
+        'Chart: <strong>one bar per {unit}</strong> with hours in each VPD zone (left axis) and max/min VPD lines (right axis). Covers the <strong>full period</strong> from the table above, not just 30 days.'
+      ).replace(/\{unit\}/g, unit) +
+      ' ' +
+      chartT(
+        'Tabla (toggle): detalle horario del primer mes del rango (hasta 30 días) para inspeccionar horas sueltas.',
+        'Table (toggle): hourly detail for the first month of the range (up to 30 days) to inspect individual hours.'
+      ) +
+      ' ' +
+      chartT(
+        '<strong style="color:#15803d;">Banda verde</strong> = rango óptimo VPD 0.5–1.5 kPa (eje derecho).',
+        '<strong style="color:#15803d;">Green band</strong> = optimal VPD range 0.5–1.5 kPa (right axis).'
+      )
+    );
+  }
+
   function isCriticalHourRow(row) {
     if (!row) return false;
     if (row.type === 'optimal') return false;
@@ -1225,6 +1381,142 @@
     });
   }
 
+  /**
+   * Vista semanal / mensual / un año: barras apiladas por periodo (summaryRows)
+   * + líneas VPD máx/mín. No usa la ventana de 30 días diarios.
+   */
+  function createPeriodDistributionChart(canvas, summaryRows, opts) {
+    if (!canvas || !w.Chart || !summaryRows || !summaryRows.length) return null;
+    destroyChartOnCanvas(canvas);
+    opts = opts || {};
+    var items = mapSummaryChartItems(summaryRows);
+    if (!items.length) return null;
+    var gran = opts.granularity || 'monthly';
+    var layout = opts.layout || computeCriticalChartLayout(items.length);
+    var vpdAxisMax = computeVpdAxisMax(items);
+    var hoursAxisMax = computeHoursAxisMax(items);
+    var span =
+      opts.startDate && opts.endDate
+        ? ' (' + opts.startDate + ' ' + chartT('a', 'to') + ' ' + opts.endDate + ')'
+        : '';
+    var title =
+      opts.title ||
+      ((gran === 'weekly'
+        ? chartT('Distribución VPD por semana', 'VPD distribution by week')
+        : chartT('Distribución VPD por mes', 'VPD distribution by month')) +
+        ' · ' +
+        periodViewLabel(gran) +
+        span +
+        ' · ' +
+        chartT('barras por periodo + VPD máx/mín', 'bars by period + max/min VPD'));
+    applyCriticalChartLayout(null, canvas, layout, !!opts.fluid);
+    var useResponsive = opts.responsive !== false && !opts.layout;
+    var animOn = opts.animation !== false;
+    var ink = opts.pdfExport ? '#334155' : '#7c2d12';
+    var gridTone = opts.pdfExport ? 'rgba(148, 163, 184, 0.35)' : 'rgba(254, 215, 170, 0.45)';
+    var yTicks =
+      hoursAxisMax <= 24
+        ? { stepSize: 4, precision: 0, font: { size: 9 }, color: ink }
+        : { maxTicksLimit: 8, precision: 0, font: { size: 9 }, color: ink };
+    return new w.Chart(canvas.getContext('2d'), {
+      type: 'bar',
+      data: {
+        labels: items.map(function (i) {
+          return i.label;
+        }),
+        datasets: criticalHoursChartDatasets(items, vpdAxisMax)
+      },
+      plugins: [vpdOptimalBandPlugin()],
+      options: {
+        responsive: useResponsive,
+        maintainAspectRatio: false,
+        animation: animOn ? undefined : false,
+        interaction: {
+          mode: 'index',
+          intersect: false
+        },
+        datasets: {
+          bar: {
+            categoryPercentage: 0.55,
+            barPercentage: 0.78
+          }
+        },
+        layout: {
+          padding: { left: 2, right: 12, top: 4, bottom: 0 }
+        },
+        plugins: {
+          legend: {
+            display: true,
+            position: 'bottom',
+            onClick: function (e, legendItem, legend) {
+              if (!legendItem || legendItem.datasetIndex == null || legendItem.datasetIndex < 0) return;
+              var chart = legend.chart;
+              if (chart && typeof chart.toggleDataVisibility === 'function') {
+                chart.toggleDataVisibility(legendItem.datasetIndex);
+                chart.update();
+              }
+            },
+            labels: {
+              usePointStyle: true,
+              boxWidth: 10,
+              font: { size: opts.legendFontSize || 10 },
+              color: ink,
+              generateLabels: criticalChartLegendLabels
+            }
+          },
+          title: {
+            display: true,
+            text: title,
+            font: { size: opts.titleFontSize || 12, weight: '600' },
+            color: ink
+          },
+          tooltip: periodChartTooltipCallbacks(items)
+        },
+        scales: {
+          x: {
+            stacked: true,
+            title: {
+              display: true,
+              text: periodAxisTitle(gran),
+              font: { size: 10 },
+              color: ink
+            },
+            ticks: { maxRotation: 45, font: { size: 9 }, color: ink }
+          },
+          y: {
+            stacked: true,
+            position: 'left',
+            min: 0,
+            max: hoursAxisMax,
+            title: {
+              display: true,
+              text: chartT('Horas / periodo', 'Hours / period'),
+              font: { size: 10 },
+              color: ink
+            },
+            ticks: yTicks,
+            grid: { color: gridTone }
+          },
+          yVpd: {
+            type: 'linear',
+            position: 'right',
+            min: 0,
+            max: vpdAxisMax,
+            title: { display: true, text: 'VPD (kPa)', font: { size: 10 }, color: ink },
+            ticks: {
+              font: { size: 9 },
+              color: ink,
+              callback: function (v) {
+                return Number(v).toFixed(1);
+              }
+            },
+            grid: { drawOnChartArea: false }
+          }
+        }
+      }
+    });
+  }
+
   var chartJsWaiters = [];
   var chartJsLoading = false;
   var CHART_JS_SRC = 'https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js';
@@ -1460,7 +1752,8 @@
       meta && meta.endDate,
       meta && meta.startDate
     );
-    if (!prep.windowStart || !prep.windowEnd) {
+    var isPeriod = isPeriodSummaryGranularity(meta && meta.granularity);
+    if ((!prep.windowStart || !prep.windowEnd) && !(isPeriod && summaryRows && summaryRows.length)) {
       return Promise.resolve({ vpdCritical: null, criticalPrep: prep, chartKind: null });
     }
 
@@ -1513,6 +1806,39 @@
         });
       }, hLayout.canvasWidth, hLayout.canvasHeight).then(function (url) {
         return { vpdCritical: url, criticalPrep: prep, chartKind: 'hourly_curve' };
+      });
+    }
+
+    if (isPeriod) {
+      var periodItems = mapSummaryChartItems(summaryRows);
+      if (
+        !periodItems.length ||
+        !periodItems.some(function (i) {
+          return (i.total || 0) > 0 || Number.isFinite(i.maxVpd) || Number.isFinite(i.minVpd);
+        })
+      ) {
+        return Promise.resolve({ vpdCritical: null, criticalPrep: prep, chartKind: null });
+      }
+      var pLayout = computeCriticalChartLayout(
+        periodItems.length,
+        CRITICAL_CHART_PAGE_WIDTH,
+        CRITICAL_CHART_PAGE_HEIGHT
+      );
+      return chartToDataUrl(function (canvas) {
+        return createPeriodDistributionChart(canvas, summaryRows, {
+          responsive: false,
+          maintainAspectRatio: false,
+          animation: false,
+          legendFontSize: 11,
+          titleFontSize: 12,
+          layout: pLayout,
+          granularity: meta && meta.granularity,
+          startDate: meta && meta.startDate,
+          endDate: meta && meta.endDate,
+          pdfExport: true
+        });
+      }, pLayout.canvasWidth, pLayout.canvasHeight).then(function (url) {
+        return { vpdCritical: url, criticalPrep: prep, chartKind: 'period_bars' };
       });
     }
 
@@ -1604,7 +1930,15 @@
       graphPanel && graphPanel.querySelector('.np-vpd-critical-chart-viewport');
     var inner =
       graphPanel && graphPanel.querySelector('[data-np-chart-inner="critical"]');
-    if (!canvas || !canvas.isConnected || !prep || !prep.windowStart) {
+    var gran = (cfg.meta && cfg.meta.granularity) || '';
+    var isPeriod = isPeriodSummaryGranularity(gran);
+    var periodRows = isPeriod && Array.isArray(cfg.summaryRows) ? cfg.summaryRows : [];
+    if (
+      !canvas ||
+      !canvas.isConnected ||
+      (!isPeriod && (!prep || !prep.windowStart)) ||
+      (isPeriod && !periodRows.length)
+    ) {
       setCriticalChartStatus(viewport, 'empty');
       return false;
     }
@@ -1620,7 +1954,7 @@
       charts.critical = null;
     }
     destroyChartOnCanvas(canvas);
-    var isHourly = (cfg.meta && cfg.meta.granularity) === 'hourly';
+    var isHourly = gran === 'hourly';
     var hourlyPoints = Array.isArray(cfg.hourlyCurveRows) ? cfg.hourlyCurveRows.slice() : [];
     if (isHourly && !hourlyPoints.length && prep && Array.isArray(prep.rows)) {
       hourlyPoints = prep.rows.map(function (r) {
@@ -1675,9 +2009,11 @@
     }
     var days = isHourly
       ? hourlyDaySpan
-      : prep.windowStart && prep.windowEnd
-        ? isoDateSpanInclusiveDays(prep.windowStart, prep.windowEnd)
-        : CRITICAL_DISPLAY_DAYS;
+      : isPeriod
+        ? Math.max(1, periodRows.length)
+        : prep.windowStart && prep.windowEnd
+          ? isoDateSpanInclusiveDays(prep.windowStart, prep.windowEnd)
+          : CRITICAL_DISPLAY_DAYS;
     var layout = measureDashboardCriticalChartLayout(days, viewport || graphPanel);
     // Multi-día en Vista Hora: gráfica más ancha + scroll DENTRO del viewport (no ensanchar la página).
     var hourlyScroll = isHourly && hourlyDaySpan > 1;
@@ -1711,7 +2047,7 @@
         viewport.style.webkitOverflowScrolling = 'touch';
         viewport.classList.add('is-hourly-scroll');
       }
-    } else if (viewport && isHourly) {
+    } else if (viewport) {
       viewport.style.width = '100%';
       viewport.style.maxWidth = '100%';
       viewport.style.minWidth = '0';
@@ -1735,6 +2071,17 @@
           multiDay: hourlyDaySpan > 1,
           dayLabel: dayLabel
         });
+      } else if (isPeriod) {
+        charts.critical = createPeriodDistributionChart(canvas, periodRows, {
+          responsive: false,
+          maintainAspectRatio: false,
+          animation: false,
+          fluid: true,
+          layout: layout,
+          granularity: gran,
+          startDate: cfg.meta && cfg.meta.startDate,
+          endDate: cfg.meta && cfg.meta.endDate
+        });
       } else {
         var dailyRows = resolveCriticalChartDailyRows(cfg, prep);
         charts.critical = createCriticalHoursChart(canvas, dailyRows, prep, {
@@ -1743,7 +2090,7 @@
           animation: false,
           fluid: true,
           summaryRows: cfg.summaryRows,
-          granularity: (cfg.meta || {}).granularity,
+          granularity: gran,
           layout: layout
         });
       }
@@ -1884,6 +2231,7 @@
     var critPrep = cfg.criticalPrep || { rows: [], windowStart: null, windowEnd: null };
     var critToggle = viewToggleButtonsHtml(prefix + '-critical');
     var isHourly = cfg.granularity === 'hourly';
+    var isPeriod = isPeriodSummaryGranularity(cfg.granularity);
     var hourlyMulti =
       isHourly &&
       cfg.summaryCount != null &&
@@ -1919,7 +2267,9 @@
       ? hourlyMulti
         ? chartT('VPD del rango (por hora)', 'Range VPD (hourly)')
         : chartT('VPD del día (por hora)', 'Day VPD (hourly)')
-      : criticalBlockTitle(critPrep);
+      : isPeriod
+        ? periodDistributionBlockTitle(cfg, critPrep)
+        : criticalBlockTitle(critPrep);
     var scopeNote = isHourly
       ? hourlyMulti
         ? chartT(
@@ -1930,9 +2280,11 @@
             'Gráfica: curva de VPD del día · banda verde = rango óptimo de referencia 0.5–1.5 kPa · puntos más grandes = máx (tinta) y mín (azul). Tabla: las 24 horas.',
             'Chart: day VPD curve · green band = reference optimal range 0.5–1.5 kPa · larger dots = max (ink) and min (blue). Table: all 24 hours.'
           )
-      : critPrep.windowStart
-        ? buildCriticalScopeNoteHtml(critPrep) + ' ' + criticalTableCaptionHtml(critPrep)
-        : '';
+      : isPeriod
+        ? buildPeriodScopeNoteHtml(cfg)
+        : critPrep.windowStart
+          ? buildCriticalScopeNoteHtml(critPrep) + ' ' + criticalTableCaptionHtml(critPrep)
+          : '';
     return (
       '<div style="margin-top:10px;border-top:1px dashed #fed7aa;padding-top:10px;">' +
       '<div style="margin-bottom:8px;"><strong style="color:#9a3412;font-size:13px;">' +
@@ -1983,14 +2335,17 @@
     RANGE_CHART_PDF_MAX_BARS: RANGE_CHART_PDF_MAX_BARS,
     RANGE_CHART_DASHBOARD_MAX_BARS: RANGE_CHART_DASHBOARD_MAX_BARS,
     getCriticalDisplayLabel: getCriticalDisplayLabel,
+    isPeriodSummaryGranularity: isPeriodSummaryGranularity,
     prepareCriticalRowsForDisplay: prepareCriticalRowsForDisplay,
     criticalBlockTitle: criticalBlockTitle,
     buildCriticalScopeNoteHtml: buildCriticalScopeNoteHtml,
+    buildPeriodScopeNoteHtml: buildPeriodScopeNoteHtml,
     criticalTableCaptionHtml: criticalTableCaptionHtml,
     countCriticalHourRows: countCriticalHourRows,
     computeCriticalChartLayout: computeCriticalChartLayout,
     createRangeStackedChart: createRangeStackedChart,
     createCriticalHoursChart: createCriticalHoursChart,
+    createPeriodDistributionChart: createPeriodDistributionChart,
     createHourlyVpdCurveChart: createHourlyVpdCurveChart,
     getReportChartUrls: getReportChartUrls,
     viewToggleButtonsHtml: viewToggleButtonsHtml,

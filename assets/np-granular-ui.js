@@ -124,6 +124,8 @@
     'Complejo 12-11-18': '12-11-18 Blend',
     'Complejo 12-12-17': '12-12-17 Blend',
     'Complejo Triple 16': 'Triple 16 Blend',
+    '13-4-25 Zn+B': '13-4-25 Zn+B',
+    '13-8-12 Ca+B': '13-8-12 Ca+B',
     'Urea': 'Urea'
   };
 

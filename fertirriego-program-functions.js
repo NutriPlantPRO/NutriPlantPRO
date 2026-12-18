@@ -439,13 +439,14 @@ function setFertiTimeUnit(unit, opts) {
   const changed = fertiTimeUnit !== next;
   fertiTimeUnit = next;
   updateFertiProgramTimeTitle();
+  // Primero alinear Distribución (y persistir su eje) para que un remount no vuelva a Semana.
+  if (!(opts && opts.fromDistribution) && typeof window.fertiDistSyncTimeUnit === 'function') {
+    window.fertiDistSyncTimeUnit(fertiTimeUnit);
+  }
   if (changed) {
     renderFertiWeeks();
     markFertiProgDirty();
     try { if (fertiProgramInitialized) saveFertirriegoProgram(); } catch (e) {}
-  }
-  if (!(opts && opts.fromDistribution) && typeof window.fertiDistSyncTimeUnit === 'function') {
-    window.fertiDistSyncTimeUnit(fertiTimeUnit);
   }
 }
 
@@ -457,14 +458,19 @@ function pickFertiSharedTimeUnit(distState, program) {
   const distAxis = distState && (distState.axis === 'mes' || distState.axis === 'semana') ? distState.axis : null;
   let progUnit = null;
   if (program && program.timeUnit === 'mes') progUnit = 'mes';
-  else if (program && program.timeUnit) progUnit = 'semana';
+  else if (program && (program.timeUnit === 'semana' || program.timeUnit)) progUnit = 'semana';
   if (distAxis && distAxis === progUnit) return distAxis;
   if (distAxis && !progUnit) return distAxis;
   if (progUnit && !distAxis) return progUnit;
   if (!distAxis && !progUnit) return 'semana';
   const distT = Number(distState && distState.updatedAt) || 0;
-  const progT = Date.parse((program && (program.timestamp || program.updatedAt)) || 0) || 0;
-  return progT > distT ? progUnit : distAxis;
+  let progT = Date.parse((program && (program.timestamp || program.updatedAt)) || 0) || 0;
+  // Snapshot en vivo (solo timeUnit, sin timestamp): no perder frente a una curva dist vieja.
+  if (!progT && progUnit && program && program._liveUnit === true) progT = Date.now();
+  if (!progT && !distT) return progUnit || distAxis || 'semana';
+  if (!progT) return distAxis;
+  if (!distT) return progUnit;
+  return progT >= distT ? progUnit : distAxis;
 }
 if (typeof window !== 'undefined') {
   window.getFertiTimeUnit = getFertiTimeUnit;
@@ -5208,10 +5214,22 @@ function loadFertirriegoProgram() {
           (function () {
             try {
               const host = document.getElementById('fertiDistribucionBlock');
+              const stored =
+                typeof window.fertiDistGetStoredState === 'function'
+                  ? window.fertiDistGetStoredState()
+                  : null;
               if (host && host.dataset.ready === '1' && typeof window.fertiDistGetAxis === 'function') {
-                return { axis: window.fertiDistGetAxis(), updatedAt: Date.now() };
+                const liveAxis = window.fertiDistGetAxis();
+                // Si el eje en memoria ya cambió y aún no se guardó, no usar updatedAt viejo de Semana.
+                if (stored && (stored.axis === liveAxis)) {
+                  return {
+                    axis: liveAxis,
+                    updatedAt: Number(stored.updatedAt) || Date.now()
+                  };
+                }
+                return { axis: liveAxis, updatedAt: Date.now() };
               }
-              if (typeof window.fertiDistGetStoredState === 'function') return window.fertiDistGetStoredState();
+              return stored;
             } catch (e) {}
             return null;
           })(),

@@ -1,0 +1,22 @@
+# No subir al zip de deploy (locales / pesados / no necesarios en prod)
+node_modules/
+.git/
+.pythonlibs/
+tmp/
+.tmp-soilgrids/
+gcloud init/
+scripts/airci_canopy/
+*.log
+airci-canopy-worker.zip
+chatgpt-plugins/*.zip
+.env
+.env.local
+supabase-server-config.json
+*-radar-ee-*.json
+paypal_config.json
+paypal_subscriptions.json
+user_subscription_updates.json
+user_payment_updates.json
+.DS_Store
+__pycache__/
+*.pyc

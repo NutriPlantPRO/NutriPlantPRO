@@ -28539,15 +28539,24 @@ function renderVPDRangeResults(meta, summaryRows, criticalRows, dailySummaryRows
           ' ' +
           vpdUiT('críticas en el rango', 'critical in range')
         : '');
+  var isPeriodGran =
+    meta.granularity === 'weekly' ||
+    meta.granularity === 'monthly' ||
+    meta.granularity === 'yearly';
   var helpNote = isHourly
     ? vpdUiT(
         '<strong>Rango óptimo de referencia:</strong> 0.5–1.5 kPa (banda verde en la gráfica). Curva = VPD hora a hora del rango elegido (histórico hasta 15 días atrás; pronóstico hasta 7 días adelante).',
         '<strong>Reference optimal range:</strong> 0.5–1.5 kPa (green band on the chart). Curve = hour-by-hour VPD for the selected range (history up to 15 days back; forecast up to 7 days ahead).'
       )
-    : vpdUiT(
-        '<strong>Rango Óptimo:</strong> 0.5 - 1.5 kPa · Serie por periodo: solo tabla · Horas: <strong>Gráfica / Tabla</strong> (30 días desde el inicio; la tabla lista todas las horas, verde = VPD óptimo).',
-        '<strong>Optimal range:</strong> 0.5 - 1.5 kPa · Series by period: table only · Hours: <strong>Chart / Table</strong> (30 days from the start; the table lists every hour, green = optimal VPD).'
-      );
+    : isPeriodGran
+      ? vpdUiT(
+          '<strong>Rango Óptimo:</strong> 0.5 - 1.5 kPa · La gráfica muestra <strong>una barra por periodo</strong> (mes/semana) con el mismo resumen de la tabla · El toggle Tabla sigue mostrando el detalle horario del primer mes (hasta 30 días).',
+          '<strong>Optimal range:</strong> 0.5 - 1.5 kPa · The chart shows <strong>one bar per period</strong> (month/week) matching the summary table · The Table toggle still shows hourly detail for the first month (up to 30 days).'
+        )
+      : vpdUiT(
+          '<strong>Rango Óptimo:</strong> 0.5 - 1.5 kPa · Serie por periodo: solo tabla · Horas: <strong>Gráfica / Tabla</strong> (30 días desde el inicio; la tabla lista todas las horas, verde = VPD óptimo).',
+          '<strong>Optimal range:</strong> 0.5 - 1.5 kPa · Series by period: table only · Hours: <strong>Chart / Table</strong> (30 days from the start; the table lists every hour, green = optimal VPD).'
+        );
   wrap.innerHTML =
     '<div style="background:#fff;border:1px solid #fed7aa;border-radius:8px;padding:12px;">' +
     '<div style="display:flex;justify-content:space-between;gap:10px;align-items:center;margin-bottom:8px;flex-wrap:wrap;">' +

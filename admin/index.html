@@ -1714,7 +1714,7 @@
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="../assets/np-lectura-satelital.js?v=20261201chartBlank1"></script>
     <script src="../assets/np-edafico-viz.js?v=20261201edaficoViz21"></script>
-    <script src="../assets/np-vpd-range-charts.js?v=20261218vpdYearly"></script>
+    <script src="../assets/np-vpd-range-charts.js?v=20261218vpdPeriodChart"></script>
     <script src="../config-no-traducir-terminos.js"></script>
 </head>
 <body class="admin-body">
@@ -16943,7 +16943,7 @@
                                 return '<div style="margin-bottom:16px;padding-bottom:16px;border-bottom:1px solid #e5e7eb;">' +
                                     '<h4 style="margin:0 0 12px 0;color:#1e293b;font-size:16px;">🗓️ Serie VPD por Rango (Estrés)</h4>' +
                                     '<div style="font-size:13px;color:#92400e;background:#fffbeb;border:1px dashed #fdba74;border-radius:6px;padding:8px;margin-bottom:10px;">' +
-                                    '<strong>Rango Óptimo:</strong> 0.5 - 1.5 kPa · <strong>Vista:</strong> ' + escapeHtml(meta.granularity === 'hourly' ? 'Horario' : (meta.granularity === 'weekly' ? 'Semanal' : (meta.granularity === 'monthly' ? 'Mensual' : 'Diario'))) +
+                                    '<strong>Rango Óptimo:</strong> 0.5 - 1.5 kPa · <strong>Vista:</strong> ' + escapeHtml(meta.granularity === 'hourly' ? 'Horario' : (meta.granularity === 'weekly' ? 'Semanal' : (meta.granularity === 'monthly' ? 'Mensual' : (meta.granularity === 'yearly' ? 'Un año (mensual)' : 'Diario')))) +
                                     ' · <strong>Periodo:</strong> ' + escapeHtml(String(meta.startDate || '—')) + ' a ' + escapeHtml(String(meta.endDate || '—')) +
                                     '</div>' + shell + '</div>';
                             })()}
