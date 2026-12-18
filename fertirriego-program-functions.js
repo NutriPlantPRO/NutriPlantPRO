@@ -1449,7 +1449,59 @@ function fertiGeneratorHasProgramDoses() {
   return (fertiWeeks || []).some(w => Object.keys(w.kgByCol || {}).some(id => (Number(w.kgByCol[id]) || 0) > 0));
 }
 
-function fertiPrepareAutomaticProgram() {
+function fertiPreferredStorageKey() {
+  const uid = localStorage.getItem('nutriplant_user_id') || 'anon';
+  return 'nutriplant_ferti_auto_preferred_' + uid;
+}
+
+function fertiNormalizePreferredMaterialIds(list) {
+  const solver = window.NpFertigationProgramGenerator;
+  if (solver && typeof solver.normalizePreferredMaterialIds === 'function') {
+    return solver.normalizePreferredMaterialIds(list);
+  }
+  const out = [];
+  const seen = {};
+  (Array.isArray(list) ? list : []).forEach(function (id) {
+    if (out.length >= 3) return;
+    const sid = String(id || '').trim();
+    if (!sid || seen[sid]) return;
+    seen[sid] = true;
+    out.push(sid);
+  });
+  return out;
+}
+
+function fertiLoadPreferredMaterials() {
+  try {
+    const raw = localStorage.getItem(fertiPreferredStorageKey());
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return fertiNormalizePreferredMaterialIds(parsed);
+  } catch (e) {
+    return [];
+  }
+}
+
+function fertiSavePreferredMaterials(ids) {
+  try {
+    localStorage.setItem(fertiPreferredStorageKey(), JSON.stringify(fertiNormalizePreferredMaterialIds(ids)));
+  } catch (e) {}
+}
+
+function fertiIsAcidMaterialId(id) {
+  return /acido_|acid_/i.test(String(id || ''));
+}
+
+function fertiPreferredCatalogMaterials() {
+  return (typeof getAllFertiMaterials === 'function' ? getAllFertiMaterials() : [])
+    .filter(function (m) { return m && m.id && !fertiIsAcidMaterialId(m.id); });
+}
+
+function fertiPrepareAutomaticProgram(options) {
+  const opts = options || {};
+  const preferredMaterials = fertiNormalizePreferredMaterialIds(
+    opts.preferredMaterials != null ? opts.preferredMaterials : fertiLoadPreferredMaterials()
+  );
   const solver = window.NpFertigationProgramGenerator;
   if (!solver || typeof solver.generate !== 'function') return { ok:false, reason:'solver-missing' };
   const state = fertiGeneratorDistributionState();
@@ -1470,10 +1522,12 @@ function fertiPrepareAutomaticProgram() {
     baseContribution: {},
     waterDepths: depths,
     materials: getAllFertiMaterials(),
-    acid: fertiGeneratorAcidInput()
+    acid: fertiGeneratorAcidInput(),
+    preferredMaterials: preferredMaterials
   });
   generated.distribution = state;
   generated.distributionFingerprint = fertiGeneratorFingerprint(state);
+  generated.preferredMaterials = preferredMaterials.slice();
   return generated;
 }
 
@@ -1493,8 +1547,104 @@ function closeFertiAutoProgramModal() {
   if (modal) modal.remove();
 }
 
+function fertiAutoReadPreferredFromModal(root) {
+  if (!root) return [];
+  const checked = Array.from(root.querySelectorAll('input[type="checkbox"][data-ferti-preferred]:checked'));
+  return fertiNormalizePreferredMaterialIds(checked.map(function (cb) {
+    return cb.getAttribute('data-ferti-preferred');
+  }));
+}
+
+function fertiAutoPreferredNames(ids) {
+  const mats = fertiPreferredCatalogMaterials();
+  return fertiNormalizePreferredMaterialIds(ids).map(function (id) {
+    const mat = mats.find(function (m) { return m && m.id === id; });
+    return fertProgMaterial(mat ? (mat.name || id) : id);
+  });
+}
+
+function fertiAutoUpdatePreparedSummary(overlay, prepared) {
+  if (!overlay || !prepared || !prepared.ok) return;
+  overlay._prepared = prepared;
+  const materialsEl = overlay.querySelector('[data-ferti-auto-materials]');
+  if (materialsEl) {
+    const materialNames = (prepared.materialIds || []).map(function (id) {
+      const mat = getAllFertiMaterials().find(function (m) { return m && m.id === id; });
+      return fertProgMaterial(mat ? (mat.name || id) : id);
+    });
+    materialsEl.textContent = materialNames.join(', ') || fertProgT('none', 'Ninguno');
+  }
+  const preferredEl = overlay.querySelector('[data-ferti-auto-preferred-summary]');
+  if (preferredEl) {
+    const names = fertiAutoPreferredNames(prepared.preferredMaterials || []);
+    preferredEl.textContent = names.length
+      ? names.join(', ')
+      : fertProgT('auto_preferred_none', 'ninguna (solo lógica estándar)');
+  }
+  const warnHost = overlay.querySelector('[data-ferti-auto-dynamic-warnings]');
+  if (warnHost) {
+    const unresolvedStages = (prepared.stages || []).filter(function (s) { return s.unresolved && s.unresolved.length; }).length;
+    const excessStages = (prepared.stages || []).filter(function (s) {
+      return Object.keys(s.excess || {}).some(function (key) { return (Number(s.excess[key]) || 0) > 0.005; });
+    }).length;
+    let html = '';
+    if (unresolvedStages) {
+      html += `<div class="ferti-auto-warning">${fertiEscapeAttr(fertProgT('auto_unresolved_preview', 'La propuesta tendrá faltantes en {count} periodo(s); se mostrarán para revisión.').replace('{count}', unresolvedStages))}</div>`;
+    }
+    if (excessStages) {
+      html += `<div class="ferti-auto-warning">${fertiEscapeAttr(fertProgT('auto_water_excess_preview', 'El agua o el programa granular/base superan una o más metas en {count} periodo(s); el generador no añadirá fertilizante para esos nutrientes.').replace('{count}', excessStages))}</div>`;
+    }
+    warnHost.innerHTML = html;
+  }
+}
+
+function fertiAutoRebuildPreferredList(overlay) {
+  if (!overlay) return;
+  const listEl = overlay.querySelector('#fertiAutoPreferredList');
+  const searchEl = overlay.querySelector('#fertiAutoPreferredSearch');
+  if (!listEl) return;
+  const selected = new Set(overlay._preferredSelected || []);
+  const q = String(searchEl && searchEl.value ? searchEl.value : '').trim().toLowerCase();
+  const mats = fertiPreferredCatalogMaterials().filter(function (m) {
+    if (!q) return true;
+    const blob = String((m.name || '') + ' ' + (m.id || '')).toLowerCase();
+    return blob.indexOf(q) !== -1;
+  });
+  const atLimit = selected.size >= 3;
+  if (!mats.length) {
+    listEl.innerHTML = `<div class="ferti-auto-preferred-empty">${fertiEscapeAttr(fertProgT('auto_preferred_empty', 'Ningún fertilizante coincide.'))}</div>`;
+    return;
+  }
+  listEl.innerHTML = mats.slice(0, 120).map(function (m) {
+    const id = String(m.id);
+    const checked = selected.has(id);
+    const disabled = atLimit && !checked;
+    return `<label class="ferti-auto-preferred-item${disabled ? ' is-disabled' : ''}">` +
+      `<input type="checkbox" data-ferti-preferred="${fertiEscapeAttr(id)}" ${checked ? 'checked' : ''} ${disabled ? 'disabled' : ''}>` +
+      `<span>${fertiEscapeAttr(fertProgMaterial(m.name || id))}</span>` +
+      `</label>`;
+  }).join('');
+}
+
+function fertiAutoRefreshFromPreferred(overlay) {
+  if (!overlay) return;
+  const preferred = fertiNormalizePreferredMaterialIds(overlay._preferredSelected || []);
+  overlay._preferredSelected = preferred;
+  const prepared = fertiPrepareAutomaticProgram({ preferredMaterials: preferred });
+  if (!prepared.ok) {
+    if (window.showMessage) window.showMessage(fertiGeneratorReasonMessage(prepared), 'warning');
+    else alert(fertiGeneratorReasonMessage(prepared));
+    return;
+  }
+  fertiAutoUpdatePreparedSummary(overlay, prepared);
+  fertiAutoRebuildPreferredList(overlay);
+  const countEl = overlay.querySelector('[data-ferti-preferred-count]');
+  if (countEl) countEl.textContent = String(preferred.length);
+}
+
 function openFertiAutoProgramModal() {
-  const prepared = fertiPrepareAutomaticProgram();
+  const initialPreferred = fertiLoadPreferredMaterials();
+  const prepared = fertiPrepareAutomaticProgram({ preferredMaterials: initialPreferred });
   if (!prepared.ok) {
     if (window.showMessage) window.showMessage(fertiGeneratorReasonMessage(prepared), 'warning');
     else alert(fertiGeneratorReasonMessage(prepared));
@@ -1509,6 +1659,7 @@ function openFertiAutoProgramModal() {
     const mat = getAllFertiMaterials().find(m => m && m.id === id);
     return fertProgMaterial(mat ? (mat.name || id) : id);
   });
+  const preferredNames = fertiAutoPreferredNames(prepared.preferredMaterials || initialPreferred);
   const unresolvedStages = prepared.stages.filter(s => s.unresolved.length).length;
   const excessStages = prepared.stages.filter(s => Object.keys(s.excess || {}).some(key => (Number(s.excess[key]) || 0) > 0.005)).length;
   const waterMap = fertiGeneratorWaterMap();
@@ -1529,10 +1680,20 @@ function openFertiAutoProgramModal() {
   overlay.id = 'fertiAutoProgramModal';
   overlay.className = 'ferti-auto-modal';
   overlay._prepared = prepared;
+  overlay._preferredSelected = fertiNormalizePreferredMaterialIds(prepared.preferredMaterials || initialPreferred);
   overlay.innerHTML = `
     <div class="ferti-auto-modal-box" role="dialog" aria-modal="true" aria-labelledby="fertiAutoProgramTitle">
       <h3 id="fertiAutoProgramTitle"><span class="ferti-auto-program-btn-icon" aria-hidden="true"><img src="assets/N_Hoja_Azul.png" alt="" width="18" height="18" decoding="async"></span>${fertiEscapeAttr(fertProgT('auto_title', 'Propuesta automática de programa'))}</h3>
       <p>${fertiEscapeAttr(fertProgT('auto_confirm_intro', 'Se reemplazarán las filas y fertilizantes del programa con una propuesta calculada desde Distribución.'))}</p>
+      <div class="ferti-auto-preferred">
+        <div class="ferti-auto-preferred-head">
+          <strong>${fertiEscapeAttr(fertProgT('auto_preferred_title', 'Fuentes preferidas'))}</strong>
+          <span><span data-ferti-preferred-count>${overlay._preferredSelected.length}</span>/3</span>
+        </div>
+        <p class="ferti-auto-preferred-help">${fertiEscapeAttr(fertProgT('auto_preferred_help', 'El generador las dose primero; el resto lo completa con la lógica actual. Máximo 3.'))}</p>
+        <input id="fertiAutoPreferredSearch" type="search" placeholder="${fertiEscapeAttr(fertProgT('auto_preferred_search', 'Buscar fertilizante…'))}" autocomplete="off">
+        <div id="fertiAutoPreferredList" class="ferti-auto-preferred-list"></div>
+      </div>
       <div class="ferti-auto-summary">
         <div><strong>${fertiEscapeAttr(fertProgT('auto_source', 'Distribución objetivo'))}:</strong> ${fertiEscapeAttr(distributionName || state.title || '')}</div>
         <div><strong>${fertiEscapeAttr(fertProgT('auto_periods', 'Periodos'))}:</strong> ${state.stages.length} · ${fertiEscapeAttr(state.axis === 'mes' ? fertProgT('monthly', 'Mensual') : fertProgT('weekly', 'Semanal'))}</div>
@@ -1541,9 +1702,12 @@ function openFertiAutoProgramModal() {
         <div><strong>${fertiEscapeAttr(fertProgT('auto_base_rule', 'Programa granular/base'))}:</strong> ${fertiEscapeAttr(hasBaseContribution ? fertProgT('auto_base_subtracted', 'se descuenta proporcionalmente de la meta de cada nutriente') : fertProgT('auto_base_none', 'sin aporte vinculado'))}</div>
         <div><strong>${fertiEscapeAttr(fertProgT('auto_acid', 'Ácido'))}:</strong> ${fertiEscapeAttr(acidLabel)}</div>
         <div><strong>${fertiEscapeAttr(fertProgT('auto_acid_rule', 'Ácido por etapa'))}:</strong> ${fertiEscapeAttr(fertProgT('auto_acid_proportional', 'L/ha = mL/m³ × lámina de la etapa (m³/ha) ÷ 1000; entra primero y su N/P/S resta del faltante'))}</div>
-        <div><strong>${fertiEscapeAttr(fertProgT('auto_materials', 'Fertilizantes'))}:</strong> ${fertiEscapeAttr(materialNames.join(', ') || fertProgT('none', 'Ninguno'))}</div>
-        ${unresolvedStages ? `<div class="ferti-auto-warning">${fertiEscapeAttr(fertProgT('auto_unresolved_preview', 'La propuesta tendrá faltantes en {count} periodo(s); se mostrarán para revisión.').replace('{count}', unresolvedStages))}</div>` : ''}
-        ${excessStages ? `<div class="ferti-auto-warning">${fertiEscapeAttr(fertProgT('auto_water_excess_preview', 'El agua o el programa granular/base superan una o más metas en {count} periodo(s); el generador no añadirá fertilizante para esos nutrientes.').replace('{count}', excessStages))}</div>` : ''}
+        <div><strong>${fertiEscapeAttr(fertProgT('auto_preferred_summary', 'Preferidas'))}:</strong> <span data-ferti-auto-preferred-summary>${fertiEscapeAttr(preferredNames.length ? preferredNames.join(', ') : fertProgT('auto_preferred_none', 'ninguna (solo lógica estándar)'))}</span></div>
+        <div><strong>${fertiEscapeAttr(fertProgT('auto_materials', 'Fertilizantes'))}:</strong> <span data-ferti-auto-materials>${fertiEscapeAttr(materialNames.join(', ') || fertProgT('none', 'Ninguno'))}</span></div>
+        <div data-ferti-auto-dynamic-warnings>
+          ${unresolvedStages ? `<div class="ferti-auto-warning">${fertiEscapeAttr(fertProgT('auto_unresolved_preview', 'La propuesta tendrá faltantes en {count} periodo(s); se mostrarán para revisión.').replace('{count}', unresolvedStages))}</div>` : ''}
+          ${excessStages ? `<div class="ferti-auto-warning">${fertiEscapeAttr(fertProgT('auto_water_excess_preview', 'El agua o el programa granular/base superan una o más metas en {count} periodo(s); el generador no añadirá fertilizante para esos nutrientes.').replace('{count}', excessStages))}</div>` : ''}
+        </div>
         ${!fertiWaterAnalysisId && !hasWaterContribution && availableWaterAnalyses.length ? `<div class="ferti-auto-warning">${fertiEscapeAttr(fertProgT('auto_water_analysis_available', 'Este proyecto tiene análisis de agua. Vincula el análisis correcto en Aporte por agua antes de aceptar si deseas descontarlo.'))}</div>` : ''}
         ${fertiGeneratorHasProgramDoses() ? `<div class="ferti-auto-warning">${fertiEscapeAttr(fertProgT('auto_replace_warning', 'El programa actual contiene dosis y será reemplazado.'))}</div>` : ''}
       </div>
@@ -1554,10 +1718,47 @@ function openFertiAutoProgramModal() {
       </div>
     </div>`;
   document.body.appendChild(overlay);
+  fertiAutoRebuildPreferredList(overlay);
+  const listEl = overlay.querySelector('#fertiAutoPreferredList');
+  if (listEl) {
+    listEl.addEventListener('change', function (ev) {
+      const cb = ev.target && ev.target.closest ? ev.target.closest('input[data-ferti-preferred]') : null;
+      if (!cb) return;
+      const id = cb.getAttribute('data-ferti-preferred');
+      const set = new Set(overlay._preferredSelected || []);
+      if (cb.checked) {
+        if (set.size >= 3 && !set.has(id)) {
+          cb.checked = false;
+          return;
+        }
+        set.add(id);
+      } else {
+        set.delete(id);
+      }
+      overlay._preferredSelected = fertiNormalizePreferredMaterialIds(Array.from(set));
+      fertiAutoRefreshFromPreferred(overlay);
+    });
+  }
+  const searchEl = overlay.querySelector('#fertiAutoPreferredSearch');
+  if (searchEl) {
+    searchEl.addEventListener('input', function () {
+      fertiAutoRebuildPreferredList(overlay);
+    });
+  }
   overlay.querySelector('#fertiAutoCancel').addEventListener('click', closeFertiAutoProgramModal);
   overlay.querySelector('#fertiAutoAccept').addEventListener('click', function () {
-    const result = overlay._prepared;
+    const preferred = fertiNormalizePreferredMaterialIds(overlay._preferredSelected || fertiAutoReadPreferredFromModal(overlay));
+    fertiSavePreferredMaterials(preferred);
+    let result = overlay._prepared;
+    if (!result || !result.ok) {
+      result = fertiPrepareAutomaticProgram({ preferredMaterials: preferred });
+    }
     closeFertiAutoProgramModal();
+    if (!result || !result.ok) {
+      if (window.showMessage) window.showMessage(fertiGeneratorReasonMessage(result), 'warning');
+      else alert(fertiGeneratorReasonMessage(result));
+      return;
+    }
     fertiApplyAutomaticProgram(result);
   });
   overlay.addEventListener('click', function (event) {
@@ -1612,11 +1813,12 @@ function fertiApplyAutomaticProgram(prepared) {
     unresolved:stage.unresolved.slice()
   }));
   fertiProgramGenerationMeta = {
-    generatorVersion:3,
+    generatorVersion:4,
     generatedAt:new Date().toISOString(),
     distributionFingerprint:prepared.distributionFingerprint,
     distributionUpdatedAt:Number(prepared.distribution.updatedAt) || 0,
     distributionSnapshot:prepared.distribution,
+    preferredMaterials: fertiNormalizePreferredMaterialIds(prepared.preferredMaterials || []),
     axis:prepared.axis,
     stageCount:prepared.stages.length,
     targetsByStage:prepared.stages.map(stage => stage.target),

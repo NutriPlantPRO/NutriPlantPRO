@@ -5561,6 +5561,43 @@ function np_markProjectAddedInList(row) {
   window._np_cloud_projects_cache.unshift(normalized);
 }
 
+/** Tras Editar tarjeta: actualiza la fila en caché de nube para que np_renderProjects no muestre el nombre viejo. */
+function np_patchProjectInListCache(projectId, updates) {
+  var sid = String(projectId || '');
+  if (!sid || !updates || typeof updates !== 'object') return;
+  var now = updates.updatedAt || updates.updated_at || new Date().toISOString();
+  var nextTitle = updates.title != null ? updates.title : updates.name;
+  var nextCultivo = updates.cultivo != null ? updates.cultivo : updates.crop_type;
+  function patchRow(row) {
+    if (!row || typeof row !== 'object') return row;
+    var out = Object.assign({}, row);
+    if (nextTitle != null && String(nextTitle).trim() !== '') {
+      out.title = String(nextTitle).trim();
+      out.name = out.title;
+    }
+    if (nextCultivo !== undefined) out.cultivo = nextCultivo || '';
+    if (updates.variedad !== undefined) out.variedad = updates.variedad || '';
+    if (updates.campoOsector !== undefined) out.campoOsector = updates.campoOsector;
+    out.updatedAt = now;
+    out.updated_at = now;
+    return out;
+  }
+  np_ensureCloudProjectsCache();
+  window._np_cloud_projects_cache = window._np_cloud_projects_cache.map(function (p) {
+    return (p && String(p.id) === sid) ? patchRow(p) : p;
+  });
+  if (window._np_list_pending_adds && window._np_list_pending_adds[sid]) {
+    window._np_list_pending_adds[sid] = patchRow(window._np_list_pending_adds[sid]);
+  }
+}
+
+function np_refreshActiveProjectBannerName(name) {
+  var label = name != null ? String(name).trim() : '';
+  if (!label) return;
+  var el = document.querySelector('.project-indicator-global .project-name');
+  if (el) el.textContent = label;
+}
+
 function np_applyListOptimisticOverlay(list) {
   var tomb = window._np_list_tombstones || {};
   var pending = window._np_list_pending_adds || {};
@@ -6761,15 +6798,28 @@ function np_updateProject(projectId, updates) {
       window.projectStorage.clearMemoryCache();
       window.projectStorage.clearProjectsCache();
     }
+
+    // Lista Inicio (usuarios nube) lee _np_cloud_projects_cache: parchear ya para no esperar Abrir/refetch.
+    if (typeof np_patchProjectInListCache === 'function') {
+      np_patchProjectInListCache(projectId, {
+        title: updatedProject.title || updatedProject.name,
+        name: updatedProject.name || updatedProject.title,
+        cultivo: updatedProject.cultivo || updatedProject.crop_type || '',
+        variedad: updatedProject.variedad || '',
+        campoOsector: updatedProject.campoOsector != null ? updatedProject.campoOsector : null,
+        updatedAt: now
+      });
+    }
     
-    // Si el proyecto editado es el proyecto actual, actualizar currentProject
-    if (currentProject.id === projectId) {
-      if (updates.title) {
-        currentProject.name = updates.title;
+    // Si el proyecto editado es el proyecto actual, actualizar currentProject + banner
+    if (currentProject && String(currentProject.id) === String(projectId)) {
+      var newName = updatedProject.title || updatedProject.name || updates.title || currentProject.name;
+      if (newName) currentProject.name = newName;
+      if (typeof np_refreshActiveProjectBannerName === 'function') {
+        np_refreshActiveProjectBannerName(newName);
       }
-      // Actualizar projectManager si existe
       if (window.projectManager) {
-        window.projectManager.setCurrentProject(projectId, updates.title || currentProject.name);
+        window.projectManager.setCurrentProject(projectId, newName || currentProject.name);
       }
     }
     

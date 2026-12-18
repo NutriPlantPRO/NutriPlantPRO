@@ -417,4 +417,73 @@ function close(actual, expected, eps = 1e-6) {
   assert.ok(result.excess.SO4 > 0, 'SOP may add SO4 to cover K');
 })();
 
+(function preferredNpkIsDosedBeforeStandardFill() {
+  const withNpk = materials.concat([
+    { id: 'npk_13_04_25_znb', N_NO3: 5.3, N_NH4: 7.7, P2O5: 4, K2O: 25, SO4: 27, Zn: 0.08, B: 0.08 }
+  ]);
+  const result = generator.generate({
+    axis: 'semana',
+    stages: ['Semana 1'],
+    targetsByStage: [{ N: 40, CaO: 20, K2O: 50, SO4: 40, P2O5: 10, MgO: 8 }],
+    waterContribution: {},
+    waterDepths: [100],
+    materials: withNpk,
+    preferredMaterials: ['npk_13_04_25_znb']
+  });
+  assert.strictEqual(result.ok, true);
+  assert.deepStrictEqual(result.preferredMaterials, ['npk_13_04_25_znb']);
+  assert.strictEqual(result.materialIds[0], 'npk_13_04_25_znb');
+  const row = result.stages[0].rows.find(r => r.materialId === 'npk_13_04_25_znb');
+  assert.ok(row && row.doseKgHa > 0, 'preferred NPK dose missing');
+  assert.ok(result.stages[0].rows[0].materialId === 'npk_13_04_25_znb');
+})();
+
+(function preferredKeepsAcidFirstThenPreferred() {
+  const withBoth = materials.concat([
+    { id: 'acido_nitrico_55', N_NO3: 12.2, unit: 'L', density: 1.33 },
+    { id: 'npk_13_04_25_znb', N_NO3: 5.3, N_NH4: 7.7, P2O5: 4, K2O: 25, SO4: 27, Zn: 0.08, B: 0.08 }
+  ]);
+  const result = generator.generate({
+    axis: 'semana',
+    stages: ['Semana 1'],
+    targetsByStage: [{ N: 40, CaO: 20, K2O: 50, SO4: 40, P2O5: 10, MgO: 8 }],
+    waterContribution: {},
+    waterDepths: [120],
+    materials: withBoth,
+    acid: { materialId: 'acido_nitrico_55', mlPerM3: 20, densityKgL: 1.33 },
+    preferredMaterials: ['npk_13_04_25_znb']
+  });
+  assert.strictEqual(result.ok, true);
+  assert.strictEqual(result.materialIds[0], 'acido_nitrico_55');
+  assert.strictEqual(result.materialIds[1], 'npk_13_04_25_znb');
+  assert.strictEqual(result.stages[0].rows[0].materialId, 'acido_nitrico_55');
+})();
+
+(function withoutPreferredMatchesBaselineCalciumFirst() {
+  const baseline = generator.generate({
+    axis: 'semana',
+    stages: ['Semana 1'],
+    targetsByStage: [{ N: 30, CaO: 26, MgO: 10, P2O5: 8, K2O: 25, SO4: 30 }],
+    waterContribution: {},
+    waterDepths: [100],
+    materials
+  });
+  const withEmptyPreferred = generator.generate({
+    axis: 'semana',
+    stages: ['Semana 1'],
+    targetsByStage: [{ N: 30, CaO: 26, MgO: 10, P2O5: 8, K2O: 25, SO4: 30 }],
+    waterContribution: {},
+    waterDepths: [100],
+    materials,
+    preferredMaterials: []
+  });
+  assert.strictEqual(baseline.ok, true);
+  assert.strictEqual(withEmptyPreferred.ok, true);
+  assert.deepStrictEqual(
+    baseline.stages[0].rows.map(r => [r.materialId, Number(r.doseKgHa.toFixed(6))]),
+    withEmptyPreferred.stages[0].rows.map(r => [r.materialId, Number(r.doseKgHa.toFixed(6))])
+  );
+  assert.strictEqual(baseline.materialIds[0], 'nitrato_calcio_granular');
+})();
+
 console.log('fertigation-program-generator tests passed');

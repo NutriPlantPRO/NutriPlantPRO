@@ -147,6 +147,45 @@
     return MICRO_TARGETS[targetKey] ? MIN_MICRO_DOSE_KG_HA : MIN_BULK_DOSE_KG_HA;
   }
 
+  var PREFERRED_MACRO_TARGETS = ['N', 'P2O5', 'K2O', 'CaO', 'MgO'];
+  var PREFERRED_MICRO_TARGETS = ['Fe', 'Mn', 'B', 'Zn', 'Cu', 'Mo', 'SiO2'];
+
+  /** Nutriente dominante del material para dosificarlo como fuente preferida. */
+  function preferredTargetKey(material) {
+    var contribution = materialContributionPerKg(material);
+    var best = '';
+    var bestVal = 0;
+    PREFERRED_MACRO_TARGETS.forEach(function (key) {
+      var v = contribution[key] || 0;
+      if (v > bestVal) {
+        bestVal = v;
+        best = key;
+      }
+    });
+    if (bestVal > 1e-10) return best;
+    PREFERRED_MICRO_TARGETS.forEach(function (key) {
+      var v = contribution[key] || 0;
+      if (v > bestVal) {
+        bestVal = v;
+        best = key;
+      }
+    });
+    return best || 'N';
+  }
+
+  function normalizePreferredMaterialIds(list) {
+    var out = [];
+    var seen = {};
+    (Array.isArray(list) ? list : []).forEach(function (id) {
+      if (out.length >= 3) return;
+      var sid = String(id || '').trim();
+      if (!sid || seen[sid]) return;
+      seen[sid] = true;
+      out.push(sid);
+    });
+    return out;
+  }
+
   function solveStage(target, water, materials, options) {
     var opts = options || {};
     var tolerance = Math.max(1e-9, num(opts.tolerance) || 1e-7);
@@ -339,12 +378,36 @@
       MICRO_SEQUENCE.forEach(function (step) { applyStep(step); });
     }
 
+    function applyPreferredMaterials(preferredIds) {
+      var ids = normalizePreferredMaterialIds(preferredIds);
+      ids.forEach(function (id, index) {
+        var material = byId[id];
+        if (!material) return;
+        var targetKey = preferredTargetKey(material);
+        if (!targetKey) return;
+        // Micros traza (B/Zn del NPK, etc.) no deben anular la dosis si la meta de micro ya está en 0.
+        var ignoreKeys = [];
+        if (PREFERRED_MACRO_TARGETS.indexOf(targetKey) >= 0) {
+          ignoreKeys = PREFERRED_MICRO_TARGETS.slice();
+        }
+        applyStep({
+          id: id,
+          target: targetKey,
+          order: 5 + index,
+          ignoreKeys: ignoreKeys,
+          preferred: true
+        });
+      });
+    }
+
     applyFixedAcid(opts.acid, opts.waterDepthM3Ha);
+    applyPreferredMaterials(opts.preferredMaterials);
     applyMacroPass();
     var guard = 0;
     var progressed = true;
     while (progressed && guard < 3) {
       var before = rows.reduce(function (s, r) { return s + r.doseKgHa; }, 0);
+      applyPreferredMaterials(opts.preferredMaterials);
       applyMacroPass();
       var after = rows.reduce(function (s, r) { return s + r.doseKgHa; }, 0);
       progressed = after > before + tolerance;
@@ -395,10 +458,12 @@
     var water = proportionalWater(data.waterContribution, data.waterDepths);
     if (!water.ok) return { ok: false, reason: water.reason, stages: [] };
     var base = proportionalBase(data.baseContribution, targets);
+    var preferredIds = normalizePreferredMaterialIds(data.preferredMaterials);
     var results = stages.map(function (stage, index) {
       var depth = Math.max(0, num(data.waterDepths && data.waterDepths[index]));
       var solved = solveStage(targets[index], water.byStage[index], data.materials, Object.assign({}, data.options || {}, {
         acid: data.acid || null,
+        preferredMaterials: preferredIds,
         base: base[index],
         waterDepthM3Ha: depth,
         stageName: stage
@@ -415,6 +480,9 @@
     var acidId = data.acid && data.acid.materialId;
     var materialIds = [];
     if (acidId && used[acidId]) materialIds.push(acidId);
+    preferredIds.forEach(function (id) {
+      if (used[id] && materialIds.indexOf(id) < 0) materialIds.push(id);
+    });
     MATERIAL_SEQUENCE.forEach(function (x) {
       if (used[x.id] && materialIds.indexOf(x.id) < 0) materialIds.push(x.id);
     });
@@ -427,6 +495,7 @@
       axis: data.axis,
       stages: results,
       materialIds: materialIds,
+      preferredMaterials: preferredIds.slice(),
       totalDepthM3Ha: water.totalDepth,
       hasUnresolved: results.some(function (stage) { return stage.unresolved.length > 0; }),
       hasWaterExcess: results.some(function (stage) {
@@ -441,6 +510,8 @@
     MIN_BULK_DOSE_KG_HA: MIN_BULK_DOSE_KG_HA,
     MIN_MICRO_DOSE_KG_HA: MIN_MICRO_DOSE_KG_HA,
     materialContributionPerKg: materialContributionPerKg,
+    preferredTargetKey: preferredTargetKey,
+    normalizePreferredMaterialIds: normalizePreferredMaterialIds,
     proportionalWater: proportionalWater,
     proportionalBase: proportionalBase,
     solveStage: solveStage,
