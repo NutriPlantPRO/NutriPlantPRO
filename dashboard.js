@@ -5501,6 +5501,100 @@ function np_setProjectSyncStatus(kind, text) {
   np_applySyncStatusBadge();
 }
 
+/**
+ * Lista Inicio: borrar/duplicar a veces no se veían hasta Abrir otro proyecto porque un
+ * refetch de nube pisaba la caché. Tombstones / altas pendientes mantienen la UI al día.
+ */
+function np_ensureCloudProjectsCache() {
+  if (!Array.isArray(window._np_cloud_projects_cache)) {
+    window._np_cloud_projects_cache = [];
+  }
+  return window._np_cloud_projects_cache;
+}
+
+function np_markProjectDeletedInList(id) {
+  var sid = String(id || '');
+  if (!sid) return;
+  window._np_list_tombstones = window._np_list_tombstones || {};
+  if (window._np_list_pending_adds) delete window._np_list_pending_adds[sid];
+  np_ensureCloudProjectsCache();
+  var removed = null;
+  window._np_cloud_projects_cache = window._np_cloud_projects_cache.filter(function (p) {
+    if (p && String(p.id) === sid) {
+      removed = p;
+      return false;
+    }
+    return true;
+  });
+  window._np_list_tombstones[sid] = { at: Date.now(), row: removed };
+}
+
+function np_clearProjectDeletedTombstone(id) {
+  var sid = String(id || '');
+  if (!sid || !window._np_list_tombstones) return;
+  var entry = window._np_list_tombstones[sid];
+  delete window._np_list_tombstones[sid];
+  if (entry && entry.row) {
+    np_ensureCloudProjectsCache();
+    window._np_cloud_projects_cache = window._np_cloud_projects_cache.filter(function (p) {
+      return !(p && String(p.id) === sid);
+    });
+    window._np_cloud_projects_cache.unshift(entry.row);
+  }
+}
+
+function np_markProjectAddedInList(row) {
+  if (!row || row.id == null || row.id === '') return;
+  var sid = String(row.id);
+  window._np_list_pending_adds = window._np_list_pending_adds || {};
+  window._np_list_tombstones = window._np_list_tombstones || {};
+  delete window._np_list_tombstones[sid];
+  var normalized = Object.assign({}, row, { id: sid });
+  if (!normalized.user_id) {
+    try { normalized.user_id = localStorage.getItem('nutriplant_user_id') || normalized.user_id; } catch (e) {}
+  }
+  window._np_list_pending_adds[sid] = normalized;
+  np_ensureCloudProjectsCache();
+  window._np_cloud_projects_cache = window._np_cloud_projects_cache.filter(function (p) {
+    return !(p && String(p.id) === sid);
+  });
+  window._np_cloud_projects_cache.unshift(normalized);
+}
+
+function np_applyListOptimisticOverlay(list) {
+  var tomb = window._np_list_tombstones || {};
+  var pending = window._np_list_pending_adds || {};
+  var out = (Array.isArray(list) ? list : []).filter(function (p) {
+    return p && p.id != null && p.id !== '' && !tomb[String(p.id)];
+  });
+  Object.keys(pending).forEach(function (sid) {
+    if (tomb[sid]) return;
+    var already = out.some(function (p) { return String(p.id) === sid; });
+    if (already) {
+      delete pending[sid];
+      return;
+    }
+    if (pending[sid]) out.unshift(pending[sid]);
+  });
+  return out;
+}
+
+function np_reconcileListOptimisticWithCloud(cloudList) {
+  var tomb = window._np_list_tombstones || {};
+  var pending = window._np_list_pending_adds || {};
+  var cloudIds = {};
+  (cloudList || []).forEach(function (p) {
+    if (p && p.id != null) cloudIds[String(p.id)] = true;
+  });
+  Object.keys(tomb).forEach(function (sid) {
+    if (!cloudIds[sid]) delete tomb[sid];
+  });
+  Object.keys(pending).forEach(function (sid) {
+    if (cloudIds[sid]) delete pending[sid];
+  });
+  return np_applyListOptimisticOverlay(cloudList);
+}
+
 function np_loadProjects() {
   const userId = localStorage.getItem('nutriplant_user_id');
   if (!userId) {
@@ -5512,8 +5606,9 @@ function np_loadProjects() {
   if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(userId)) {
     const cloudCache = Array.isArray(window._np_cloud_projects_cache) ? window._np_cloud_projects_cache : [];
     const cloudLoaded = window._np_cloud_projects_cache_loaded === true;
-    const cloudProjects = cloudCache
-      .filter(p => p && p.id && p.user_id === userId && !(p._is_deleted === true || p.is_deleted === true || p.deleted_at));
+    const cloudProjects = np_applyListOptimisticOverlay(
+      cloudCache.filter(p => p && p.id && p.user_id === userId && !(p._is_deleted === true || p.is_deleted === true || p.deleted_at))
+    );
 
     // Si la nube ya cargó (aunque esté vacía), NO mezclar con local para evitar "fantasmas".
     if (cloudLoaded) {
@@ -6111,7 +6206,7 @@ async function np_deleteProject(id) {
   if (!userId) {
     console.error('❌ No hay usuario logueado');
     alert('Error: No hay usuario logueado.');
-    return;
+    return false;
   }
 
   const projectKey = `nutriplant_project_${id}`;
@@ -6127,14 +6222,14 @@ async function np_deleteProject(id) {
         if (!ok) {
           if (typeof window.showMessage === 'function') window.showMessage('⚠️ No se pudo eliminar en la nube. Revisa tu conexión e intenta de nuevo.', 'error');
           else alert('⚠️ No se pudo eliminar en la nube. Revisa tu conexión e intenta de nuevo.');
-          return;
+          return false;
         }
         console.log('☁️ Proyecto eliminado de la nube:', id);
       } catch (e) {
         console.warn('⚠️ Supabase delete project:', e);
         if (typeof window.showMessage === 'function') window.showMessage('⚠️ No se pudo eliminar (error de conexión). Intenta de nuevo.', 'error');
         else alert('⚠️ No se pudo eliminar. Revisa tu conexión e intenta de nuevo.');
-        return;
+        return false;
       }
     }
   }
@@ -6183,11 +6278,9 @@ async function np_deleteProject(id) {
     console.warn('⚠️ Proyecto no encontrado en localStorage:', projectKey);
   }
 
-  // Quitar de la caché de nube al instante para que la lista se actualice sin recargar
-  if (Array.isArray(window._np_cloud_projects_cache)) {
-    window._np_cloud_projects_cache = window._np_cloud_projects_cache.filter(p => p.id !== id);
-    if (typeof np_renderProjects === 'function') np_renderProjects();
-  }
+  // Quitar de la caché / lista al instante (no esperar a Abrir otro proyecto)
+  np_markProjectDeletedInList(id);
+  if (typeof np_renderProjects === 'function') np_renderProjects();
 
   // 3. 🔒 ELIMINAR DE LA LISTA DEL USUARIO
   try {
@@ -6196,9 +6289,11 @@ async function np_deleteProject(id) {
     if (userData) {
       const userProfile = JSON.parse(userData);
       if (userProfile.projects && Array.isArray(userProfile.projects)) {
-        const index = userProfile.projects.indexOf(id);
-        if (index > -1) {
-          userProfile.projects.splice(index, 1);
+        const before = userProfile.projects.length;
+        userProfile.projects = userProfile.projects.filter(function (pid) {
+          return String(pid) !== String(id);
+        });
+        if (userProfile.projects.length !== before) {
           localStorage.setItem(userKey, JSON.stringify(userProfile));
           console.log('✅ Proyecto eliminado de la lista del usuario:', id);
         } else {
@@ -6237,10 +6332,12 @@ async function np_deleteProject(id) {
     }
   }
   
+  if (typeof np_renderProjects === 'function') np_renderProjects();
   if (typeof window.showMessage === 'function') {
     window.showMessage('✅ Proyecto movido a papelera (recuperable por soporte)', 'success');
   }
   console.log('✅ Proyecto movido a papelera:', id);
+  return true;
 }
 function np_duplicateProject(id) {
   console.log('📋 Duplicando proyecto:', id);
@@ -6380,22 +6477,17 @@ function np_duplicateProject(id) {
         console.warn('⚠️ Sync proyecto duplicado a nube:', err);
       }
     }
-    // Incluir user_id: np_loadProjects filtra por user_id y sin eso la copia no aparece hasta "Actualizar con la nube"
-    if (Array.isArray(window._np_cloud_projects_cache)) {
-      window._np_cloud_projects_cache = window._np_cloud_projects_cache.filter(function (row) {
-        return !(row && row.id === newId);
-      });
-      window._np_cloud_projects_cache.unshift({
-        id: newId,
-        user_id: userId,
-        title: duplicatedData.name || duplicatedData.title || copy.title,
-        cultivo: duplicatedData.cultivo || duplicatedData.crop_type || '',
-        variedad: duplicatedData.variedad || '',
-        campoOsector: duplicatedData.campoOsector || null,
-        createdAt: now,
-        updatedAt: now
-      });
-    }
+    // Incluir user_id: np_loadProjects filtra por user_id; alta pendiente hasta que la nube confirme.
+    np_markProjectAddedInList({
+      id: newId,
+      user_id: userId,
+      title: duplicatedData.name || duplicatedData.title || copy.title,
+      cultivo: duplicatedData.cultivo || duplicatedData.crop_type || '',
+      variedad: duplicatedData.variedad || '',
+      campoOsector: duplicatedData.campoOsector || null,
+      createdAt: now,
+      updatedAt: now
+    });
     
     // NO usar projectStorage.saveProject para evitar validaciones durante duplicación
     if (useCentralized) {
@@ -6463,21 +6555,16 @@ function np_duplicateProject(id) {
         console.warn('⚠️ Sync proyecto duplicado (vacío) a nube:', err);
       }
     }
-    if (Array.isArray(window._np_cloud_projects_cache)) {
-      window._np_cloud_projects_cache = window._np_cloud_projects_cache.filter(function (row) {
-        return !(row && row.id === newId);
-      });
-      window._np_cloud_projects_cache.unshift({
-        id: newId,
-        user_id: userId,
-        title: copy.title,
-        cultivo: '',
-        variedad: '',
-        campoOsector: null,
-        createdAt: now,
-        updatedAt: now
-      });
-    }
+    np_markProjectAddedInList({
+      id: newId,
+      user_id: userId,
+      title: copy.title,
+      cultivo: '',
+      variedad: '',
+      campoOsector: null,
+      createdAt: now,
+      updatedAt: now
+    });
   }
   
   // 🔒 AHORA SÍ: Asociar proyecto al usuario (DESPUÉS de guardarlo en localStorage)
@@ -7326,7 +7413,7 @@ function np_renderProjects(){
       await np_openProjectById(id);
     }
     if (act === "dup") {
-      var projMeta = np_loadProjects().find(function (x) { return x.id === id; });
+      var projMeta = np_loadProjects().find(function (x) { return String(x.id) === String(id); });
       var projLabel = (projMeta && (projMeta.title || projMeta.name)) || id;
       if (!confirm(dashboardT(
         'dashboard.confirm_duplicate_project',
@@ -7336,15 +7423,25 @@ function np_renderProjects(){
         return;
       }
       const copy = np_duplicateProject(id);
-      if (copy) np_renderProjects();
+      if (copy && typeof np_renderProjects === 'function') np_renderProjects();
     }
     if (act === "edit") {
       np_openEditProjectModal(id);
     }
     if (act === "del") {
-      const wasCurrent = (np_getCurrentProjectId() === id);
+      const wasCurrent = (String(np_getCurrentProjectId()) === String(id));
       if (confirm(dashboardT('dashboard.confirm_delete_project', '¿Eliminar este proyecto?'))) {
-        np_deleteProject(id).then(function() {
+        // Optimista: quitar la tarjeta al momento; si falla la nube, se restaura.
+        np_markProjectDeletedInList(id);
+        var cardEl = btn.closest('.np-project-card');
+        if (cardEl) cardEl.remove();
+        if (typeof np_renderProjects === 'function') np_renderProjects();
+        np_deleteProject(id).then(function(ok) {
+          if (ok === false) {
+            np_clearProjectDeletedTombstone(id);
+            if (typeof np_renderProjects === 'function') np_renderProjects();
+            return;
+          }
           if (wasCurrent) {
             np_setCurrentProject("");
             if (window.nutriPlantChat && typeof window.nutriPlantChat.refreshForCurrentProject === 'function') {
@@ -7354,6 +7451,10 @@ function np_renderProjects(){
             var menu = document.querySelector('.sidebar-menu');
             if (menu) selectSection("Inicio", menu.querySelector("a[data-section='inicio']") || menu.querySelector("a"));
           }
+          if (typeof np_renderProjects === 'function') np_renderProjects();
+        }).catch(function (delErr) {
+          console.warn('np_deleteProject UI:', delErr);
+          np_clearProjectDeletedTombstone(id);
           if (typeof np_renderProjects === 'function') np_renderProjects();
         });
       }
@@ -8837,16 +8938,18 @@ async function np_loadProjectsFromCloud() {
     // Solo proyectos que en la nube pertenecen a este usuario (por si RLS devuelve más)
     if (cloudLoadStale()) return;
     const cloudIds = new Set((list || []).filter(p => p && p.user_id === userId).map(p => p.id).filter(Boolean));
-    window._np_cloud_projects_cache = (list || []).map(p => ({
-      id: p.id,
-      user_id: p.user_id,
-      title: p.name || p.title || 'Sin nombre',
-      cultivo: (p.data && (p.data.cultivo || p.data.crop_type)) || '',
-      variedad: (p.data && p.data.variedad) || '',
-      campoOsector: (p.data && p.data.campoOsector) || null,
-      createdAt: (p.data && (p.data.created_at || p.data.createdAt)) || new Date().toISOString(),
-      updatedAt: p.updated_at || (p.data && (p.data.updated_at || p.data.updatedAt)) || new Date().toISOString()
-    }));
+    window._np_cloud_projects_cache = np_reconcileListOptimisticWithCloud(
+      (list || []).map(p => ({
+        id: p.id,
+        user_id: p.user_id,
+        title: p.name || p.title || 'Sin nombre',
+        cultivo: (p.data && (p.data.cultivo || p.data.crop_type)) || '',
+        variedad: (p.data && p.data.variedad) || '',
+        campoOsector: (p.data && p.data.campoOsector) || null,
+        createdAt: (p.data && (p.data.created_at || p.data.createdAt)) || new Date().toISOString(),
+        updatedAt: p.updated_at || (p.data && (p.data.updated_at || p.data.updatedAt)) || new Date().toISOString()
+      }))
+    );
     window._np_cloud_projects_cache_loaded = true;
     window._np_cloud_projects_cache_error = null;
     // Si en nube ya no existe un proyecto del usuario, quitarlo del local para evitar cache eterna.
