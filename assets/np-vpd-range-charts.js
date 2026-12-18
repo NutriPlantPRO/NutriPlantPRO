@@ -16,6 +16,8 @@
   var CRITICAL_CHART_DASHBOARD_HEIGHT = 320;
   var CRITICAL_CHART_DASHBOARD_MIN_WIDTH = 680;
   var CRITICAL_CHART_DASHBOARD_MAX_WIDTH = 1280;
+  /** Ancho mínimo por hora en curva multi-día (activa scroll lateral). */
+  var HOURLY_CURVE_PX_PER_HOUR = 11;
   var CHART_BAR_PX = 20;
   var CHART_VIEWPORT_H = 228;
   var CHART_INNER_H = 200;
@@ -299,7 +301,10 @@
 
   function resolveCriticalChartTargetWidth(anchorEl) {
     var w = 0;
-    var results = document.getElementById('vpd-range-results');
+    var results =
+      document.getElementById('vpd-range-results') ||
+      document.getElementById('admin-vpd-critical-graph') ||
+      (anchorEl && anchorEl.closest && anchorEl.closest('.project-detail-content, .admin-project-detail, [data-admin-project]'));
     if (results && results.clientWidth > 40) {
       w = results.clientWidth - 28;
     }
@@ -768,12 +773,18 @@
     };
   }
 
-  /** Curva VPD de un día (00:00–23:59) + banda óptima; sin barras de horas. */
+  /** Curva VPD horaria (1 día o rango) + banda óptima; sin barras de horas. */
   function createHourlyVpdCurveChart(canvas, points, opts) {
     if (!canvas || !w.Chart || !points || !points.length) return null;
     destroyChartOnCanvas(canvas);
     opts = opts || {};
     var dayLabel = opts.dayLabel || (points[0] && points[0].date) || '';
+    var uniqueDates = {};
+    points.forEach(function (p) {
+      if (p && p.date) uniqueDates[p.date] = true;
+    });
+    var dayCount = Object.keys(uniqueDates).length || 1;
+    var multiDay = dayCount > 1 || !!opts.multiDay;
     var axisMax = computeHourlyCurveAxisMax(points);
     var ink = opts.pdfExport ? '#334155' : '#7c2d12';
     var gridTone = opts.pdfExport ? 'rgba(148, 163, 184, 0.35)' : 'rgba(254, 215, 170, 0.45)';
@@ -795,11 +806,17 @@
     var useResponsive = opts.responsive !== false && !opts.layout;
     var animOn = opts.animation !== false;
     if (opts.layout) applyCriticalChartLayout(null, canvas, opts.layout, !!opts.fluid);
-    var title =
-      chartT('VPD por hora', 'Hourly VPD') +
-      (dayLabel ? ' · ' + dayLabel : '') +
-      ' · ' +
-      chartT('curva 00:00–23:59', 'curve 00:00–23:59');
+    var title = multiDay
+      ? chartT('VPD por hora', 'Hourly VPD') +
+        (dayLabel ? ' · ' + dayLabel : '') +
+        ' · ' +
+        chartT('{n} días hora a hora', '{n} days hour by hour').replace('{n}', String(dayCount))
+      : chartT('VPD por hora', 'Hourly VPD') +
+        (dayLabel ? ' · ' + dayLabel : '') +
+        ' · ' +
+        chartT('curva 00:00–23:59', 'curve 00:00–23:59');
+    var pointR = multiDay ? 2 : 3;
+    var pointRHi = multiDay ? 4 : 5;
     return new w.Chart(canvas.getContext('2d'), {
       type: 'line',
       data: {
@@ -823,11 +840,11 @@
             pointBorderColor: '#ffffff',
             pointBorderWidth: 1.5,
             pointRadius: points.map(function (_p, i) {
-              return i === maxIdx || i === minIdx ? 5 : 3;
+              return i === maxIdx || i === minIdx ? pointRHi : pointR;
             }),
             pointHoverRadius: 6,
-            borderWidth: 2.5,
-            tension: 0.3,
+            borderWidth: multiDay ? 2 : 2.5,
+            tension: multiDay ? 0.2 : 0.3,
             spanGaps: false,
             fill: false
           }
@@ -872,15 +889,17 @@
           x: {
             title: {
               display: true,
-              text: chartT('Hora del día', 'Hour of day'),
+              text: multiDay
+                ? chartT('Fecha / hora', 'Date / time')
+                : chartT('Hora del día', 'Hour of day'),
               font: { size: 10 },
               color: ink
             },
             ticks: {
-              maxRotation: 45,
-              font: { size: 9 },
+              maxRotation: multiDay ? 60 : 45,
+              font: { size: multiDay ? 8 : 9 },
               color: ink,
-              maxTicksLimit: 12
+              maxTicksLimit: multiDay ? Math.min(24, Math.max(8, dayCount * 3)) : 12
             },
             grid: { color: gridTone }
           },
@@ -1401,15 +1420,102 @@
     });
   }
 
-  function getReportChartUrls(summaryRows, criticalRows, meta, dailySummaryRows) {
+  function normalizeHourlyPointsForPdf(points, meta) {
+    var list = Array.isArray(points) ? points.slice() : [];
+    var ud = {};
+    list.forEach(function (p) {
+      var d = (p && p.date) || (p && p.at ? String(p.at).slice(0, 10) : '');
+      if (d) ud[d] = true;
+    });
+    var multi =
+      Object.keys(ud).length > 1 ||
+      (meta &&
+        meta.startDate &&
+        meta.endDate &&
+        meta.startDate !== meta.endDate);
+    if (!multi) return { points: list, multiDay: false, dayCount: Math.max(1, Object.keys(ud).length) };
+    list = list.map(function (p) {
+      var at = String((p && p.at) || '');
+      var date = (p && p.date) || (at ? at.slice(0, 10) : '');
+      var time = at.length >= 16 ? at.slice(11, 16) : (p && p.label) || at;
+      return Object.assign({}, p, {
+        date: date,
+        label: date ? date.slice(5, 10) + ' ' + time : time
+      });
+    });
+    return {
+      points: list,
+      multiDay: true,
+      dayCount: Math.max(1, Object.keys(ud).length)
+    };
+  }
+
+  /**
+   * PDF: misma gráfica que en pantalla, pero siempre al ancho de página (~680 px).
+   * En pantalla multi-día hace scroll; en PDF se comprime para que quepa legible.
+   */
+  function getReportChartUrls(summaryRows, criticalRows, meta, dailySummaryRows, hourlyCurveRows) {
     var prep = prepareCriticalRowsForDisplay(
       criticalRows,
       meta && meta.endDate,
       meta && meta.startDate
     );
     if (!prep.windowStart || !prep.windowEnd) {
-      return Promise.resolve({ vpdCritical: null, criticalPrep: prep });
+      return Promise.resolve({ vpdCritical: null, criticalPrep: prep, chartKind: null });
     }
+
+    var isHourly = meta && meta.granularity === 'hourly';
+    if (isHourly) {
+      var hourlyPoints = Array.isArray(hourlyCurveRows) ? hourlyCurveRows.slice() : [];
+      if (!hourlyPoints.length && Array.isArray(criticalRows)) {
+        hourlyPoints = criticalRows.map(function (r) {
+          var at = String((r && r.at) || '');
+          var v = Number(r && r.vpd);
+          return {
+            at: at,
+            date: resolveCriticalRowDate(r) || (at ? at.slice(0, 10) : ''),
+            label: at.length >= 16 ? at.slice(11, 16) : at,
+            vpd: Number.isFinite(v) ? Number(v.toFixed(2)) : null,
+            temperature: Number.isFinite(Number(r.temperature)) ? Number(r.temperature) : null,
+            humidity: Number.isFinite(Number(r.humidity)) ? Number(r.humidity) : null,
+            type:
+              r.type ||
+              (Number.isFinite(v) ? (v > 1.5 ? 'high' : v < 0.5 ? 'low' : 'optimal') : 'optimal')
+          };
+        });
+      }
+      var norm = normalizeHourlyPointsForPdf(hourlyPoints, meta);
+      if (!norm.points.length || !norm.points.some(function (p) { return Number.isFinite(p.vpd); })) {
+        return Promise.resolve({ vpdCritical: null, criticalPrep: prep, chartKind: null });
+      }
+      var hStart = (meta && meta.startDate) || '';
+      var hEnd = (meta && meta.endDate) || hStart;
+      var dayLabel =
+        hStart && hEnd && hStart !== hEnd ? hStart + ' → ' + hEnd : hStart || hEnd || '';
+      var hLayout = {
+        barCount: Math.max(1, norm.dayCount),
+        canvasWidth: CRITICAL_CHART_PAGE_WIDTH,
+        canvasHeight: CRITICAL_CHART_PAGE_HEIGHT,
+        barSlotPx: CRITICAL_CHART_PAGE_WIDTH / Math.max(1, norm.dayCount)
+      };
+      return chartToDataUrl(function (canvas) {
+        return createHourlyVpdCurveChart(canvas, norm.points, {
+          responsive: false,
+          maintainAspectRatio: false,
+          animation: false,
+          fluid: false,
+          layout: hLayout,
+          multiDay: norm.multiDay,
+          dayLabel: dayLabel,
+          pdfExport: true,
+          legendFontSize: 10,
+          titleFontSize: 11
+        });
+      }, hLayout.canvasWidth, hLayout.canvasHeight).then(function (url) {
+        return { vpdCritical: url, criticalPrep: prep, chartKind: 'hourly_curve' };
+      });
+    }
+
     var rows = resolveDailySummaryRows(
       dailySummaryRows,
       summaryRows,
@@ -1421,7 +1527,7 @@
       agg = aggregateDailyVpdForChart(rows, prep.windowStart, prep.windowEnd);
     }
     if (!agg.items.length || !agg.items.some(function (i) { return i.total > 0; })) {
-      return Promise.resolve({ vpdCritical: null, criticalPrep: prep });
+      return Promise.resolve({ vpdCritical: null, criticalPrep: prep, chartKind: null });
     }
     var layout = computeCriticalChartLayout(
       agg.items.length,
@@ -1441,7 +1547,7 @@
         pdfExport: true
       });
     }, layout.canvasWidth, layout.canvasHeight).then(function (url) {
-      return { vpdCritical: url, criticalPrep: prep };
+      return { vpdCritical: url, criticalPrep: prep, chartKind: 'critical_bars' };
     });
   }
 
@@ -1520,10 +1626,12 @@
       hourlyPoints = prep.rows.map(function (r) {
         var at = String((r && r.at) || '');
         var v = Number(r && r.vpd);
+        var date = resolveCriticalRowDate(r) || (at ? at.slice(0, 10) : '');
+        var time = at.length >= 16 ? at.slice(11, 16) : at;
         return {
           at: at,
-          date: resolveCriticalRowDate(r) || '',
-          label: at.length >= 16 ? at.slice(11, 16) : at,
+          date: date,
+          label: time,
           vpd: Number.isFinite(v) ? Number(v.toFixed(2)) : null,
           temperature: Number.isFinite(Number(r.temperature)) ? Number(r.temperature) : null,
           humidity: Number.isFinite(Number(r.humidity)) ? Number(r.humidity) : null,
@@ -1540,22 +1648,75 @@
       }
       return false;
     }
+    var hourlyDaySpan = 1;
+    if (isHourly) {
+      var hs = cfg.meta && cfg.meta.startDate;
+      var he = cfg.meta && cfg.meta.endDate;
+      var udHours = {};
+      hourlyPoints.forEach(function (p) {
+        var d = (p && p.date) || (p && p.at ? String(p.at).slice(0, 10) : '');
+        if (d) udHours[d] = true;
+      });
+      var uniqueHourDays = Object.keys(udHours).length;
+      if (hs && he) hourlyDaySpan = Math.max(1, isoDateSpanInclusiveDays(hs, he), uniqueHourDays || 1);
+      else hourlyDaySpan = Math.max(1, uniqueHourDays || 1);
+      // Dashboard y admin: misma etiqueta multi-día (MM-DD HH:MM) para scroll lateral.
+      if (hourlyDaySpan > 1) {
+        hourlyPoints = hourlyPoints.map(function (p) {
+          var at = String((p && p.at) || '');
+          var date = (p && p.date) || (at ? at.slice(0, 10) : '');
+          var time = at.length >= 16 ? at.slice(11, 16) : (p && p.label) || at;
+          return Object.assign({}, p, {
+            date: date,
+            label: date ? date.slice(5, 10) + ' ' + time : time
+          });
+        });
+      }
+    }
     var days = isHourly
-      ? 1
+      ? hourlyDaySpan
       : prep.windowStart && prep.windowEnd
         ? isoDateSpanInclusiveDays(prep.windowStart, prep.windowEnd)
         : CRITICAL_DISPLAY_DAYS;
     var layout = measureDashboardCriticalChartLayout(days, viewport || graphPanel);
-    applyCriticalChartLayout(inner, canvas, layout, true);
+    // Multi-día en Vista Hora: gráfica más ancha + scroll lateral (no comprimir todo el rango).
+    var hourlyScroll = isHourly && hourlyDaySpan > 1;
+    if (hourlyScroll) {
+      var needW = Math.max(
+        layout.canvasWidth,
+        Math.ceil(hourlyPoints.length * HOURLY_CURVE_PX_PER_HOUR),
+        hourlyDaySpan * 160
+      );
+      layout = {
+        barCount: layout.barCount,
+        canvasWidth: needW,
+        canvasHeight: layout.canvasHeight,
+        barSlotPx: layout.barSlotPx
+      };
+      if (viewport) {
+        viewport.style.overflowX = 'auto';
+        viewport.style.overflowY = 'hidden';
+        viewport.style.webkitOverflowScrolling = 'touch';
+      }
+    } else if (viewport && isHourly) {
+      viewport.style.overflow = 'hidden';
+      viewport.style.overflowX = 'hidden';
+    }
+    applyCriticalChartLayout(inner, canvas, layout, !hourlyScroll);
     try {
       if (isHourly) {
+        var hStart = (cfg.meta && cfg.meta.startDate) || '';
+        var hEnd = (cfg.meta && cfg.meta.endDate) || hStart;
+        var dayLabel =
+          hStart && hEnd && hStart !== hEnd ? hStart + ' → ' + hEnd : hStart || hEnd || '';
         charts.critical = createHourlyVpdCurveChart(canvas, hourlyPoints, {
           responsive: false,
           maintainAspectRatio: false,
           animation: false,
-          fluid: true,
+          fluid: !hourlyScroll,
           layout: layout,
-          dayLabel: (cfg.meta && (cfg.meta.startDate || cfg.meta.endDate)) || ''
+          multiDay: hourlyDaySpan > 1,
+          dayLabel: dayLabel
         });
       } else {
         var dailyRows = resolveCriticalChartDailyRows(cfg, prep);
@@ -1659,7 +1820,10 @@
       }
     );
 
-    var resultsHost = document.getElementById('vpd-range-results');
+    var resultsHost =
+      document.getElementById('vpd-range-results') ||
+      document.getElementById(prefix + '-critical-graph') ||
+      graphPanel;
     var resizeTimer = null;
     var onResize = function () {
       if (!viewport || !viewport.isConnected) return;
@@ -1669,6 +1833,8 @@
         if (!viewport.isConnected) return;
         if (!graphPanel || !graphPanel.isConnected || graphPanel.style.display === 'none') return;
         if (viewport._npCriticalPaintLock) return;
+        // Con scroll lateral multi-día el ancho del canvas es intencional; no re-pintar por el scroll.
+        if (viewport.scrollWidth > viewport.clientWidth + 24) return;
         var nextW = resolveCriticalChartTargetWidth(viewport || graphPanel);
         if (
           viewport._npCriticalLastWidth &&
@@ -1682,7 +1848,7 @@
     var ro = null;
     if (typeof ResizeObserver !== 'undefined') {
       ro = new ResizeObserver(onResize);
-      // Observar el host de resultados (ancho estable), no el canvas que se repinta.
+      // Observar el host de resultados (dashboard o admin), no el canvas que se repinta.
       ro.observe(resultsHost || viewport);
     }
     window.addEventListener('resize', onResize);
@@ -1701,27 +1867,50 @@
     var critPrep = cfg.criticalPrep || { rows: [], windowStart: null, windowEnd: null };
     var critToggle = viewToggleButtonsHtml(prefix + '-critical');
     var isHourly = cfg.granularity === 'hourly';
+    var hourlyMulti =
+      isHourly &&
+      cfg.summaryCount != null &&
+      Number(cfg.summaryCount) > 1;
     var granularityNote = isHourly
-      ? chartT('Vista horaria: un día, VPD hora a hora (00:00–23:59).', 'Hourly view: one day, VPD hour by hour (00:00–23:59).')
+      ? hourlyMulti
+        ? chartT(
+            'Vista horaria: rango de fechas, VPD hora a hora (histórico hasta 15 días atrás; pronóstico hasta 7 días adelante).',
+            'Hourly view: date range, VPD hour by hour (history up to 15 days back; forecast up to 7 days ahead).'
+          )
+        : chartT(
+            'Vista horaria: VPD hora a hora (00:00–23:59). Puedes elegir un rango: hasta 15 días atrás y 7 de pronóstico.',
+            'Hourly view: VPD hour by hour (00:00–23:59). You can pick a range: up to 15 days back and 7 days forecast.'
+          )
       : cfg.granularity === 'weekly'
         ? chartT('Vista semanal: máximos y mínimos por semana.', 'Weekly view: maxima and minima per week.')
         : cfg.granularity === 'monthly'
           ? chartT('Vista mensual: máximos y mínimos por mes.', 'Monthly view: maxima and minima per month.')
           : chartT('Vista diaria: resumen por día.', 'Daily view: summary per day.');
     var summaryTitle = isHourly
-      ? chartT('Resumen del día', 'Day summary')
+      ? hourlyMulti
+        ? chartT('Resumen por día', 'Daily summary')
+        : chartT('Resumen del día', 'Day summary')
       : chartT('Serie VPD por periodo', 'VPD series by period');
     var summaryHint = isHourly
-      ? chartT('Máx/mín del día, horas por zona y % estrés.', 'Day max/min, hours by zone and % stress.')
+      ? hourlyMulti
+        ? chartT('Una fila por día: máx/mín, horas por zona y % estrés.', 'One row per day: max/min, hours by zone and % stress.')
+        : chartT('Máx/mín del día, horas por zona y % estrés.', 'Day max/min, hours by zone and % stress.')
       : chartT('Tabla con VPD máx/mín, horas por zona y % estrés.', 'Table with max/min VPD, hours by zone and % stress.');
     var critTitle = isHourly
-      ? chartT('VPD del día (por hora)', 'Day VPD (hourly)')
+      ? hourlyMulti
+        ? chartT('VPD del rango (por hora)', 'Range VPD (hourly)')
+        : chartT('VPD del día (por hora)', 'Day VPD (hourly)')
       : criticalBlockTitle(critPrep);
     var scopeNote = isHourly
-      ? chartT(
-          'Gráfica: curva de VPD del día · banda verde = rango óptimo de referencia 0.5–1.5 kPa · puntos más grandes = máx (tinta) y mín (azul). Tabla: las 24 horas.',
-          'Chart: day VPD curve · green band = reference optimal range 0.5–1.5 kPa · larger dots = max (ink) and min (blue). Table: all 24 hours.'
-        )
+      ? hourlyMulti
+        ? chartT(
+            'Gráfica: curva continua hora a hora · <strong>desliza horizontal</strong> para recorrer los días · banda verde = rango óptimo 0.5–1.5 kPa · puntos más grandes = máx (tinta) y mín (azul) del rango. Tabla: todas las horas del periodo.',
+            'Chart: continuous hour-by-hour curve · <strong>scroll sideways</strong> to move through the days · green band = optimal range 0.5–1.5 kPa · larger dots = range max (ink) and min (blue). Table: every hour in the period.'
+          )
+        : chartT(
+            'Gráfica: curva de VPD del día · banda verde = rango óptimo de referencia 0.5–1.5 kPa · puntos más grandes = máx (tinta) y mín (azul). Tabla: las 24 horas.',
+            'Chart: day VPD curve · green band = reference optimal range 0.5–1.5 kPa · larger dots = max (ink) and min (blue). Table: all 24 hours.'
+          )
       : critPrep.windowStart
         ? buildCriticalScopeNoteHtml(critPrep) + ' ' + criticalTableCaptionHtml(critPrep)
         : '';

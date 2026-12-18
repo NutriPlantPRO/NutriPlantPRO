@@ -555,7 +555,7 @@ function renderGranularNutrientTable(extraction, totalExtraction, adjustment, ef
         </tr>
         <tr>
           <td>
-            <strong>${granularReqT('soil_adjustment', 'Ajuste por niveles en suelo')}<br>(${granularReqUnit('dose_mass_area', 'kg/ha')})</strong>
+            <strong>${granularReqT('soil_adjustment', 'Req. ajustado por suelo')}<br>(${granularReqUnit('dose_mass_area', 'kg/ha')})</strong>
             <label class="hydro-import-water-wrap ferti-soil-adj-wrap" for="granularImportSoilSelect">
               <select id="granularImportSoilSelect" class="hydro-input hydro-import-water-select${granularLinkedSoilAnalysisId() ? ' is-linked' : ''}" data-soil-sig="${granularEscapeSelect(granularSoilSelectSignature())}" aria-label="${granularReqT('bring_from_soil_analysis', 'Traer de análisis')}" title="${granularReqT('bring_from_soil_title', 'Elige un análisis de suelo: se usa la diferencia considerada del ciclo para ajustar el requerimiento. Si no eliges uno, se mantiene el valor actual.')}" onchange="window.granularOnSoilAnalysisSelect && window.granularOnSoilAnalysisSelect(this.value)">
                 ${granularSoilSelectOptionsHtml()}
@@ -594,7 +594,7 @@ function renderGranularNutrientTable(extraction, totalExtraction, adjustment, ef
       <ol class="req-steps-guide__list">
         <li><span class="req-steps-guide__n">1</span><span>${granularReqT('req_step_1', 'Selecciona tu cultivo y rendimiento objetivo')}</span></li>
         <li><span class="req-steps-guide__n">2</span><span>${granularReqT('req_step_2', 'Ajusta la extracción por tonelada')}</span></li>
-        <li><span class="req-steps-guide__n">3</span><span>${granularReqT('req_step_3', 'Corrige por aporte o déficit de tu suelo')}</span></li>
+        <li><span class="req-steps-guide__n">3</span><span>${granularReqT('req_step_3', 'Resta el aporte del suelo a la extracción total e ingresa la diferencia.')}</span></li>
         <li><span class="req-steps-guide__n">4</span><span>${granularReqT('req_step_4', 'Ajusta por eficiencia del fertilizante y del sistema')}</span></li>
       </ol>
     </div>

@@ -990,6 +990,28 @@
     return list;
   }
 
+  /**
+   * Actividades para un mes de calendario (Inicio / Actividades).
+   * Respeta unidad y ciclo; IGNORA el filtro general de periodo.
+   * El mes que se está viendo es la fuente de verdad de fechas.
+   */
+  function activitiesForCalendarMonth(calMonth, opts) {
+    opts = opts || {};
+    var list = filteredActivities({ ignoreMonth: true });
+    if (!opts.includeCancelled) {
+      list = list.filter(function (a) {
+        return a.status !== 'cancelled';
+      });
+    }
+    var month = String(calMonth || '').slice(0, 7);
+    if (month) {
+      list = list.filter(function (a) {
+        return String(a.activity_date || '').slice(0, 7) === month;
+      });
+    }
+    return list;
+  }
+
   function unitTitle(id) {
     if (!id) return 'General';
     var u = state.units.find(function (x) {
@@ -4540,7 +4562,7 @@
     renderHomePriority(list);
     renderHomeRubros(list);
     setHomeView(state.homeView || 'agenda');
-    if (state.homeView === 'cal') renderHomeCalendar(list);
+    if (state.homeView === 'cal') renderHomeCalendar();
     else renderAgenda(list);
     renderCosts(list);
     renderCats(list);
@@ -4793,19 +4815,17 @@
       .join('');
   }
 
-  function renderHomeCalendar(list) {
+  function renderHomeCalendar() {
     ensureHomeCalState();
     var label = $('fkfHomeCalMonthLabel');
     if (label) label.textContent = monthLabel(state.homeCalMonth);
     var grid = $('fkfHomeCalGrid');
     var byDay = {};
-    /* El mes del calendario manda: no ocultar enero solo porque el filtro periodo sea diciembre. */
-    var calList = filteredActivities({ ignoreMonth: true });
+    /* Mes del calendario ≠ filtro Periodo general (unidad/ciclo sí aplican). */
+    var calList = activitiesForCalendarMonth(state.homeCalMonth);
     calList.forEach(function (a) {
-      if (a.status === 'cancelled') return;
       var key = String(a.activity_date || '').slice(0, 10);
       if (!key) return;
-      if (String(key).slice(0, 7) !== state.homeCalMonth) return;
       if (!byDay[key]) byDay[key] = [];
       byDay[key].push(a);
     });
@@ -4857,10 +4877,10 @@
     }
     var fromDay = state.homeCalSelectedDate || todayISO();
     var period = sortByDateAsc(
-      list.filter(function (a) {
-        if (a.status === 'cancelled' || a.status === 'completed') return false;
+      calList.filter(function (a) {
+        if (a.status === 'completed') return false;
         var key = String(a.activity_date || '').slice(0, 10);
-        return key && key.slice(0, 7) === state.homeCalMonth && key >= fromDay;
+        return key && key >= fromDay;
       })
     );
     var periodTitle = $('fkfHomeCalPeriodTitle');
@@ -5905,11 +5925,11 @@
       }
       return;
     }
-    var list = panelActivities();
     if (state.actView === 'cal') {
-      renderActCalendar(list);
+      renderActCalendar();
       return;
     }
+    var list = panelActivities();
     if (state.actView === 'agenda') {
       renderActAgenda(list);
       return;
@@ -5935,18 +5955,17 @@
     }).join('');
   }
 
-  function renderActCalendar(list) {
+  function renderActCalendar() {
     ensureCalState();
     var label = $('fkfCalMonthLabel');
     if (label) label.textContent = monthLabel(state.calMonth);
     var grid = $('fkfCalGrid');
     var byDay = {};
-    var calList = filteredActivities({ ignoreMonth: true });
+    /* Mes navegado manda; el Periodo general (dic.) no oculta enero. */
+    var calList = activitiesForCalendarMonth(state.calMonth);
     calList.forEach(function (a) {
-      if (a.status === 'cancelled') return;
       var key = String(a.activity_date || '').slice(0, 10);
       if (!key) return;
-      if (String(key).slice(0, 7) !== state.calMonth) return;
       if (!byDay[key]) byDay[key] = [];
       byDay[key].push(a);
     });
@@ -5998,10 +6017,10 @@
 
     var fromDay = state.calSelectedDate || todayISO();
     var period = sortByDateAsc(
-      list.filter(function (a) {
-        if (a.status === 'cancelled' || a.status === 'completed') return false;
+      calList.filter(function (a) {
+        if (a.status === 'completed') return false;
         var key = String(a.activity_date || '').slice(0, 10);
-        return key && key.slice(0, 7) === state.calMonth && key >= fromDay;
+        return key && key >= fromDay;
       })
     );
     var periodTitle = $('fkfCalPeriodTitle');
@@ -6513,7 +6532,7 @@
       btn.addEventListener('click', function () {
         setHomeView(btn.getAttribute('data-fkf-home-view') || 'agenda');
         var list = filteredActivities();
-        if (state.homeView === 'cal') renderHomeCalendar(list);
+        if (state.homeView === 'cal') renderHomeCalendar();
         else if (state.homeView === 'agenda') renderAgenda(list);
         else {
           renderCosts(list);
@@ -8117,7 +8136,7 @@
         }
         state.homeView = 'cal';
         setHomeView('cal');
-        renderHomeCalendar(filteredActivities());
+        renderHomeCalendar();
         return;
       }
       var homeCalDay = t.closest('[data-fkf-home-cal-day]');
@@ -8125,7 +8144,7 @@
         state.homeCalSelectedDate = homeCalDay.getAttribute('data-fkf-home-cal-day');
         state.homeView = 'cal';
         setHomeView('cal');
-        renderHomeCalendar(filteredActivities());
+        renderHomeCalendar();
         return;
       }
       var homeCalAddDay = t.closest('[data-fkf-home-cal-add-day]');
@@ -8503,13 +8522,21 @@
         }
         setSideOpen(!side.classList.contains('is-open'));
       }
-      /* Cel: riel cerrado → toque despliega. Laptop: clic en logo abre/cierra fijo. */
+      /* Cel: riel cerrado → toque despliega; abierto → logo (o scrim) cierra.
+       * Antes, con menú abierto el handler hacía return y el logo no minimizaba en vertical. */
       side.addEventListener(
         'click',
         function (e) {
           if (e.target.closest('#fkfMenuBtn, #fkfSideTab')) return;
           if (narrowSide()) {
-            if (side.classList.contains('is-open')) return;
+            if (side.classList.contains('is-open')) {
+              if (e.target.closest('#fkfSideBrand')) {
+                e.preventDefault();
+                e.stopPropagation();
+                setSideOpen(false);
+              }
+              return;
+            }
             e.preventDefault();
             e.stopPropagation();
             setSideOpen(true);

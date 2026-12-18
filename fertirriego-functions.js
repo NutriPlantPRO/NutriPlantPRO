@@ -1634,10 +1634,10 @@ renderNutrientTable = function(extraction, totalExtraction, adjustment, efficien
           ${nutrients.map(n => `<td id="extraccion-total-${n}">${fertiResultFromSI(getConvertedValue(n, totalExtraction[n]), 'dose_mass_area')}</td>`).join('')}
         </tr>
         
-        <!-- Fila 3: Ajuste por niveles en suelo -->
+        <!-- Fila 3: Req. ajustado por suelo -->
         <tr>
           <td>
-            <strong>${fertiT('soil_adjustment', 'Ajuste por niveles')}<br>(${fertiUnit('dose_mass_area', 'kg/ha')})</strong>
+            <strong>${fertiT('soil_adjustment', 'Req. ajustado por suelo')}<br>(${fertiUnit('dose_mass_area', 'kg/ha')})</strong>
             <label class="hydro-import-water-wrap ferti-soil-adj-wrap" for="fertiImportSoilSelect">
               <select id="fertiImportSoilSelect" class="hydro-input hydro-import-water-select${fertiLinkedSoilAnalysisId() ? ' is-linked' : ''}" data-soil-sig="${fertiEscapeSelect(fertiSoilSelectSignature())}" aria-label="${fertiT('bring_from_soil_analysis', 'Traer de análisis')}" title="${fertiT('bring_from_soil_title', 'Elige un análisis de suelo: se usa la diferencia considerada del ciclo para ajustar el requerimiento. Si no eliges uno, se mantiene el valor actual.')}" onchange="window.fertiOnSoilAnalysisSelect && window.fertiOnSoilAnalysisSelect(this.value)">
                 ${fertiSoilSelectOptionsHtml()}
@@ -1671,7 +1671,7 @@ renderNutrientTable = function(extraction, totalExtraction, adjustment, efficien
       <ol class="req-steps-guide__list">
         <li><span class="req-steps-guide__n">1</span><span>${fertiT('req_step_1', 'Selecciona tu cultivo y rendimiento objetivo')}</span></li>
         <li><span class="req-steps-guide__n">2</span><span>${fertiT('req_step_2', 'Ajusta la extracción por tonelada')}</span></li>
-        <li><span class="req-steps-guide__n">3</span><span>${fertiT('req_step_3', 'Corrige por aporte o déficit de tu suelo (si el suelo cubre de más, queda 25 % de mantenimiento)')}</span></li>
+        <li><span class="req-steps-guide__n">3</span><span>${fertiT('req_step_3', 'Resta el aporte del suelo a la extracción total e ingresa la diferencia (si el suelo cubre de más, queda 25 % de mantenimiento).')}</span></li>
         <li><span class="req-steps-guide__n">4</span><span>${fertiT('req_step_4', 'Ajusta por eficiencia del fertilizante y del sistema')}</span></li>
         <li><span class="req-steps-guide__n">5</span><span>${fertiT('req_step_5', 'Reparte el requerimiento real en el ciclo (abajo: Distribución objetivo, % por etapa y lámina de riego)')}</span></li>
       </ol>

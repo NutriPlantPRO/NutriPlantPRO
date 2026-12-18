@@ -2312,9 +2312,9 @@ button.fkf-item:focus-visible {
   }
   #fkfSide {
     cursor: pointer;
-    /* Misma columna que desktop (no centrar chips) */
-    padding-left: 8px !important;
-    padding-right: 8px !important;
+    /* Misma columna que desktop; padding simétrico para que el logo no se corte */
+    padding-left: 10px !important;
+    padding-right: 10px !important;
     box-sizing: border-box;
     z-index: 80 !important;
   }
@@ -2327,19 +2327,30 @@ button.fkf-item:focus-visible {
   }
 
   /*
-   * En touch el :hover se “pega” y dejaba el menú a 56px (no abría).
-   * Cerrado = siempre riel; abierto = ancho forzado. Sin expansión por hover.
+   * En touch el :hover se “pega” y no debe expandir el menú.
+   * Cerrado = riel 72px (antes 56px cortaba el logo y pegaba el contenido).
+   * Abierto = ancho forzado. Sin expansión por hover.
    */
+  .fk-app.is-on #fkfSide:not(.is-open),
   .fk-app.is-on #fkfSide:hover,
   .fk-app.is-on #fkfSide:not(.is-open):hover {
-    width: 56px !important;
+    flex: 0 0 72px !important;
+    width: 72px !important;
+    max-width: 72px !important;
   }
   #fkfSide.is-open,
   .fk-app.is-on #fkfSide.is-open,
   .fk-app.is-on #fkfSide.is-open:hover {
+    flex: 0 0 min(232px, 82vw) !important;
     width: min(232px, 82vw) !important;
     max-width: min(232px, 82vw) !important;
     box-shadow: 8px 0 28px rgba(10, 32, 95, 0.35) !important;
+  }
+
+  /* Aire entre el riel y el contenido (Inicio / botones no pegados) */
+  .fk-app.is-on .fk-content {
+    padding-left: 14px;
+    padding-right: 14px;
   }
 
   /* Cel cerrado: misma geometría que abierto (solo se oculta texto) */
@@ -2407,17 +2418,19 @@ button.fkf-item:focus-visible {
     margin: 0 !important;
   }
   #fkfSide:not(.is-open) .fk-side__brand {
-    width: 52px;
+    width: 48px;
+    max-width: calc(100% - 4px);
     height: 78px !important;
     margin: 0 auto 10px !important;
-    padding: 10px 6px !important;
+    padding: 10px 4px !important;
     display: flex;
     align-items: center;
     justify-content: center;
+    box-sizing: border-box;
   }
   #fkfSide:not(.is-open) .fk-side__mark {
-    width: 40px !important;
-    height: 40px !important;
+    width: 36px !important;
+    height: 36px !important;
     margin: 0;
     background-position: center;
   }

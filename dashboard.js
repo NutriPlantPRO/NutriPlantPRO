@@ -1722,7 +1722,7 @@ function sectionTemplate(name) {
         };
         window.renderGranularNutrientTable = function(extraction,totalExtraction,adjustment,efficiency,realRequirement,targetYield){
           const container=document.getElementById('granularRequerimientoTableContainer'); if(!container) return; const nutrients=['N','P2O5','K2O','CaO','MgO','SO4','Fe','Mn','B','Zn','Cu','Mo','SiO2'];
-          const html = '\n    <table class="fertirriego-requirement-table">\n      <thead>\n        <tr>\n          <th rowspan="2">Concepto</th>' + nutrients.map(n=>`<th id=\"granular-header-${n}\"><span class=\"notranslate\" translate=\"no\">${getGranularLabel(n)}</span></th>`).join('') + '\n        </tr>\n      </thead>\n      <tbody>\n        <tr>\n          <td><strong>Extracción por tonelada<br>(kg/ton)</strong></td>' + nutrients.map(n=>`<td><input type=\"number\" class=\"fertirriego-input\" id=\"granular-extract-${n}\" value=\"${getGranularConvertedValue(n, extraction[n])}\" step=\"0.01\" onchange=\"updateGranularExtractionPerTon('${n}', this.value)\"></td>`).join('') + '\n        </tr>\n        <tr>\n          <td><strong>Extracción total<br>(kg/ha)</strong></td>' + nutrients.map(n=>`<td id=\"granular-extraccion-total-${n}\">${getGranularConvertedValue(n, totalExtraction[n])}</td>`).join('') + '\n        </tr>\n        <tr>\n          <td><strong>Ajuste por niveles<br>en suelo</strong></td>' + nutrients.map(n=>`<td><input type=\"number\" class=\"fertirriego-input\" id=\"granular-adj-${n}\" value=\"${getGranularConvertedValue(n, adjustment[n])}\" step=\"0.01\" onchange=\"updateGranularAdjustment('${n}', this.value)\"></td>`).join('') + '\n        </tr>\n        <tr>\n          <td><strong>Eficiencia<br>(%)</strong></td>' + nutrients.map(n=>`<td><input type=\"number\" class=\"fertirriego-input\" id=\"granular-eff-${n}\" value=\"${efficiency[n]}\" step=\"0.1\" min=\"1\" max=\"100\" onchange=\"updateGranularEfficiency('${n}', this.value)\"></td>`).join('') + '\n        </tr>\n        <tr class=\"requirement-real-row\">\n          <td><strong>Requerimiento Real<br>(kg/ha)</strong></td>' + nutrients.map(n=>`<td id=\"granular-req-${n}\">${getGranularConvertedValue(n, realRequirement[n])}</td>`).join('') + '\n        </tr>\n      </tbody>\n    </table>';
+          const html = '\n    <table class="fertirriego-requirement-table">\n      <thead>\n        <tr>\n          <th rowspan="2">Concepto</th>' + nutrients.map(n=>`<th id=\"granular-header-${n}\"><span class=\"notranslate\" translate=\"no\">${getGranularLabel(n)}</span></th>`).join('') + '\n        </tr>\n      </thead>\n      <tbody>\n        <tr>\n          <td><strong>Extracción por tonelada<br>(kg/ton)</strong></td>' + nutrients.map(n=>`<td><input type=\"number\" class=\"fertirriego-input\" id=\"granular-extract-${n}\" value=\"${getGranularConvertedValue(n, extraction[n])}\" step=\"0.01\" onchange=\"updateGranularExtractionPerTon('${n}', this.value)\"></td>`).join('') + '\n        </tr>\n        <tr>\n          <td><strong>Extracción total<br>(kg/ha)</strong></td>' + nutrients.map(n=>`<td id=\"granular-extraccion-total-${n}\">${getGranularConvertedValue(n, totalExtraction[n])}</td>`).join('') + '\n        </tr>\n        <tr>\n          <td><strong>Req. ajustado por suelo<br>(kg/ha)</strong></td>' + nutrients.map(n=>`<td><input type=\"number\" class=\"fertirriego-input\" id=\"granular-adj-${n}\" value=\"${getGranularConvertedValue(n, adjustment[n])}\" step=\"0.01\" onchange=\"updateGranularAdjustment('${n}', this.value)\"></td>`).join('') + '\n        </tr>\n        <tr>\n          <td><strong>Eficiencia<br>(%)</strong></td>' + nutrients.map(n=>`<td><input type=\"number\" class=\"fertirriego-input\" id=\"granular-eff-${n}\" value=\"${efficiency[n]}\" step=\"0.1\" min=\"1\" max=\"100\" onchange=\"updateGranularEfficiency('${n}', this.value)\"></td>`).join('') + '\n        </tr>\n        <tr class=\"requirement-real-row\">\n          <td><strong>Requerimiento Real<br>(kg/ha)</strong></td>' + nutrients.map(n=>`<td id=\"granular-req-${n}\">${getGranularConvertedValue(n, realRequirement[n])}</td>`).join('') + '\n        </tr>\n      </tbody>\n    </table>';
           container.innerHTML = html;
         };
         window.updateGranularExtractionPerTon = function(nutrient,value){
@@ -10490,7 +10490,8 @@ function loadChartImagesForReport(selectedSections, callback, reportOptions) {
           vpdTbl.summaryRows,
           vpdTbl.criticalRows || [],
           vpdTbl.meta || {},
-          vpdTbl.dailySummaryRows || []
+          vpdTbl.dailySummaryRows || [],
+          vpdTbl.hourlyCurveRows || []
         );
       };
       var runCharts = fetchUrls;
@@ -10507,6 +10508,7 @@ function loadChartImagesForReport(selectedSections, callback, reportOptions) {
       }
       Promise.resolve(runCharts()).then(function(res) {
         if (res && res.vpdCritical) out.vpdCritical = res.vpdCritical;
+        if (res && res.chartKind) out.vpdCriticalKind = res.chartKind;
         next(out);
       }).catch(function(e) {
         console.warn('loadChartImagesForReport vpdCharts:', e);
@@ -19701,7 +19703,7 @@ function createGranularSectionHTML(reportLanguage) {
         <div class="report-nutrient-wrap">${renderNutrientPills(convertNutrientMap(extraction, extractionValue), reqModeIsElemental, false)}</div>
         <div class="report-subtitle">${rt('Extracción total', 'Total removal')} (${doseUnit}):</div>
         <div class="report-nutrient-wrap">${renderNutrientPills(convertNutrientMap(totalExtraction, doseValue), reqModeIsElemental, false)}</div>
-        <div class="report-subtitle">${rt('Ajuste por niveles en suelo', 'Soil-level adjustment')} (${doseUnit}):</div>
+        <div class="report-subtitle">${rt('Req. ajustado por suelo', 'Soil-adjusted req.')} (${doseUnit}):</div>
         <div class="report-nutrient-wrap">${renderNutrientPills(convertNutrientMap(adjustment, doseValue), reqModeIsElemental, false)}</div>
         <div class="report-subtitle">${rt('Eficiencia', 'Efficiency')} (%):</div>
         <div class="report-nutrient-wrap">${renderNutrientPills(efficiency, false, false)}</div>
@@ -21362,10 +21364,18 @@ function createVPDReportSectionHTML(chartImages, reportLanguage, reportUnitSyste
       </div>
       <div class="report-block" style="border-color:#fcd34d;background:#fffbeb;">
         <div class="report-block-title">⏱️ ${criticalPrep.includesOptimal ? rt('Todas las horas', 'All hours') + ' (' + criticalPrep.rows.length + ') · ' + rt('críticas', 'critical') + ' ' + (criticalPrep.criticalCount != null ? criticalPrep.criticalCount : criticalPrep.rows.length) : rt('Horas críticas', 'Critical hours') + ' (' + (criticalPrep.criticalCount != null ? criticalPrep.criticalCount : criticalPrep.rows.length) + ')'} · ${getVpdCriticalDisplayLabel()}${criticalPrep.windowStart && criticalPrep.windowEnd ? ' · ' + reportEscapeHtml(reportFormatDate(criticalPrep.windowStart, reportLang)) + ' ' + rt('a', 'to') + ' ' + reportEscapeHtml(reportFormatDate(criticalPrep.windowEnd, reportLang)) : ''}</div>
-        ${criticalPrep.windowStart ? `<div class="report-note" style="margin-bottom:8px;font-size:11px;">${buildVpdCriticalHoursScopeNoteHtml(criticalPrep)} ${rt('Gráfica: barras delgadas 24 h/día (eje izquierdo) · banda verde = rango óptimo VPD 0.5–1.5 kPa (solo eje derecho) · línea azul VPD mín · línea tinta VPD máx. Tabla: todas las horas del tramo. Verde = VPD óptimo (0.5–1.5), azul = bajo, tinta = alto.', 'Chart: thin 24 h/day bars (left axis) · green band = optimal VPD range 0.5–1.5 kPa (right axis only) · blue min VPD · ink max VPD. Table: every hour in the span. Green = optimal VPD (0.5–1.5), blue = low, ink = high.')}</div>` : ''}
+        ${criticalPrep.windowStart ? `<div class="report-note" style="margin-bottom:8px;font-size:11px;">${buildVpdCriticalHoursScopeNoteHtml(criticalPrep)} ${(chartImages && chartImages.vpdCriticalKind === 'hourly_curve')
+          ? rt(
+              'Gráfica (PDF): misma curva VPD hora a hora que en Clima, ajustada al ancho de página (en pantalla puedes recorrerla de lado si hay varios días). Banda verde = óptimo 0.5–1.5 kPa · puntos grandes = máx/mín. Tabla: horas del tramo.',
+              'Chart (PDF): same hour-by-hour VPD curve as in Climate, fitted to page width (on screen you can scroll sideways for multi-day ranges). Green band = optimal 0.5–1.5 kPa · large dots = max/min. Table: hours in the span.'
+            )
+          : rt(
+              'Gráfica: barras delgadas 24 h/día (eje izquierdo) · banda verde = rango óptimo VPD 0.5–1.5 kPa (solo eje derecho) · línea azul VPD mín · línea tinta VPD máx. Tabla: todas las horas del tramo. Verde = VPD óptimo (0.5–1.5), azul = bajo, tinta = alto.',
+              'Chart: thin 24 h/day bars (left axis) · green band = optimal VPD range 0.5–1.5 kPa (right axis only) · blue min VPD · ink max VPD. Table: every hour in the span. Green = optimal VPD (0.5–1.5), blue = low, ink = high.'
+            )}</div>` : ''}
         ${
           chartImages && chartImages.vpdCritical
-            ? `<div style="margin-bottom:10px;"><img src="${chartImages.vpdCritical}" alt="${rt('Gráfica horas críticas VPD', 'VPD critical hours chart')}" style="display:block;width:100%;max-width:${window.NpVpdRangeCharts ? window.NpVpdRangeCharts.CRITICAL_CHART_PAGE_WIDTH : 680}px;margin:0 auto;max-height:320px;object-fit:contain;border:1px solid #fcd34d;border-radius:8px;background:#fff;" /></div>`
+            ? `<div style="margin-bottom:10px;"><img src="${chartImages.vpdCritical}" alt="${rt('Gráfica VPD', 'VPD chart')}" style="display:block;width:100%;max-width:${window.NpVpdRangeCharts ? window.NpVpdRangeCharts.CRITICAL_CHART_PAGE_WIDTH : 680}px;margin:0 auto;max-height:320px;object-fit:contain;border:1px solid #fcd34d;border-radius:8px;background:#fff;" /></div>`
             : '<div class="report-note">' + rt('Sin gráfica de distribución diaria (descarga la serie VPD en Clima antes del PDF).', 'No daily distribution chart (download the VPD series in Climate before the PDF).') + '</div>'
         }
         <div class="report-vpd-table-wrap">
@@ -26614,6 +26624,53 @@ function buildVpdCriticalHoursScopeNoteHtml(prep) {
 }
 
 var VPD_CRITICAL_DISPLAY_DAYS = 30;
+/** Límites de UI Serie VPD: pronóstico corto en todas las vistas; histórico corto solo en Hora. */
+var VPD_HOURLY_HISTORY_MAX_DAYS = 15;
+var VPD_FORECAST_MAX_DAYS = 7;
+
+function vpdForecastMaxIso() {
+  return addDaysIso(getTodayIsoDate(), VPD_FORECAST_MAX_DAYS);
+}
+
+function vpdHourlyDateBounds() {
+  var today = getTodayIsoDate();
+  return {
+    today: today,
+    min: addDaysIso(today, -VPD_HOURLY_HISTORY_MAX_DAYS),
+    max: addDaysIso(today, VPD_FORECAST_MAX_DAYS)
+  };
+}
+
+function clearVpdRangeDateInputHardLimits(startEl, endEl) {
+  // Solo aviso (no bloquear el date picker): el usuario puede elegir más allá del
+  // horizonte de pronóstico (~7 días); Open-Meteo traerá lo disponible.
+  if (startEl) {
+    startEl.removeAttribute('min');
+    startEl.removeAttribute('max');
+  }
+  if (endEl) {
+    endEl.removeAttribute('min');
+    endEl.removeAttribute('max');
+  }
+}
+
+function vpdRangeLimitsHintHtml(granularity) {
+  var body =
+    granularity === 'hourly'
+      ? vpdUiT(
+          '<strong>Aviso Vista Hora:</strong> puedes elegir el rango que quieras. El <strong>pronóstico confiable</strong> llega ~<strong>7 días hacia adelante</strong>; el histórico reciente de esta vista está pensado ~<strong>15 días hacia atrás</strong>. Más allá, la fuente puede traer menos datos o fallar.',
+          '<strong>Hourly view notice:</strong> you can pick any range. <strong>Reliable forecast</strong> goes ~<strong>7 days ahead</strong>; recent history for this view is meant ~<strong>15 days back</strong>. Beyond that, the source may return less data or fail.'
+        )
+      : vpdUiT(
+          '<strong>Aviso (todas las vistas):</strong> puedes seleccionar fechas a futuro. El <strong>pronóstico confiable</strong> solo llega ~<strong>7 días adelante</strong> (ej. si hoy es 1 ene y pones 15 ene, se descarga lo disponible; no esperes buen pronóstico de todo el rango). Hacia atrás, Diario / Semanal / Mensual permiten histórico más largo.',
+          '<strong>Notice (all views):</strong> you can select future dates. <strong>Reliable forecast</strong> only goes ~<strong>7 days ahead</strong> (e.g. if today is Jan 1 and you pick Jan 15, whatever is available is downloaded; do not expect a solid forecast for the whole range). Looking back, Daily / Weekly / Monthly allow a longer history.'
+        );
+  return (
+    '<p id="vpd-range-limits-hint" style="margin:0 0 12px 0;color:#9a3412;font-size:12px;line-height:1.45;background:#fff7ed;border:1px dashed #fdba74;border-radius:6px;padding:8px 10px;">' +
+    body +
+    '</p>'
+  );
+}
 
 function getVpdCriticalValueColor(vpd) {
   var n = Number(vpd);
@@ -27160,9 +27217,9 @@ function createVPDSectionHTML() {
   }
   const rangeTables = Array.isArray(vpdData.rangeTables) ? vpdData.rangeTables : [];
   const todayIso = getTodayIsoDate();
-  const defaultStart = rangeState.startDate || addDaysIso(todayIso, -7);
-  const defaultEnd = rangeState.endDate || todayIso;
-  const hourlyDayDefault = rangeState.startDate || defaultEnd;
+  let defaultStart = rangeState.startDate || addDaysIso(todayIso, -7);
+  let defaultEnd = rangeState.endDate || todayIso;
+  if (compareIsoDates(defaultStart, defaultEnd) > 0) defaultEnd = defaultStart;
   
   // Ubicación para VPD: usar dataProject para no depender de currentProject desactualizado
   const vpdLocation = getVPDLocation(dataProject);
@@ -27254,23 +27311,24 @@ function createVPDSectionHTML() {
           Fuente geográfica: <strong>centro del polígono del proyecto</strong> (${vpdLocation.lat.toFixed(5)}, ${vpdLocation.lng.toFixed(5)}).
         </p>
         <p style="margin: 0 0 14px 0; color: #7c2d12; font-size: 13px;">
-          Fechas y horas del clima: zona horaria local del punto indicado arriba (latitud y longitud del centro del polígono). Vista <strong>Hora</strong>: elige un día y verás la curva VPD de 00:00 a 23:59.
+          Fechas y horas del clima: zona horaria local del punto indicado arriba (latitud y longitud del centro del polígono). Vista <strong>Hora</strong>: elige un rango de fechas y verás la curva VPD hora a hora.
         </p>
+        ${vpdRangeLimitsHintHtml(rangeGranularity)}
         <div style="display:grid;grid-template-columns:repeat(3,minmax(160px,1fr));gap:12px;align-items:end;margin-bottom:12px;">
           <div>
             <label style="display:block;font-weight:600;color:#374151;margin-bottom:6px;">Vista</label>
             <select id="vpd-range-granularity" onchange="window.syncVpdRangeGranularityUi && window.syncVpdRangeGranularityUi()" style="width:100%;padding:10px;border:1px solid #d1d5db;border-radius:6px;">
-              <option value="hourly" ${rangeGranularity === 'hourly' ? 'selected' : ''}>Hora (1 día)</option>
+              <option value="hourly" ${rangeGranularity === 'hourly' ? 'selected' : ''}>Hora</option>
               <option value="daily" ${rangeGranularity === 'daily' ? 'selected' : ''}>Diario</option>
               <option value="weekly" ${rangeGranularity === 'weekly' ? 'selected' : ''}>Semanal</option>
               <option value="monthly" ${rangeGranularity === 'monthly' ? 'selected' : ''}>Mensual</option>
             </select>
           </div>
           <div>
-            <label id="vpd-range-start-label" style="display:block;font-weight:600;color:#374151;margin-bottom:6px;">${rangeGranularity === 'hourly' ? 'Día' : 'Fecha inicio'}</label>
-            <input type="date" id="vpd-range-start" value="${rangeGranularity === 'hourly' ? hourlyDayDefault : defaultStart}" style="width:100%;padding:10px;border:1px solid #d1d5db;border-radius:6px;" />
+            <label id="vpd-range-start-label" style="display:block;font-weight:600;color:#374151;margin-bottom:6px;">Fecha inicio</label>
+            <input type="date" id="vpd-range-start" value="${defaultStart}" style="width:100%;padding:10px;border:1px solid #d1d5db;border-radius:6px;" />
           </div>
-          <div id="vpd-range-end-wrap" style="${rangeGranularity === 'hourly' ? 'display:none;' : ''}">
+          <div id="vpd-range-end-wrap">
             <label style="display:block;font-weight:600;color:#374151;margin-bottom:6px;">Fecha fin</label>
             <input type="date" id="vpd-range-end" value="${defaultEnd}" style="width:100%;padding:10px;border:1px solid #d1d5db;border-radius:6px;" />
           </div>
@@ -27471,21 +27529,41 @@ function syncVpdRangeGranularityUi() {
   var startLabel = document.getElementById('vpd-range-start-label');
   var startEl = document.getElementById('vpd-range-start');
   var endEl = document.getElementById('vpd-range-end');
-  var hourly = g && g.value === 'hourly';
-  if (endWrap) endWrap.style.display = hourly ? 'none' : '';
-  if (startLabel) startLabel.textContent = hourly ? 'Día' : 'Fecha inicio';
-  if (hourly && startEl && endEl && startEl.value) endEl.value = startEl.value;
+  var hint = document.getElementById('vpd-range-limits-hint') || document.getElementById('vpd-hourly-limits-hint');
+  var granularity = g && g.value ? g.value : 'daily';
+  if (endWrap) endWrap.style.display = '';
+  if (startLabel) startLabel.textContent = vpdUiT('Fecha inicio', 'Start date');
+  clearVpdRangeDateInputHardLimits(startEl, endEl);
+  if (startEl && endEl) {
+    if (!endEl.value && startEl.value) endEl.value = startEl.value;
+    if (startEl.value && endEl.value && compareIsoDates(dateToIsoLike(startEl.value), dateToIsoLike(endEl.value)) > 0) {
+      endEl.value = startEl.value;
+    }
+  }
+  var hintHtml = vpdRangeLimitsHintHtml(granularity);
+  if (hint) hint.outerHTML = hintHtml;
+  else if (endWrap && endWrap.parentNode) endWrap.parentNode.insertAdjacentHTML('beforebegin', hintHtml);
 }
 
 function buildVpdHourlyCurveRows(hourlyRows) {
   if (!Array.isArray(hourlyRows)) return [];
+  var dates = {};
+  hourlyRows.forEach(function (r) {
+    var d = (r && r.date) || (r && r.at ? String(r.at).slice(0, 10) : '');
+    if (d) dates[d] = true;
+  });
+  var multiDay = Object.keys(dates).length > 1;
   return hourlyRows.map(function (r) {
     var v = Number(r && r.vpd);
     var at = String((r && r.at) || '');
-    var label = at.length >= 16 ? at.slice(11, 16) : at;
+    var date = r.date || (at ? at.slice(0, 10) : '');
+    var time = at.length >= 16 ? at.slice(11, 16) : at;
+    var label = multiDay && date
+      ? (date.slice(5, 10) + ' ' + time)
+      : time;
     return {
       at: at,
-      date: r.date || (at ? at.slice(0, 10) : ''),
+      date: date,
       label: label,
       vpd: Number.isFinite(v) ? Number(v.toFixed(2)) : null,
       temperature: Number.isFinite(Number(r.temperature)) ? Number(r.temperature) : null,
@@ -27496,7 +27574,7 @@ function buildVpdHourlyCurveRows(hourlyRows) {
 }
 
 function vpdGranularityLabel(granularity) {
-  if (granularity === 'hourly') return vpdUiT('Horario (1 día)', 'Hourly (1 day)');
+  if (granularity === 'hourly') return vpdUiT('Horario', 'Hourly');
   if (granularity === 'weekly') return vpdUiT('Semanal', 'Weekly');
   if (granularity === 'monthly') return vpdUiT('Mensual', 'Monthly');
   return vpdUiT('Diario', 'Daily');
@@ -28208,8 +28286,12 @@ function renderVPDRangeResults(meta, summaryRows, criticalRows, dailySummaryRows
         criticalTableHtml: criticalTableHtml
       })
     : summaryTableHtml + criticalTableHtml;
+  var hourlySameDay = isHourly && meta.startDate && meta.endDate && meta.startDate === meta.endDate;
   var rangeTitle = isHourly
-    ? vpdGranularityLabel('hourly') + ' · ' + meta.startDate
+    ? vpdGranularityLabel('hourly') +
+      ' · ' +
+      meta.startDate +
+      (hourlySameDay ? '' : ' ' + vpdUiT('a', 'to') + ' ' + meta.endDate)
     : vpdGranularityLabel(meta.granularity) +
       ' · ' +
       meta.startDate +
@@ -28218,10 +28300,14 @@ function renderVPDRangeResults(meta, summaryRows, criticalRows, dailySummaryRows
       ' ' +
       meta.endDate;
   var rangeMetaLine = isHourly
-    ? vpdUiT('Horas del día:', 'Hours in day:') +
+    ? vpdUiT('Horas:', 'Hours:') +
       ' ' +
       (curveRows.length || critShown.length) +
-      (summaryRows[0]
+      ' · ' +
+      vpdUiT('días:', 'days:') +
+      ' ' +
+      summaryRows.length +
+      (summaryRows.length === 1 && summaryRows[0]
         ? ' · ' +
           vpdUiT('VPD máx', 'Max VPD') +
           ' ' +
@@ -28256,8 +28342,8 @@ function renderVPDRangeResults(meta, summaryRows, criticalRows, dailySummaryRows
         : '');
   var helpNote = isHourly
     ? vpdUiT(
-        '<strong>Rango óptimo de referencia:</strong> 0.5–1.5 kPa (banda verde en la gráfica). Curva = VPD de cada hora del día elegido.',
-        '<strong>Reference optimal range:</strong> 0.5–1.5 kPa (green band on the chart). Curve = VPD for each hour of the selected day.'
+        '<strong>Rango óptimo de referencia:</strong> 0.5–1.5 kPa (banda verde en la gráfica). Curva = VPD hora a hora del rango elegido (histórico hasta 15 días atrás; pronóstico hasta 7 días adelante).',
+        '<strong>Reference optimal range:</strong> 0.5–1.5 kPa (green band on the chart). Curve = hour-by-hour VPD for the selected range (history up to 15 days back; forecast up to 7 days ahead).'
       )
     : vpdUiT(
         '<strong>Rango Óptimo:</strong> 0.5 - 1.5 kPa · Serie por periodo: solo tabla · Horas: <strong>Gráfica / Tabla</strong> (30 días desde el inicio; la tabla lista todas las horas, verde = VPD óptimo).',
@@ -28391,13 +28477,55 @@ async function fetchVPDRangeData(evt) {
   var granularity = granularityEl ? granularityEl.value : 'daily';
   var startDate = dateToIsoLike(startEl ? startEl.value : '');
   var endDate = dateToIsoLike(endEl ? endEl.value : '');
+  if (!startDate || !endDate) {
+    alert(granularity === 'hourly'
+      ? '⚠️ Selecciona fecha inicio y fin para la vista horaria.'
+      : '⚠️ Selecciona fecha inicio y fin.');
+    return;
+  }
+  if (compareIsoDates(startDate, endDate) > 0) {
+    alert('⚠️ La fecha inicio debe ser menor o igual a la fecha fin.');
+    return;
+  }
+  // Solo aviso: no bloquea el rango. Si se pasa del horizonte de pronóstico (~7 días),
+  // se descarga igual lo que la fuente tenga disponible.
+  var forecastMax = vpdForecastMaxIso();
+  if (compareIsoDates(endDate, forecastMax) > 0) {
+    var goPastForecast = window.confirm(
+      vpdUiT(
+        'Aviso: el pronóstico confiable llega ~hasta ' +
+          forecastMax +
+          ' (hoy + 7 días).\n\nElegiste hasta ' +
+          endDate +
+          '. Se descargará lo disponible; más allá de 7 días la calidad baja o puede faltar dato.\n\n¿Continuar?',
+        'Notice: reliable forecast goes ~to ' +
+          forecastMax +
+          ' (today + 7 days).\n\nYou chose through ' +
+          endDate +
+          '. Whatever is available will be downloaded; beyond 7 days quality drops or data may be missing.\n\nContinue?'
+      )
+    );
+    if (!goPastForecast) return;
+  }
   if (granularity === 'hourly') {
-    if (!startDate) { alert('⚠️ Selecciona el día para la vista horaria.'); return; }
-    endDate = startDate;
-    if (endEl) endEl.value = startDate;
-  } else {
-    if (!startDate || !endDate) { alert('⚠️ Selecciona fecha inicio y fin.'); return; }
-    if (compareIsoDates(startDate, endDate) > 0) { alert('⚠️ La fecha inicio debe ser menor o igual a la fecha fin.'); return; }
+    var hb = vpdHourlyDateBounds();
+    if (compareIsoDates(startDate, hb.min) < 0) {
+      var goPastHistory = window.confirm(
+        vpdUiT(
+          'Aviso Vista Hora: el histórico reciente está pensado ~hasta ' +
+            hb.min +
+            ' (15 días atrás).\n\nElegiste desde ' +
+            startDate +
+            '. Se intentará igual; más atrás puede fallar o venir incompleto.\n\n¿Continuar?',
+          'Hourly view notice: recent history is meant ~through ' +
+            hb.min +
+            ' (15 days back).\n\nYou chose from ' +
+            startDate +
+            '. We will still try; further back may fail or be incomplete.\n\nContinue?'
+        )
+      );
+      if (!goPastHistory) return;
+    }
   }
   var btn = evt && evt.target ? evt.target : null;
   var original = btn ? btn.innerHTML : '';
