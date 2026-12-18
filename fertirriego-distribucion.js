@@ -2002,6 +2002,9 @@
     if (needBoot) {
       mounted = false;
       host.dataset.bound = '';
+      // Quitar ready durante el boot: si queda en 1, el Programa cree que el eje vivo es Semana y lo pisa.
+      host.dataset.ready = '';
+      host.dataset.pid = '';
       booting = true;
       host.innerHTML = shellHtml();
       bind();
@@ -2040,21 +2043,29 @@
           }
         }
       } catch (eProg) {}
+      // Prioridad al boot (evita flash Semana):
+      // 1) Programa ya cargado en memoria
+      // 2) timeUnit guardado del programa
+      // 3) eje guardado de Distribución
+      // No usar pick+Date.now() aquí: una Dist a medias en Semana ganaba al Mes real.
       try {
-        if (typeof w.getFertiTimeUnit === 'function') {
+        if (w.fertiProgramInitialized && typeof w.getFertiTimeUnit === 'function') {
           var liveUnit = w.getFertiTimeUnit();
           if (liveUnit === 'mes' || liveUnit === 'semana') {
-            if (!progSnap || progSnap.timeUnit !== liveUnit) {
-              // Unidad en memoria del programa (p. ej. acaba de elegir Mes): gana sobre curva dist vieja.
-              progSnap = { timeUnit: liveUnit, _liveUnit: true, timestamp: new Date().toISOString() };
-            }
+            axis = liveUnit;
+          } else if (progSnap && (progSnap.timeUnit === 'mes' || progSnap.timeUnit === 'semana')) {
+            axis = progSnap.timeUnit;
+          } else if (saved && (saved.axis === 'mes' || saved.axis === 'semana')) {
+            axis = saved.axis;
           }
+        } else if (progSnap && (progSnap.timeUnit === 'mes' || progSnap.timeUnit === 'semana')) {
+          axis = progSnap.timeUnit;
+        } else if (saved && (saved.axis === 'mes' || saved.axis === 'semana')) {
+          axis = saved.axis;
         }
-      } catch (e4) {}
-      if (typeof w.pickFertiSharedTimeUnit === 'function') {
-        axis = w.pickFertiSharedTimeUnit(saved || { axis: axis }, progSnap);
-      } else if (!(saved && (saved.axis === 'semana' || saved.axis === 'mes'))) {
+      } catch (e4) {
         if (progSnap && (progSnap.timeUnit === 'mes' || progSnap.timeUnit === 'semana')) axis = progSnap.timeUnit;
+        else if (saved && (saved.axis === 'mes' || saved.axis === 'semana')) axis = saved.axis;
       }
       if (axis !== 'mes') axis = 'semana';
       var migratedWater = false;
@@ -2081,7 +2092,22 @@
       booting = false;
       renderAll();
       if (typeof w.setFertiTimeUnit === 'function') {
-        try { w.setFertiTimeUnit(axis, { fromDistribution: true }); } catch (e5) {}
+        try {
+          // Si el Programa ya cargó (p. ej. Mes), Dist se alinea a él; no empujar Semana por defecto.
+          if (w.fertiProgramInitialized && typeof w.getFertiTimeUnit === 'function') {
+            var progUnit = w.getFertiTimeUnit();
+            if (progUnit === 'mes' || progUnit === 'semana') {
+              if (axis !== progUnit) {
+                axis = progUnit;
+                syncAxisUi();
+              }
+            } else {
+              w.setFertiTimeUnit(axis, { fromDistribution: true });
+            }
+          } else {
+            w.setFertiTimeUnit(axis, { fromDistribution: true });
+          }
+        } catch (e5) {}
       }
       if (migratedWater) saveProjectCurve();
       // Si el programa ya tiene dosis, el % se alinea a esa gráfica. No se reescriben las dosis al recargar.

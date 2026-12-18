@@ -454,6 +454,23 @@ function getFertiTimeUnit() {
   return fertiTimeUnit === 'mes' ? 'mes' : 'semana';
 }
 
+/** Lee timeUnit guardado del programa sin tocar el estado en memoria (evita flash Semana al init). */
+function peekSavedFertiTimeUnit(pid) {
+  const id = pid || (typeof fertiGetUnifiedProjectId === 'function' ? fertiGetUnifiedProjectId() : '');
+  if (!id) return null;
+  try {
+    const raw = localStorage.getItem('nutriplant_project_' + id);
+    if (!raw) return null;
+    const o = JSON.parse(raw);
+    const prog =
+      (o && o.fertirriego && o.fertirriego.program) ||
+      (o && o.fertirriegoProgram) ||
+      null;
+    if (prog && (prog.timeUnit === 'mes' || prog.timeUnit === 'semana')) return prog.timeUnit;
+  } catch (e) {}
+  return null;
+}
+
 function pickFertiSharedTimeUnit(distState, program) {
   const distAxis = distState && (distState.axis === 'mes' || distState.axis === 'semana') ? distState.axis : null;
   let progUnit = null;
@@ -5209,33 +5226,26 @@ function loadFertirriegoProgram() {
       fertiColumns = [ { id:'col_def_1', materialId:'sop' }, { id:'col_def_2', materialId:'nks' }, { id:'col_def_3', materialId:'mkp' }, { id:'col_def_4', materialId:'nitrato_calcio_granular' } ];
       console.log('ℹ️ No hay columnas guardadas - usando predefinidas');
     }
-    fertiTimeUnit = (typeof pickFertiSharedTimeUnit === 'function')
-      ? pickFertiSharedTimeUnit(
-          (function () {
-            try {
-              const host = document.getElementById('fertiDistribucionBlock');
-              const stored =
-                typeof window.fertiDistGetStoredState === 'function'
-                  ? window.fertiDistGetStoredState()
-                  : null;
-              if (host && host.dataset.ready === '1' && typeof window.fertiDistGetAxis === 'function') {
-                const liveAxis = window.fertiDistGetAxis();
-                // Si el eje en memoria ya cambió y aún no se guardó, no usar updatedAt viejo de Semana.
-                if (stored && (stored.axis === liveAxis)) {
-                  return {
-                    axis: liveAxis,
-                    updatedAt: Number(stored.updatedAt) || Date.now()
-                  };
+    // El timeUnit del programa guardado manda al cargar el Programa.
+    // No dejar que Distribución a media carga (axis temporal = Semana + Date.now()) lo pise.
+    if (data && (data.timeUnit === 'mes' || data.timeUnit === 'semana')) {
+      fertiTimeUnit = data.timeUnit;
+    } else {
+      fertiTimeUnit = (typeof pickFertiSharedTimeUnit === 'function')
+        ? pickFertiSharedTimeUnit(
+            (function () {
+              try {
+                if (typeof window.fertiDistGetStoredState === 'function') {
+                  return window.fertiDistGetStoredState();
                 }
-                return { axis: liveAxis, updatedAt: Date.now() };
-              }
-              return stored;
-            } catch (e) {}
-            return null;
-          })(),
-          data || {}
-        )
-      : ((data && data.timeUnit === 'mes') ? 'mes' : 'semana');
+              } catch (e) {}
+              return null;
+            })(),
+            data || {}
+          )
+        : 'semana';
+    }
+    updateFertiProgramTimeTitle();
     if (typeof window.fertiDistSyncTimeUnit === 'function') {
       window.fertiDistSyncTimeUnit(fertiTimeUnit);
     }
@@ -5288,7 +5298,9 @@ function initFertirriegoProgramUI() {
   fertiWeeks = [];
   fertiWeekCounter = 1;
   fertiColumns = [];
-  fertiTimeUnit = 'semana';
+  // Evitar flash "Programa Semanal": si el proyecto ya guardó Mes, partir de ahí.
+  fertiTimeUnit = peekSavedFertiTimeUnit() || 'semana';
+  try { updateFertiProgramTimeTitle(); } catch (eTitle) {}
   fertiChartWaterByStageM3ha = [];
   fertiChartSelectedStageIndex = 0;
   fertiChartEditMode = false;
