@@ -3,7 +3,11 @@
 const crypto = require('crypto');
 const { createClient } = require('@supabase/supabase-js');
 
-const SCOPE = 'nutriplant.subscriber.read';
+const SCOPE_READ = 'nutriplant.subscriber.read';
+const SCOPE_WRITE = 'nutriplant.subscriber.write';
+/** Scopes emitidos en el token (lectura + escritura de la misma cuenta). */
+const SCOPE = SCOPE_READ + ' ' + SCOPE_WRITE;
+const SCOPES_SUPPORTED = [SCOPE_READ, SCOPE_WRITE, 'openid', 'email'];
 const AUD = 'mcp-public';
 /** Access bridge: 8 h. Refresh bridge: 90 d. ChatGPT renueva en silencio; no pide login a cada rato. */
 const ACCESS_TTL_MS = 8 * 60 * 60 * 1000;
@@ -114,15 +118,30 @@ function issueBridgeTokens(secret, opts) {
   const uid = String((opts && opts.uid) || '');
   const email = String((opts && opts.email) || '');
   const sbrt = String((opts && opts.sbrt) || '');
+  const sc = String((opts && opts.sc) || SCOPE);
   const access = signCode(
-    { v: 1, aud: AUD, typ: 'at', uid: uid, email: email, exp: now + ACCESS_TTL_MS },
+    { v: 1, aud: AUD, typ: 'at', uid: uid, email: email, sc: sc, exp: now + ACCESS_TTL_MS },
     secret
   );
   const refresh = signCode(
-    { v: 1, aud: AUD, typ: 'rt', uid: uid, email: email, sbrt: sbrt, exp: now + REFRESH_TTL_MS },
+    { v: 1, aud: AUD, typ: 'rt', uid: uid, email: email, sbrt: sbrt, sc: sc, exp: now + REFRESH_TTL_MS },
     secret
   );
   return { access: access, refresh: refresh };
+}
+
+function scopesFromClaim(sc) {
+  const raw = String(sc || '').trim();
+  if (!raw) return null;
+  return raw.split(/\s+/).filter(Boolean);
+}
+
+function tokenHasWrite(user) {
+  if (!user || !user.ok) return false;
+  // Tokens nuevos llevan sc. Legacy (sin sc) conserva escritura en esta oleada
+  // para no forzar reconectar a quien ya tenía sesión de lectura.
+  if (!user.scopes) return true;
+  return user.scopes.indexOf(SCOPE_WRITE) >= 0;
 }
 
 function bridgeTokenResponse(tokens, origin) {
@@ -154,11 +173,13 @@ async function verifySubscriber(accessToken) {
           reason: 'expired'
         };
       }
+      const scopes = scopesFromClaim(packed.sc);
       return {
         ok: true,
         userId: String(packed.uid),
         email: packed.email || '',
         accessToken: accessToken,
+        scopes: scopes,
         via: 'bridge'
       };
     }
@@ -181,6 +202,8 @@ async function verifySubscriber(accessToken) {
     userId: data.user.id,
     email: data.user.email || '',
     accessToken: accessToken,
+    // JWT Supabase legacy: sin sc → se trata como lectura+escritura (misma cuenta).
+    scopes: null,
     via: 'supabase'
   };
 }
@@ -190,7 +213,7 @@ function protectedResourceMeta(origin) {
   return {
     resource,
     authorization_servers: [origin],
-    scopes_supported: [SCOPE, 'openid', 'email'],
+    scopes_supported: SCOPES_SUPPORTED,
     bearer_methods_supported: ['header'],
     resource_documentation: origin + '/manual-tecnico/',
     resource_policy_uri: origin + '/politicas-privacidad.html',
@@ -209,7 +232,7 @@ function authorizationServerMeta(origin) {
     grant_types_supported: ['authorization_code', 'refresh_token'],
     code_challenge_methods_supported: ['S256'],
     token_endpoint_auth_methods_supported: ['none'],
-    scopes_supported: [SCOPE, 'openid', 'email'],
+    scopes_supported: SCOPES_SUPPORTED,
     authorization_response_iss_parameter_supported: true,
     client_id_metadata_document_supported: true
   };
@@ -218,7 +241,7 @@ function authorizationServerMeta(origin) {
 function loginHtml(opts) {
   const err = opts.error
     ? '<p class="err">' + escapeHtml(opts.error) + '</p>'
-    : '<p class="hint">Misma cuenta de nutriplantpro.com. Solo verás <strong>tus</strong> proyectos. Manual técnico y herramientas free en ChatGPT <strong>no requieren</strong> este login.</p>';
+    : '<p class="hint">Misma cuenta de nutriplantpro.com. Podrás <strong>consultar y guardar</strong> en <strong>tus</strong> proyectos, Farm e ionómetro. Manual técnico y herramientas free en ChatGPT <strong>no requieren</strong> este login.</p>';
   const fields = ['client_id', 'redirect_uri', 'state', 'code_challenge', 'resource', 'scope']
     .map((k) => {
       const v = opts[k] == null ? '' : String(opts[k]);
@@ -413,7 +436,12 @@ async function handleTokenPost(event, origin) {
           sbrt = '';
         }
       }
-      const tokens = issueBridgeTokens(secret, { uid: uid, email: email, sbrt: sbrt });
+      const tokens = issueBridgeTokens(secret, {
+        uid: uid,
+        email: email,
+        sbrt: sbrt,
+        sc: bridgeRt.sc || SCOPE
+      });
       return jsonRes(200, bridgeTokenResponse(tokens, origin));
     }
 
@@ -424,7 +452,8 @@ async function handleTokenPost(event, origin) {
     const tokens = issueBridgeTokens(secret, {
       uid: data.user.id,
       email: data.user.email || '',
-      sbrt: data.session.refresh_token || ''
+      sbrt: data.session.refresh_token || '',
+      sc: SCOPE
     });
     return jsonRes(200, bridgeTokenResponse(tokens, origin));
   }
@@ -445,7 +474,8 @@ async function handleTokenPost(event, origin) {
   const tokens = issueBridgeTokens(secret, {
     uid: packed.uid,
     email: packed.email || '',
-    sbrt: packed.rt || ''
+    sbrt: packed.rt || '',
+    sc: SCOPE
   });
   return jsonRes(200, bridgeTokenResponse(tokens, origin));
 }
@@ -473,12 +503,16 @@ async function handleUserInfo(event) {
 
 module.exports = {
   SCOPE,
+  SCOPE_READ,
+  SCOPE_WRITE,
+  SCOPES_SUPPORTED,
   AUD,
   ACCESS_EXPIRES_IN,
   REFRESH_EXPIRES_IN,
   publicOrigin,
   parseBearer,
   verifySubscriber,
+  tokenHasWrite,
   issueBridgeTokens,
   bridgeTokenResponse,
   supabaseAuthClient,

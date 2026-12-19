@@ -298,7 +298,7 @@
     if (st === 'outside') return 'Fuera de rango';
     if (st === 'at') return 'En el umbral';
     if (st === 'below') return 'Bajo umbral';
-    return 'Sin umbral configurado';
+    return 'No evaluado';
   }
 
   function fmtResult(f) {

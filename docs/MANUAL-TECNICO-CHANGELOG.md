@@ -5,6 +5,23 @@ Plan maestro: `MANUAL-TECNICO-NUTRIPLANT-PLAN.md`
 
 ---
 
+## 2026-12-19 — FieldKYA Farm + cierre mapa escritura (ionómetro / catálogos)
+
+### Nuevo
+
+- Capítulo **FieldKYA Farm** (`fieldkya-farm-flujo.html` ES/EN): mapa de la bitácora — unidades, ciclos, rubros de actividades, insumos, cosecha/ventas, monitoreo; ≠ proyecto nutrición.
+- Índice / búsqueda / `llms.txt` / catálogo `manual_tecnico_catalog` (`fieldkya_farm_flujo`) → **32 capítulos**.
+- Knowledge **v2026.12.19b** §4.0a Farm; §4.0 refuerza ionómetro en cuenta, catálogo fert. granular ≠ ferti/hidro, etapas con pregunta al usuario.
+- Dictado escritura: pasos 16–17 + H6–H10 cerrados en `docs/CHATGPT-PLUGIN-PUBLICO-ESCRITURA-TRABAJO.md`.
+
+## 2026-12-19 — Pilar 1 flujo ampliado (guía operativa)
+
+### Actualizado
+
+- Capítulo **Flujo de plataforma** (`flujo-nutriplant-pro.html` ES/EN): de guía rápida a **mapa operativo** — proyecto árbol (no embudo); radar/clima; enmiendas ≠ lab suelo; granular / fertirriego / hidro separados; ferti con curvas, traer agua, base granular, dinámica/ternario; hidro directo; labs multi-fecha y qué se trae; errores ampliados; sección **NutriPlant PRO en ChatGPT** (`@`, invitado vs sesión, ejemplos, no Socio).
+- Knowledge `docs/MANUAL-TECNICO-CONOCIMIENTO-GPT.md` (**v2026.12.19** §4.0), catálogo `manual_tecnico_catalog` (`flujo_nutriplant_pro`), banner/índice del manual.
+- Fuente de detalle: dictado en `docs/CHATGPT-PLUGIN-PUBLICO-ESCRITURA-TRABAJO.md` (pasos 1–15). Tras deploy, el complemento lo lee vía `lookup_chapter`.
+
 ## 2026-12-12 — Simulador de humedecimiento (🫧 Agua en suelo)
 
 ### Actualizado

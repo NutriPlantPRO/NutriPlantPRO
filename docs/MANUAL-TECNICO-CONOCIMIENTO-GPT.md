@@ -1,10 +1,10 @@
 # Manual Técnico NutriPlant PRO — Knowledge para GPT Socio (fuente pública)
 
 **Uso en ChatGPT:** subir en **Configure → Knowledge** (junto con HERRAMIENTAS, ANALISIS-LABORATORIO y opcional `PUBLICACIONES-REDES-CONOCIMIENTO-GPT.md`).  
-**Versión manual web:** v2026.12.01 · **31 capítulos** publicados (pilar **1** + pilares A–G).
+**Versión manual web:** v2026.12.19 · **32 capítulos** publicados (pilar **1** + pilares A–G + Farm).
 **Fuente web:** https://nutriplantpro.com/manual-tecnico/index.html  
 **API:** `manual_tecnico_catalog` · OpenAPI v2.2.0  
-**Versión Knowledge:** 2026-12-12 · **v2026.12.12** (🫧 Agua en suelo: 3ª pestaña Simulador de humedecimiento; Radar Edáfico intacto; 31 capítulos)
+**Versión Knowledge:** 2026-12-19 · **v2026.12.19b** (Pilar 1 + FieldKYA Farm; 32 capítulos; catálogos fert. granular ≠ ferti/hidro)
 
 ---
 
@@ -21,7 +21,8 @@ Biblioteca HTML **abierta, sin cuenta**: metodología alineada con la app NutriP
 | Concepto | Qué es |
 |----------|--------|
 | Manual técnico (web) | Metodología pública, capítulos con URL |
-| Pilar 1 flujo | Entrada «¿por dónde empiezo?» → `flujo-nutriplant-pro` |
+| Pilar 1 flujo | Entrada «¿por dónde empiezo?» → `flujo-nutriplant-pro` (mapa operativo ampliado 2026-12) |
+| FieldKYA Farm | Bitácora de campo ≠ nutrición → `fieldkya-farm-flujo` |
 | Autoría (`autoria.html`) | Plataforma NutriPlant + referente Jesús; ≠ modal «Nosotros» en login |
 | Pilar G redes | Editorial y canales; ver `publicaciones-redes-sociales` + Knowledge PUBLICACIONES |
 | `project_analyses` | Datos reales del suscriptor en nube (privado, API) |
@@ -33,7 +34,8 @@ Biblioteca HTML **abierta, sin cuenta**: metodología alineada con la app NutriP
 | Recurso | URL |
 |---------|-----|
 | Índice manual | https://nutriplantpro.com/manual-tecnico/index.html |
-| Flujo plataforma (Pilar 1) | https://nutriplantpro.com/manual-tecnico/capitulos/flujo-nutriplant-pro.html |
+| Flujo plataforma / guía operativa (Pilar 1) | https://nutriplantpro.com/manual-tecnico/capitulos/flujo-nutriplant-pro.html |
+| FieldKYA Farm (bitácora) | https://nutriplantpro.com/manual-tecnico/capitulos/fieldkya-farm-flujo.html |
 | Autoría | https://nutriplantpro.com/manual-tecnico/autoria.html |
 | Pilar redes | https://nutriplantpro.com/manual-tecnico/capitulos/publicaciones-redes-sociales.html |
 | llms.txt manual | https://nutriplantpro.com/manual-tecnico/llms.txt |
@@ -46,7 +48,8 @@ Biblioteca HTML **abierta, sin cuenta**: metodología alineada con la app NutriP
 
 | Slug | Título corto | Pilar |
 |------|----------------|-------|
-| `flujo-nutriplant-pro` | Guía rápida: flujo y criterio de uso | H |
+| `flujo-nutriplant-pro` | Flujo: mapa del proyecto y cómo elaborar programas | H |
+| `fieldkya-farm-flujo` | FieldKYA Farm: mapa de la bitácora de campo | Plataforma |
 | `applicate-formacion` | Applicate: cursos y formación técnica | H |
 | `unidades-ppm-meq-oxidos` | Unidades ppm, meq, óxidos | A |
 | `porcentaje-meq-aniones-cationes` | % meq triángulos | A |
@@ -95,13 +98,29 @@ URL: `https://nutriplantpro.com/manual-tecnico/capitulos/<slug>.html`
 
 ### 4.0 Flujo plataforma (Pilar 1 — leer primero si «¿por dónde empiezo?»)
 
-**URL:** …/flujo-nutriplant-pro.html  
+**URL:** …/flujo-nutriplant-pro.html · **actualizado 2026-12-19** (guía operativa ampliada; ya no solo “guía rápida”).  
 - NutriPlant PRO = plataforma (login herramientas gratis vs dashboard PRO proyecto en nube).  
 - Cadena: **Dato → Interpretación → Ajuste → Programa → Seguimiento**.  
-- Flujo 5 pasos: diagnóstico (Análisis) → Enmiendas → Extracción → Fertirriego/Granular/Hidro → seguimiento (foliar, VPD/NDVI, campo).  
-- Tabla **módulo según objetivo** (Análisis, Enmiendas, Extracción, Fertirriego, Granular, Hidroponía, VPD, herramientas gratis).  
-- **Pronóstico agroclimático** (`/pronosticoclimatico/`, login/dashboard 🌤️): lectura gratis 7+7 d + opcional alerta semanal por correo (admin `agroclimate.html`). Ver Knowledge HERRAMIENTAS / `free_tools_catalog` `pronostico_agroclimatico`. No sustituye Clima PRO del proyecto.
-- **Errores comunes:** suelo ≠ enmiendas; % meq solución ≠ % CIC; CE ≠ composición iónica; gratis ≠ proyecto PRO; kg/ha/DOP/ICC no son receta; no neutralizar 100 % HCO₃; NDVI/VPD no sustituyen campo.
+- **Proyecto = árbol, no embudo:** tarjeta (identidad) → ramas evidencia (radar/clima/labs) y ramas programa (enmiendas, granular, fertirriego, hidro). Saltos válidos; quedarse “corto” OK.  
+- **Granular ≠ fertirriego ≠ hidro:** expedientes separados; no copiar t/eficiencias/programas. Catálogo **cultivos** usuario sí compartido (ficha). **Fertilizantes:** catálogo **granular** aparte; catálogo **ferti+hidro** compartido entre sí — **nunca** cruzar fertilizantes granular↔ferti/hidro. Enganche válido: **traer fertilización de base** (aportes granular → faltante ferti), no “copiar el programa”. Etapas: cultivo + criterio + **preguntar al usuario** cuántas.  
+- Radar/clima: **hay que crear el polígono**; la plataforma calcula el **centro** y **de ahí** el clima. Polígono también → satélite (área/NDVI/relieve). NDVI útil en abierto, poco sentido bajo cubierta/hidro. % alcance raíces / superficie efectiva.  
+- Enmiendas ≠ lab suelo; “traer suelo” a granular/req. ferti sale del **lab elegido**, no de enmiendas.  
+- Granular: t objetivo, ajuste suelo, eficiencia consultada, apps; 100 % no obligatorio si hay complemento ferti.  
+- Fertirriego: req. propios → **curvas distribución** → programa (traer **agua**, lámina m³/etapa, **base desde granular** si hay) → dinámica nutrimental / ternario. Volumen agua ferti = **ciclo**; hidro = **por m³**.  
+- Hidro: se puede ir directo post-tarjeta; SN por etapa; objetivo−agua; pasta opcional.  
+- Labs: título+fecha; multi-análisis; foliar DOP ≠ fruta ICC.  
+- **Ionómetro** (`seguimiento-ionometro`): lecturas ppm → meq → gráficas; PRO en **cuenta** (`profiles.ionometro_seguimientos`), no en el proyecto.  
+- **FieldKYA Farm** (`fieldkya-farm-flujo`): bitácora hermano ≠ cajón nutrición; rubros de actividades + insumos + cosecha/ventas.  
+- Tabla **módulo según objetivo** + errores ampliados (embudo, copiar módulos, volumen, curvas, base granular).  
+- **Complemento ChatGPT:** etiquetar `@NutriPlant PRO`; invitado = manual + free tools; con sesión = consulta **y escritura** de **su** cuenta (proyectos, Farm, ionómetro); no es Socio; no inventar labs; privacidad en políticas del sitio.  
+- **Pronóstico agroclimático** (`/pronosticoclimatico/`): gratis 7+7 d; no sustituye Clima PRO del proyecto.
+
+### 4.0a FieldKYA Farm (bitácora de campo)
+
+**URL:** …/fieldkya-farm-flujo.html · app `/fieldkya-farm/`.  
+- Misma cuenta PRO; **no** es un proyecto de nutrición.  
+- Mapa: unidades → ciclos → actividades por **rubro** (riego/fertilización, fumigación, labores, monitoreo, cosecha, mano de obra, otras) + Mis insumos + cosecha/ventas/abonos + hallazgos.  
+- Chat: tools Farm (`list_my_farm_*`, `summarize_my_farm`…); no tratar un lote Farm como proyecto nutricional ni al revés.
 
 ### 4.0b Autoría
 
@@ -473,9 +492,12 @@ Canales oficiales; tono técnico; mapa capítulo→post; plantilla LinkedIn. **P
 
 ## 5. Cómo debe usarlo el GPT Socio
 
+**Mis programas (`my_program_*`):** al armar/editar el proyecto personal del admin, aplica el mismo criterio de §4.0 (árbol, polígono→clima, no copiar granular↔ferti↔hidro, t tarjeta ≠ t objetivo, etapas preguntando, Farm ≠ nutrición). Eso **complementa** el skill del Socio; no sustituye admin / Plan PRO / roster.
+
 | Pregunta | Fuente |
 |----------|--------|
 | «¿Por dónde empiezo en NutriPlant?» | Capítulo `flujo-nutriplant-pro` (§4.0) |
+| «Mis labores / Farm / rentabilidad de campo» | Capítulo `fieldkya-farm-flujo` (§4.0a) — ≠ nutrición |
 | «¿Cómo convierto ppm de Fe a µmol/L?» / micros en conversor | §4.1 + HERRAMIENTAS (conversor µmol) + `free_tools_catalog` `conversor_unidades_nutrientes` |
 | Metodología / citar web / GEO | Este Knowledge + URL capítulo |
 | Índice o slug | `manual_tecnico_catalog` o §3 |

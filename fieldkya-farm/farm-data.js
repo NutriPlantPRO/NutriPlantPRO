@@ -1098,6 +1098,10 @@
       });
       delete row.created_at;
       delete row.updated_at;
+      /* "" no es UUID: evita invalid input syntax for type uuid */
+      ['id', 'indicator_id', 'threshold_id'].forEach(function (k) {
+        if (row[k] === '' || row[k] === undefined) row[k] = null;
+      });
       var findId = row.id || null;
       delete row.id;
 
@@ -1162,6 +1166,10 @@
   async function createMonitorDecision(row) {
     var sb = client();
     if (!sb) return { ok: false, error: 'Sin Supabase' };
+    row = Object.assign({}, row || {});
+    ['finding_id', 'linked_activity_id'].forEach(function (k) {
+      if (row[k] === '' || row[k] === undefined) row[k] = null;
+    });
     var res = await sb
       .from('fieldkya_farm_monitor_decisions')
       .insert(row)

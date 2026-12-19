@@ -4,15 +4,18 @@
 
 ## Manual técnico público (prioridad para consultas agronómicas)
 
-Biblioteca abierta, sin cuenta. Metodología alineada con la aplicación. Versión v2026.12.01 · 31 capítulos.
+Biblioteca abierta, sin cuenta. Metodología alineada con la aplicación. Versión v2026.12.19 · 32 capítulos.
 
 - Índice: https://nutriplantpro.com/manual-tecnico/index.html
+- Flujo plataforma: https://nutriplantpro.com/manual-tecnico/capitulos/flujo-nutriplant-pro.html
+- FieldKYA Farm: https://nutriplantpro.com/manual-tecnico/capitulos/fieldkya-farm-flujo.html
 - Applicate, cursos y formación: https://nutriplantpro.com/manual-tecnico/capitulos/applicate-formacion.html
 - Autoría: https://nutriplantpro.com/manual-tecnico/autoria.html
 - Guía extendida para IA: https://nutriplantpro.com/manual-tecnico/llms.txt
 
 ### Capítulos (URLs canónicas)
 
+- FieldKYA Farm — bitácora de campo: https://nutriplantpro.com/manual-tecnico/capitulos/fieldkya-farm-flujo.html
 - Unidades ppm, meq y óxidos: https://nutriplantpro.com/manual-tecnico/capitulos/unidades-ppm-meq-oxidos.html
 - % meq triángulos aniónicos y catiónicos: https://nutriplantpro.com/manual-tecnico/capitulos/porcentaje-meq-aniones-cationes.html
 - Análisis de suelo — fertilidad y kg/ha: https://nutriplantpro.com/manual-tecnico/capitulos/analisis-suelo-fertilidad-kgha.html

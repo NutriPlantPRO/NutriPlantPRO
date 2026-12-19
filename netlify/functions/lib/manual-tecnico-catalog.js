@@ -5,9 +5,9 @@
 const BASE = 'https://nutriplantpro.com/manual-tecnico';
 
 module.exports = {
-  version: '2026-12-01',
+  version: '2026-12-19',
   scope:
-    'Biblioteca HTML pública, sin cuenta. 31 capítulos (pilar 1 + pilares A–G). Indexable (SEO/GEO). Metodología alineada con la app NutriPlant PRO (incluye Radar Satelital / Lectura Satelital / Radar Edáfico SoilGrids + ISH + ventanas de aplicación foliar + uniformidad de riego + seguimiento con ionómetro + Applicate).',
+    'Biblioteca HTML pública, sin cuenta. 32 capítulos (pilar 1 + pilares A–G). Indexable (SEO/GEO). Metodología alineada con la app NutriPlant PRO (incluye Radar Satelital / Lectura Satelital / Radar Edáfico SoilGrids + ISH + ventanas de aplicación foliar + uniformidad de riego + seguimiento con ionómetro + FieldKYA Farm + Applicate).',
   publicUrls: {
     index: `${BASE}/`,
     llms: `${BASE}/llms.txt`,
@@ -25,11 +25,21 @@ module.exports = {
     {
       id: 'flujo_nutriplant_pro',
       slug: 'flujo-nutriplant-pro',
-      title: 'Guía rápida: flujo de plataforma y criterio de uso',
+      title: 'Flujo de plataforma: mapa del proyecto y cómo elaborar programas',
       url: `${BASE}/capitulos/flujo-nutriplant-pro.html`,
       pillar: '1 — Flujo de la plataforma',
       summary:
-        'Entrada al manual: login vs proyecto PRO; Dato→Interpretación→Ajuste→Programa→Seguimiento; módulo por objetivo; errores comunes (suelo≠enmiendas, % meq≠CIC, etc.).',
+        'Guía operativa Pilar 1 (2026-12): proyecto=árbol no embudo; radar/clima; enmiendas≠suelo; granular≠ferti≠hidro; curvas+base granular+agua; labs; complemento ChatGPT (@NutriPlant PRO, invitado vs sesión, no Socio); errores comunes.',
+      status: 'published'
+    },
+    {
+      id: 'fieldkya_farm_flujo',
+      slug: 'fieldkya-farm-flujo',
+      title: 'FieldKYA Farm: mapa de la bitácora de campo',
+      url: `${BASE}/capitulos/fieldkya-farm-flujo.html`,
+      pillar: 'Plataforma — FieldKYA Farm',
+      summary:
+        'Bitácora de campo del suscriptor PRO: unidades, ciclos, actividades por rubro (riego/fertilización, fumigación, labores, monitoreo, cosecha, mano de obra, otras), Mis insumos, cosecha/ventas, hallazgos. ≠ proyecto de nutrición. App /fieldkya-farm/. Chat: tools Farm; no mezclar con cajón nutricional.',
       status: 'published'
     },
     {

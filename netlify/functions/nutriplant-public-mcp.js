@@ -107,7 +107,7 @@ async function handleMcpMessage(msg, event, origin) {
         tools: { listChanged: false },
         prompts: { listChanged: false }
       },
-      serverInfo: { name: 'NutriPlant PRO', version: '0.7.1' },
+      serverInfo: { name: 'NutriPlant PRO', version: '0.8.1' },
       instructions: tools.PUBLIC_INSTRUCTIONS
     });
   }
@@ -179,6 +179,46 @@ async function handleMcpMessage(msg, event, origin) {
       );
     }
 
+    if (user && tools.toolNeedsWrite(name) && !auth.tokenHasWrite(user)) {
+      const challenge = wwwAuth(origin, {
+        error: 'insufficient_scope',
+        error_description:
+          'Se requiere alcance de escritura (nutriplant.subscriber.write). Vuelve a Conectar cuenta NutriPlant PRO.'
+      });
+      return mcpResult(
+        id,
+        {
+          content: [
+            {
+              type: 'text',
+              text:
+                'Tu sesión no tiene permiso de escritura. Usa Conectar cuenta de nuevo para autorizar guardar en NutriPlant PRO.'
+            }
+          ],
+          isError: true,
+          _meta: { 'mcp/www_authenticate': [challenge] }
+        },
+        { 'WWW-Authenticate': challenge }
+      );
+    }
+
+    // Cuenta: solo suscriptor vigente (misma regla que Chat IA). Free tools no pasan por aquí.
+    if (user && tools.toolNeedsAuth(name)) {
+      const guard = require('./lib/public-mcp-guard');
+      const sub = await guard.assertActiveSubscriber(user.userId);
+      if (!sub.ok) {
+        return mcpResult(
+          id,
+          textResult({
+            ok: false,
+            error: sub.error,
+            code: sub.code || 'subscription_inactive',
+            subscription_status: sub.subscription_status || null
+          })
+        );
+      }
+    }
+
     try {
       const out = await tools.callTool(name, args, user);
       const failed = out && out.ok === false;
@@ -237,13 +277,13 @@ exports.handler = async function (event) {
     return json(200, {
       ok: true,
       name: 'NutriPlant PRO',
-      version: '0.7.1',
+      version: '0.8.1',
       mcp: origin + '/mcp',
       manual: 'https://nutriplantpro.com/manual-tecnico/',
       socio: false,
       modes: {
         guest: 'Manual técnico + herramientas free (sin login)',
-        subscriber: 'OAuth opcional: solo sus proyectos (lectura)'
+        subscriber: 'OAuth opcional: lectura + escritura de su cuenta (proyectos, Farm, ionómetro)'
       },
       note: 'POST JSON-RPC MCP. El GPT Socio no vive aquí. Mixed auth: securitySchemes noauth|oauth2 por tool.'
     });

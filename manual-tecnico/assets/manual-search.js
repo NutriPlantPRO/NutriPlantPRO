@@ -16,8 +16,15 @@
       href: 'capitulos/flujo-nutriplant-pro.html',
       icon: '🧭',
       pillar: '1 · Flujo de la plataforma',
-      title: 'Guía rápida: flujo de plataforma y criterio de uso',
-      keywords: 'flujo plataforma login proyecto dashboard diagnóstico enmiendas programa seguimiento módulo objetivo errores comunes dato decisión'
+      title: 'Flujo de plataforma: mapa del proyecto y cómo elaborar programas',
+      keywords: 'flujo plataforma mapa árbol embudo login proyecto dashboard radar satelital clima VPD polígono diagnóstico enmiendas suelo agua granular fertirriego curvas base hidroponía labs ChatGPT complemento @NutriPlant correlación módulo objetivo errores comunes dato decisión'
+    },
+    {
+      href: 'capitulos/fieldkya-farm-flujo.html',
+      icon: '📒',
+      pillar: 'Plataforma · FieldKYA Farm',
+      title: 'FieldKYA Farm: mapa de la bitácora de campo',
+      keywords: 'farm fieldkya bitácora actividades rubros riego fertilización fumigación labores monitoreo cosecha ventas insumos unidad producción ciclo hallazgos rentabilidad Know Your Activities'
     },
     {
       href: 'capitulos/unidades-ppm-meq-oxidos.html',

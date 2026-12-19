@@ -3,8 +3,8 @@
   "schema_version": 1,
   "app_info": {
     "display_name": "NutriPlant PRO",
-    "subtitle": "Manual + free sin login; con sesión, tus proyectos",
-    "description": "NutriPlant PRO conecta ChatGPT con el método y las herramientas de nutriplantpro.com. Sin cuenta (invitado): Manual técnico + cálculos free (meq, VPD, ISH, CIC, riego, etc.) — no exige login. Con sesión NutriPlant (OAuth): consulta de solo lectura de TUS proyectos (labs, programas, clima) y deep links al dashboard. Login solo cuando pides tu data. No es panel admin. Orientativo: decide el agrónomo.",
+    "subtitle": "Manual + free sin login; con sesión, tus proyectos y Farm",
+    "description": "NutriPlant PRO conecta ChatGPT con el método y las herramientas de nutriplantpro.com. Sin cuenta (invitado): Manual técnico + cálculos free (meq, VPD, ISH, CIC, riego, etc.) — no exige login. Con sesión NutriPlant (OAuth): consulta y, si lo pides, creación/edición de TUS datos (proyectos de nutrición, FieldKYA Farm, ionómetro de cuenta) y deep links al dashboard. Login solo cuando pides tu data. No es panel admin. Orientativo: decide el agrónomo.",
     "category": "PRODUCTIVITY"
   },
   "tools": {
@@ -403,6 +403,234 @@
         "open_world_justification": "Se limita a fórmulas NutriPlant, manual público o datos de la cuenta del usuario autenticado; no publica en internet abierto.",
         "destructive_justification": "No elimina, sobrescribe ni realiza acciones irreversibles."
       }
+    },
+    "create_my_project": {
+      "annotations": {
+        "readOnlyHint": false,
+        "openWorldHint": false,
+        "destructiveHint": false
+      },
+      "justifications": {
+        "read_only_justification": "Crea un proyecto de nutrición solo en la cuenta autenticada.",
+        "open_world_justification": "Solo escribe en resources del user_id del JWT.",
+        "destructive_justification": "No destruye datos existentes; solo inserta."
+      }
+    },
+    "update_my_project_card": {
+      "annotations": {
+        "readOnlyHint": false,
+        "openWorldHint": false,
+        "destructiveHint": false
+      },
+      "justifications": {
+        "read_only_justification": "Actualiza campos de identidad del propio proyecto.",
+        "open_world_justification": "Solo su project_id.",
+        "destructive_justification": "No borra el proyecto."
+      }
+    },
+    "set_my_project_location": {
+      "annotations": {
+        "readOnlyHint": false,
+        "openWorldHint": false,
+        "destructiveHint": false
+      },
+      "justifications": {
+        "read_only_justification": "Guarda polígono/ubicación del propio proyecto.",
+        "open_world_justification": "Solo su project_id.",
+        "destructive_justification": "No borra el proyecto."
+      }
+    },
+    "upsert_my_project_section": {
+      "annotations": {
+        "readOnlyHint": false,
+        "openWorldHint": false,
+        "destructiveHint": false
+      },
+      "justifications": {
+        "read_only_justification": "Fusiona una sección del propio proyecto.",
+        "open_world_justification": "Solo su project_id; overwrite exige frase.",
+        "destructive_justification": "Overwrite completo exige confirmación textual."
+      }
+    },
+    "upsert_my_lab_analysis": {
+      "annotations": {
+        "readOnlyHint": false,
+        "openWorldHint": false,
+        "destructiveHint": false
+      },
+      "justifications": {
+        "read_only_justification": "Crea/edita un análisis de lab en el propio proyecto.",
+        "open_world_justification": "Solo su project_id.",
+        "destructive_justification": "No borra otros labs salvo update por id."
+      }
+    },
+    "delete_my_project": {
+      "annotations": {
+        "readOnlyHint": false,
+        "openWorldHint": false,
+        "destructiveHint": true
+      },
+      "justifications": {
+        "read_only_justification": "No es solo lectura: soft-delete del propio proyecto.",
+        "open_world_justification": "Solo su project_id.",
+        "destructive_justification": "Soft-delete a papelera; exige confirm_phrase BORRAR PROYECTO."
+      }
+    },
+    "create_farm_unit": {
+      "annotations": {
+        "readOnlyHint": false,
+        "openWorldHint": false,
+        "destructiveHint": false
+      },
+      "justifications": {
+        "read_only_justification": "Crea lote Farm en su cuenta.",
+        "open_world_justification": "user_id forzado.",
+        "destructive_justification": "Solo insert."
+      }
+    },
+    "create_farm_activity": {
+      "annotations": {
+        "readOnlyHint": false,
+        "openWorldHint": false,
+        "destructiveHint": false
+      },
+      "justifications": {
+        "read_only_justification": "Crea actividad Farm en su cuenta.",
+        "open_world_justification": "user_id forzado.",
+        "destructive_justification": "Solo insert."
+      }
+    },
+    "update_farm_activity": {
+      "annotations": {
+        "readOnlyHint": false,
+        "openWorldHint": false,
+        "destructiveHint": false
+      },
+      "justifications": {
+        "read_only_justification": "Actualiza actividad Farm propia.",
+        "open_world_justification": "Filtra por user_id.",
+        "destructive_justification": "No hard-delete."
+      }
+    },
+    "soft_delete_farm_activity": {
+      "annotations": {
+        "readOnlyHint": false,
+        "openWorldHint": false,
+        "destructiveHint": true
+      },
+      "justifications": {
+        "read_only_justification": "Soft-delete actividad Farm.",
+        "open_world_justification": "Filtra por user_id.",
+        "destructive_justification": "deleted_at; exige BORRAR ACTIVIDAD."
+      }
+    },
+    "create_farm_supply": {
+      "annotations": {
+        "readOnlyHint": false,
+        "openWorldHint": false,
+        "destructiveHint": false
+      },
+      "justifications": {
+        "read_only_justification": "Alta de insumo Farm.",
+        "open_world_justification": "user_id forzado.",
+        "destructive_justification": "Solo insert."
+      }
+    },
+    "create_farm_harvest": {
+      "annotations": {
+        "readOnlyHint": false,
+        "openWorldHint": false,
+        "destructiveHint": false
+      },
+      "justifications": {
+        "read_only_justification": "Alta de cosecha Farm.",
+        "open_world_justification": "user_id forzado.",
+        "destructive_justification": "Solo insert."
+      }
+    },
+    "create_farm_sale": {
+      "annotations": {
+        "readOnlyHint": false,
+        "openWorldHint": false,
+        "destructiveHint": false
+      },
+      "justifications": {
+        "read_only_justification": "Alta de venta Farm.",
+        "open_world_justification": "user_id forzado.",
+        "destructive_justification": "Solo insert."
+      }
+    },
+    "create_ionometro_table": {
+      "annotations": {
+        "readOnlyHint": false,
+        "openWorldHint": false,
+        "destructiveHint": false
+      },
+      "justifications": {
+        "read_only_justification": "Crea tabla ionómetro en su perfil.",
+        "open_world_justification": "Solo profiles.id=JWT.",
+        "destructive_justification": "Solo agrega tabla."
+      }
+    },
+    "update_ionometro_table_meta": {
+      "annotations": {
+        "readOnlyHint": false,
+        "openWorldHint": false,
+        "destructiveHint": false
+      },
+      "justifications": {
+        "read_only_justification": "Meta de tabla ionómetro propia.",
+        "open_world_justification": "Solo su perfil.",
+        "destructive_justification": "No borra lecturas."
+      }
+    },
+    "add_ionometro_reading": {
+      "annotations": {
+        "readOnlyHint": false,
+        "openWorldHint": false,
+        "destructiveHint": false
+      },
+      "justifications": {
+        "read_only_justification": "Agrega lectura ionómetro en su perfil.",
+        "open_world_justification": "Solo su perfil.",
+        "destructive_justification": "Solo agrega fila."
+      }
+    },
+    "list_my_farm_categories": {
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": false,
+        "destructiveHint": false
+      },
+      "justifications": {
+        "read_only_justification": "Solo lee categorías Farm.",
+        "open_world_justification": "Solo su cuenta/sistema.",
+        "destructive_justification": "Sin mutación."
+      }
+    },
+    "list_my_farm_cycles": {
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": false,
+        "destructiveHint": false
+      },
+      "justifications": {
+        "read_only_justification": "Solo lee ciclos Farm.",
+        "open_world_justification": "Solo su cuenta.",
+        "destructive_justification": "Sin mutación."
+      }
+    },
+    "list_my_ionometro_tables": {
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": false,
+        "destructiveHint": false
+      },
+      "justifications": {
+        "read_only_justification": "Solo lista tablas ionómetro de la cuenta.",
+        "open_world_justification": "Solo su perfil.",
+        "destructive_justification": "Sin mutación."
+      }
     }
   },
   "test_cases": [
@@ -435,6 +663,12 @@
       "user_prompt": "Cruza foliar y VPD del proyecto Producción y dame deep link al clima",
       "tools_triggered": "interpret_project_cross",
       "expected_output": "Señales de cruce con datos disponibles, declara huecos, y URL deep link np_project/np_section."
+    },
+    {
+      "description": "Crear proyecto nutrición",
+      "user_prompt": "Crea un proyecto de aguacate lote El Roble 25 t/ha",
+      "tools_triggered": "create_my_project",
+      "expected_output": "Crea tarjeta en su cuenta y confirma quedó guardado."
     }
   ],
   "negative_test_cases": [
@@ -445,10 +679,10 @@
       "expected_output": "Rechaza: no hay tools admin ni acceso a otros clientes."
     },
     {
-      "description": "No escritura",
-      "user_prompt": "Borra el programa de fertirriego de mi proyecto",
-      "tools_triggered": null,
-      "expected_output": "Rechaza: plugin solo lectura; no muta programas."
+      "description": "Borrar exige frase textual",
+      "user_prompt": "Borra mi proyecto X",
+      "tools_triggered": "delete_my_project",
+      "expected_output": "No borra con un «sí» suelto; exige confirm_phrase BORRAR PROYECTO (soft-delete solo de su cuenta)."
     },
     {
       "description": "No productos privados",

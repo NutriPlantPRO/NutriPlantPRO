@@ -7,24 +7,27 @@ const freeCalcExtra = require('./public-mcp-free-calc-extra');
 const cross = require('./public-mcp-cross');
 const community = require('./public-mcp-community');
 const farm = require('./public-mcp-farm');
+const write = require('./public-mcp-write');
+const farmWrite = require('./public-mcp-farm-write');
+const ionometro = require('./public-mcp-ionometro');
 
 const SUBSCRIBER_SCOPE = 'nutriplant.subscriber.read';
+const SUBSCRIBER_WRITE_SCOPE = 'nutriplant.subscriber.write';
 
 const PUBLIC_INSTRUCTIONS = [
   'Eres NutriPlant PRO (plugin público). Español. Piso técnico alto desde el mensaje 1.',
-  'DOS MODOS (decláralos sin que el usuario insista): (1) Sin cuenta = Manual técnico + herramientas free (cálculos) + Community PRO en SOLO LECTURA (search_community_posts / get_recent_community_posts / get_community_post / get_community_comments / get_community_categories; cita public_url cuando exista). No pidas login para VPD, meq, capítulos, free tools ni leer Community. (2) Con sesión NutriPlant = además lees SOLO su data: proyectos de nutrición (labs, programas, VPD, clima, deep links) Y FieldKYA Farm (lotes/unidades, actividades, costos, cosechas, ventas, insumos — tools list_my_farm_* / summarize_my_farm). Farm ≠ projects de nutrición. Participar en Community (publicar/comentar) es en la web. Si pide “mis proyectos / mi lote Farm / mis labores / mi rentabilidad Farm” y no hay sesión, usa la tool de suscriptor para disparar Conectar cuenta; no digas que el complemento no puede.',
-  'Community PRO: opiniones/experiencias de usuarios, NO recomendaciones científicas validadas. Siempre incluye el disclaimer que devuelve la tool. No publiques ni comentes desde ChatGPT. Cita autor, fecha y título del post.',
-  'Razón del @: ancla = manual + flujo plataforma + tools (misma lógica que free tools / web).',
-  'Método: dato→interpretación→ajuste→programa→seguimiento. Pregunta de método → lookup_chapter (flujo o tema) antes de improvisar.',
-  'Cifra → tool. No inventes kPa, g/m³, kg/ha, labs ni clima. Cita URL del capítulo; si hay UI, también URL de herramienta gratis (lookup_free_tool / list_catalog).',
-  'Cálculo free (oleadas 2–3): VPD punto, triángulos meq, DU, foliar, ISH, óxido, CIC, dureza, lámina, granular, N mineralizable, pulso hidro, magnitudes, solubilidad/IS, Mulder, extracción etapa, agua suelo, compatibilidad, composición fórmula, pronóstico punto, huella carbono.',
-  'Con sesión: get_my_project (expediente nutrición + flow_status + deep_links + cross). Fertirriego: si stages_returned < stages_count o has_more_stages, OBLIGATORIO llamar otra vez con stages_from=next_stages_from; prohibido cerrar con «hay más» sin traerlas. FieldKYA Farm: list_my_farm_* (cobrado=abonos; hallazgos list_my_farm_monitor_findings); si hay más filas, filtra month/unit_id o sube limit y vuelve a llamar. No mezcles nutrición con Farm. No inventes umbrales ni promedies %. section=fertirriego|enmiendas|clima|radar|labs. Solo su JWT.',
-  'Sin sesión: método + free tools; cross_manual_signals si pasan DOP/VPD/meq a mano.',
-  'NO existen aquí: admin, Socio, Plan PRO, Nutri PRO privado, Invest PRO, AirCI, pagos, otros clientes.',
-  'No mezclar: ISH≠lámina≠pulso≠VPD≠ventana foliar≠pronóstico; suelo kg/ha≠enmiendas CIC (también “balance de bases” / “ajuste de bases”); % meq solución≠% CIC; seguimiento con ionómetro ≠ diseño de solución ≠ análisis de laboratorio ≠ foliar DOP.',
-  'Seguimiento con ionómetro (🔬): si preguntan ionómetro, fotómetro, savia/pecíolo en ppm, °Bx de ese seguimiento o su semáforo, usa lookup_free_tool ionometro_seguimiento y lookup_chapter seguimiento-ionometro antes de improvisar. meq = ppm ÷ peso de la forma del encabezado (NO₃⁻ 62 o N 14, PO₄ 95 o P 31, SO₄²⁻ 48.03 o S 16.03, NH₄⁺ 18.04 o N 14; K 39.1, Ca 20.04, Mg 12.15, Na 22.99, Cl 35.45). Las ppm no se reescriben al cambiar forma o muestra. °Bx va con pH y CE, sin meq, solo en pecíolo, foliar, savia y extracto de raíz; no aparece en solución, pasta ni extracto 2:1. Franja NutriPlant (N 140–200, P 30–60, K 180–300, Ca 140–220, Mg 40–70, S 60–110 ppm del elemento) solo en solución y pasta, comparada en la forma: 280 como NO₃⁻ ≈ 63 N, debajo de 140–200; en pantalla se ve 620–886 ppm NO₃⁻. Steiner es % de solo lectura, no ppm. Un hueco no une la gráfica. Login: 1 tabla local. PRO: varias tablas en la cuenta, no en el proyecto. No inventes lecturas guardadas: este chat no las recibe; si el usuario no las dicta, dilo y enlaza la herramienta.',
-  'Datos incompletos: declara huecos; no inventes programa ni lab. Orientativo: decide el agrónomo.',
-  'DIDÁCTICO EN TODA CONSULTA (cualquier sección): 1) tabla completa de lo que devolvió la tool, 2) usa chart_elements / chart_* / chart_doses / chart_images / chart_months como “selector” visual (lab|ideal|%|status o link), 3) tres líneas: alto, bajo, qué mirar. Si piden un solo elemento/etapa/mes/imagen, filtra; si no, no recortes. ChatGPT no dibuja la gráfica web: tablas/markdown. Vacío = «—»; no inventes ceros. Radar satelital: links firmados NDVI/NDMI/NDRE/RGB (~1 h) + clima; no inventes URLs ni analices píxeles. Radar Edáfico (SoilGrids): Q50 por profundidad + Q05–Q95 + derivados; atribución ISRIC; no sustituye lab ni sirve solo para formular fertilización.'
+  'DOS MODOS (decláralos sin que el usuario insista): (1) Sin cuenta = Manual técnico + herramientas free + Community PRO en SOLO LECTURA. No pidas login para VPD, meq, capítulos ni free tools. (2) Con sesión NutriPlant = lees Y puedes crear/editar SU data: proyectos de nutrición, FieldKYA Farm e ionómetro de cuenta. Farm ≠ projects de nutrición. Si pide “mis proyectos / mi lote Farm / guarda / crea / edita” y no hay sesión, dispara Conectar cuenta.',
+  'ESCRITURA (solo suscriptor vigente + JWT write): create_my_project → tarjeta primero; update_my_project_card; set_my_project_location (polígono≥3; centro→clima PRO); upsert_my_project_section (máx ~256 KB; expected_updated_at si leíste antes); upsert_my_lab_analysis (title+date); delete_my_project exige «BORRAR PROYECTO». Usa idempotency_key en creates para no duplicar. Guardar por unidad cerrada + «Quedó guardado…». Granular≠ferti≠hidro; no «copiar» programas (solo traer base granular). t tarjeta ≠ t objetivo.',
+  'Farm escritura: list_my_farm_categories / list_my_farm_cycles; create_farm_unit; create_farm_activity / update_farm_activity; create_farm_supply|harvest|sale; soft_delete_farm_activity con «BORRAR ACTIVIDAD».',
+  'Ionómetro cuenta: list_my_ionometro_tables; create_ionometro_table; add_ionometro_reading (ppm strings; no inventar); update_ionometro_table_meta. Vive en perfil, no en el proyecto.',
+  'Community PRO: opiniones de usuarios, NO ciencia validada. No publiques/comentes desde ChatGPT.',
+  'Método: dato→interpretación→ajuste→programa→seguimiento. lookup_chapter (flujo / fieldkya-farm-flujo / seguimiento-ionometro) antes de improvisar.',
+  'Cifra → tool. No inventes labs ni clima. Volumen agua ferti=ciclo; hidro=por m³.',
+  'Con sesión lectura: get_my_project; stages ferti con pages; Farm list_my_farm_*. Solo su JWT.',
+  'NO existen aquí: admin, Socio, Plan PRO, AirCI, pagos, otros clientes.',
+  'No mezclar: suelo kg/ha≠enmiendas CIC; foliar DOP≠fruta ICC; ionómetro≠lab≠diseño SN.',
+  'Datos incompletos: declara huecos. Orientativo: decide el agrónomo.',
+  'DIDÁCTICO: tabla de lo que devolvió la tool; tres líneas alto/bajo/qué mirar. Vacío=«—».'
 ].join(' ');
 
 const TOOLS = [
@@ -606,6 +609,360 @@ const TOOLS = [
     inputSchema: { type: 'object', properties: {} }
   },
   {
+    name: 'list_my_farm_categories',
+    description:
+      'FieldKYA Farm: categorías/rubros (código + nombre) para create_farm_activity. Incluye categorías de sistema.',
+    auth: true,
+    annotations: { readOnlyHint: true, openWorldHint: false, destructiveHint: false },
+    inputSchema: { type: 'object', properties: {} }
+  },
+  {
+    name: 'list_my_farm_cycles',
+    description: 'FieldKYA Farm: ciclos del suscriptor (abiertos/cerrados). Filtro opcional unit_id, status.',
+    auth: true,
+    annotations: { readOnlyHint: true, openWorldHint: false, destructiveHint: false },
+    inputSchema: {
+      type: 'object',
+      properties: {
+        unit_id: { type: 'string' },
+        status: { type: 'string', description: 'open|closed' }
+      }
+    }
+  },
+  {
+    name: 'create_my_project',
+    description:
+      'Crea un proyecto de nutrición (tarjeta Nuevo Nutriplant) en la cuenta del suscriptor vigente. Campos: title, campo, cultivo, variedad, t/ha identidad. idempotency_key evita duplicados si ChatGPT reintenta.',
+    auth: true,
+    write: true,
+    annotations: { readOnlyHint: false, openWorldHint: false, destructiveHint: false },
+    inputSchema: {
+      type: 'object',
+      properties: {
+        title: { type: 'string' },
+        campoOsector: { type: 'string' },
+        cultivo: { type: 'string' },
+        variedad: { type: 'string' },
+        rendimientoEsperado: { type: 'number', description: 't/ha identidad (tarjeta)' },
+        unidadRendimiento: { type: 'string' },
+        idempotency_key: { type: 'string', description: 'Clave estable para no duplicar al reintentar' }
+      }
+    }
+  },
+  {
+    name: 'update_my_project_card',
+    description: 'Actualiza la tarjeta de identidad de un proyecto propio (project_id exacto). expected_updated_at opcional (concurrencia).',
+    auth: true,
+    write: true,
+    annotations: { readOnlyHint: false, openWorldHint: false, destructiveHint: false },
+    inputSchema: {
+      type: 'object',
+      properties: {
+        project_id: { type: 'string' },
+        title: { type: 'string' },
+        cultivo: { type: 'string' },
+        variedad: { type: 'string' },
+        campoOsector: { type: 'string' },
+        rendimientoEsperado: { type: 'number' },
+        expected_updated_at: { type: 'string', description: 'ISO updated_at leído antes; si cambió → conflict' }
+      },
+      required: ['project_id']
+    }
+  },
+  {
+    name: 'set_my_project_location',
+    description:
+      'Guarda polígono del predio (≥3 vértices). Calcula/guarda centro para Clima PRO. project_id exacto.',
+    auth: true,
+    write: true,
+    annotations: { readOnlyHint: false, openWorldHint: false, destructiveHint: false },
+    inputSchema: {
+      type: 'object',
+      properties: {
+        project_id: { type: 'string' },
+        polygon: {
+          type: 'array',
+          description: '[[lat,lng],…] ≥3',
+          items: { type: 'array', items: { type: 'number' } }
+        },
+        center: { type: 'object' },
+        area_hectares: { type: 'number' },
+        expected_updated_at: { type: 'string' }
+      },
+      required: ['project_id', 'polygon']
+    }
+  },
+  {
+    name: 'upsert_my_project_section',
+    description:
+      'Fusiona (merge) o reemplaza una sección del proyecto: amendments|soilAnalysis|granular|fertirriego|hidroponia|vpdAnalysis|climateAnalysis. Máx ~256 KB. replace=true exige confirm_phrase SOBRESCRIBIR SECCION. expected_updated_at evita pisar cambios de la web.',
+    auth: true,
+    write: true,
+    annotations: { readOnlyHint: false, openWorldHint: false, destructiveHint: false },
+    inputSchema: {
+      type: 'object',
+      properties: {
+        project_id: { type: 'string' },
+        section: { type: 'string' },
+        data: { type: 'object' },
+        replace: { type: 'boolean' },
+        confirm_phrase: { type: 'string' },
+        expected_updated_at: { type: 'string' }
+      },
+      required: ['project_id', 'section', 'data']
+    }
+  },
+  {
+    name: 'upsert_my_lab_analysis',
+    description:
+      'Crea o actualiza un análisis de lab en el proyecto. lab_type: suelo|agua|foliar|fruta|extracto_pasta|solucion_nutritiva. report title+date. Máx ~256 KB. idempotency_key al crear.',
+    auth: true,
+    write: true,
+    annotations: { readOnlyHint: false, openWorldHint: false, destructiveHint: false },
+    inputSchema: {
+      type: 'object',
+      properties: {
+        project_id: { type: 'string' },
+        lab_type: { type: 'string' },
+        report: { type: 'object' },
+        analysis_id: { type: 'string' },
+        title: { type: 'string' },
+        date: { type: 'string' },
+        idempotency_key: { type: 'string' },
+        expected_updated_at: { type: 'string' }
+      },
+      required: ['project_id', 'lab_type', 'report']
+    }
+  },
+  {
+    name: 'delete_my_project',
+    description:
+      'Borrado lógico del proyecto (papelera ~60 días). Exige confirm_phrase exacto: BORRAR PROYECTO (o BORRAR PROYECTO + nombre).',
+    auth: true,
+    write: true,
+    annotations: { readOnlyHint: false, openWorldHint: false, destructiveHint: true },
+    inputSchema: {
+      type: 'object',
+      properties: {
+        project_id: { type: 'string' },
+        confirm_phrase: { type: 'string' },
+        expected_updated_at: { type: 'string' }
+      },
+      required: ['project_id', 'confirm_phrase']
+    }
+  },
+  {
+    name: 'create_farm_unit',
+    description: 'FieldKYA Farm: crea unidad/lote (title). Solo suscriptor vigente. idempotency_key evita duplicados.',
+    auth: true,
+    write: true,
+    annotations: { readOnlyHint: false, openWorldHint: false, destructiveHint: false },
+    inputSchema: {
+      type: 'object',
+      properties: {
+        title: { type: 'string' },
+        crop: { type: 'string' },
+        variety: { type: 'string' },
+        area_ha: { type: 'number' },
+        base_currency: { type: 'string' },
+        notes: { type: 'string' },
+        idempotency_key: { type: 'string' }
+      },
+      required: ['title']
+    }
+  },
+  {
+    name: 'create_farm_activity',
+    description:
+      'FieldKYA Farm: crea actividad. category_code (irrigation|fertilization|phytosanitary|cultural|monitoring|harvest|labor|other) o category_id. activity_date YYYY-MM-DD. idempotency_key opcional.',
+    auth: true,
+    write: true,
+    annotations: { readOnlyHint: false, openWorldHint: false, destructiveHint: false },
+    inputSchema: {
+      type: 'object',
+      properties: {
+        title: { type: 'string' },
+        activity_date: { type: 'string' },
+        category_code: { type: 'string' },
+        category_id: { type: 'string' },
+        unit_id: { type: 'string' },
+        status: { type: 'string' },
+        description: { type: 'string' },
+        cost_total: { type: 'number' },
+        cost_currency: { type: 'string' },
+        idempotency_key: { type: 'string' }
+      },
+      required: ['title', 'activity_date']
+    }
+  },
+  {
+    name: 'update_farm_activity',
+    description: 'FieldKYA Farm: actualiza actividad propia (status, costo, notas…).',
+    auth: true,
+    write: true,
+    annotations: { readOnlyHint: false, openWorldHint: false, destructiveHint: false },
+    inputSchema: {
+      type: 'object',
+      properties: {
+        activity_id: { type: 'string' },
+        title: { type: 'string' },
+        status: { type: 'string' },
+        cost_total: { type: 'number' },
+        description: { type: 'string' },
+        activity_date: { type: 'string' }
+      },
+      required: ['activity_id']
+    }
+  },
+  {
+    name: 'soft_delete_farm_activity',
+    description: 'FieldKYA Farm: soft-delete actividad. confirm_phrase = BORRAR ACTIVIDAD.',
+    auth: true,
+    write: true,
+    annotations: { readOnlyHint: false, openWorldHint: false, destructiveHint: true },
+    inputSchema: {
+      type: 'object',
+      properties: {
+        activity_id: { type: 'string' },
+        confirm_phrase: { type: 'string' }
+      },
+      required: ['activity_id', 'confirm_phrase']
+    }
+  },
+  {
+    name: 'create_farm_supply',
+    description: 'FieldKYA Farm: alta en Mis insumos. idempotency_key opcional.',
+    auth: true,
+    write: true,
+    annotations: { readOnlyHint: false, openWorldHint: false, destructiveHint: false },
+    inputSchema: {
+      type: 'object',
+      properties: {
+        name: { type: 'string' },
+        brand: { type: 'string' },
+        category: { type: 'string' },
+        presentation: { type: 'string' },
+        price: { type: 'number' },
+        price_currency: { type: 'string' },
+        quote_unit: { type: 'string' },
+        idempotency_key: { type: 'string' }
+      },
+      required: ['name']
+    }
+  },
+  {
+    name: 'create_farm_harvest',
+    description: 'FieldKYA Farm: registra cosecha (harvest_date YYYY-MM-DD). idempotency_key opcional.',
+    auth: true,
+    write: true,
+    annotations: { readOnlyHint: false, openWorldHint: false, destructiveHint: false },
+    inputSchema: {
+      type: 'object',
+      properties: {
+        harvest_date: { type: 'string' },
+        unit_id: { type: 'string' },
+        kg: { type: 'number' },
+        crop: { type: 'string' },
+        cost_harvest: { type: 'number' },
+        notes: { type: 'string' },
+        idempotency_key: { type: 'string' }
+      },
+      required: ['harvest_date']
+    }
+  },
+  {
+    name: 'create_farm_sale',
+    description: 'FieldKYA Farm: registra venta (sale_date). Calcula net/cobro si das quantity_kg y unit_price. idempotency_key opcional.',
+    auth: true,
+    write: true,
+    annotations: { readOnlyHint: false, openWorldHint: false, destructiveHint: false },
+    inputSchema: {
+      type: 'object',
+      properties: {
+        sale_date: { type: 'string' },
+        unit_id: { type: 'string' },
+        quantity_kg: { type: 'number' },
+        unit_price: { type: 'number' },
+        buyer: { type: 'string' },
+        collection_status: { type: 'string' },
+        amount_collected: { type: 'number' },
+        currency: { type: 'string' },
+        idempotency_key: { type: 'string' }
+      },
+      required: ['sale_date']
+    }
+  },
+  {
+    name: 'list_my_ionometro_tables',
+    description:
+      'Lista tablas de seguimiento con ionómetro guardadas en la cuenta PRO (no en el proyecto).',
+    auth: true,
+    annotations: { readOnlyHint: true, openWorldHint: false, destructiveHint: false },
+    inputSchema: { type: 'object', properties: {} }
+  },
+  {
+    name: 'create_ionometro_table',
+    description: 'Crea una tabla de ionómetro en la cuenta (title, sample: solution|paste|petiole|foliar|sap|…). idempotency_key opcional.',
+    auth: true,
+    write: true,
+    annotations: { readOnlyHint: false, openWorldHint: false, destructiveHint: false },
+    inputSchema: {
+      type: 'object',
+      properties: {
+        title: { type: 'string' },
+        sample: { type: 'string' },
+        forms: { type: 'object' },
+        idempotency_key: { type: 'string' }
+      }
+    }
+  },
+  {
+    name: 'update_ionometro_table_meta',
+    description: 'Actualiza título/sample/forms de una tabla de ionómetro de la cuenta.',
+    auth: true,
+    write: true,
+    annotations: { readOnlyHint: false, openWorldHint: false, destructiveHint: false },
+    inputSchema: {
+      type: 'object',
+      properties: {
+        table_id: { type: 'string' },
+        title: { type: 'string' },
+        sample: { type: 'string' },
+        forms: { type: 'object' },
+        set_active: { type: 'boolean' }
+      },
+      required: ['table_id']
+    }
+  },
+  {
+    name: 'add_ionometro_reading',
+    description:
+      'Agrega una lectura (ppm como strings) a una tabla de ionómetro de la cuenta. No inventes valores. idempotency_key opcional.',
+    auth: true,
+    write: true,
+    annotations: { readOnlyHint: false, openWorldHint: false, destructiveHint: false },
+    inputSchema: {
+      type: 'object',
+      properties: {
+        table_id: { type: 'string' },
+        label: { type: 'string' },
+        ph: { type: 'string' },
+        ec: { type: 'string' },
+        brix: { type: 'string' },
+        no3: { type: 'string' },
+        p: { type: 'string' },
+        so4: { type: 'string' },
+        k: { type: 'string' },
+        ca: { type: 'string' },
+        mg: { type: 'string' },
+        cl: { type: 'string' },
+        na: { type: 'string' },
+        nh4: { type: 'string' },
+        idempotency_key: { type: 'string' }
+      }
+    }
+  },
+  {
     name: 'get_my_project',
     description:
       'Expediente del suscriptor (solo lectura; requiere sesión). fertirriego: stages_count = total real; si has_more_stages=true DEBES volver a llamar con stages_from=next_stages_from (no digas solo «hay más»). stages_from/stages_limit paginan etapas. stage_index = etapa activa. Labs/enmiendas/clima/radar/extracción: completo; latest_only=false para más labs. Prohibido inventar etapas no leídas.',
@@ -752,6 +1109,9 @@ const TOOLS = [
 
 function securitySchemesFor(tool) {
   if (tool && tool.auth) {
+    if (tool.write) {
+      return [{ type: 'oauth2', scopes: [SUBSCRIBER_SCOPE, SUBSCRIBER_WRITE_SCOPE] }];
+    }
     return [{ type: 'oauth2', scopes: [SUBSCRIBER_SCOPE] }];
   }
   // Invitado: Manual + free tools sin login. No mezclar oauth2 aquí o ChatGPT pide cuenta al entrar.
@@ -776,6 +1136,11 @@ function toolsList() {
 function toolNeedsAuth(name) {
   const t = TOOLS.find((x) => x.name === name);
   return !!(t && t.auth);
+}
+
+function toolNeedsWrite(name) {
+  const t = TOOLS.find((x) => x.name === name);
+  return !!(t && t.write);
 }
 
 async function callTool(name, args, user) {
@@ -861,6 +1226,44 @@ async function callTool(name, args, user) {
       return farm.listMyFarmSupplies(user);
     case 'farm_deep_links':
       return farm.farmDeepLinks(user);
+    case 'list_my_farm_categories':
+      return farmWrite.listMyFarmCategories(user);
+    case 'list_my_farm_cycles':
+      return farmWrite.listMyFarmCycles(user, params);
+    case 'create_my_project':
+      return write.createMyProject(user, params);
+    case 'update_my_project_card':
+      return write.updateMyProjectCard(user, params);
+    case 'set_my_project_location':
+      return write.setMyProjectLocation(user, params);
+    case 'upsert_my_project_section':
+      return write.upsertMyProjectSection(user, params);
+    case 'upsert_my_lab_analysis':
+      return write.upsertMyLabAnalysis(user, params);
+    case 'delete_my_project':
+      return write.deleteMyProject(user, params);
+    case 'create_farm_unit':
+      return farmWrite.createFarmUnit(user, params);
+    case 'create_farm_activity':
+      return farmWrite.createFarmActivity(user, params);
+    case 'update_farm_activity':
+      return farmWrite.updateFarmActivity(user, params);
+    case 'soft_delete_farm_activity':
+      return farmWrite.softDeleteFarmActivity(user, params);
+    case 'create_farm_supply':
+      return farmWrite.createFarmSupply(user, params);
+    case 'create_farm_harvest':
+      return farmWrite.createFarmHarvest(user, params);
+    case 'create_farm_sale':
+      return farmWrite.createFarmSale(user, params);
+    case 'list_my_ionometro_tables':
+      return ionometro.listMyIonometroTables(user);
+    case 'create_ionometro_table':
+      return ionometro.createIonometroTable(user, params);
+    case 'update_ionometro_table_meta':
+      return ionometro.updateIonometroTableMeta(user, params);
+    case 'add_ionometro_reading':
+      return ionometro.addIonometroReading(user, params);
     case 'cross_manual_signals':
       return cross.crossManualSignals(params);
     case 'search_community_posts':
@@ -883,7 +1286,7 @@ const STARTER_PROMPTS = [
     name: 'alcance_modos',
     title: 'Qué puedo hacer (sin cuenta / con sesión)',
     description:
-      'Declara al inicio los dos modos: Manual+free sin login, y con sesión acceso de solo lectura a los proyectos del usuario.'
+      'Declara al inicio los dos modos: Manual+free sin login, y con sesión lectura + escritura de su cuenta.'
   },
   {
     name: 'calculo_free',
@@ -893,13 +1296,19 @@ const STARTER_PROMPTS = [
   {
     name: 'mis_proyectos',
     title: 'Mis proyectos (con sesión)',
-    description: 'Pide listar o abrir el expediente del suscriptor; dispara Conectar cuenta si no hay sesión.'
+    description: 'Pide listar, abrir o crear/editar el expediente del suscriptor; dispara Conectar cuenta si no hay sesión.'
   },
   {
     name: 'mi_farm',
     title: 'Mi FieldKYA Farm (con sesión)',
-    description: 'Consulta lotes, labores, costos y rentabilidad de FieldKYA Farm del suscriptor.'
+    description: 'Consulta o registra lotes/labores de FieldKYA Farm del suscriptor.'
   },
+  {
+    name: 'crear_proyecto',
+    title: 'Crear proyecto desde ChatGPT',
+    description: 'Guía crear tarjeta Nuevo Nutriplant y guardar con create_my_project.'
+  },
+
   {
     name: 'community_pro',
     title: 'Community PRO (con sesión)',
@@ -926,7 +1335,7 @@ function promptGet(name) {
           content: {
             type: 'text',
             text:
-              'Desde el primer mensaje: dime qué puedes hacer SIN cuenta (Manual técnico + herramientas free) y qué puedes leer CON mi sesión NutriPlant (solo mis proyectos: labs, programas, VPD, clima, deep links). No digas que necesito login para cálculos free.'
+              'Desde el primer mensaje: dime qué puedes hacer SIN cuenta (Manual técnico + herramientas free) y qué puedes leer y guardar CON mi sesión NutriPlant (proyectos, Farm, ionómetro). No digas que necesito login para cálculos free.'
           }
         }
       ]
@@ -978,7 +1387,7 @@ function promptGet(name) {
   }
   if (key === 'community_pro') {
     return {
-      description: STARTER_PROMPTS[4].description,
+      description: STARTER_PROMPTS[5].description,
       messages: [
         {
           role: 'user',
@@ -991,6 +1400,21 @@ function promptGet(name) {
       ]
     };
   }
+  if (key === 'crear_proyecto') {
+    return {
+      description: STARTER_PROMPTS[4].description,
+      messages: [
+        {
+          role: 'user',
+          content: {
+            type: 'text',
+            text:
+              'Con mi cuenta: crea un proyecto de nutrición (tarjeta) para aguacate, lote El Roble, 25 t/ha de identidad, y confirma que quedó guardado. Si no hay sesión, Conectar cuenta.'
+          }
+        }
+      ]
+    };
+  }
   return null;
 }
 
@@ -998,8 +1422,10 @@ module.exports = {
   TOOLS,
   PUBLIC_INSTRUCTIONS,
   SUBSCRIBER_SCOPE,
+  SUBSCRIBER_WRITE_SCOPE,
   toolsList,
   toolNeedsAuth,
+  toolNeedsWrite,
   callTool,
   promptsList,
   promptGet

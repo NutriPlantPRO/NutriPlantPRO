@@ -82,7 +82,7 @@
   };
 
   var PHRASES = [
-    ['Guía rápida: flujo de plataforma y criterio de uso', 'Quick guide: platform flow and decision criteria'],
+    ['Flujo de plataforma: mapa del proyecto y cómo elaborar programas', 'Platform workflow: project map and how to build programs'],
     ['Unidades: ppm, meq/L y óxidos agronómicos', 'Units: ppm, meq/L, and agronomic oxides'],
     ['% meq: triángulos aniónicos y catiónicos', '% meq: anion and cation triangles'],
     ['Análisis de suelo: fertilidad, ideales y kg/ha de ajuste', 'Soil analysis: fertility, targets, and kg/ha adjustment'],

@@ -282,8 +282,10 @@ body.np-dashboard.np-ios-touch #np-ios-sidebar-hit-target.show {
 body.np-dashboard.np-ios-touch .sidebar {
   top: 48px;
   bottom: 0;
-  height: auto !important;
-  min-height: 0;
+  /* Celular: riel a toda la altura visible → la tabla de Fertirriego no se mete a la izquierda */
+  height: calc(var(--app-vh, 100dvh) - 48px) !important;
+  min-height: calc(var(--app-vh, 100dvh) - 48px) !important;
+  max-height: none;
   transform: translateX(0) !important;
   z-index: 1290;
 }
@@ -351,10 +353,20 @@ body.np-dashboard.np-ios-touch .sidebar-overlay.show {
   .sidebar {
     top: 48px;
     bottom: 0;
-    height: auto !important; /* En móvil, anclar arriba/abajo evita que se corte */
-    min-height: 0;
+    /* Solo celular: altura = pantalla visible (evita hueco donde se ve la tabla a la izquierda) */
+    height: calc(100svh - 48px) !important;
+    height: calc(var(--app-vh, 100dvh) - 48px) !important;
+    min-height: calc(var(--app-vh, 100dvh) - 48px) !important;
+    max-height: none !important;
     transform: translateX(0) !important;
     z-index: 60; /* Por encima del contenido: en iOS el toque no debe caer detrás */
+  }
+  .sidebar .logout {
+    margin-top: auto;
+  }
+  .sidebar.open.sidebar-minimized .logout,
+  .sidebar:not(:hover):not(.is-hover-expanded) .logout {
+    margin: auto auto 8px auto !important;
   }
   .sidebar.open {
     width: var(--sidebar-w-expanded);
@@ -613,12 +625,13 @@ body.np-dashboard.np-ios-touch .sidebar-overlay.show {
   }
 }
 
-/* Tablet en horizontal (landscape): sidebar desplazable y con scroll táctil; llega hasta el borde de abajo */
+/* Horizontal: sidebar con scroll táctil y altura de pantalla (mismo hueco que en vertical) */
 @media (orientation: landscape) {
   .sidebar {
     top: 48px;
     bottom: 0;
-    height: auto;
+    height: calc(var(--app-vh, 100dvh) - 48px);
+    min-height: calc(var(--app-vh, 100dvh) - 48px);
     max-height: none;
     overflow-y: auto !important;
     overflow-x: hidden;

@@ -58,7 +58,7 @@ Todo lo que el suscriptor ve en un proyecto, en consulta:
 | VPD / clima | Lecturas y contexto del predio |
 | Estado del flujo | Qué tiene / qué falta / siguiente paso NutriPlant |
 
-Muro: solo `user_id` del JWT. Solo lectura en esta generación. Escritura en chat = fase posterior.
+Muro: solo `user_id` del JWT. Lectura + escritura (MCP `0.8.0`) → [`CHATGPT-PLUGIN-PUBLICO-ESCRITURA-TRABAJO.md`](./CHATGPT-PLUGIN-PUBLICO-ESCRITURA-TRABAJO.md). Pendiente: deploy + Actualizar conector + listing OpenAI.
 
 ### 3.2 Herramientas gratis (cálculo — sin cuenta y con cuenta)
 

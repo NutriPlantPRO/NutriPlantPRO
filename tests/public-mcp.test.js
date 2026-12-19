@@ -76,6 +76,10 @@ module.exports = [
       assert.ok(names.indexOf('list_my_farm_activities') >= 0);
       assert.ok(names.indexOf('list_my_farm_monitor_findings') >= 0);
       assert.ok(names.indexOf('list_my_farm_sales') >= 0);
+      assert.ok(names.indexOf('create_my_project') >= 0);
+      assert.ok(names.indexOf('create_farm_activity') >= 0);
+      assert.ok(names.indexOf('add_ionometro_reading') >= 0);
+      assert.ok(names.indexOf('list_my_farm_categories') >= 0);
       ['subscription_roster', 'admin_stats', 'nutriplantAdminQuery', 'list_users', 'farm_overview'].forEach(function (bad) {
         assert.equal(names.indexOf(bad), -1);
       });
@@ -88,17 +92,176 @@ module.exports = [
       var free = list.find(function (t) { return t.name === 'salt_from_meq'; });
       var sub = list.find(function (t) { return t.name === 'list_my_projects'; });
       var farm = list.find(function (t) { return t.name === 'summarize_my_farm'; });
+      var write = list.find(function (t) { return t.name === 'create_my_project'; });
+      var del = list.find(function (t) { return t.name === 'delete_my_project'; });
       assert.ok(free);
       assert.ok(sub);
       assert.ok(farm);
+      assert.ok(write);
+      assert.ok(del);
       assert.deepEqual(free.securitySchemes, [{ type: 'noauth' }]);
       assert.deepEqual(free._meta.securitySchemes, [{ type: 'noauth' }]);
       assert.equal(sub.securitySchemes[0].type, 'oauth2');
       assert.ok(sub.securitySchemes[0].scopes.indexOf('nutriplant.subscriber.read') >= 0);
       assert.equal(sub._meta.securitySchemes[0].type, 'oauth2');
       assert.equal(farm.securitySchemes[0].type, 'oauth2');
+      assert.equal(write.annotations.readOnlyHint, false);
+      assert.ok(write.securitySchemes[0].scopes.indexOf('nutriplant.subscriber.write') >= 0);
+      assert.equal(del.annotations.destructiveHint, true);
+      assert.equal(del.annotations.readOnlyHint, false);
     }
   },
+  {
+    name: 'Público: delete_my_project exige frase de confirmación',
+    run: async function () {
+      var write = require('../netlify/functions/lib/public-mcp-write.js');
+      var r = await write.deleteMyProject({ userId: '00000000-0000-0000-0000-000000000001' }, {
+        project_id: 'np_test',
+        confirm_phrase: 'si'
+      });
+      assert.equal(r.ok, false);
+      assert.ok(r.confirm_phrase_required);
+      assert.match(String(r.error || ''), /Confirmación textual|BORRAR PROYECTO/i);
+    }
+  },
+  {
+    name: 'Público: assertConfirmPhrase rechaza sí suelto',
+    run: function () {
+      var write = require('../netlify/functions/lib/public-mcp-write.js');
+      var bad = write.assertConfirmPhrase('sí', 'BORRAR PROYECTO');
+      assert.equal(bad.ok, false);
+      var good = write.assertConfirmPhrase('BORRAR PROYECTO', 'BORRAR PROYECTO');
+      assert.equal(good.ok, true);
+    }
+  },
+  {
+    name: 'Público: todas las write tools tienen write scope + annotation',
+    run: function () {
+      var list = tools.toolsList();
+      var raw = tools.TOOLS.filter(function (t) {
+        return t.write;
+      });
+      assert.ok(raw.length >= 14);
+      raw.forEach(function (t) {
+        var listed = list.find(function (x) {
+          return x.name === t.name;
+        });
+        assert.ok(listed, t.name);
+        assert.equal(listed.annotations.readOnlyHint, false);
+        assert.ok(listed.securitySchemes[0].scopes.indexOf('nutriplant.subscriber.write') >= 0);
+        assert.equal(tools.toolNeedsWrite(t.name), true);
+      });
+    }
+  },
+  {
+    name: 'Público: tokenHasWrite — legacy sin sc OK; sc solo-read no',
+    run: function () {
+      var mcpAuth = require('../netlify/functions/lib/public-mcp-auth.js');
+      assert.equal(mcpAuth.tokenHasWrite({ ok: true, scopes: null }), true);
+      assert.equal(mcpAuth.tokenHasWrite({ ok: true, scopes: ['nutriplant.subscriber.read'] }), false);
+      assert.equal(
+        mcpAuth.tokenHasWrite({
+          ok: true,
+          scopes: ['nutriplant.subscriber.read', 'nutriplant.subscriber.write']
+        }),
+        true
+      );
+    }
+  },
+  {
+    name: 'Público: Farm soft-delete exige frase',
+    run: async function () {
+      var farmWrite = require('../netlify/functions/lib/public-mcp-farm-write.js');
+      var r = await farmWrite.softDeleteFarmActivity(
+        { userId: '00000000-0000-0000-0000-000000000001' },
+        { activity_id: 'x', confirm_phrase: 'si' }
+      );
+      assert.equal(r.ok, false);
+      assert.ok(r.confirm_phrase_required);
+    }
+  },
+  {
+    name: 'Público: guard — suscriptor vigente / cancelled con gracia / inactive',
+    run: function () {
+      var guard = require('../netlify/functions/lib/public-mcp-guard.js');
+      assert.equal(guard.isActiveSubscriberProfile({ subscription_status: 'active' }), true);
+      assert.equal(
+        guard.isActiveSubscriberProfile({
+          subscription_status: 'cancelled',
+          cancelled_by_admin: false,
+          next_payment_date: '2099-12-31'
+        }),
+        true
+      );
+      assert.equal(
+        guard.isActiveSubscriberProfile({
+          subscription_status: 'cancelled',
+          cancelled_by_admin: true,
+          next_payment_date: '2099-12-31'
+        }),
+        false
+      );
+      assert.equal(
+        guard.isActiveSubscriberProfile({
+          subscription_status: 'cancelled',
+          cancelled_by_admin: false,
+          next_payment_date: '2000-01-01'
+        }),
+        false
+      );
+      assert.equal(guard.isActiveSubscriberProfile({ subscription_status: 'inactive' }), false);
+      assert.equal(guard.isActiveSubscriberProfile(null), false);
+    }
+  },
+  {
+    name: 'Público: guard — tope tamaño JSON 256 KB',
+    run: function () {
+      var guard = require('../netlify/functions/lib/public-mcp-guard.js');
+      var ok = guard.assertPayloadSize({ a: 1 }, 'test');
+      assert.equal(ok.ok, true);
+      var big = { blob: 'x'.repeat(300 * 1024) };
+      var bad = guard.assertPayloadSize(big, 'section data');
+      assert.equal(bad.ok, false);
+      assert.equal(bad.code, 'payload_too_large');
+      assert.match(String(bad.error || ''), /demasiado grande|256/i);
+    }
+  },
+  {
+    name: 'Público: guard — idempotency ids estables',
+    run: function () {
+      var guard = require('../netlify/functions/lib/public-mcp-guard.js');
+      var uid = '11111111-1111-4111-8111-111111111111';
+      var a = guard.projectIdFromKey(uid, 'crear-lote-1');
+      var b = guard.projectIdFromKey(uid, 'crear-lote-1');
+      var c = guard.projectIdFromKey(uid, 'crear-lote-2');
+      assert.equal(a, b);
+      assert.notEqual(a, c);
+      assert.ok(a.indexOf('NP_MCP_') === 0);
+      assert.ok(a.length <= 50);
+      var u1 = guard.uuidFromKey(uid, 'farm_unit:k1');
+      var u2 = guard.uuidFromKey(uid, 'farm_unit:k1');
+      assert.equal(u1, u2);
+      assert.match(u1, /^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-a[0-9a-f]{3}-[0-9a-f]{12}$/);
+      var ion = guard.ionIdFromKey('ion_', uid, 'tabla-1');
+      assert.equal(ion, guard.ionIdFromKey('ion_', uid, 'tabla-1'));
+      assert.ok(ion.indexOf('ion_') === 0);
+    }
+  },
+  {
+    name: 'Público: deepMerge no proto-pollution',
+    run: function () {
+      var write = require('../netlify/functions/lib/public-mcp-write.js');
+      var base = { a: 1, nested: { b: 2 } };
+      var merged = write.deepMerge(base, JSON.parse('{"__proto__":{"polluted":true},"nested":{"c":3},"d":4}'));
+      assert.equal(merged.a, 1);
+      assert.equal(merged.nested.b, 2);
+      assert.equal(merged.nested.c, 3);
+      assert.equal(merged.d, 4);
+      assert.equal(merged.polluted, undefined);
+      assert.equal({}.polluted, undefined);
+    }
+  },
+
   {
     name: 'Público: Farm computeSummary — venta pendiente + costo',
     run: function () {
@@ -1071,14 +1234,16 @@ module.exports = [
     }
   },
   {
-    name: 'Público: initialize declara modos en instructions + v0.7',
+    name: 'Público: initialize declara modos en instructions + v0.8.1',
     run: async function () {
       var res = await handler(
         mcpEvent('POST', { jsonrpc: '2.0', id: 9, method: 'initialize', params: {} })
       );
       var body = JSON.parse(res.body);
-      assert.equal(body.result.serverInfo.version, '0.7.1');
+      assert.equal(body.result.serverInfo.version, '0.8.1');
       assert.match(body.result.instructions, /DOS MODOS|Sin cuenta/i);
+      assert.match(body.result.instructions, /create_my_project|ESCRITURA/i);
+      assert.match(body.result.instructions, /suscriptor vigente|idempotency_key/i);
       assert.ok(body.result.capabilities.prompts);
     }
   }

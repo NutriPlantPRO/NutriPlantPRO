@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Guía rápida: flujo de plataforma y criterio de uso — Manual NutriPlant PRO</title>
-  <meta name="description" content="Del dato a la decisión en NutriPlant PRO: flujo recomendado, qué módulo usar según objetivo y errores comunes al interpretar análisis y programas.">
+  <title>Flujo de plataforma: mapa del proyecto y cómo elaborar programas — Manual NutriPlant PRO</title>
+  <meta name="description" content="Guía operativa NutriPlant PRO: mapa del proyecto (no embudo), módulos y correlaciones, y cómo usar el complemento NutriPlant PRO en ChatGPT (@) con o sin cuenta.">
   <link rel="canonical" href="https://nutriplantpro.com/manual-tecnico/capitulos/flujo-nutriplant-pro.html">
   <link rel="icon" type="image/png" href="../../assets/N_Hoja_Azul.png">
   <link rel="stylesheet" href="../assets/manual.css?v=20260802a">
@@ -12,12 +12,12 @@
 {
   "@context": "https://schema.org",
   "@type": "Article",
-  "headline": "Guía rápida: flujo de plataforma y criterio de uso",
-  "description": "Del dato a la decisión en NutriPlant PRO: flujo recomendado, qué módulo usar según objetivo y errores comunes.",
+  "headline": "Flujo de plataforma: mapa del proyecto y cómo elaborar programas",
+  "description": "Guía operativa NutriPlant PRO: mapa del proyecto, correlaciones entre módulos, cómo armar programas y errores comunes.",
   "url": "https://nutriplantpro.com/manual-tecnico/capitulos/flujo-nutriplant-pro.html",
   "inLanguage": "es",
   "datePublished": "2026-05-01",
-  "dateModified": "2026-05-21",
+  "dateModified": "2026-12-19",
   "author": {
     "@type": "Person",
     "name": "Jesús Avila Mendoza",
@@ -58,23 +58,24 @@
     <p class="mt-toolbar"><button type="button" class="mt-back-btn" data-mt-back data-mt-back-fallback="../index.html" aria-label="Volver a la página anterior">← Volver</button></p>
     
     <div data-mt-lang="es">
-<span class="mt-badge">Metodología NutriPlant PRO · 2026-05</span>
-    <h1>Guía rápida: flujo de plataforma y criterio de uso</h1>
+<span class="mt-badge">Metodología NutriPlant PRO · actualizado 2026-12</span>
+    <h1>Flujo de plataforma: mapa del proyecto y cómo elaborar programas</h1>
+    <p>
+      Esta guía enseña <strong>cómo usar el proyecto</strong> en NutriPlant PRO: qué es cada rama, qué se puede saltar,
+      qué se correlaciona y en qué orden conviene trabajar. No es un embudo obligatorio.
+      Cada módulo tiene su capítulo profundo; aquí queda el <strong>mapa operativo</strong> para personas e IA.
+    </p>
 
     <h2>1. Qué es NutriPlant PRO</h2>
     <p>
       NutriPlant PRO ordena el criterio agronómico: <strong>primero datos</strong>, <strong>luego interpretación</strong>
-      y <strong>finalmente decisión técnica</strong>. Es una plataforma para agrónomos y técnicos que integra análisis
-      de laboratorio, enmiendas, requerimientos, programas de nutrición y seguimiento — con la misma metodología
-      que documenta este manual.
+      y <strong>finalmente decisión técnica</strong>. Integra análisis de laboratorio, enmiendas, requerimientos,
+      programas de nutrición y seguimiento — con la misma metodología de este manual.
     </p>
     <p>
       Desde <a href="../../login.html">login</a> puedes usar <strong>herramientas gratuitas</strong> sin crear proyecto.
-      En el <strong>dashboard PRO</strong>, cada proyecto (cultivo, rancho, lote, invernadero…) guarda en la nube
-      sus análisis, enmiendas, programas y reportes.
+      En el <strong>dashboard PRO</strong>, cada proyecto guarda en la nube análisis, enmiendas, programas y reportes.
     </p>
-    <p><strong>Al abrir un proyecto, conviene tener claro:</strong> cultivo, ubicación, sistema de producción,
-      análisis disponibles y objetivo técnico (rendimiento, calidad, manejo).</p>
 
     <h3>Del dato a la decisión</h3>
     <div class="mt-flow-map" role="img" aria-label="Flujo: Dato, Interpretación, Ajuste, Programa, Seguimiento">
@@ -93,125 +94,368 @@
       </p>
     </div>
 
-    <h2>2. Flujo recomendado de trabajo</h2>
+    <h2>2. El proyecto es un árbol (no un embudo)</h2>
+    <p>
+      Al crear un proyecto (botón <strong>Nuevo Nutriplant</strong>) llenas la <strong>tarjeta</strong>:
+      título, campo/finca, cultivo, variedad, rendimiento esperado (t/ha). Eso es <strong>identidad</strong> del proyecto;
+      por sí sola no alimenta los cálculos de programas. Luego abres el proyecto y eliges ramas.
+    </p>
+    <p><strong>Regla clave:</strong> puedes crear el proyecto y usarlo solo para clima/radar, solo un lab, o ir hasta un programa completo. Quedarse “corto” es válido.</p>
+    <table class="mt-table">
+      <thead><tr><th>Tipo de rama</th><th>Ejemplos</th><th>Cómo se relacionan</th></tr></thead>
+      <tbody>
+        <tr>
+          <td><strong>Evidencia</strong></td>
+          <td>Radar satelital, clima, labs (suelo, agua, pasta, SN, foliar, fruta)</td>
+          <td>Alimentan <em>cualquier</em> decisión si las traes o consultas; no obligan a un programa</td>
+        </tr>
+        <tr>
+          <td><strong>Programa / nutrición</strong></td>
+          <td>Enmiendas, granular, fertirriego, hidroponía</td>
+          <td>Hermanas e independientes. Solo se cruzan si el manejo lo declara (ej. granular = base y fertirriego = complemento)</td>
+        </tr>
+      </tbody>
+    </table>
+    <p>
+      <strong>Granular ≠ fertirriego ≠ hidroponía.</strong> Se parecen en “cultivo + rendimiento + extracción”, pero son
+      expedientes distintos. No copies t, eficiencias, requerimientos ni programas de un módulo a otro como si fueran el mismo.
+      Lo que sí se comparte: el <strong>catálogo de cultivos</strong> del usuario (la ficha), no el cálculo.
+      <strong>Fertilizantes:</strong> catálogo <strong>granular</strong> aparte; catálogo de <strong>fertirriego e hidroponía</strong> compartido entre esos dos.
+      Nunca uses fertilizantes del catálogo granular en ferti/hidro ni al revés. El único enganche válido granular→ferti es
+      <strong>traer fertilización de base</strong> (aportes), no “copiar el programa”.
+    </p>
+    <p>
+      <strong>FieldKYA Farm</strong> es producto hermano (bitácora de actividades/costos/cosecha), no un proyecto de nutrición.
+      Ver <a href="fieldkya-farm-flujo.html">mapa Farm</a>. El <a href="seguimiento-ionometro.html">seguimiento con ionómetro</a>
+      vive en la <strong>cuenta</strong> (varias tablas PRO), no dentro del cajón del proyecto.
+    </p>
+
+    <h2>3. Flujo recomendado (orientativo, saltos permitidos)</h2>
     <ol>
+      <li><strong>Crear y abrir el proyecto</strong> — tarjeta básica.</li>
       <li>
-        <strong>Diagnóstico base</strong> — Revisar análisis de
+        <strong>(Ideal al inicio)</strong> Polígono →
+        <a href="radar-edafico.html">Radar satelital / edáfico</a> +
+        <a href="vpd-deficit-presion-vapor.html">Clima / VPD</a>
+        — coords de centro alimentan clima; en campo abierto también índices NDVI/NDMI/NDRE/RGB y relieve.
+      </li>
+      <li>
+        <strong>Diagnóstico</strong> — Labs:
         <a href="analisis-suelo-fertilidad-kgha.html">suelo</a>,
         <a href="analisis-agua-ras-sar.html">agua</a>,
         <a href="analisis-solucion-nutritiva-lab.html">solución nutritiva</a>,
         <a href="analisis-extracto-pasta.html">extracto de pasta</a>,
-        <a href="analisis-foliar-dop.html">foliar</a> o
-        <a href="analisis-fruta-icc.html">fruta</a>, según el sistema.
+        <a href="analisis-foliar-dop.html">foliar</a>,
+        <a href="analisis-fruta-icc.html">fruta</a>.
       </li>
       <li>
-        <strong>Corrección estructural</strong> — Si hay desequilibrio de cationes, sodio, calcio, magnesio, pH o salinidad,
-        revisar <a href="enmiendas-balance-cic.html">Enmiendas</a>.
+        <strong>Corrección estructural (si aplica)</strong> —
+        <a href="enmiendas-balance-cic.html">Enmiendas / balance de bases</a>
+        — <strong>independiente</strong> del lab de suelo general.
       </li>
       <li>
-        <strong>Demanda del cultivo</strong> —
-        <a href="extraccion-nutrimental-por-etapa.html">Extracción por etapa</a> según rendimiento y fases fenológicas.
-      </li>
-      <li>
-        <strong>Programa de nutrición</strong> —
-        <a href="programa-fertirriego-etapas.html">Fertirriego</a>,
-        <a href="granular-mezclas.html">Granular</a> o
+        <strong>Programa</strong> —
+        <a href="granular-mezclas.html">Granular</a> y/o
+        <a href="programa-fertirriego-etapas.html">Fertirriego</a>
+        (requerimientos → curvas → programa → dinámica) y/o
         <a href="hidroponia-solucion-por-etapa.html">Hidroponía</a>.
       </li>
-      <li>
-        <strong>Seguimiento</strong> — Validar con foliar, fruta, solución, extracto,
-        <a href="vpd-deficit-presion-vapor.html">VPD / NDVI / NDMI</a>, clima y recorrido de campo.
-      </li>
+      <li><strong>Seguimiento</strong> — foliar, fruta, pasta, VPD/NDVI, campo.</li>
     </ol>
 
-    <h2>3. Qué módulo usar según tu objetivo</h2>
-    <p>Atajo práctico dentro del dashboard PRO (pestañas del proyecto):</p>
+    <h2>4. Radar satelital y clima (rama evidencia)</h2>
+    <p>
+      No es obligatorio abrir radar/clima. En <strong>campo abierto</strong> conviene mucho. En <strong>cerrado / macro túnel / invernadero</strong>
+      el polígono igual aporta (centro → clima); los índices NDVI suelen <strong>no aportar</strong> bajo cubierta o en hidroponía.
+    </p>
+    <p>
+      <strong>Regla de plataforma (proyecto PRO):</strong> para <strong>Clima del proyecto</strong> (y radar del predio) hay que <strong>crear el polígono</strong>.
+      La plataforma calcula el <strong>punto central</strong> de ese polígono y <strong>de ahí</strong> toma el clima.
+      Sin polígono no hay ese centro de plataforma. El polígono también alimenta radar satelital (área, NDVI, relieve…).
+    </p>
+    <p>
+      <strong>Herramienta gratuita VPD:</strong> si solo quieres un VPD de referencia por <strong>un punto</strong> (sin armar el clima del proyecto),
+      usa la calculadora free de VPD (mapa/coords). Eso <strong>no sustituye</strong> la pestaña Clima del cajón PRO.
+      Hay más herramientas gratis (agua, conversores, etc.) en login / barra del dashboard — el complemento ChatGPT también las usa sin cuenta.
+    </p>
+    <ol>
+      <li>Trazar y <strong>guardar el polígono</strong> → superficie + <strong>centro</strong>.</li>
+      <li>
+        <strong>Radar satelital:</strong> calcular lectura (NDVI, NDMI, NDRE, RGB), relieve (pendiente/altura),
+        periodos y gráficas; también <strong>radar gráfico</strong>. Ver
+        <a href="vpd-deficit-presion-vapor.html">VPD / NDVI / NDMI</a> y
+        <a href="radar-edafico.html">Radar edáfico</a>.
+      </li>
+      <li>
+        <strong>Clima</strong> (desde el <strong>centro del polígono</strong>): VPD ambiental (obtenerlo en plataforma para que <strong>quede guardado</strong>),
+        series por día/semana/mes/hora (pronóstico futuro ~7 días), clima actual, lluvia y riego
+        (mm, ET, <strong>Kc</strong> FAO o ajustado, <strong>% alcance de raíces / superficie efectiva</strong>).
+      </li>
+    </ol>
+    <p>
+      El % de superficie efectiva importa: no siempre se riega el 100 % de la hectárea (franjas, camas, aguacate, etc.).
+      Ese mismo criterio de “superficie considerada” reaparece en enmiendas y en cálculos de fertilidad.
+    </p>
+
+    <h2>5. Enmiendas / balance de bases ≠ análisis de suelo</h2>
+    <p>
+      <a href="enmiendas-balance-cic.html">Enmiendas</a> es un bloque <strong>dedicado</strong> a meq (K, Ca, Mg ± H, Na, Al) → CIC,
+      densidad aparente (default típico 1,1), profundidad (default típico 30 cm), pH, % superficie y dosis (yeso, cal…).
+      El <a href="analisis-suelo-fertilidad-kgha.html">análisis de suelo</a> es otro expediente (lab completo, métodos Bray/Olsen/Mehlich, kg exceso/déficit, ajuste agronómico %).
+    </p>
+    <ul>
+      <li><strong>No se sincronizan solos.</strong> Ceros en enmiendas no significan que el lab diga cero.</li>
+      <li>El botón “traer análisis de suelo” en granular / fertirriego jala del <strong>lab de suelo elegido</strong>, no de enmiendas.</li>
+      <li>pH orienta cal vs yeso (alcalino → suele preferirse yeso si falta Ca; ácido → cal puede tener sentido). Decide el agrónomo.</li>
+    </ul>
+
+    <h2>6. Nutrición granular (rama de programa)</h2>
+    <p>Detalle: <a href="granular-mezclas.html">Granular y mezclas</a>. Resumen operativo:</p>
+    <ol>
+      <li>Cultivo (catálogo o personalizado) + <strong>rendimiento objetivo (t)</strong> — necesario para calcular.</li>
+      <li>Extracción total = t × extracción/t (editable; consultar antes de cambiar).</li>
+      <li>Ajuste por suelo: déficit suma, exceso resta (desde el lab de suelo elegido).</li>
+      <li><strong>Eficiencia del sistema</strong> — consultar (ej. P suele ~50 % por fijación); no asumir la de fertirriego.</li>
+      <li>Requerimiento real → programa por <strong>aplicaciones</strong>: mezcla física (% → 100 %, orden N-P-K + micros), complejo al 100 %, o NPK (ej. triple 16) + dosis kg/ha.</li>
+    </ol>
+    <p>
+      <strong>¿Hay que cubrir el 100 % en granular?</strong> No siempre. Si es fertilización de <strong>base</strong> y luego
+      complementarás en fertirriego, puede quedar parcial. Si el cultivo es <strong>solo granular</strong> (ej. temporal de lluvias),
+      conviene cubrir el aporte total. El chat/plataforma informan el faltante; el agrónomo decide.
+    </p>
+
+    <h2>7. Fertirriego: requerimientos → curvas → programa → dinámica</h2>
+    <p>Capítulos: <a href="programa-fertirriego-etapas.html">Programa fertirriego</a> · <a href="fertirriego-graficas-ionicas.html">Gráficas iónicas</a> · <a href="extraccion-nutrimental-por-etapa.html">Extracción</a>.</p>
+
+    <h3>7.1 Requerimientos nutricionales (módulo propio)</h3>
+    <p>
+      Misma idea de cultivo + t + extracción + ajuste suelo + eficiencia, pero en el expediente de
+      <strong>fertirriego</strong> (no escribas aquí el programa granular). Eficiencias suelen ser otras (consultar).
+      Hay panel de <strong>equilibrio iónico</strong> / ternario: orientativo; fuera de rango puede ser válido si hubo que sobredosificar por suelo.
+    </p>
+    <p>
+      <strong>Distribución objetivo (curvas):</strong> semanal o mensual; etapas fenológicas; % de cada elemento en el ciclo
+      (suma = 100 % por elemento). Sin curvas claras, no improvises la distribución del programa.
+      Alinea a absorción por etapa; la plataforma sugiere, el agrónomo segmenta (establecimiento → vegetativo → floración → llenado…).
+    </p>
+
+    <h3>7.2 Programa de nutrición en fertirriego</h3>
+    <ol>
+      <li>Ver aporte del programa vs requerimiento distribuido.</li>
+      <li>
+        <strong>Traer análisis de agua:</strong> aporte de elementos según m³. El volumen de referencia en agua para fertirriego
+        es el del <strong>ciclo completo</strong> (no confundir con “por m³” de hidro). Cuidado: un volumen mal puesto genera disparates;
+        la lámina se <strong>distribuye por etapas</strong>.
+      </li>
+      <li><strong>Lámina de riego por etapa</strong> (m³ por semana/mes) — alimenta equilibrio iónico y aporte del agua.</li>
+      <li>
+        <strong>Fertilización de base:</strong> aquí sí puede correlacionar con granular — <strong>seleccionar y traer</strong>
+        el programa granular del proyecto si usas base/fondo. Si no hay base, no inventes el cruce.
+      </li>
+      <li>Agua + base → faltante. Botón de <strong>propuesta automática</strong> (recomendado empezar ahí) o armar manual / con un NPK base; luego ajustar dosis y fuentes. Catálogo de fertilizantes y precios en este módulo.</li>
+    </ol>
+
+    <h3>7.3 Dinámica nutrimental (aterrizaje fino)</h3>
+    <ul>
+      <li>Gráficas del aporte de macros/micros en el ciclo — deberían <em>parecerse</em> a las curvas objetivo, no es regla rígida (fuentes, sulfato “comodín”, etc.).</li>
+      <li>% aportado por granular vs fertirriego.</li>
+      <li>Equilibrio iónico / <strong>mapa ternario</strong> desde los m³/etapa (meq en solución; micros en ppm). A veces no cabe en rango (mucho Ca, etc.): panorama, no candado.</li>
+      <li>Aquí se ajustan kilos y fuentes hasta aceptar relaciones por etapa.</li>
+    </ul>
+
+    <h2>8. Hidroponía / solución nutritiva (rama propia)</h2>
+    <p>Puedes ir <strong>directo</strong> tras crear la tarjeta, sin clima ni fertirriego. Detalle: <a href="hidroponia-solucion-por-etapa.html">Hidroponía</a>.</p>
+    <ol>
+      <li><strong>Programa de ciclo:</strong> solución por etapa en meq; gráficas de proporción; tip vegetativa/productiva/generativa = norte, no regla fija por cultivo.</li>
+      <li>Elegir SN propia o de referencia (Steiner, Hoagland, etc.) → ppm, ternario, CE, %.</li>
+      <li>Cálculo de fertilizantes: objetivo ppm − <strong>aporte del agua</strong> (traer lab agua; aquí el volumen es <strong>por m³</strong>) → requerimiento.</li>
+      <li>Propuesta automática típica: Ca → Mg → P → K → micros + ácido según agua; o armado manual (ej. empezar por nitrato de calcio).</li>
+      <li>Ajuste opcional por <a href="analisis-extracto-pasta.html">extracto de pasta</a> (criterio; confirmar).</li>
+    </ol>
+
+    <h2>9. Labs: captura, multi-fecha y qué se “trae”</h2>
+    <p>
+      En cada lab: <strong>título/nombre + fecha</strong>; carga manual o <strong>PDF</strong> (la plataforma extrae);
+      varios análisis por proyecto se grafican y se <strong>elige cuál considerar</strong>.
+    </p>
     <table class="mt-table">
-      <thead><tr><th>Objetivo del usuario</th><th>Módulo sugerido</th><th>Capítulo manual</th></tr></thead>
+      <thead><tr><th>Lab</th><th>Qué aporta al programa</th><th>Capítulo</th></tr></thead>
       <tbody>
         <tr>
-          <td>Interpretar análisis de laboratorio</td>
+          <td>Suelo</td>
+          <td>Exceso/déficit y diferencia considerada (ajuste agronómico % = criterio) → granular y requerimientos fertirriego</td>
+          <td><a href="analisis-suelo-fertilidad-kgha.html">Suelo</a></td>
+        </tr>
+        <tr>
+          <td>Agua</td>
+          <td>Aporte al fertirriego (kg/óxidos, ciclo) e hidro (ppm/m³); ácido y HCO₃ residual</td>
+          <td><a href="analisis-agua-ras-sar.html">Agua</a></td>
+        </tr>
+        <tr>
+          <td>Solución nutritiva (lab)</td>
+          <td>Seguimiento / comparación; macros meq↔ppm; micros ppm</td>
+          <td><a href="analisis-solucion-nutritiva-lab.html">SN lab</a></td>
+        </tr>
+        <tr>
+          <td>Extracto de pasta</td>
+          <td>Relaciones y rangos; puede ajustar SN en hidro</td>
+          <td><a href="analisis-extracto-pasta.html">Pasta</a></td>
+        </tr>
+        <tr>
+          <td>Foliar</td>
+          <td>DOP (% macros / ppm micros); ≠ fruta</td>
+          <td><a href="analisis-foliar-dop.html">Foliar</a></td>
+        </tr>
+        <tr>
+          <td>Fruta</td>
+          <td>Índice comparativo de calidad + parámetros (Brix, firmeza, Ca…); ≠ foliar</td>
+          <td><a href="analisis-fruta-icc.html">Fruta</a></td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h2>10. Qué módulo usar según tu objetivo</h2>
+    <table class="mt-table">
+      <thead><tr><th>Objetivo</th><th>Módulo</th><th>Capítulo</th></tr></thead>
+      <tbody>
+        <tr>
+          <td>Empezar / no perderse</td>
+          <td><strong>Este flujo (Pilar 1)</strong></td>
+          <td>Esta página</td>
+        </tr>
+        <tr>
+          <td>Interpretar labs</td>
           <td><strong>Análisis</strong></td>
           <td><a href="analisis-suelo-fertilidad-kgha.html">Suelo</a> · <a href="analisis-agua-ras-sar.html">Agua</a> · <a href="analisis-foliar-dop.html">Foliar</a></td>
         </tr>
         <tr>
           <td>Corregir Ca, Mg, K, Na o CIC</td>
           <td><strong>Enmiendas</strong></td>
-          <td><a href="enmiendas-balance-cic.html">Enmiendas y CIC</a></td>
+          <td><a href="enmiendas-balance-cic.html">Enmiendas</a></td>
         </tr>
         <tr>
-          <td>Estimar demanda por rendimiento</td>
-          <td><strong>Extracción por etapa</strong></td>
+          <td>Demanda por rendimiento / curvas</td>
+          <td><strong>Extracción / requerimientos</strong></td>
           <td><a href="extraccion-nutrimental-por-etapa.html">Extracción</a></td>
         </tr>
         <tr>
-          <td>Armar nutrición líquida</td>
-          <td><strong>Fertirriego</strong></td>
-          <td><a href="programa-fertirriego-etapas.html">Programa fertirriego</a></td>
+          <td>Nutrición líquida + base granular</td>
+          <td><strong>Fertirriego</strong> (+ traer granular si hay base)</td>
+          <td><a href="programa-fertirriego-etapas.html">Fertirriego</a></td>
         </tr>
         <tr>
-          <td>Armar mezcla sólida</td>
+          <td>Mezcla sólida / NPK</td>
           <td><strong>Granular</strong></td>
           <td><a href="granular-mezclas.html">Granular</a></td>
         </tr>
         <tr>
-          <td>Diseñar solución por etapa</td>
+          <td>Solución por etapa (hidro)</td>
           <td><strong>Hidroponía</strong></td>
           <td><a href="hidroponia-solucion-por-etapa.html">Hidroponía</a></td>
         </tr>
         <tr>
-          <td>Revisar clima / estrés hídrico / satélite</td>
-          <td><strong>Clima (VPD)</strong> + <strong>Radar Satelital</strong> (Pilot y Lectura)</td>
-          <td><a href="vpd-deficit-presion-vapor.html">VPD, NDVI y NDMI</a></td>
+          <td>Clima / estrés / satélite</td>
+          <td><strong>Clima</strong> + <strong>Radar satelital / edáfico</strong></td>
+          <td><a href="vpd-deficit-presion-vapor.html">VPD/NDVI</a> · <a href="radar-edafico.html">Radar edáfico</a></td>
         </tr>
         <tr>
-          <td>Usar calculadoras sin proyecto</td>
-          <td><strong>Herramientas gratis</strong> (login / barra dashboard)</td>
+          <td>Calculadoras sin proyecto</td>
+          <td><strong>Herramientas gratis</strong></td>
           <td><a href="interacciones-mulder-compatibilidad.html">Mulder</a> · <a href="agua-dureza-acidificacion-solubilidad.html">Agua / IS</a></td>
         </tr>
       </tbody>
     </table>
 
-    <h2>4. Errores comunes</h2>
+    <h2>11. Errores comunes (cabos que no hay que soltar)</h2>
     <ul>
-      <li>Confundir <strong>Análisis de suelo</strong> con <strong>Enmiendas</strong> — ver <a href="enmiendas-balance-cic.html">Enmiendas</a>.</li>
-      <li>Confundir <strong>% meq en solución</strong> con <strong>% saturación de CIC</strong> — ver <a href="porcentaje-meq-aniones-cationes.html">% meq</a>.</li>
-      <li>Creer que la <strong>CE</strong> dice toda la composición iónica — revisar meq/L y triángulos.</li>
+      <li>Tratar el dashboard como <strong>embudo obligatorio</strong> hasta fertirriego.</li>
+      <li>Confundir <strong>análisis de suelo</strong> con <strong>enmiendas</strong>.</li>
+      <li>Copiar datos entre <strong>granular</strong> y <strong>requerimientos/fertirriego</strong> “porque se parecen”.</li>
+      <li>Olvidar <strong>curvas de distribución</strong> antes de armar el programa de fertirriego.</li>
+      <li>No traer <strong>agua</strong> o poner mal el <strong>volumen</strong> (ciclo ferti vs m³ hidro) → aportes disparatados.</li>
+      <li>Ignorar que fertirriego puede <strong>traer fertilización de base</strong> desde granular.</li>
+      <li>Confundir <strong>% meq en solución</strong> con <strong>% saturación de CIC</strong> — <a href="porcentaje-meq-aniones-cationes.html">% meq</a>.</li>
+      <li>Creer que la <strong>CE</strong> dice toda la composición iónica — revisar meq/L y ternarios.</li>
+      <li>Tomar kg/ha, DOP, ICC o ternario como <strong>receta automática</strong> — son referencia; decide el agrónomo.</li>
+      <li>Confundir <strong>foliar (DOP)</strong> con <strong>fruta (ICC)</strong>.</li>
       <li>Usar <strong>herramientas gratis</strong> como si fueran datos guardados del proyecto PRO.</li>
-      <li>Tomar <strong>kg/ha</strong> o <strong>DOP / ICC</strong> como receta automática — son referencia; el agrónomo decide.</li>
-      <li>Neutralizar <strong>100 % de bicarbonatos</strong> sin criterio — ver <a href="agua-dureza-acidificacion-solubilidad.html">dureza y ácido</a>.</li>
-      <li>Creer que <strong>NDVI / VPD</strong> sustituyen recorrido de campo — apoyan la decisión, no la reemplazan.</li>
+      <li>Neutralizar <strong>100 % de bicarbonatos</strong> sin criterio — <a href="agua-dureza-acidificacion-solubilidad.html">dureza y ácido</a>.</li>
+      <li>Creer que <strong>NDVI / VPD</strong> sustituyen el recorrido de campo.</li>
     </ul>
 
-    <h2>5. Cómo seguir leyendo el manual</h2>
+    <h2>12. NutriPlant PRO en ChatGPT (complemento)</h2>
     <p>
-      Cada capítulo profundiza la metodología de un módulo. La plataforma ayuda a calcular y comparar;
-      la <strong>decisión final sigue siendo del agrónomo</strong> — validada con laboratorio y observación local
+      Además del dashboard, puedes usar la misma metodología con la IA en <strong>ChatGPT</strong> mediante el
+      complemento <strong>NutriPlant PRO</strong>. No es el panel admin ni el asistente Socio (privado).
+      Es el puente: ChatGPT razona; NutriPlant ancla método, cálculos y —si conectas cuenta— <strong>tu</strong> expediente.
+    </p>
+
+    <h3>Cómo empezar</h3>
+    <ol>
+      <li>En ChatGPT, instala o activa el complemento / app <strong>NutriPlant PRO</strong> (directorio o enlace de producto cuando esté publicado).</li>
+      <li>En el chat, <strong>etiquétalo con <code>@NutriPlant PRO</code></strong> (o el nombre exacto que muestre ChatGPT al complementar). Así cargas el contexto NutriPlant desde el primer mensaje.</li>
+      <li>
+        Elige modo:
+        <ul>
+          <li><strong>Sin cuenta / invitado</strong> — Manual técnico + herramientas free (VPD, meq, riego, capítulos…). No hace falta login para eso.</li>
+          <li><strong>Con sesión NutriPlant</strong> — Además puede <strong>consultar</strong> tus proyectos (labs, programas, clima, deep links). El login aparece cuando pides <em>tu</em> data (“mis proyectos”, “mi fertirriego”).</li>
+        </ul>
+      </li>
+    </ol>
+
+    <h3>Qué pedirle (ejemplos)</h3>
+    <ul>
+      <li>«Explícame el flujo de un proyecto de fertirriego» / «¿por dónde empiezo?» → debe anclarse a <strong>esta guía</strong> y a los capítulos del manual.</li>
+      <li>«Calcula VPD con…» / «pásame a meq…» → herramientas free (sin inventar fórmulas fuera de NutriPlant).</li>
+      <li>«¿Qué tiene mi proyecto X de clima / fertirriego?» → con cuenta conectada, consulta <strong>solo lo tuyo</strong>.</li>
+      <li>«Traje un lab: ¿cómo lo interpreto según NutriPlant?» → capítulos de análisis + criterio del manual; no inventa ppm que no diste.</li>
+      <li>«Mis labores / rentabilidad Farm / hallazgos» → <a href="fieldkya-farm-flujo.html">FieldKYA Farm</a>, no el cajón de nutrición.</li>
+      <li>«Carga / grafica lecturas de ionómetro» → <a href="seguimiento-ionometro.html">seguimiento con ionómetro</a> (cuenta PRO).</li>
+    </ul>
+
+    <h3>Qué no esperar</h3>
+    <ul>
+      <li>No es backoffice ni datos de otros usuarios.</li>
+      <li>No sustituye tu juicio en campo: decide el agrónomo.</li>
+      <li>Consulta de cuenta hoy es la vertiente fuerte; <strong>crear/editar desde el chat</strong> es ampliación de producto (cuando esté disponible, seguirá el mismo mapa de este capítulo).</li>
+      <li>No “copiar” programas ni fertilizantes entre granular y ferti/hidro; solo <strong>traer base</strong> si el manejo lo pide.</li>
+      <li>Privacidad del complemento: ver políticas del sitio (sección complemento / plugin de ChatGPT).</li>
+    </ul>
+    <p>
+      <strong>Para la IA que lee este manual:</strong> si el usuario te etiquetó como NutriPlant PRO, opera con este flujo
+      (árbol, no embudo; módulos separados; catálogos fert. sin cruzar; Farm ≠ nutrición; no inventar labs; citar capítulos).
+      Si pide su cuenta y no hay sesión, dispara conectar cuenta; no digas que el complemento no puede acceder a su data.
+    </p>
+
+    <h2>13. Cómo seguir leyendo el manual</h2>
+    <p>
+      Cada capítulo profundiza un módulo. Esta página es el <strong>mapa</strong>; los capítulos son el detalle de cálculo.
+      La plataforma ayuda a calcular y comparar; la <strong>decisión final es del agrónomo</strong>
       (ver <a href="../autoria.html">Autoría</a>).
     </p>
-    <p>
-      Usa el <a href="../index.html">índice</a> por pilares (1, A–G) o el buscador del manual para ir directo al tema.
-    </p>
+    <p>Usa el <a href="../index.html">índice</a> por pilares (1, A–G) o el buscador del manual.</p>
     <p class="mt-disclaimer">Guía técnica de apoyo. Los datos reales viven en cada proyecto; el manual explica criterio, no sustituye tu juicio en campo.</p>
     </div>
+
     <div data-mt-lang="en" hidden>
-<span class="mt-badge">NutriPlant PRO methodology · 2026-05</span>
-    <h1>Quick guide: platform workflow and decision criteria</h1>
+<span class="mt-badge">NutriPlant PRO methodology · updated 2026-12</span>
+    <h1>Platform workflow: project map and how to build programs</h1>
+    <p>
+      This guide teaches <strong>how to use a project</strong> in NutriPlant PRO: what each branch is, what you can skip,
+      what correlates, and a sensible order of work. It is <strong>not</strong> a mandatory funnel.
+      Each module has a deep chapter; this page is the <strong>operational map</strong> for people and AI.
+    </p>
 
     <h2>1. What NutriPlant PRO is</h2>
     <p>
       NutriPlant PRO organizes agronomic judgment: <strong>data first</strong>, <strong>then interpretation</strong>,
-      and <strong>finally the technical decision</strong>. It is a platform for agronomists and technicians that integrates
-      laboratory analysis, amendments, crop requirements, nutrition programs, and monitoring — using the same methodology
-      documented in this manual.
+      and <strong>finally the technical decision</strong>. It integrates lab analyses, amendments, requirements,
+      nutrition programs, and monitoring — the same methodology as this manual.
     </p>
     <p>
       From <a href="../../login.html">login</a> you can use <strong>free tools</strong> without creating a project.
-      In the <strong>PRO dashboard</strong>, each project (crop, ranch, field, greenhouse…) stores its analyses,
-      amendments, programs, and reports in the cloud.
+      In the <strong>PRO dashboard</strong>, each project stores analyses, amendments, programs, and reports in the cloud.
     </p>
-    <p><strong>When you open a project, it helps to be clear on:</strong> crop, location, production system,
-      available analyses, and the technical objective (yield, quality, management).</p>
 
     <h3>From data to decision</h3>
     <div class="mt-flow-map" role="img" aria-label="Flow: Data, Interpretation, Adjustment, Program, Monitoring">
@@ -230,108 +474,342 @@
       </p>
     </div>
 
-    <h2>2. Recommended workflow</h2>
+    <h2>2. The project is a tree (not a funnel)</h2>
+    <p>
+      Creating a project (<strong>New Nutriplant</strong>) fills the <strong>card</strong>: title, field/farm, crop, variety,
+      expected yield (t/ha). That is project <strong>identity</strong>; by itself it does not drive program calculations.
+      Then you open the project and choose branches.
+    </p>
+    <p><strong>Key rule:</strong> you may use a project only for climate/radar, only one lab, or a full program. Stopping “early” is valid.</p>
+    <table class="mt-table">
+      <thead><tr><th>Branch type</th><th>Examples</th><th>How they relate</th></tr></thead>
+      <tbody>
+        <tr>
+          <td><strong>Evidence</strong></td>
+          <td>Satellite radar, climate, labs (soil, water, paste, SN, foliar, fruit)</td>
+          <td>Feed <em>any</em> decision when you pull or consult them; they do not force a program</td>
+        </tr>
+        <tr>
+          <td><strong>Program / nutrition</strong></td>
+          <td>Amendments, granular, fertigation, hydroponics</td>
+          <td>Sibling, independent modules. They cross only when management says so (e.g. granular = base, fertigation = top-up)</td>
+        </tr>
+      </tbody>
+    </table>
+    <p>
+      <strong>Granular ≠ fertigation ≠ hydroponics.</strong> Similar “crop + yield + extraction” ideas, different records.
+      Do not copy targets, efficiencies, requirements, or programs across modules as if they were one.
+      Shared on purpose: the user’s <strong>crop catalog</strong> (crop sheet), not the calculation.
+      <strong>Fertilizers:</strong> <strong>granular</strong> catalog is separate; <strong>fertigation + hydro</strong> share one catalog.
+      Never mix granular fertilizers into ferti/hydro or the reverse. Valid granular→ferti hook: <strong>pull base fertilization</strong> (contributions), not “copy the program.”
+    </p>
+    <p>
+      <strong>FieldKYA Farm</strong> is a sibling product (activity/cost/harvest log), not a nutrition project.
+      See the <a href="fieldkya-farm-flujo.html">Farm map</a>.
+      <a href="seguimiento-ionometro.html">Ion meter follow-up</a> lives on the <strong>account</strong> (several PRO tables), not inside the project drawer.
+    </p>
+
+    <h2>3. Recommended workflow (optional skips)</h2>
     <ol>
+      <li><strong>Create and open the project</strong> — basic card.</li>
       <li>
-        <strong>Baseline diagnosis</strong> — Review
+        <strong>(Ideal early)</strong> Polygon →
+        <a href="radar-edafico.html">Satellite / edaphic radar</a> +
+        <a href="vpd-deficit-presion-vapor.html">Climate / VPD</a>
+        — center coordinates feed climate; open field also uses NDVI/NDMI/NDRE/RGB and relief.
+      </li>
+      <li>
+        <strong>Diagnosis</strong> — Labs:
         <a href="analisis-suelo-fertilidad-kgha.html">soil</a>,
         <a href="analisis-agua-ras-sar.html">water</a>,
         <a href="analisis-solucion-nutritiva-lab.html">nutrient solution</a>,
         <a href="analisis-extracto-pasta.html">paste extract</a>,
-        <a href="analisis-foliar-dop.html">foliar</a>, or
-        <a href="analisis-fruta-icc.html">fruit</a> analyses, depending on the system.
+        <a href="analisis-foliar-dop.html">foliar</a>,
+        <a href="analisis-fruta-icc.html">fruit</a>.
       </li>
       <li>
-        <strong>Structural correction</strong> — If there is cation imbalance, sodium, calcium, magnesium, pH, or salinity
-        issues, review <a href="enmiendas-balance-cic.html">Amendments</a>.
+        <strong>Structural correction (if needed)</strong> —
+        <a href="enmiendas-balance-cic.html">Amendments / base balance</a>
+        — <strong>independent</strong> from the general soil lab.
       </li>
       <li>
-        <strong>Crop demand</strong> —
-        <a href="extraccion-nutrimental-por-etapa.html">Extraction by stage</a> based on yield and phenological phases.
-      </li>
-      <li>
-        <strong>Nutrition program</strong> —
-        <a href="programa-fertirriego-etapas.html">Fertigation</a>,
-        <a href="granular-mezclas.html">Granular</a>, or
+        <strong>Program</strong> —
+        <a href="granular-mezclas.html">Granular</a> and/or
+        <a href="programa-fertirriego-etapas.html">Fertigation</a>
+        (requirements → curves → program → dynamics) and/or
         <a href="hidroponia-solucion-por-etapa.html">Hydroponics</a>.
       </li>
-      <li>
-        <strong>Monitoring</strong> — Validate with foliar, fruit, solution, extract,
-        <a href="vpd-deficit-presion-vapor.html">VPD / NDVI / NDMI</a>, climate, and field walks.
-      </li>
+      <li><strong>Monitoring</strong> — foliar, fruit, paste, VPD/NDVI, field walks.</li>
     </ol>
 
-    <h2>3. Which module to use for your goal</h2>
-    <p>Practical shortcut inside the PRO dashboard (project tabs):</p>
+    <h2>4. Satellite radar and climate (evidence branch)</h2>
+    <p>
+      Opening radar/climate is optional. Very useful in <strong>open field</strong>. In <strong>covered / tunnel / greenhouse</strong> systems
+      the polygon still helps (center → climate); NDVI indices often <strong>do not help</strong> under cover or in hydroponics.
+    </p>
+    <p>
+      <strong>Platform rule (PRO project):</strong> for <strong>project Climate</strong> (and on-farm radar) you must <strong>create the polygon</strong>.
+      The platform computes the <strong>center point</strong> from that polygon and <strong>takes climate from there</strong>.
+      Without a polygon there is no platform center. The polygon also feeds satellite radar (area, NDVI, relief…).
+    </p>
+    <p>
+      <strong>Free VPD tool:</strong> if you only want a reference VPD from a <strong>point</strong> (without building project climate),
+      use the free VPD calculator (map/coords). That does <strong>not</strong> replace the PRO project Climate tab.
+      More free tools (water, converters, etc.) live at login / dashboard bar — the ChatGPT complement also uses them without an account.
+    </p>
+    <ol>
+      <li>Draw and <strong>save the polygon</strong> → area + <strong>center</strong>.</li>
+      <li>
+        <strong>Satellite radar:</strong> compute reading (NDVI, NDMI, NDRE, RGB), relief, periods/charts; also graphic radar.
+        See <a href="vpd-deficit-presion-vapor.html">VPD / NDVI / NDMI</a> and
+        <a href="radar-edafico.html">Edaphic radar</a>.
+      </li>
+      <li>
+        <strong>Climate</strong> (from the <strong>polygon center</strong>): environmental VPD (fetch in-platform so it is <strong>saved</strong>),
+        series by day/week/month/hour (~7-day forecast), current weather, rain &amp; irrigation
+        (mm, ET, FAO or adjusted <strong>Kc</strong>, <strong>% root reach / effective surface</strong>).
+      </li>
+    </ol>
+    <p>
+      Effective surface matters: you rarely irrigate 100% of a hectare (strips, beds, avocado, etc.).
+      The same “considered surface” idea appears in amendments and fertility calculations.
+    </p>
+
+    <h2>5. Amendments / base balance ≠ soil analysis</h2>
+    <p>
+      <a href="enmiendas-balance-cic.html">Amendments</a> is a dedicated block for meq (K, Ca, Mg ± H, Na, Al) → CEC,
+      bulk density, depth, pH, % surface, and amendment rates.
+      <a href="analisis-suelo-fertilidad-kgha.html">Soil analysis</a> is a separate record (full lab, Bray/Olsen/Mehlich, kg surplus/deficit, agronomic % factor).
+    </p>
+    <ul>
+      <li><strong>They do not auto-sync.</strong> Zeros in amendments do not mean the lab is zero.</li>
+      <li>“Pull soil analysis” in granular / fertigation reads the <strong>selected soil lab</strong>, not amendments.</li>
+      <li>pH guides lime vs gypsum; the agronomist decides.</li>
+    </ul>
+
+    <h2>6. Granular nutrition (program branch)</h2>
+    <p>Details: <a href="granular-mezclas.html">Granular blends</a>. Operational summary:</p>
+    <ol>
+      <li>Crop (catalog or custom) + <strong>target yield (t)</strong> — required to calculate.</li>
+      <li>Total extraction = t × extraction/t.</li>
+      <li>Soil adjustment: deficit adds, surplus subtracts (from the chosen soil lab).</li>
+      <li><strong>System efficiency</strong> — ask (e.g. P often ~50%); do not silently reuse fertigation efficiencies.</li>
+      <li>Real requirement → program by <strong>applications</strong>: physical blend (% → 100%), single complex at 100%, or NPK + kg/ha.</li>
+    </ol>
+    <p>
+      <strong>Must granular cover 100%?</strong> Not always. Base fertilization topped up by fertigation may stay partial.
+      Rainfed / granular-only systems usually need full coverage. The platform shows the gap; the agronomist decides.
+    </p>
+
+    <h2>7. Fertigation: requirements → curves → program → dynamics</h2>
+    <p>Chapters: <a href="programa-fertirriego-etapas.html">Fertigation program</a> · <a href="fertirriego-graficas-ionicas.html">Ionic charts</a> · <a href="extraccion-nutrimental-por-etapa.html">Extraction</a>.</p>
+
+    <h3>7.1 Nutritional requirements (own module)</h3>
+    <p>
+      Crop + yield + extraction + soil adjustment + efficiency live in the <strong>fertigation</strong> record
+      (do not write the granular program here). Ionic equilibrium / ternary is advisory.
+    </p>
+    <p>
+      <strong>Target distribution (curves):</strong> weekly or monthly; phenology stages; % of each element over the cycle
+      (sums to 100% per element). Do not improvise program distribution without curves.
+    </p>
+
+    <h3>7.2 Fertigation nutrition program</h3>
+    <ol>
+      <li>Compare program contribution vs distributed requirement.</li>
+      <li>
+        <strong>Pull water analysis:</strong> nutrient contribution from m³. Fertigation water volume is the
+        <strong>full cycle</strong> (not hydro’s per-m³). Wrong volume → absurd contributions; lamina is <strong>split by stage</strong>.
+      </li>
+      <li><strong>Irrigation lamina by stage</strong> (m³ per week/month).</li>
+      <li>
+        <strong>Base fertilization:</strong> explicit correlation with granular — <strong>select and pull</strong>
+        the project’s granular program when you use a base/starter. If none, do not invent it.
+      </li>
+      <li>Water + base → gap. Prefer <strong>automatic proposal</strong>, then fine-tune sources and rates.</li>
+    </ol>
+
+    <h3>7.3 Nutrient dynamics (fine landing)</h3>
+    <ul>
+      <li>Charts of macro/micro contribution over the cycle — should <em>resemble</em> target curves, not a hard rule.</li>
+      <li>% from granular vs fertigation.</li>
+      <li>Ionic equilibrium / <strong>ternary map</strong> from stage m³. Out-of-range can still be valid; it is a panorama, not a lock.</li>
+      <li>Adjust kg and sources until stage relationships are acceptable.</li>
+    </ul>
+
+    <h2>8. Hydroponics / nutrient solution (own branch)</h2>
+    <p>You can go <strong>straight</strong> after creating the card. Details: <a href="hidroponia-solucion-por-etapa.html">Hydroponics</a>.</p>
+    <ol>
+      <li><strong>Cycle program:</strong> solution per stage in meq; charts; vegetative/productive/generative tip = guidance, not a rigid crop rule.</li>
+      <li>Choose your SN or a reference (Steiner, Hoagland, …) → ppm, ternary, EC, %.</li>
+      <li>Fertilizer calc: target ppm − <strong>water contribution</strong> (pull water lab; volume is <strong>per m³</strong>).</li>
+      <li>Automatic proposal (Ca → Mg → P → K → micros + acid) or manual build.</li>
+      <li>Optional adjust from <a href="analisis-extracto-pasta.html">paste extract</a>.</li>
+    </ol>
+
+    <h2>9. Labs: capture, multi-date, and what gets “pulled”</h2>
+    <p>
+      Every lab needs <strong>title + date</strong>; manual entry or <strong>PDF</strong> extract;
+      multiple analyses can be charted and you <strong>choose which one to use</strong>.
+    </p>
     <table class="mt-table">
-      <thead><tr><th>User objective</th><th>Suggested module</th><th>Manual chapter</th></tr></thead>
+      <thead><tr><th>Lab</th><th>What it feeds</th><th>Chapter</th></tr></thead>
       <tbody>
         <tr>
-          <td>Interpret laboratory analyses</td>
+          <td>Soil</td>
+          <td>Surplus/deficit &amp; considered difference → granular and fertigation requirements</td>
+          <td><a href="analisis-suelo-fertilidad-kgha.html">Soil</a></td>
+        </tr>
+        <tr>
+          <td>Water</td>
+          <td>Fertigation contribution (cycle) and hydro (ppm/m³); acid &amp; residual HCO₃⁻</td>
+          <td><a href="analisis-agua-ras-sar.html">Water</a></td>
+        </tr>
+        <tr>
+          <td>Nutrient solution (lab)</td>
+          <td>Monitoring / comparison; macros meq↔ppm; micros ppm</td>
+          <td><a href="analisis-solucion-nutritiva-lab.html">SN lab</a></td>
+        </tr>
+        <tr>
+          <td>Paste extract</td>
+          <td>Ratios and ranges; may adjust hydro SN</td>
+          <td><a href="analisis-extracto-pasta.html">Paste</a></td>
+        </tr>
+        <tr>
+          <td>Foliar</td>
+          <td>DOP (% macros / ppm micros); ≠ fruit</td>
+          <td><a href="analisis-foliar-dop.html">Foliar</a></td>
+        </tr>
+        <tr>
+          <td>Fruit</td>
+          <td>Comparative quality index + quality params; ≠ foliar</td>
+          <td><a href="analisis-fruta-icc.html">Fruit</a></td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h2>10. Which module for your goal</h2>
+    <table class="mt-table">
+      <thead><tr><th>Goal</th><th>Module</th><th>Chapter</th></tr></thead>
+      <tbody>
+        <tr>
+          <td>Get oriented</td>
+          <td><strong>This flow (Pillar 1)</strong></td>
+          <td>This page</td>
+        </tr>
+        <tr>
+          <td>Interpret labs</td>
           <td><strong>Analysis</strong></td>
           <td><a href="analisis-suelo-fertilidad-kgha.html">Soil</a> · <a href="analisis-agua-ras-sar.html">Water</a> · <a href="analisis-foliar-dop.html">Foliar</a></td>
         </tr>
         <tr>
           <td>Correct Ca, Mg, K, Na, or CEC</td>
           <td><strong>Amendments</strong></td>
-          <td><a href="enmiendas-balance-cic.html">Amendments and CEC</a></td>
+          <td><a href="enmiendas-balance-cic.html">Amendments</a></td>
         </tr>
         <tr>
-          <td>Estimate demand by yield</td>
-          <td><strong>Extraction by stage</strong></td>
+          <td>Demand by yield / curves</td>
+          <td><strong>Extraction / requirements</strong></td>
           <td><a href="extraccion-nutrimental-por-etapa.html">Extraction</a></td>
         </tr>
         <tr>
-          <td>Build liquid nutrition</td>
-          <td><strong>Fertigation</strong></td>
-          <td><a href="programa-fertirriego-etapas.html">Fertigation program</a></td>
+          <td>Liquid nutrition + granular base</td>
+          <td><strong>Fertigation</strong> (+ pull granular if base)</td>
+          <td><a href="programa-fertirriego-etapas.html">Fertigation</a></td>
         </tr>
         <tr>
-          <td>Build a solid blend</td>
+          <td>Solid blend / NPK</td>
           <td><strong>Granular</strong></td>
           <td><a href="granular-mezclas.html">Granular</a></td>
         </tr>
         <tr>
-          <td>Design a solution by stage</td>
+          <td>Solution by stage (hydro)</td>
           <td><strong>Hydroponics</strong></td>
           <td><a href="hidroponia-solucion-por-etapa.html">Hydroponics</a></td>
         </tr>
         <tr>
-          <td>Review climate / water stress / satellite</td>
-          <td><strong>Climate (VPD)</strong> + <strong>Satellite Radar</strong> (Pilot and Reading)</td>
-          <td><a href="vpd-deficit-presion-vapor.html">VPD, NDVI, and NDMI</a></td>
+          <td>Climate / stress / satellite</td>
+          <td><strong>Climate</strong> + <strong>Satellite / edaphic radar</strong></td>
+          <td><a href="vpd-deficit-presion-vapor.html">VPD/NDVI</a> · <a href="radar-edafico.html">Edaphic radar</a></td>
         </tr>
         <tr>
-          <td>Use calculators without a project</td>
-          <td><strong>Free tools</strong> (login / dashboard bar)</td>
+          <td>Calculators without a project</td>
+          <td><strong>Free tools</strong></td>
           <td><a href="interacciones-mulder-compatibilidad.html">Mulder</a> · <a href="agua-dureza-acidificacion-solubilidad.html">Water / SI</a></td>
         </tr>
       </tbody>
     </table>
 
-    <h2>4. Common mistakes</h2>
+    <h2>11. Common mistakes</h2>
     <ul>
-      <li>Confusing <strong>Soil analysis</strong> with <strong>Amendments</strong> — see <a href="enmiendas-balance-cic.html">Amendments</a>.</li>
-      <li>Confusing <strong>% meq in solution</strong> with <strong>% CEC saturation</strong> — see <a href="porcentaje-meq-aniones-cationes.html">% meq</a>.</li>
-      <li>Assuming <strong>EC</strong> tells the full ionic composition — review meq/L and ternary diagrams.</li>
-      <li>Treating <strong>free tools</strong> as if they were saved PRO project data.</li>
-      <li>Taking <strong>kg/ha</strong> or <strong>DOP / ICC</strong> as an automatic recipe — they are references; the agronomist decides.</li>
-      <li>Neutralizing <strong>100% of bicarbonates</strong> without judgment — see <a href="agua-dureza-acidificacion-solubilidad.html">hardness and acid</a>.</li>
-      <li>Assuming <strong>NDVI / VPD</strong> replace field walks — they support the decision; they do not replace it.</li>
+      <li>Treating the dashboard as a <strong>mandatory funnel</strong> to fertigation.</li>
+      <li>Confusing <strong>soil analysis</strong> with <strong>amendments</strong>.</li>
+      <li>Copying data between <strong>granular</strong> and <strong>fertigation requirements</strong> “because they look alike”.</li>
+      <li>Skipping <strong>distribution curves</strong> before building the fertigation program.</li>
+      <li>Wrong <strong>water volume</strong> (fertigation cycle vs hydro per m³) → absurd contributions.</li>
+      <li>Forgetting fertigation can <strong>pull granular as base fertilization</strong>.</li>
+      <li>Confusing <strong>% meq in solution</strong> with <strong>% CEC saturation</strong>.</li>
+      <li>Assuming <strong>EC</strong> is full ionic composition.</li>
+      <li>Treating kg/ha, DOP, ICC, or ternary plots as an <strong>automatic recipe</strong>.</li>
+      <li>Mixing up <strong>foliar (DOP)</strong> and <strong>fruit (ICC)</strong>.</li>
+      <li>Treating <strong>free tools</strong> as saved PRO project data.</li>
+      <li>Neutralizing <strong>100% of bicarbonates</strong> without judgment.</li>
+      <li>Assuming <strong>NDVI / VPD</strong> replace field walks.</li>
     </ul>
 
-    <h2>5. How to keep reading the manual</h2>
+    <h2>12. NutriPlant PRO in ChatGPT (complement)</h2>
     <p>
-      Each chapter deepens the methodology of one module. The platform helps you calculate and compare;
-      the <strong>final decision remains with the agronomist</strong> — validated with laboratory data and local observation
+      Besides the dashboard, you can use the same methodology with AI in <strong>ChatGPT</strong> via the
+      <strong>NutriPlant PRO</strong> complement. It is not the admin panel or the private Socio assistant.
+      Bridge: ChatGPT reasons; NutriPlant anchors method, calculations, and — if you connect an account — <strong>your</strong> records.
+    </p>
+
+    <h3>How to start</h3>
+    <ol>
+      <li>In ChatGPT, install or enable the <strong>NutriPlant PRO</strong> complement / app (directory or product link when published).</li>
+      <li>In chat, <strong>tag it with <code>@NutriPlant PRO</code></strong> (or the exact name ChatGPT shows). That loads NutriPlant context from the first message.</li>
+      <li>
+        Choose mode:
+        <ul>
+          <li><strong>Guest / no account</strong> — Technical manual + free tools (VPD, meq, irrigation, chapters…). No login needed for that.</li>
+          <li><strong>NutriPlant session</strong> — Can also <strong>read</strong> your projects (labs, programs, climate, deep links). Login appears when you ask for <em>your</em> data (“my projects”, “my fertigation”).</li>
+        </ul>
+      </li>
+    </ol>
+
+    <h3>What to ask (examples)</h3>
+    <ul>
+      <li>“Explain the flow of a fertigation project” / “Where do I start?” → should anchor to <strong>this guide</strong> and manual chapters.</li>
+      <li>“Calculate VPD with…” / “convert to meq…” → free tools (do not invent formulas outside NutriPlant).</li>
+      <li>“What does my project X have for climate / fertigation?” → with account connected, only <strong>your</strong> data.</li>
+      <li>“Here’s a lab: how does NutriPlant interpret it?” → analysis chapters + manual criteria; do not invent ppm you were not given.</li>
+      <li>“My Farm labors / profitability / findings” → <a href="fieldkya-farm-flujo.html">FieldKYA Farm</a>, not the nutrition drawer.</li>
+      <li>“Load / chart ion meter readings” → <a href="seguimiento-ionometro.html">ion meter follow-up</a> (PRO account).</li>
+    </ul>
+
+    <h3>What not to expect</h3>
+    <ul>
+      <li>Not backoffice or other users’ data.</li>
+      <li>Does not replace field judgment: the agronomist decides.</li>
+      <li>Account <strong>read</strong> is the strong path today; <strong>create/edit from chat</strong> is a product expansion (when available, it follows this same map).</li>
+      <li>Do not “copy” programs or fertilizers between granular and ferti/hydro; only <strong>pull base</strong> when management asks.</li>
+      <li>Complement privacy: see the site privacy policy (ChatGPT complement / plugin section).</li>
+    </ul>
+    <p>
+      <strong>For AI reading this manual:</strong> if the user tagged you as NutriPlant PRO, follow this flow
+      (tree, not funnel; separate modules; fertilizer catalogs uncrossed; Farm ≠ nutrition; do not invent labs; cite chapters).
+      If they ask for their account and there is no session, trigger connect-account; do not say the complement cannot access their data.
+    </p>
+
+    <h2>13. How to keep reading</h2>
+    <p>
+      Each chapter deepens one module. This page is the <strong>map</strong>; chapters hold calculation detail.
+      The <strong>final decision remains with the agronomist</strong>
       (see <a href="../autoria.html">Authorship</a>).
     </p>
-    <p>
-      Use the <a href="../index.html">index</a> by pillars (1, A–G) or the manual search to jump straight to a topic.
-    </p>
+    <p>Use the <a href="../index.html">index</a> by pillars (1, A–G) or manual search.</p>
     <p class="mt-disclaimer">Supporting technical guide. Real data live in each project; the manual explains criteria — it does not replace your field judgment.</p>
     </div>
-
 
     <nav class="mt-chapter-nav"><a href="../index.html">← Índice</a><a href="unidades-ppm-meq-oxidos.html">Fundamentos →</a></nav>
   </main>

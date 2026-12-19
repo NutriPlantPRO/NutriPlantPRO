@@ -1271,6 +1271,12 @@
 
   function showPanel(name) {
     state.panel = name;
+    /* Análisis solo existe en Monitoreo: si te cambias de rubro, no dejar la vista vacía. */
+    if (state.rubroView === 'analisis' && name !== 'monitoreo') {
+      state.rubroView = 'lista';
+    }
+    /* No arrastrar avisos de un panel a otro (p. ej. cancelar decisión). */
+    setMsg('fkfAppMsg', '');
     var title = $('fkfPanelTitle');
     if (title) title.textContent = TITLES[name] || name;
     document.querySelectorAll('[data-fkf-panel-view]').forEach(function (sec) {
@@ -1719,10 +1725,14 @@
         costTxt +
         (state.filterMonth ? ' · ' + monthLabel(state.filterMonth) : '');
     }
+    var view = state.rubroView || 'lista';
+    if (view === 'analisis' && rubroKey !== 'monitoreo') {
+      view = 'lista';
+      state.rubroView = 'lista';
+    }
     renderRubroDash(rubroKey, list, st, lotLabel + ' · ' + costTxt);
     var dash = def.dashId ? $(def.dashId) : null;
     var listEl = $(def.listId);
-    var view = state.rubroView || 'lista';
     var listHead = listEl && listEl.previousElementSibling;
     if (listHead && listHead.tagName === 'H3') listHead.hidden = view !== 'lista';
     if (view === 'lista') {
@@ -3699,6 +3709,30 @@
       if (vs.length === 1) varietyEl.value = vs[0];
     }
     fillCropVarietyDatalists(unitId);
+  }
+
+  /** Fila de hallazgo sin datos útiles: no mandar a Supabase (evita uuid ""). */
+  function isBlankMonitorFinding(f) {
+    if (!f) return true;
+    if (f.indicator_id) return false;
+    if (f.problem && String(f.problem).trim()) return false;
+    if (f.sector && String(f.sector).trim()) return false;
+    if (f.notes && String(f.notes).trim()) return false;
+    if (f.result_value != null && f.result_value !== '') return false;
+    var nums = [
+      'affected_n',
+      'reviewed_n',
+      'individuals_n',
+      'trap_captures',
+      'trap_count',
+      'exposure_days',
+      'severity_value',
+      'sensor_value'
+    ];
+    for (var i = 0; i < nums.length; i += 1) {
+      if (f[nums[i]] != null && f[nums[i]] !== '') return false;
+    }
+    return true;
   }
 
   function enrichFindingWithThreshold(row) {
@@ -7601,9 +7635,13 @@
             var findRows = [];
             if (isMonSave) {
               syncDraftFindingsFromDom();
-              findRows = (state.draftFindings || []).map(function (f) {
-                return enrichFindingWithThreshold(Object.assign({}, f));
-              });
+              findRows = (state.draftFindings || [])
+                .map(function (f) {
+                  return enrichFindingWithThreshold(Object.assign({}, f));
+                })
+                .filter(function (f) {
+                  return !isBlankMonitorFinding(f);
+                });
             }
             var frep = await data().replaceMonitorFindings(actId, state.user.id, findRows);
             if (!frep.ok && isMonSave) {
@@ -8181,30 +8219,47 @@
           return f.id === fid;
         });
         if (!finding) return;
-        var action =
-          window.prompt(
-            'Decisión: observe | resample | intervene',
-            'observe'
-          ) || '';
-        action = action.trim().toLowerCase();
-        if (['observe', 'resample', 'intervene'].indexOf(action) < 0) {
-          setMsg('fkfAppMsg', 'Usa observe, resample o intervene.', true);
+        var actionRaw = window.prompt(
+          'Decisión: observar | remuestrear | intervenir\n(escribe una de esas palabras)',
+          'observar'
+        );
+        /* Cancelar el diálogo: salir en silencio, sin aviso pegado en otras secciones. */
+        if (actionRaw === null) return;
+        var actionMap = {
+          observar: 'observe',
+          observe: 'observe',
+          remuestrear: 'resample',
+          resample: 'resample',
+          intervenir: 'intervene',
+          intervene: 'intervene'
+        };
+        var action = actionMap[String(actionRaw).trim().toLowerCase()] || '';
+        if (!action) {
+          setMsg(
+            'fkfAppMsg',
+            'Usa: observar, remuestrear o intervenir.',
+            true
+          );
           return;
         }
-        var reason = window.prompt('Motivo:', '') || '';
-        var responsible = window.prompt('Responsable:', '') || '';
-        var linkId = window.prompt(
-          'ID de actividad de aplicación a vincular (opcional, Enter = ninguna):',
+        var reasonRaw = window.prompt('Motivo:', '');
+        if (reasonRaw === null) return;
+        var responsibleRaw = window.prompt('Responsable:', '');
+        if (responsibleRaw === null) return;
+        var linkRaw = window.prompt(
+          'ID de actividad de aplicación a vincular (opcional; deja vacío si ninguna):',
           ''
         );
+        if (linkRaw === null) return;
+        var linkTrim = String(linkRaw).trim();
         var dec = await data().createMonitorDecision({
           user_id: state.user.id,
           finding_id: fid,
           action: action,
-          reason: reason.trim(),
-          responsible: responsible.trim(),
+          reason: String(reasonRaw).trim(),
+          responsible: String(responsibleRaw).trim(),
           decision_date: todayISO(),
-          linked_activity_id: linkId && linkId.trim() ? linkId.trim() : null
+          linked_activity_id: linkTrim || null
         });
         if (!dec.ok) {
           setMsg('fkfAppMsg', dec.error || 'No se guardó la decisión', true);

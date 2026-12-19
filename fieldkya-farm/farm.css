@@ -2586,6 +2586,26 @@ button.fkf-item:focus-visible {
 }
 
 /*
+ * FieldKYA Sales usa 3 columnas (mes | split 14px | detalle).
+ * Farm no tiene el split → el detalle caía en la columna de 14px (texto a 1 palabra).
+ */
+.fk-cal-layout.fkf-cal-layout {
+  grid-template-columns: minmax(0, 1.35fr) minmax(280px, 1fr);
+  gap: 12px 16px;
+  align-items: start;
+}
+.fk-cal-layout.fkf-cal-layout > .fk-cal-day {
+  min-width: 0;
+  width: 100%;
+  max-width: none;
+}
+@media (max-width: 900px) {
+  .fk-cal-layout.fkf-cal-layout {
+    grid-template-columns: 1fr;
+  }
+}
+
+/*
  * Móvil: el CSS base de FieldKYA pone el calendario “rich” en 1 columna
  * y deja LUN–DOM arriba sin alinear. En Farm mantenemos mes de 7 columnas.
  */
