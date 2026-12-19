@@ -2439,15 +2439,36 @@ button.fkf-item:focus-visible {
     justify-content: center;
     box-sizing: border-box;
   }
-  #fkfSide:not(.is-open) .fk-side__mark {
+  /*
+   * Cerrado: siempre el mark (icono), nunca el logo ancho.
+   * En landscape el :hover se pega tras tocar → la regla desktop
+   * “:hover .mark { display:none }” dejaba el cuadrado blanco vacío.
+   */
+  #fkfSide:not(.is-open) .fk-side__mark,
+  .fk-app.is-on #fkfSide:not(.is-open):hover .fk-side__mark,
+  .fk-app.is-on #fkfSide:not(.is-open):focus-within .fk-side__mark {
+    display: block !important;
+    opacity: 1 !important;
+    visibility: visible !important;
     width: 36px !important;
     height: 36px !important;
-    margin: 0;
-    background-position: center;
+    max-width: 36px !important;
+    max-height: 36px !important;
+    margin: 0 !important;
+    overflow: visible !important;
+    flex: 0 0 36px !important;
+    background-size: contain !important;
+    background-position: center !important;
+    background-repeat: no-repeat !important;
   }
   #fkfSide:not(.is-open) .fk-side__logo,
-  .fk-app.is-on #fkfSide:not(.is-open):hover .fk-side__logo {
+  .fk-app.is-on #fkfSide:not(.is-open):hover .fk-side__logo,
+  .fk-app.is-on #fkfSide:not(.is-open):focus-within .fk-side__logo {
     display: none !important;
+    width: 0 !important;
+    height: 0 !important;
+    opacity: 0 !important;
+    overflow: hidden !important;
   }
   #fkfSide:not(.is-open) .fk-nav__heading .fkf-nav-glyph,
   .fk-app.is-on #fkfSide:not(.is-open):hover .fk-nav__heading .fkf-nav-glyph {
