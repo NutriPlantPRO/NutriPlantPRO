@@ -1459,7 +1459,14 @@
     if (maxWrap) maxWrap.hidden = mapMode !== 'zero_sat';
     var wet = sensorWetness01(rawEl.value, scaleEl ? scaleEl.value : 'inverted');
     if (wet == null) {
-      hero.textContent = soilT('Escribe la lectura del sensor.', 'Enter the sensor reading.');
+      hero.className = 'calc-hero-result is-visible';
+      hero.innerHTML =
+        '<p class="calc-hero-result__eyebrow">' +
+        soilT('Humedad volumétrica', 'Volumetric moisture') +
+        '</p>' +
+        '<p class="calc-hero-result__sub" style="margin:0;">' +
+        soilT('Escribe la lectura del sensor (0–100).', 'Enter the sensor reading (0–100).') +
+        '</p>';
       lines.innerHTML = '';
       window._sensThetaVol = null;
       return;
@@ -1471,10 +1478,17 @@
       var pmp = Number(document.getElementById('pmp').value);
       var cc = Number(document.getElementById('cc').value);
       if (!isFinite(pmp) || !isFinite(cc) || cc <= pmp) {
-        hero.textContent = soilT(
-          'Revisa CC y PMP en la pestaña 1 (CC debe ser mayor que PMP).',
-          'Check FC and PWP on tab 1 (FC must be greater than PWP).'
-        );
+        hero.className = 'calc-hero-result is-visible';
+        hero.innerHTML =
+          '<p class="calc-hero-result__eyebrow">' +
+          soilT('Falta el rango del suelo', 'Soil range needed') +
+          '</p>' +
+          '<p class="calc-hero-result__sub" style="margin:0;">' +
+          soilT(
+            'Revisa CC y PMP en la pestaña 1, o usa «Traer CC / PMP desde textura».',
+            'Check FC and PWP on tab 1, or use “Pull FC / PWP from texture”.'
+          ) +
+          '</p>';
         lines.innerHTML = '';
         window._sensThetaVol = null;
         return;
@@ -1492,18 +1506,31 @@
     var theta = lo + wet * (hi - lo);
     theta = Math.round(theta * 10) / 10;
     window._sensThetaVol = theta;
+    var thetaTxt = theta.toLocaleString(soilIsEn() ? 'en-US' : 'es-MX', { maximumFractionDigits: 1 });
     var scaleTxt =
       scaleEl && scaleEl.value === 'normal'
         ? soilT('equipo: 0 seco · 100 húmedo', 'device: 0 dry · 100 wet')
         : soilT('equipo: 0 húmedo · 100 seco', 'device: 0 wet · 100 dry');
+    hero.className = 'calc-hero-result is-visible';
     hero.innerHTML =
-      '<strong>' +
-      theta.toLocaleString(soilIsEn() ? 'en-US' : 'es-MX', { maximumFractionDigits: 1 }) +
-      ' % vol.</strong> · ' +
-      soilT('humedad volumétrica estimada', 'estimated volumetric moisture');
+      '<p class="calc-hero-result__eyebrow">' +
+      soilT('Humedad volumétrica estimada (θ)', 'Estimated volumetric moisture (θ)') +
+      '</p>' +
+      '<div class="calc-hero-result__values">' +
+      '<span class="calc-hero-result__m3">' +
+      thetaTxt +
+      '</span>' +
+      '<span class="calc-hero-result__m3-unit">% vol.</span>' +
+      '</div>' +
+      '<p class="calc-hero-result__sub">' +
+      soilT(
+        'Ese es el % de humedad en el suelo que usamos en NutriPlant (no el 0–100 del medidor).',
+        'That is the soil moisture % NutriPlant uses (not the meter’s 0–100).'
+      ) +
+      '</p>';
     lines.innerHTML =
       '<div>' +
-      soilT('Lectura', 'Reading') +
+      soilT('Lectura del medidor', 'Meter reading') +
       ': <strong>' +
       Number(rawEl.value) +
       '</strong> · ' +
