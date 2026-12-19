@@ -2328,8 +2328,11 @@ button.fkf-item:focus-visible {
 
   /*
    * En touch el :hover se “pega” y no debe expandir el menú.
-   * Cerrado = riel 72px (antes 56px cortaba el logo y pegaba el contenido).
-   * Abierto = ancho forzado. Sin expansión por hover.
+   * Cerrado = riel 72px (antes 56px cortaba el logo).
+   * Abierto = overlay (sí puede cubrir). Sin expansión por hover.
+   *
+   * En móvil el riel es position:fixed (fieldkya.css) y NO ocupa flex:
+   * el panel debe reservar 72px + aire. Si solo pones 14px, el menú tapa Inicio.
    */
   .fk-app.is-on #fkfSide:not(.is-open),
   .fk-app.is-on #fkfSide:hover,
@@ -2347,9 +2350,8 @@ button.fkf-item:focus-visible {
     box-shadow: 8px 0 28px rgba(10, 32, 95, 0.35) !important;
   }
 
-  /* Aire entre el riel y el contenido (Inicio / botones no pegados) */
   .fk-app.is-on .fk-content {
-    padding-left: 14px;
+    padding-left: calc(72px + 14px);
     padding-right: 14px;
   }
 

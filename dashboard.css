@@ -1364,34 +1364,25 @@ body.np-dashboard.np-ios-touch .sidebar-overlay.show {
   color: #0A205F;
   font-weight: 900;
 }
+/* Móvil: uno debajo del otro. En fila (nowrap) se montaban «Nuevo» y «FieldKYA Farm». */
 @media (max-width: 560px) {
   .np-inicio-new-wrap {
-    flex-direction: row;
+    flex-direction: column;
     flex-wrap: nowrap;
     align-items: stretch;
     gap: 8px;
   }
   .np-inicio-new-wrap #btn-new-nutriplant {
-    flex: 1 1 0;
-    min-width: 0;
+    width: 100%;
     margin: 0;
     justify-content: center;
-    padding: 10px 10px;
-    font-size: 13px;
-    white-space: nowrap;
+    box-sizing: border-box;
   }
   .np-farm-enter {
-    flex: 1 1 0;
-    min-width: 0;
     margin-left: 0;
     justify-content: center;
-    width: auto;
-    padding: 10px 10px;
-    font-size: 12.5px;
-    gap: 6px;
-  }
-  .np-farm-enter__logo {
-    height: 22px;
+    width: 100%;
+    box-sizing: border-box;
   }
 }
 .np-inicio-new-wrap #btn-new-nutriplant.btn-primary,
@@ -1555,6 +1546,21 @@ body.np-dashboard.np-ios-touch .sidebar-overlay.show {
   }
   .header-buttons-row {
     gap: 8px;
+  }
+  /* Usuario (verde): no empujar/solapar la fila de herramientas */
+  .header-buttons .btn-user {
+    min-width: 0;
+    padding: 8px 10px !important;
+    gap: 4px;
+    flex-shrink: 0;
+  }
+  .header-buttons .btn-user .btn-user-icon {
+    width: 16px;
+    height: 16px;
+  }
+  .header-buttons-utils {
+    gap: 6px;
+    min-width: 0;
   }
   .top {
     gap: 10px;
