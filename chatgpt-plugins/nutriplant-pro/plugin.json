@@ -1,8 +1,8 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "app-6aaafc2de7088191aaaf5a806490c801",
-  "version": "1.4.2",
-  "description": "Manual + free tools sin login; con sesión vigente: leer y guardar proyectos, Farm e ionómetro.",
+  "version": "1.4.3",
+  "description": "Manual + free tools sin login; con cuenta NutriPlant: leer y guardar proyectos, Farm e ionómetro.",
   "author": {
     "name": "NutriPlant PRO",
     "url": "https://nutriplantpro.com"
@@ -13,7 +13,7 @@
       "interface": {
         "displayName": "NutriPlant PRO",
         "shortDescription": "Manual + proyectos + Farm",
-        "longDescription": "NutriPlant PRO en ChatGPT: sin cuenta usas el Manual técnico y las herramientas públicas (VPD, meq, ISH, CIC, riego…). Con sesión de suscriptor vigente lees y guardas solo tu data: proyectos de nutrición, FieldKYA Farm e ionómetro de cuenta. El login aparece solo cuando pides tu data. No es panel admin. Orientativo: decide el agrónomo.",
+        "longDescription": "NutriPlant PRO en ChatGPT: sin cuenta usas el Manual técnico y las herramientas públicas (VPD, meq, ISH, CIC, riego…). Con cuenta NutriPlant conectada lees y guardas solo tu data: proyectos de nutrición, FieldKYA Farm e ionómetro. El inicio de sesión aparece solo cuando pides tu data. No es panel admin. Orientativo: decide el agrónomo.",
         "developerName": "NutriPlant PRO",
         "category": "Productivity",
         "capabilities": ["Read", "Write"],
