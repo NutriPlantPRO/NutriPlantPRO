@@ -95,12 +95,15 @@ function allowedRedirect(uri) {
   if (u.protocol === 'http:' && (u.hostname === '127.0.0.1' || u.hostname === 'localhost')) return true;
   if (u.protocol !== 'https:') return false;
   const host = u.hostname.toLowerCase();
+  // Mismo OAuth de suscriptor; varios clientes (ChatGPT + Muse/Meta). No abre admin/Socio.
   return (
     host === 'chatgpt.com' ||
     host.endsWith('.chatgpt.com') ||
     host === 'openai.com' ||
     host.endsWith('.openai.com') ||
-    host === 'chat.openai.com'
+    host === 'chat.openai.com' ||
+    host === 'agent.meta.ai' ||
+    host.endsWith('.agent.meta.ai')
   );
 }
 

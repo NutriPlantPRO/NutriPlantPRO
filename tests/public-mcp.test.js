@@ -1046,6 +1046,11 @@ module.exports = [
       assert.equal(back.cc, mcpAuth.pkceS256(verifier));
       assert.equal(mcpAuth.allowedRedirect(payload.ru), true);
       assert.equal(mcpAuth.allowedRedirect('https://evil.example/cb'), false);
+      assert.equal(
+        mcpAuth.allowedRedirect('https://agent.meta.ai/api/hatch/oauth/callback'),
+        true
+      );
+      assert.equal(mcpAuth.allowedRedirect('https://evil.meta.ai/cb'), false);
     }
   },
   {
