@@ -2309,6 +2309,29 @@
   text-align: center;
 }
 
+/* Línea mínima bajo el teaser ChatGPT (Muse / Meta) — no segunda tarjeta. */
+.login-muse-line {
+  margin: 6px 0 0;
+  padding: 0 4px;
+  font-size: 0.78rem;
+  line-height: 1.4;
+  text-align: center;
+  color: rgba(148, 163, 184, 0.95);
+}
+.login-muse-line__link {
+  color: #93c5fd;
+  font-weight: 600;
+  text-decoration: none;
+}
+.login-muse-line__link:hover,
+.login-muse-line__link:focus-visible {
+  color: #bfdbfe;
+  text-decoration: underline;
+}
+.login-muse-line__rest {
+  color: inherit;
+}
+
 /* Applicate + FieldKYA SALES: ocultos al público hasta que estén listos.
    display:flex abajo pisa el atributo HTML hidden si no se fuerza. */
 .login-sibling-row[hidden] {
