@@ -184,7 +184,7 @@ Si el chat en el dominio sigue sin responder, revisa en Netlify que la variable 
 
 ## PASO 5c — Límite mensual de chat por usuario (créditos) en el dominio
 
-En el dominio, el **límite de créditos/mes por usuario** (default **250** si está vacío; ≈ **$0.25–0.50 USD** con gpt-4o-mini) se aplica igual que en local: la función de Netlify lee y actualiza el uso en **Supabase**.
+En el dominio, el **límite de créditos/mes por usuario** (default **250** si está vacío; ≈ **$0.25–0.50 USD** techo; con `gpt-6-luna` el costo real suele ir más bajo) se aplica igual que en local: la función de Netlify lee y actualiza el uso en **Supabase**.
 
 ### Variables de entorno en Netlify (obligatorias para la cuota)
 

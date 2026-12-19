@@ -2349,7 +2349,7 @@ PREGUNTA DEL USUARIO: "${message}"`;
           userId: localStorage.getItem('nutriplant_user_id') || 'anonymous',
           projectId: localStorage.getItem('nutriplant-current-project') || '',
           module: detectCurrentSection(),
-          model: 'gpt-4o-mini',
+          model: 'gpt-6-luna',
           messages: [
             {
               role: 'user',
@@ -4906,7 +4906,7 @@ SECCIÓN ACTUAL (pestaña donde está el usuario): ${sectionNames[currentSection
             userId: localStorage.getItem('nutriplant_user_id') || 'anonymous',
             projectId: localStorage.getItem('nutriplant-current-project') || '',
             module: detectCurrentSection(),
-            model: 'gpt-4o-mini',
+            model: 'gpt-6-luna',
             messages: [
               {
                 role: 'system',

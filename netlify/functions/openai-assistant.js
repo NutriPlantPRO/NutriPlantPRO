@@ -15,10 +15,11 @@
  * en Netlify, el modelo puede usar la herramienta search_web; cuando la use, se cobran 2 créditos.
  * Sin SERPER_API_KEY la herramienta no se ofrece. Obtener API key en https://serper.dev
  *
- * Público (suscriptores): gpt-4o-mini. Admin (scope=admin): elige Luna/Terra/Sol → GPT-6 (default Terra).
+ * Público (suscriptores): gpt-6-luna (barato; reemplaza gpt-4o-mini retirado 2027-01-14).
+ * Admin (scope=admin): elige Luna/Terra/Sol → GPT-6 (default Terra).
  */
 
-const DEFAULT_PUBLIC_MODEL = 'gpt-4o-mini';
+const DEFAULT_PUBLIC_MODEL = 'gpt-6-luna';
 const DEFAULT_ADMIN_MODEL = 'gpt-6.1-terra';
 /** Alias UI / legacy → ID API actual. */
 const ADMIN_MODEL_ALIASES = {
@@ -315,7 +316,7 @@ exports.handler = async (event, context) => {
   let userId = String(body.userId || body.user_id || 'anonymous');
   const scopeAdmin = body.scope === 'admin' || userId === '__admin__';
   if (scopeAdmin) userId = '__admin__';
-  // Público: mini. Admin: Luna/Terra/Sol (elige el cliente; default Terra).
+  // Público: Luna. Admin: Luna/Terra/Sol (elige el cliente; default Terra).
   const model = scopeAdmin
     ? resolveAdminModel(body.model)
     : DEFAULT_PUBLIC_MODEL;

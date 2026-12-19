@@ -41,7 +41,7 @@ El backend lee todo por variables de entorno; no hace falta tocar código.
 | Variable | Uso | Producción |
 |---------|-----|------------|
 | `OPENAI_API_KEY` | API Key de OpenAI para el chat | Tu key real (nunca en el repo) |
-| `OPENAI_ADMIN_MODEL` | Modelo por defecto del chat admin / Plan PRO / OCR si el UI no elige otro (default `gpt-5.6-terra`). Opciones: `gpt-5.6-luna`, `gpt-5.6-terra`, `gpt-5.6-sol`. El chat de suscriptores sigue en `gpt-4o-mini` | Opcional |
+| `OPENAI_ADMIN_MODEL` | Modelo por defecto del chat admin / Plan PRO / OCR si el UI no elige otro (default `gpt-6.1-terra`). Opciones: `gpt-6-luna`, `gpt-6.1-terra`, `gpt-6.1-sol` (aliases legacy `gpt-5.6-*`). El chat de suscriptores usa `gpt-6-luna` (fijo en código) | Opcional |
 | `OPENAI_OCR_MODEL` | Override legacy solo OCR si no defines `OPENAI_ADMIN_MODEL` | Opcional |
 | `OPENWEATHER_API_KEY` | Clima en mapa/ubicación | Key de OpenWeatherMap |
 | `NUTRIPLANT_CHAT_MONTHLY_LIMIT_USD` | Límite USD/usuario/mes (default 1.0) | Opcional; dejar o ajustar |

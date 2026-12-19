@@ -378,7 +378,7 @@ class NutriPlantChat {
     this.isMinimized = false;
     this.messages = [];
     this.apiUrl = (typeof getNutriPlantApiBase !== 'undefined' ? getNutriPlantApiBase() : (window.getNutriPlantApiBase ? window.getNutriPlantApiBase() : 'http://localhost:8000')) + '/api/openai-assistant';
-    this.model = 'gpt-4o-mini';
+    this.model = 'gpt-6-luna';
     this.contextSnapshot = null;
     this.lastSectionHint = '';
     this.responseStyle = localStorage.getItem('nutriplant-chat-response-style') || 'breve';

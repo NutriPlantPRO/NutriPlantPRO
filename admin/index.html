@@ -6407,7 +6407,7 @@
             var endBusy = adminCloudBusyStart(ev, '☁️ Bajando…');
             try {
             var monthKey = new Date().getFullYear() + '-' + String(new Date().getMonth() + 1).padStart(2, '0');
-            var USD_PER_CREDIT_EST = 0.002; // techo gpt-4o-mini (chats pesados); 250 ≈ $0.50. Típico real ≈ $0.001/crédito (~$0.25/250)
+            var USD_PER_CREDIT_EST = 0.002; // techo conservador (antes gpt-4o-mini); con gpt-6-luna el real suele ir más bajo. 250 ≈ $0.50 techo
             var DEFAULT_CHAT_CREDITS = 250;
             function fmtUsdEst(creditsValue) {
                 if (creditsValue == null || creditsValue === 'Ilimitado' || isNaN(Number(creditsValue))) return 'Ilimitado';
