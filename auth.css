@@ -1279,9 +1279,9 @@
 .login-fieldkya-teaser--farm {
   display: flex !important;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
   width: 100%;
-  padding: 12px 14px;
+  padding: 9px 11px;
   height: auto !important;
   min-height: 0 !important;
   max-height: none !important;
@@ -1309,9 +1309,9 @@
 
 .login-fieldkya-teaser--farm-cta .login-fieldkya-teaser__logo {
   flex: 0 0 auto;
-  height: 40px;
+  height: 32px;
   width: auto;
-  max-width: 38%;
+  max-width: 34%;
 }
 
 .login-fieldkya-teaser--farm-cta .login-fieldkya-teaser__copy {
@@ -1323,12 +1323,12 @@
   flex: 1 1 100%;
   justify-content: center;
   margin-left: 0;
-  padding: 9px 12px;
+  padding: 7px 10px;
 }
 
 .login-fieldkya-teaser--farm-cta .login-fieldkya-teaser__when {
   margin: 0;
-  font-size: 0.78rem;
+  font-size: 0.7rem;
   font-weight: 800;
   color: #fff;
 }
@@ -2309,27 +2309,65 @@
   text-align: center;
 }
 
-/* Línea mínima bajo el teaser ChatGPT (Muse / Meta) — no segunda tarjeta. */
-.login-muse-line {
-  margin: 6px 0 0;
-  padding: 0 4px;
-  font-size: 0.78rem;
-  line-height: 1.4;
-  text-align: center;
-  color: rgba(148, 163, 184, 0.95);
-}
-.login-muse-line__link {
-  color: #93c5fd;
-  font-weight: 600;
+/* Chip Muse bajo ChatGPT: contorno visible, más bajo que Farm (~espacio del -20% Farm). */
+.login-muse-chip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  box-sizing: border-box;
+  margin: 8px 0 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(147, 197, 253, 0.55);
+  background: linear-gradient(90deg, rgba(15, 23, 42, 0.92) 0%, rgba(30, 41, 59, 0.88) 100%);
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.18);
   text-decoration: none;
+  color: #e2e8f0;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
-.login-muse-line__link:hover,
-.login-muse-line__link:focus-visible {
-  color: #bfdbfe;
-  text-decoration: underline;
+.login-muse-chip:hover,
+.login-muse-chip:focus-visible {
+  border-color: #93c5fd;
+  box-shadow: 0 4px 14px rgba(59, 130, 246, 0.22);
+  outline: none;
 }
-.login-muse-line__rest {
-  color: inherit;
+.login-muse-chip__badge {
+  flex: 0 0 auto;
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: 0.65rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #fff;
+  background: #25d366;
+}
+.login-muse-chip__text {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  text-align: left;
+}
+.login-muse-chip__title {
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: #f8fafc;
+  line-height: 1.25;
+}
+.login-muse-chip__rest {
+  font-size: 0.72rem;
+  line-height: 1.3;
+  color: rgba(203, 213, 225, 0.9);
+}
+.login-muse-chip__chev {
+  flex: 0 0 auto;
+  font-size: 1rem;
+  font-weight: 700;
+  color: #93c5fd;
+  opacity: 0.9;
 }
 
 /* Applicate + FieldKYA SALES: ocultos al público hasta que estén listos.
@@ -2440,11 +2478,11 @@
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  gap: 10px;
+  gap: 8px;
   width: 100%;
   flex: none;
   border-color: #0A205F;
-  padding: 14px 14px 12px;
+  padding: 11px 11px 10px;
   cursor: default;
 }
 .login-fieldkya-teaser--farm:hover,
@@ -2460,10 +2498,10 @@ a.login-fieldkya-teaser--farm-cta {
   flex-wrap: nowrap !important;
   align-items: center !important;
   justify-content: space-between;
-  gap: 14px 18px !important;
+  gap: 10px 14px !important;
   width: 100%;
   box-sizing: border-box;
-  padding: 12px 14px 12px 16px !important;
+  padding: 9px 11px 9px 12px !important;
   cursor: pointer;
   text-decoration: none;
   color: inherit;
@@ -2485,8 +2523,8 @@ a.login-fieldkya-teaser--farm-cta .login-fieldkya-teaser__logo {
   display: block;
   flex: 0 0 auto !important;
   width: auto !important;
-  max-width: 160px !important;
-  height: 48px !important;
+  max-width: 128px !important;
+  height: 38px !important;
   object-fit: contain;
   margin: 0;
 }
@@ -2505,22 +2543,23 @@ a.login-fieldkya-teaser--farm-cta .login-fieldkya-teaser__kicker {
 }
 a.login-fieldkya-teaser--farm-cta .login-fieldkya-teaser__tagline {
   margin: 0;
-  font-size: 0.78rem;
+  font-size: 0.7rem;
   font-weight: 700;
   letter-spacing: 0.02em;
   color: #0a205f;
-  line-height: 1.25;
+  line-height: 1.2;
 }
 a.login-fieldkya-teaser--farm-cta .login-fieldkya-teaser__soon {
   margin: 0;
+  font-size: 0.92em;
 }
 a.login-fieldkya-teaser--farm-cta .login-fieldkya-teaser__go {
   display: inline-flex;
   flex: 0 0 auto;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   margin-left: auto;
-  padding: 10px 14px;
+  padding: 8px 11px;
   border-radius: 999px;
   background: #166534;
   color: #fff;
@@ -2530,7 +2569,7 @@ a.login-fieldkya-teaser--farm-cta .login-fieldkya-teaser__go {
 }
 a.login-fieldkya-teaser--farm-cta .login-fieldkya-teaser__when {
   margin: 0;
-  font-size: 0.82rem;
+  font-size: 0.72rem;
   font-weight: 800;
   letter-spacing: 0.03em;
   text-transform: uppercase;
@@ -2551,17 +2590,17 @@ a.login-fieldkya-teaser--farm-cta .login-fieldkya-teaser__chev {
 @media (max-width: 1100px) {
   a.login-fieldkya-teaser--farm-cta {
     flex-wrap: wrap !important;
-    gap: 10px 12px !important;
+    gap: 8px 10px !important;
   }
   a.login-fieldkya-teaser--farm-cta .login-fieldkya-teaser__logo {
-    height: 40px !important;
-    max-width: 120px !important;
+    height: 32px !important;
+    max-width: 104px !important;
   }
   a.login-fieldkya-teaser--farm-cta .login-fieldkya-teaser__go {
     flex: 1 1 100%;
     justify-content: center;
     margin-left: 0;
-    padding: 9px 12px;
+    padding: 7px 10px;
   }
   a.login-fieldkya-teaser--farm-cta .login-fieldkya-teaser__when--full {
     display: none;
@@ -2581,8 +2620,8 @@ a.login-fieldkya-teaser--farm-cta .login-fieldkya-teaser__chev {
   color: #15803d;
 }
 .login-fieldkya-teaser--farm .login-fieldkya-teaser__logo {
-  height: 40px;
-  max-width: 42%;
+  height: 32px;
+  max-width: 36%;
   flex-shrink: 0;
 }
 .login-farm-teaser__legend {

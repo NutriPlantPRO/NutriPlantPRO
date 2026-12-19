@@ -320,16 +320,21 @@
           </span>
           <p class="login-chatgpt-teaser__hint" data-i18n="auth.chatgpt_teaser_hint">Instálalo una vez y úsalo con @NutriPlant PRO en el chat.</p>
         </a>
-        <p class="login-muse-line">
-          <a
-            class="login-muse-line__link"
-            href="https://agent.meta.ai/"
-            target="_blank"
-            rel="noopener noreferrer"
-            data-i18n-aria-label="auth.muse_teaser_aria"
-            aria-label="Abrir Muse (Meta) para conectar NutriPlant PRO"
-          ><span data-i18n="auth.muse_teaser_link">También en Muse (Meta)</span></a><span class="login-muse-line__rest" data-i18n="auth.muse_teaser_rest"> · misma cuenta; pide conectar NutriPlant en el chat.</span>
-        </p>
+        <a
+          class="login-muse-chip"
+          href="https://agent.meta.ai/connect/channel?service=whatsapp"
+          target="_blank"
+          rel="noopener noreferrer"
+          data-i18n-aria-label="auth.muse_teaser_aria"
+          aria-label="Abrir Muse en WhatsApp para conectar NutriPlant PRO"
+        >
+          <span class="login-muse-chip__badge" aria-hidden="true">WhatsApp</span>
+          <span class="login-muse-chip__text">
+            <span class="login-muse-chip__title" data-i18n="auth.muse_teaser_link">También en Muse por WhatsApp</span>
+            <span class="login-muse-chip__rest" data-i18n="auth.muse_teaser_rest">Misma cuenta; pide conectar NutriPlant en el chat.</span>
+          </span>
+          <span class="login-muse-chip__chev" aria-hidden="true">→</span>
+        </a>
 
         <!-- Un solo botón grande (como Applicate). Login/registro viven en /fieldkya-farm/ -->
         <a
@@ -344,8 +349,8 @@
             src="assets/Logo%20FieldKYA.png"
             alt="FieldKYA"
             class="login-fieldkya-teaser__logo"
-            width="160"
-            height="48"
+            width="128"
+            height="38"
             decoding="async"
           />
           <div class="login-fieldkya-teaser__copy">
