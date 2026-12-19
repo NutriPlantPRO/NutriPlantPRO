@@ -323,11 +323,14 @@
         <a
           class="login-muse-chip"
           id="loginMuseChip"
-          href="https://muse.ai/"
+          href="https://muse.ai/chat?nr=1"
           target="_blank"
           rel="noopener noreferrer"
           data-i18n-aria-label="auth.muse_teaser_aria"
           aria-label="Copiar mensaje de conexión y abrir Muse"
+          data-muse-web="https://muse.ai/chat?nr=1"
+          data-muse-ios="https://applink.muse.ai/"
+          data-muse-android="https://agent.meta.ai/chat"
           data-muse-prompt="Crea un conector personalizado y conéctalo:
 Nombre: NutriPlant PRO
 Transporte: remote streamable HTTP
@@ -337,7 +340,7 @@ Auth: OAuth"
           <span class="login-muse-chip__badge" aria-hidden="true">Muse</span>
           <span class="login-muse-chip__text">
             <span class="login-muse-chip__title" data-i18n="auth.muse_teaser_link">También en Muse (Meta · WhatsApp)</span>
-            <span class="login-muse-chip__rest" data-i18n="auth.muse_teaser_rest">Al abrir, copiamos el mensaje con https://nutriplantpro.com/mcp — pégalo en Muse (o en su chat de WhatsApp).</span>
+            <span class="login-muse-chip__rest" data-i18n="auth.muse_teaser_rest">Copiamos el mensaje del /mcp; en el teléfono intenta abrir la app Muse — pégalo ahí o en WhatsApp.</span>
           </span>
           <span class="login-muse-chip__chev" aria-hidden="true">→</span>
         </a>
@@ -6135,13 +6138,47 @@ Auth: OAuth"
         });
       }
 
-      chip.addEventListener('click', function () {
+      function museOpenUrl() {
+        var ua = navigator.userAgent || '';
+        var ios = /iPhone|iPad|iPod/i.test(ua);
+        var android = /Android/i.test(ua);
+        if (ios) return chip.getAttribute('data-muse-ios') || 'https://applink.muse.ai/';
+        if (android) return chip.getAttribute('data-muse-android') || 'https://agent.meta.ai/chat';
+        return chip.getAttribute('data-muse-web') || chip.href || 'https://muse.ai/chat?nr=1';
+      }
+
+      function openMuse() {
+        var url = museOpenUrl();
+        var ua = navigator.userAgent || '';
+        var mobile = /iPhone|iPad|iPod|Android/i.test(ua);
+        /* En móvil: intenta hatch:// (app). Si no salió de la página, cae al app/universal link. */
+        if (mobile) {
+          var left = false;
+          var markLeft = function () {
+            left = true;
+          };
+          document.addEventListener('visibilitychange', markLeft, { once: true });
+          window.addEventListener('pagehide', markLeft, { once: true });
+          window.location.href = 'hatch://chat';
+          window.setTimeout(function () {
+            if (!left && !document.hidden) {
+              window.location.href = url;
+            }
+          }, 850);
+          return;
+        }
+        window.open(url, '_blank', 'noopener,noreferrer');
+      }
+
+      chip.addEventListener('click', function (ev) {
+        ev.preventDefault();
         copyPrompt()
           .then(function () {
             toast(copiedLabel());
           })
-          .catch(function () {
-            /* Muse still opens via href; user can copy from the chip rest text. */
+          .catch(function () {})
+          .then(function () {
+            openMuse();
           });
       });
     })();
