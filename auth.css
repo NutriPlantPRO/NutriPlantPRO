@@ -2370,6 +2370,30 @@
   color: rgba(236, 253, 245, 0.9);
   opacity: 0.92;
 }
+.login-muse-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 28px;
+  z-index: 12000;
+  transform: translateX(-50%) translateY(12px);
+  max-width: min(92vw, 420px);
+  padding: 10px 16px;
+  border-radius: 999px;
+  background: #0b1f4a;
+  color: #ecfdf5;
+  font-size: 0.86rem;
+  font-weight: 600;
+  line-height: 1.3;
+  text-align: center;
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.28);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.18s ease, transform 0.18s ease;
+}
+.login-muse-toast.is-on {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
 
 /* Applicate + FieldKYA SALES: ocultos al público hasta que estén listos.
    display:flex abajo pisa el atributo HTML hidden si no se fuerza. */

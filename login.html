@@ -322,16 +322,22 @@
         </a>
         <a
           class="login-muse-chip"
+          id="loginMuseChip"
           href="https://muse.ai/"
           target="_blank"
           rel="noopener noreferrer"
           data-i18n-aria-label="auth.muse_teaser_aria"
-          aria-label="Abrir Muse y conectar NutriPlant PRO"
+          aria-label="Copiar mensaje de conexión y abrir Muse"
+          data-muse-prompt="Crea un conector personalizado y conéctalo:
+Nombre: NutriPlant PRO
+Transporte: remote streamable HTTP
+URL: https://nutriplantpro.com/mcp
+Auth: OAuth"
         >
           <span class="login-muse-chip__badge" aria-hidden="true">Muse</span>
           <span class="login-muse-chip__text">
             <span class="login-muse-chip__title" data-i18n="auth.muse_teaser_link">También en Muse (Meta)</span>
-            <span class="login-muse-chip__rest" data-i18n="auth.muse_teaser_rest">Pide conectar NutriPlant PRO con https://nutriplantpro.com/mcp (también desde el chat de Muse en WhatsApp).</span>
+            <span class="login-muse-chip__rest" data-i18n="auth.muse_teaser_rest">Al abrir, copiamos el mensaje con https://nutriplantpro.com/mcp — pégalo en Muse (o en su chat de WhatsApp).</span>
           </span>
           <span class="login-muse-chip__chev" aria-hidden="true">→</span>
         </a>
@@ -6069,6 +6075,75 @@
       window.setTimeout(syncSocialPanelHeight, 2500);
 
       showSocialTab('linkedin');
+    })();
+  </script>
+  <script>
+    (function () {
+      var chip = document.getElementById('loginMuseChip');
+      if (!chip) return;
+      var prompt =
+        chip.getAttribute('data-muse-prompt') ||
+        'Crea un conector personalizado y conéctalo:\nNombre: NutriPlant PRO\nTransporte: remote streamable HTTP\nURL: https://nutriplantpro.com/mcp\nAuth: OAuth';
+
+      function toast(msg) {
+        var el = document.getElementById('loginMuseToast');
+        if (!el) {
+          el = document.createElement('div');
+          el.id = 'loginMuseToast';
+          el.className = 'login-muse-toast';
+          el.setAttribute('role', 'status');
+          document.body.appendChild(el);
+        }
+        el.textContent = msg;
+        el.classList.add('is-on');
+        window.clearTimeout(toast._t);
+        toast._t = window.setTimeout(function () {
+          el.classList.remove('is-on');
+        }, 3200);
+      }
+
+      function copiedLabel() {
+        try {
+          if (window.NpI18n && typeof window.NpI18n.t === 'function') {
+            var t = window.NpI18n.t('auth.muse_teaser_copied');
+            if (t && t !== 'auth.muse_teaser_copied') return t;
+          }
+        } catch (e) {}
+        return 'Mensaje copiado — pégalo en Muse';
+      }
+
+      function copyPrompt() {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          return navigator.clipboard.writeText(prompt);
+        }
+        return new Promise(function (resolve, reject) {
+          try {
+            var ta = document.createElement('textarea');
+            ta.value = prompt;
+            ta.setAttribute('readonly', '');
+            ta.style.position = 'fixed';
+            ta.style.left = '-9999px';
+            document.body.appendChild(ta);
+            ta.select();
+            var ok = document.execCommand('copy');
+            document.body.removeChild(ta);
+            if (ok) resolve();
+            else reject(new Error('copy failed'));
+          } catch (err) {
+            reject(err);
+          }
+        });
+      }
+
+      chip.addEventListener('click', function () {
+        copyPrompt()
+          .then(function () {
+            toast(copiedLabel());
+          })
+          .catch(function () {
+            /* Muse still opens via href; user can copy from the chip rest text. */
+          });
+      });
     })();
   </script>
 </body>
