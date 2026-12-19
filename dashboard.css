@@ -351,13 +351,18 @@ body.np-dashboard.np-ios-touch .sidebar-overlay.show {
   }
 
   .sidebar {
-    top: 48px;
-    bottom: 0;
-    /* Solo celular: altura = pantalla visible (evita hueco donde se ve la tabla a la izquierda) */
+    position: fixed !important;
+    top: 48px !important;
+    left: 0 !important;
+    bottom: 0 !important;
+    /* Solo celular: riel a toda la pantalla (tabla no se mete a la izquierda) */
+    height: calc(100dvh - 48px) !important;
     height: calc(100svh - 48px) !important;
     height: calc(var(--app-vh, 100dvh) - 48px) !important;
+    min-height: calc(100svh - 48px) !important;
     min-height: calc(var(--app-vh, 100dvh) - 48px) !important;
     max-height: none !important;
+    background: var(--bg) !important;
     transform: translateX(0) !important;
     z-index: 60; /* Por encima del contenido: en iOS el toque no debe caer detrás */
   }
@@ -5518,12 +5523,44 @@ html.embed-login body {
   flex: 0 0 auto;
 }
 
-/* Mantener 2 columnas y permitir scroll horizontal */
+/* Escritorio: 2 columnas y scroll horizontal si hace falta */
 .charts-container {
   overflow-x: auto;
 }
 .charts-grid {
   min-width: 920px;
+}
+
+/* Celular Dinámica Nutricional: una columna, legible, sin forzar 920px */
+@media (max-width: 768px) {
+  .charts-container {
+    overflow-x: visible;
+  }
+  .charts-grid {
+    min-width: 0;
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+  .chart-container {
+    min-width: 0;
+    min-height: 0;
+    padding: 12px;
+  }
+  .chart-container canvas {
+    min-height: 240px;
+    height: 240px !important;
+    max-height: 280px;
+  }
+  .ferti-insight-card {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .ferti-insight-table {
+    min-width: 520px;
+  }
+  .ferti-macro-dual-grid {
+    grid-template-columns: 1fr;
+  }
 }
 
 .ferti-chart-toolbar {

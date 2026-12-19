@@ -832,8 +832,27 @@ function initMobileViewportHeightSync() {
   if (window._npViewportSyncInitialized) return;
   window._npViewportSyncInitialized = true;
 
+  const syncSidebarPhoneHeight = (viewportPx) => {
+    const sidebar = document.getElementById('sidebar');
+    if (!sidebar) return;
+    const phone = window.innerWidth <= 768 || isCompactTouchViewport();
+    if (!phone) {
+      sidebar.style.removeProperty('height');
+      sidebar.style.removeProperty('min-height');
+      return;
+    }
+    const h = Math.max(0, Math.round(viewportPx - 48));
+    /* Inline !important: en iPhone a veces top+bottom / calc CSS no pintan el riel completo
+       y la tabla de Fertirriego/Dinámica se ve metida a la izquierda. */
+    sidebar.style.setProperty('height', h + 'px', 'important');
+    sidebar.style.setProperty('min-height', h + 'px', 'important');
+  };
+
   const applyViewportHeight = () => {
-    if (window.innerWidth > 768 && !isCompactTouchViewport()) return;
+    if (window.innerWidth > 768 && !isCompactTouchViewport()) {
+      syncSidebarPhoneHeight(0);
+      return;
+    }
     const vv = window.visualViewport;
     if (vv && typeof vv.scale === 'number' && Math.abs(vv.scale - 1) > 0.02) {
       return; // pinch en curso: no pelear con el zoom del usuario
@@ -841,8 +860,10 @@ function initMobileViewportHeightSync() {
     const height = vv && vv.height ? vv.height : window.innerHeight;
     if (!height || !Number.isFinite(height)) return;
     const next = height + 'px';
-    if (document.documentElement.style.getPropertyValue('--app-vh') === next) return;
-    document.documentElement.style.setProperty('--app-vh', next);
+    if (document.documentElement.style.getPropertyValue('--app-vh') !== next) {
+      document.documentElement.style.setProperty('--app-vh', next);
+    }
+    syncSidebarPhoneHeight(height);
   };
 
   let rafId = null;
