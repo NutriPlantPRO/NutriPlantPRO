@@ -828,42 +828,74 @@ function initializeSidebar() {
 // cuando el navegador muestra/oculta sus barras al hacer scroll.
 // IMPORTANTE (iPhone): no tocar --app-vh mientras el usuario hace pinch-zoom;
 // si no, Safari recalcula el layout y “regresa” el zoom solo (sobre todo en Inicio).
+// SÍ hay que mover el riel lateral con visualViewport al hacer zoom (si no, se corta).
 function initMobileViewportHeightSync() {
   if (window._npViewportSyncInitialized) return;
   window._npViewportSyncInitialized = true;
 
-  const syncSidebarPhoneHeight = (viewportPx) => {
+  const HEADER_H = 48;
+
+  const clearSidebarPhoneOverrides = (sidebar) => {
+    sidebar.style.removeProperty('height');
+    sidebar.style.removeProperty('min-height');
+    sidebar.style.removeProperty('top');
+    sidebar.style.removeProperty('left');
+  };
+
+  const syncSidebarPhoneToVisualViewport = () => {
     const sidebar = document.getElementById('sidebar');
     if (!sidebar) return;
     const phone = window.innerWidth <= 768 || isCompactTouchViewport();
     if (!phone) {
-      sidebar.style.removeProperty('height');
-      sidebar.style.removeProperty('min-height');
+      clearSidebarPhoneOverrides(sidebar);
       return;
     }
-    const h = Math.max(0, Math.round(viewportPx - 48));
-    /* Inline !important: en iPhone a veces top+bottom / calc CSS no pintan el riel completo
-       y la tabla de Fertirriego/Dinámica se ve metida a la izquierda. */
+    const vv = window.visualViewport;
+    const scale = vv && typeof vv.scale === 'number' ? vv.scale : 1;
+    const zoomed = Math.abs(scale - 1) > 0.02;
+    const vvH = vv && vv.height ? vv.height : window.innerHeight;
+    const vvTop = vv && Number.isFinite(vv.offsetTop) ? vv.offsetTop : 0;
+    const vvLeft = vv && Number.isFinite(vv.offsetLeft) ? vv.offsetLeft : 0;
+
+    if (zoomed) {
+      /* Con zoom: anclar el riel al viewport visible (offset + alto real). */
+      const top = Math.round(vvTop + HEADER_H);
+      const h = Math.max(0, Math.round(vvH - HEADER_H));
+      sidebar.style.setProperty('left', Math.round(vvLeft) + 'px', 'important');
+      sidebar.style.setProperty('top', top + 'px', 'important');
+      sidebar.style.setProperty('height', h + 'px', 'important');
+      sidebar.style.setProperty('min-height', h + 'px', 'important');
+      return;
+    }
+
+    const h = Math.max(0, Math.round(vvH - HEADER_H));
+    sidebar.style.setProperty('left', '0px', 'important');
+    sidebar.style.setProperty('top', HEADER_H + 'px', 'important');
     sidebar.style.setProperty('height', h + 'px', 'important');
     sidebar.style.setProperty('min-height', h + 'px', 'important');
   };
 
   const applyViewportHeight = () => {
     if (window.innerWidth > 768 && !isCompactTouchViewport()) {
-      syncSidebarPhoneHeight(0);
+      const sidebar = document.getElementById('sidebar');
+      if (sidebar) clearSidebarPhoneOverrides(sidebar);
       return;
     }
     const vv = window.visualViewport;
-    if (vv && typeof vv.scale === 'number' && Math.abs(vv.scale - 1) > 0.02) {
-      return; // pinch en curso: no pelear con el zoom del usuario
-    }
+    const zoomed =
+      vv && typeof vv.scale === 'number' && Math.abs(vv.scale - 1) > 0.02;
     const height = vv && vv.height ? vv.height : window.innerHeight;
     if (!height || !Number.isFinite(height)) return;
-    const next = height + 'px';
-    if (document.documentElement.style.getPropertyValue('--app-vh') !== next) {
-      document.documentElement.style.setProperty('--app-vh', next);
+
+    /* --app-vh solo sin zoom (evita que Safari “regrese” el pinch). */
+    if (!zoomed) {
+      const next = height + 'px';
+      if (document.documentElement.style.getPropertyValue('--app-vh') !== next) {
+        document.documentElement.style.setProperty('--app-vh', next);
+      }
     }
-    syncSidebarPhoneHeight(height);
+
+    syncSidebarPhoneToVisualViewport();
   };
 
   let rafId = null;
@@ -875,13 +907,22 @@ function initMobileViewportHeightSync() {
     });
   };
 
+  /* Solo riel (no --app-vh): al panear con zoom hay que seguir el viewport. */
+  let rafSidebar = null;
+  const scheduleSidebarOnly = () => {
+    if (rafSidebar != null) cancelAnimationFrame(rafSidebar);
+    rafSidebar = requestAnimationFrame(() => {
+      syncSidebarPhoneToVisualViewport();
+      rafSidebar = null;
+    });
+  };
+
   applyViewportHeight();
   window.addEventListener('resize', scheduleApply, { passive: true });
   window.addEventListener('orientationchange', scheduleApply, { passive: true });
-  // Solo resize del visualViewport (barras del browser). NO scroll: en pinch dispara
-  // y hacía que el zoom se “regresara” solo en iPhone.
   if (window.visualViewport) {
     window.visualViewport.addEventListener('resize', scheduleApply, { passive: true });
+    window.visualViewport.addEventListener('scroll', scheduleSidebarOnly, { passive: true });
   }
 }
 
