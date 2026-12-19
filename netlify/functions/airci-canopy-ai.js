@@ -9,20 +9,24 @@
 const { createClient } = require('@supabase/supabase-js');
 
 const ALLOWED_MODELS = new Set([
+  'gpt-6-luna',
   'gpt-5.6-luna',
   'gpt-5.6-terra',
-  'gpt-5.6-sol',
-  'gpt-4o-mini'
+  'gpt-5.6-sol'
 ]);
-const DEFAULT_MODEL = 'gpt-5.6-luna';
+const DEFAULT_MODEL = 'gpt-6-luna';
 const MAX_IMAGES = 2;
+const MODEL_ALIASES = {
+  'gpt-4o-mini': 'gpt-6-luna',
+  'gpt-5.6-luna': 'gpt-6-luna'
+};
 
 /** USD estimado por consulta AirCI (calibración con 1–2 fotos). */
 const AIRCI_USD_PER_QUERY = {
+  'gpt-6-luna': 0.006,
   'gpt-5.6-luna': 0.006,
   'gpt-5.6-terra': 0.012,
-  'gpt-5.6-sol': 0.022,
-  'gpt-4o-mini': 0.008
+  'gpt-5.6-sol': 0.022
 };
 
 function modelShortLabel(model) {
@@ -189,10 +193,16 @@ function isGpt56Family(model) {
   return /^gpt-5\.6/i.test(String(model || ''));
 }
 
+function isGpt6Family(model) {
+  return /^gpt-6(\.|-)/i.test(String(model || ''));
+}
+
 function resolveModel(requested) {
-  const req = String(requested || '').trim();
+  const raw = String(requested || '').trim();
+  const req = MODEL_ALIASES[raw] || raw;
   if (req && ALLOWED_MODELS.has(req)) return req;
-  const fromEnv = (process.env.OPENAI_ADMIN_MODEL || '').trim();
+  const fromEnvRaw = (process.env.OPENAI_ADMIN_MODEL || '').trim();
+  const fromEnv = MODEL_ALIASES[fromEnvRaw] || fromEnvRaw;
   if (fromEnv && ALLOWED_MODELS.has(fromEnv)) return fromEnv;
   return DEFAULT_MODEL;
 }
@@ -389,7 +399,7 @@ async function calibrateWithOpenAI(model, images) {
   const payload = {
     model: model,
     input: [{ role: 'user', content: content }],
-    max_output_tokens: isGpt56Family(model) ? 1600 : 1100
+    max_output_tokens: isGpt56Family(model) || isGpt6Family(model) ? 1600 : 1100
   };
 
   const res = await fetch('https://api.openai.com/v1/responses', {
@@ -541,7 +551,7 @@ async function detectPlantsWithOpenAI(model, images) {
   const payload = {
     model: model,
     input: [{ role: 'user', content: content }],
-    max_output_tokens: isGpt56Family(model) ? 4000 : 2500
+    max_output_tokens: isGpt56Family(model) || isGpt6Family(model) ? 4000 : 2500
   };
 
   const res = await fetch('https://api.openai.com/v1/responses', {

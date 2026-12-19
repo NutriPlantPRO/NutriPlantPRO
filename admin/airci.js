@@ -2993,10 +2993,10 @@
 
   /** USD estimado por consulta (igual que airci-canopy-ai.js). */
   var AI_USD = {
+    'gpt-6-luna': 0.006,
     'gpt-5.6-luna': 0.006,
     'gpt-5.6-terra': 0.012,
-    'gpt-5.6-sol': 0.022,
-    'gpt-4o-mini': 0.008
+    'gpt-5.6-sol': 0.022
   };
 
   /** Tope de consultas IA por análisis (rejilla). */

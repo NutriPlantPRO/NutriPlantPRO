@@ -12,7 +12,7 @@
 
 var ALLOWED = { es: true, en: true };
 var MAX_CHARS = 5000;
-var OPENAI_MODEL = 'gpt-4o-mini';
+var OPENAI_MODEL = 'gpt-6-luna';
 /** Anti-abuso: por IP, en instancia caliente de la función. */
 var RATE_WINDOW_MS = 10 * 60 * 1000;
 var RATE_MAX = 20;
@@ -85,11 +85,11 @@ function monthKey() {
   return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
 }
 
-/** gpt-4o-mini: $0.15 / 1M in, $0.60 / 1M out */
+/** gpt-6-luna: $0.10 / 1M in, $0.50 / 1M out */
 function estimateUsdFromTokens(promptTokens, completionTokens) {
   var pin = Number(promptTokens) || 0;
   var pout = Number(completionTokens) || 0;
-  var usd = (pin / 1e6) * 0.15 + (pout / 1e6) * 0.6;
+  var usd = (pin / 1e6) * 0.1 + (pout / 1e6) * 0.5;
   return Math.round(usd * 1e8) / 1e8;
 }
 
@@ -226,8 +226,8 @@ async function translateWithOpenAI(text, target, apiKey) {
     },
     body: JSON.stringify({
       model: OPENAI_MODEL,
-      temperature: 0,
-      max_tokens: 2000,
+      max_completion_tokens: 2000,
+      reasoning_effort: 'none',
       messages: [
         {
           role: 'system',

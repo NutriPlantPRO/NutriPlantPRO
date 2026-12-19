@@ -39,12 +39,11 @@ const ALLOWED_ADMIN_MODELS = new Set([
   'gpt-5.6-luna',
   'gpt-5.6-terra',
   'gpt-5.6-sol',
-  'gpt-5.6',
-  'gpt-4o-mini'
+  'gpt-5.6'
 ]);
 
 const MODEL_PRICING_USD_PER_1M = {
-  'gpt-4o-mini': { input: 0.15, output: 0.6 },
+  'gpt-4o-mini': { input: 0.15, output: 0.6 }, // legacy estimates only
   'gpt-4o': { input: 5.0, output: 15.0 },
   'gpt-6-luna': { input: 0.1, output: 0.5 },
   'gpt-6.1-terra': { input: 1.0, output: 5.0 },

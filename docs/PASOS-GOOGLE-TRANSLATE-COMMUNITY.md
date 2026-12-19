@@ -26,7 +26,7 @@ La llave de **Google Maps** del front **no** se mete en Netlify para esto (y no 
 
 ## Coste
 
-- Se cobra solo lo que el usuario pide traducir (llamada a OpenAI `gpt-4o-mini`).
+- Se cobra solo lo que el usuario pide traducir (llamada a OpenAI `gpt-6-luna`).
 - Muy barato frente a traducir todo el muro en automático.
 
 ## Contador en Admin

@@ -9,14 +9,23 @@
  *
  * Respuesta: { ok, holdings: [...], model }
  *
- * Env: OPENAI_API_KEY, OPENAI_ADMIN_MODEL | OPENAI_OCR_MODEL,
+ * Env: OPENAI_API_KEY, OPENAI_INVEST_EXTRACT_MODEL | OPENAI_OCR_MODEL (override),
  *      SUPABASE_URL, SUPABASE_ANON_KEY
+ *
+ * Default: gpt-6-luna (no hereda OPENAI_ADMIN_MODEL).
  */
 'use strict';
 
 const { createClient } = require('@supabase/supabase-js');
 
-const DEFAULT_MODEL = 'gpt-4o-mini';
+const DEFAULT_MODEL = 'gpt-6-luna';
+const MODEL_ALIASES = {
+  'gpt-5.6-luna': 'gpt-6-luna',
+  'gpt-5.6-terra': 'gpt-6.1-terra',
+  'gpt-5.6-sol': 'gpt-6.1-sol',
+  'gpt-6-terra': 'gpt-6.1-terra',
+  'gpt-6-sol': 'gpt-6.1-sol'
+};
 const MAX_BYTES = 4.5 * 1024 * 1024;
 
 function corsHeaders() {
@@ -33,16 +42,19 @@ function jsonResponse(statusCode, body) {
 }
 
 function resolveModel() {
-  return (
+  const raw =
     (process.env.OPENAI_INVEST_EXTRACT_MODEL || '').trim() ||
     (process.env.OPENAI_OCR_MODEL || '').trim() ||
-    (process.env.OPENAI_ADMIN_MODEL || '').trim() ||
-    DEFAULT_MODEL
-  );
+    DEFAULT_MODEL;
+  return MODEL_ALIASES[raw] || raw;
 }
 
 function isGpt56Family(model) {
   return /^gpt-5\.6/i.test(String(model || ''));
+}
+
+function isGpt6Family(model) {
+  return /^gpt-6(\.|-)/i.test(String(model || ''));
 }
 
 function outputTextFromResponses(data) {
@@ -227,7 +239,7 @@ async function extractWithOpenAI({ buffer, filename, mimeType }) {
   const payload = {
     model: model,
     input: [{ role: 'user', content: content }],
-    max_output_tokens: isGpt56Family(model) ? 6000 : 4000
+    max_output_tokens: isGpt56Family(model) || isGpt6Family(model) ? 6000 : 4000
   };
 
   const res = await fetch('https://api.openai.com/v1/responses', {
