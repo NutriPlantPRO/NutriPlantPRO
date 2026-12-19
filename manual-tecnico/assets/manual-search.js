@@ -66,7 +66,7 @@
       icon: '🌱',
       pillar: 'B · Suelo y enmiendas',
       title: 'N mineralizable y agua disponible en suelo',
-      keywords: 'nitrógeno mineralizable agua disponible suelo textura CC PMP capacidad campo punto marchitez zona objetivo 40 60 agua útil mm m3 gráfica no son dos riegos'
+      keywords: 'nitrógeno mineralizable agua disponible suelo textura CC PMP capacidad campo punto marchitez zona objetivo 40 60 agua útil mm m3 gráfica sensor 0 100 volumétrico densidad aparente'
     },
     {
       href: 'capitulos/analisis-solucion-nutritiva-lab.html',

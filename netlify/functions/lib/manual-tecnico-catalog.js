@@ -341,7 +341,7 @@ module.exports = {
       url: `${BASE}/capitulos/n-mineralizable-agua-disponible-suelo.html`,
       pillar: 'E — Agua y suelo',
       summary:
-        'n-mineralizable-mo-free: N_min kg/ha/año desde MO; 🫧 agua-disponible-textura-suelo-free: (1) CC−PMP, zona 40–60% AU, mm·m³, puente balance; (2) textura USDA; (3) Simulador de humedecimiento — goteo empírico Schwartzman–Zur + micro profundidad equivalente; Z objetivo; optimizador caudales; import lámina; Ks tabla (no ROSETTA). Validar en campo.',
+        'n-mineralizable-mo-free: N_min kg/ha/año desde MO; 🫧 agua-disponible-textura-suelo-free (4 pestañas): (1) CC−PMP, zona 40–60% AU, mm·m³, puente balance; (2) textura USDA; (3) Simulador de humedecimiento — goteo Schwartzman–Zur + micro profundidad equivalente; (4) Conversor sensor 0–100 → % vol. (traer CC/PMP desde textura; sin DA). Validar en campo.',
       status: 'published'
     }
   ],

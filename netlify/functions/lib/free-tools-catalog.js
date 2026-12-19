@@ -226,7 +226,7 @@ module.exports = {
       manualChapter: 'n_mineralizable_agua_suelo',
       icon: '🫧',
       summary:
-        '3 pestañas gratis. (1) Agua: CC, PMP, profundidad, ha, % franja, θ; zona objetivo 40–60% AU; gráfica mm·m³; puente nutriplant_bridge_soil_water_v1. (2) Textura USDA. (3) Simulador de humedecimiento: goteo (Schwartzman–Zur empírico) y microaspersión (profundidad equivalente volumétrica); Z objetivo + línea; tiempo/caudal; KPIs; Simular tiempo objetivo; comparador; Evaluar caudales compatibles; importar suelo / requerimiento lámina; Ks tabla referencia (no ROSETTA); vista lateral/superior micro; escenarios locales. Cores: np-wetting-sim-core.js + np-wetting-sim-ui.js. Orientativo: validar en campo.'
+        '4 pestañas gratis. (1) Agua: CC, PMP, profundidad, ha, % franja, θ; zona objetivo 40–60% AU; gráfica mm·m³; puente nutriplant_bridge_soil_water_v1. (2) Textura USDA. (3) Simulador de humedecimiento: goteo (Schwartzman–Zur empírico) y microaspersión (profundidad equivalente volumétrica); Z objetivo + línea; tiempo/caudal; KPIs; Simular tiempo objetivo; comparador; Evaluar caudales compatibles; importar suelo / requerimiento lámina; Ks tabla referencia (no ROSETTA); vista lateral/superior micro; escenarios locales. (4) Conversor sensor 0–100 → % vol. (escala invertida 0=húmedo/100=seco o normal; mapeo PMP–CC o 0–θmáx; traer CC/PMP desde textura pestaña 2; botón a humedad actual pestaña 1; sin DA). Cores: np-wetting-sim-core.js + np-wetting-sim-ui.js. Orientativo: validar en campo.'
     },
     {
       id: 'lamina_riego',

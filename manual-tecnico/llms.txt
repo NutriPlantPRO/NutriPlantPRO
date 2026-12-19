@@ -52,7 +52,7 @@
 - Flujo plataforma: Dato → Interpretación → Ajuste → Programa → Seguimiento (capítulo flujo-nutriplant-pro)
 - Fertilidad suelo kg/ha: (lab − ideal) × 0.1 × prof × densidad × (suelo_explorado_% / 100)
 - Triángulos: aniones NO₃+P+SO₄ y cationes K+Ca+Mg suman 100 % cada uno; Cl y NH₄ aparte
-- N mineralizable, agua útil (CC−PMP) y simulador de humedecimiento (goteo/micro, pestaña 3 de 🫧 Agua en suelo): ver capítulo n-mineralizable-agua-disponible-suelo; free tool agua_textura
+- N mineralizable, agua útil (CC−PMP), simulador de humedecimiento (pestaña 3) y conversor sensor 0–100 → % vol. (pestaña 4: traer CC/PMP desde textura; sin DA): ver capítulo n-mineralizable-agua-disponible-suelo; free tool agua_textura
 - Mulder y compatibilidad C/R/I: ver capítulo interacciones-mulder-compatibilidad
 - Hidroponía: Seleccionar análisis… carga ppm + ácido; L = mL/m³ × m³ hidro ÷ 1000; tanque C en auto-cálculo; costos USD del lote; ferti/granular costos USD/ha (precio USD/t × kg); ver capítulos hidroponia / fertirriego / granular
 - Atlas de Aminoácidos Vegetales: 20 aminoácidos proteinogénicos; filtros por estrés, fenología y formulación; evidencia Alta/Media/Baja; no convertir rutas metabólicas en promesas de campo

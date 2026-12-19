@@ -333,7 +333,7 @@ Consulta nunca muta.
 
 **Diferenciación (Jesús):** si el usuario está **en un proyecto** y quiere clima/radar “de verdad” del cajón → **polígono + Clima/Radar PRO**. Free tools = referencia/cálculo (VPD por punto, lámina, etc.) **sin** sustituir esa carpeta del proyecto.
 
-**Última free tool revisada (2026-12-19):** **Simulador de humedecimiento** (goteo / microaspersión) = pestaña 3 de `agua_textura` (`agua-disponible-textura-suelo-free.html`). **Sí está** en HERRAMIENTAS-GRATUITAS, `free_tools_catalog`, capítulo `n-mineralizable-agua-disponible-suelo` §4, skill del complemento.
+**Última free tool revisada (2026-12-19):** **🫧 Agua en suelo** = 4 pestañas (`agua_textura`): Agua; Textura; Simulador de humedecimiento (§4); **Conversor sensor 0–100 → % vol.** (§5: traer CC/PMP desde textura; sin DA). **Sí está** en HERRAMIENTAS-GRATUITAS, `free_tools_catalog`, capítulo `n-mineralizable-agua-disponible-suelo`, skill del complemento.
 
 **En la web — sección Clima:**
 

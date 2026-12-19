@@ -284,7 +284,7 @@ N_min (kg N/ha/año) = 10 000 × (P/100) × DA × 1 000 × (R/100) × (MO/100) �
 
 ### 🫧 Agua en suelo y textura (`agua-disponible-textura-suelo-free.html`)
 
-Icono UI: **🫧** (login/dashboard). Tres pestañas internas. Manual: capítulo `n-mineralizable-agua-disponible-suelo`. API Socio: `free_tools_catalog` `tool_id: "agua_textura"`. Cores simulador: `np-wetting-sim-core.js` + `np-wetting-sim-ui.js`.
+Icono UI: **🫧** (login/dashboard). Cuatro pestañas internas. Manual: capítulo `n-mineralizable-agua-disponible-suelo`. API Socio: `free_tools_catalog` `tool_id: "agua_textura"`. Cores simulador: `np-wetting-sim-core.js` + `np-wetting-sim-ui.js`.
 
 **Pestaña 1 · Agua:** CC, PMP (% vol.), profundidad (cm), área (ha), % suelo explorado — superficie/franja (%), θ opcional.
 
@@ -311,6 +311,14 @@ Icono UI: **🫧** (login/dashboard). Tres pestañas internas. Manual: capítulo
 - «¿Hasta CC u objetivo?» → CC = techo físico; objetivo 60% AU = referencia agronómica para no sobre-regar.
 - «¿Cuánto tiempo regar / qué caudal?» → pestaña **Simulador de humedecimiento**; distinguir tiempo geométrico (goteo) vs tiempo de reposición volumétrica (micro/balance).
 - «¿El bulbo es exacto?» → **No**; modelo empírico documentado + validación de campo.
+
+**Pestaña 4 · Sensor → % vol.** (misma tool):
+
+- Primero elegir cómo mide el equipo: **0 = húmedo / 100 = seco** (default, común) o **0 = seco / 100 = húmedo**. Luego la lectura (ej. 60).
+- Índice de humedad = modo húmedo-en-cero ? `(100 − lectura)/100` : `lectura/100`.
+- Mapeo a % vol.: (a) lineal entre **PMP y CC** de la pestaña 1 (recomendado; **sí depende de textura/lab**), o (b) entre **0 y θ máx.** editable.
+- Botón **Traer CC/PMP desde textura (pestaña 2)**: usa clase USDA del triángulo → punto medio típico CC/PMP. **No pide densidad aparente** (DA sirve para gravimétrico↔volumétrico; este sensor se trata como escala relativa → θ).
+- El 0–100 del sensor **no es % vol.** Botón **Usar como humedad actual** → θ en pestaña 1. Estimación lineal; calibrar en campo.
 
 ### 💧 Lámina de riego y balance hídrico (`lamina-riego-free.html`)
 

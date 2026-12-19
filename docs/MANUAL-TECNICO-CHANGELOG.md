@@ -5,6 +5,13 @@ Plan maestro: `MANUAL-TECNICO-NUTRIPLANT-PLAN.md`
 
 ---
 
+## 2026-12-19 — Conversor sensor 0–100 (🫧 Agua en suelo §5)
+
+### Actualizado
+
+- Capítulo **N mineralizable y agua disponible en suelo**: §5 **Conversor sensor 0–100 → % vol.** (pestaña 4): escala invertida/normal; mapeo PMP–CC; **traer CC/PMP desde textura**; **sin DA** (DA = gravimétrico / N mineralizable). Tabla de tools: 4 pestañas.
+- Knowledge §4.14, `manual_tecnico_catalog` / `free_tools_catalog` (`agua_textura`), `llms.txt`, HERRAMIENTAS-GRATUITAS.
+
 ## 2026-12-19 — FieldKYA Farm + cierre mapa escritura (ionómetro / catálogos)
 
 ### Nuevo
