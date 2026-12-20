@@ -1341,46 +1341,56 @@ body.np-dashboard.np-ios-touch .sidebar-overlay.show {
   flex-wrap: wrap;
   gap: 12px;
   align-items: center;
-  justify-content: space-between;
 }
+/* FieldKYA Farm: chip compacto en la fila de utilidades del header */
 .np-farm-enter {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
-  margin-left: auto;
+  justify-content: center;
+  gap: 6px;
   text-decoration: none;
   font-weight: 700;
-  letter-spacing: 0.02em;
-  border: 2px solid #0A205F;
+  letter-spacing: 0.01em;
+  border: 1px solid #c7d2fe;
   background: #ffffff;
   color: #0A205F;
-  border-radius: 12px;
-  padding: 11px 20px;
-  font-size: 15.5px;
-  min-height: 48px;
+  border-radius: 999px;
+  padding: 8px 10px;
+  font-size: 12px;
+  line-height: 1;
+  min-height: 0;
   box-sizing: border-box;
-  box-shadow: 0 1px 0 rgba(10, 32, 95, 0.08), 0 4px 12px rgba(10, 32, 95, 0.1);
-  transition: background 0.12s ease, box-shadow 0.12s ease, transform 0.08s ease;
+  flex: 0 0 auto;
+  white-space: nowrap;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+  transition: background 0.12s ease, box-shadow 0.12s ease, transform 0.08s ease, border-color 0.12s ease;
 }
 .np-farm-enter:hover {
   background: #f8fafc;
   color: #071A52;
   text-decoration: none;
-  box-shadow: 0 2px 0 rgba(10, 32, 95, 0.12), 0 6px 16px rgba(10, 32, 95, 0.14);
+  border-color: #a5b4fc;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.1);
 }
 .np-farm-enter:active {
   transform: translateY(1px);
 }
 .np-farm-enter__logo {
-  height: 30px;
+  height: 18px;
   width: auto;
   display: block;
+  flex-shrink: 0;
 }
-.np-farm-enter__farm {
+.np-farm-enter__label {
   color: #0A205F;
-  font-weight: 900;
+  font-weight: 700;
 }
-/* Móvil: uno debajo del otro. En fila (nowrap) se montaban «Nuevo» y «FieldKYA Farm». */
+.header-buttons .np-farm-enter--header {
+  padding: 8px 10px !important;
+  min-width: 0 !important;
+  width: auto !important;
+  align-self: center;
+}
 @media (max-width: 560px) {
   .np-inicio-new-wrap {
     flex-direction: column;
@@ -1394,11 +1404,8 @@ body.np-dashboard.np-ios-touch .sidebar-overlay.show {
     justify-content: center;
     box-sizing: border-box;
   }
-  .np-farm-enter {
-    margin-left: 0;
-    justify-content: center;
-    width: 100%;
-    box-sizing: border-box;
+  .header-buttons .np-farm-enter--header .np-farm-enter__label {
+    font-size: 11px;
   }
 }
 .np-inicio-new-wrap #btn-new-nutriplant.btn-primary,
@@ -1478,7 +1485,8 @@ body.np-dashboard.np-ios-touch .sidebar-overlay.show {
 /* Tooltips del header: flotantes en body (la barra tiene overflow-x y recorta ::after).
    Instantáneos al hover — sin title nativo del navegador. */
 .header-buttons .btn-calculator.np-dash-tooltip,
-.header-buttons .btn-user.np-dash-tooltip {
+.header-buttons .btn-user.np-dash-tooltip,
+.header-buttons .np-farm-enter.np-dash-tooltip {
   position: relative;
   overflow: visible;
 }

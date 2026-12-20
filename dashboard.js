@@ -1029,10 +1029,6 @@ function sectionTemplate(name) {
       <div class="card">
         <div class="np-inicio-new-wrap">
           <button id="btn-new-nutriplant" class="btn btn-pill btn-primary" type="button" title="Crear un nuevo proyecto NutriPlant" data-i18n="dashboard.new_project" data-i18n-title="dashboard.new_project_title" onclick="window.showNewProjectModal()">+ Nuevo NutriPlant</button>
-          <a id="btn-fieldkya-farm" class="np-farm-enter" href="/fieldkya-farm/" target="_blank" rel="noopener noreferrer" title="FieldKYA Farm — Know Your Activities. Grow Your Crops.">
-            <img class="np-farm-enter__logo" src="assets/Logo%20FieldKYA.png" alt="">
-            <span>Ingresar FieldKYA <span class="np-farm-enter__farm">Farm</span></span>
-          </a>
         </div>
 
         <section>
