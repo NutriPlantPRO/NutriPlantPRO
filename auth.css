@@ -2796,17 +2796,29 @@ a.login-fieldkya-teaser--farm-cta .login-fieldkya-teaser__chev {
   box-sizing: border-box;
 }
 
-/* Login: recuadro verde herramientas gratuitas — logo N hoja azul + texto al ancho útil */
+/* Contorno ceñido: banner + lista de herramientas gratuitas (no empuja el login). */
+.login-free-tools-box {
+  width: 100%;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 6px;
+  border: 1px solid #86efac;
+  border-radius: 14px;
+  background: rgba(240, 253, 244, 0.4);
+  box-shadow: 0 2px 10px rgba(22, 163, 74, 0.08);
+}
+
+/* Login: cabecera dentro del bloque verde — logo N hoja azul + texto */
 .login-free-tools-banner {
   display: flex;
   flex-direction: row;
   align-items: stretch;
   gap: 14px;
   background: linear-gradient(135deg, #f0fdf4 0%, #ecfdf5 100%);
-  border: 1px solid #86efac;
-  border-radius: 12px;
-  padding: 12px 16px;
-  margin-bottom: 20px;
+  border: 0;
+  border-radius: 10px;
+  padding: 10px 12px;
+  margin-bottom: 8px;
   text-align: left;
 }
 .login-free-tools-banner__aside {
