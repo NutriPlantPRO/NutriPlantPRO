@@ -237,6 +237,8 @@ let fertiProgramInitialized = false;
 let fertiProgDirty = false;
 let fertiProgAutoTimer = null;
 let fertiDistPushTimer = null;
+let fertiSummaryInputTimer = null;
+let fertiWeeksRenderPending = false;
 let fertiChartsResizeTimer = null;
 let fertiWaterInputsBound = false;
 let fertiWaterContributionOxide = {
@@ -1296,26 +1298,58 @@ function onFertiColumnMaterialChange(colId, materialId) {
   scheduleSaveFertirriegoProgram();
 }
 
+function fertiProgramCellIsEditing() {
+  try {
+    const active = document.activeElement;
+    return !!(
+      active &&
+      active.classList &&
+      active.classList.contains('material-input') &&
+      active.closest &&
+      active.closest('#fertiWeeksContainer')
+    );
+  } catch (e) {
+    return false;
+  }
+}
+
 function onWeekKgInput(weekId, colId, kg) {
   const week = fertiWeeks.find(w => w.id === weekId); if (!week) return;
   if (!week.kgByCol) week.kgByCol = {};
   week.kgByCol[colId] = fertProgToSI(parseFloat(kg) || 0, 'dose_mass_area');
   computeWeekTotals(week);
-  updateFertiSummary();
   markFertiProgDirty();
+  /* Resumen/gráficas: no en cada tecla — da tiempo a terminar el número. */
+  if (fertiSummaryInputTimer) clearTimeout(fertiSummaryInputTimer);
+  fertiSummaryInputTimer = setTimeout(function () {
+    fertiSummaryInputTimer = null;
+    if (fertiProgramCellIsEditing()) return;
+    try { updateFertiSummary(); } catch (e) {}
+  }, 900);
   if (fertiDistPushTimer) clearTimeout(fertiDistPushTimer);
   fertiDistPushTimer = setTimeout(function () {
     fertiDistPushTimer = null;
+    if (fertiProgramCellIsEditing()) return;
     fertiPushProgramSplitToDistribution();
-  }, 280);
+  }, 1300);
 }
 
 function onWeekKgChange(weekId, colId, kg) {
-  onWeekKgInput(weekId, colId, kg);
+  const week = fertiWeeks.find(w => w.id === weekId); if (!week) return;
+  if (!week.kgByCol) week.kgByCol = {};
+  week.kgByCol[colId] = fertProgToSI(parseFloat(kg) || 0, 'dose_mass_area');
+  computeWeekTotals(week);
+  markFertiProgDirty();
+  if (fertiSummaryInputTimer) {
+    clearTimeout(fertiSummaryInputTimer);
+    fertiSummaryInputTimer = null;
+  }
   if (fertiDistPushTimer) {
     clearTimeout(fertiDistPushTimer);
     fertiDistPushTimer = null;
   }
+  fertiWeeksRenderPending = false;
+  try { updateFertiSummary(); } catch (e) {}
   renderFertiWeeks();
   fertiPushProgramSplitToDistribution();
 }
@@ -1971,6 +2005,12 @@ function renderFertiAutomaticProgramStatus() {
 
 // Render semanas
 function renderFertiWeeks() {
+  /* Mientras se edita una dosis, no rematar la tabla (pierde el foco a mitad del número). */
+  if (fertiProgramCellIsEditing()) {
+    fertiWeeksRenderPending = true;
+    return;
+  }
+  fertiWeeksRenderPending = false;
   const autoBtnLabel = document.getElementById('fertiAutoProgramBtnLabel');
   if (autoBtnLabel) autoBtnLabel.textContent = fertProgT('auto_button', 'Propuesta automática de programa');
   const container = document.getElementById('fertiWeeksContainer');
@@ -5419,8 +5459,12 @@ function initFertirriegoProgramUI() {
       try { fertiRenderAcidSummary(); } catch (e) {}
       try {
         if (fertiSyncProgramAcidFromLamina()) {
-          renderFertiWeeks();
-          updateFertiSummary();
+          if (fertiProgramCellIsEditing()) {
+            fertiWeeksRenderPending = true;
+          } else {
+            renderFertiWeeks();
+            updateFertiSummary();
+          }
         }
       } catch (e2) {}
     });
