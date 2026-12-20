@@ -320,14 +320,14 @@
           </span>
           <p class="login-chatgpt-teaser__hint" data-i18n="auth.chatgpt_teaser_hint">Instálalo una vez y úsalo con @NutriPlant PRO en el chat.</p>
         </a>
-        <a
+        <button
+          type="button"
           class="login-muse-chip"
           id="loginMuseChip"
-          href="https://muse.ai/chat?nr=1"
-          target="_blank"
-          rel="noopener noreferrer"
           data-i18n-aria-label="auth.muse_teaser_aria"
-          aria-label="Copiar mensaje de conexión y abrir Muse"
+          aria-label="Conectar NutriPlant PRO en Muse"
+          aria-haspopup="dialog"
+          aria-controls="loginMuseModal"
           data-muse-web="https://muse.ai/chat?nr=1"
           data-muse-ios="https://applink.muse.ai/"
           data-muse-android="https://agent.meta.ai/chat"
@@ -340,10 +340,37 @@ Auth: OAuth"
           <span class="login-muse-chip__badge" aria-hidden="true">Muse</span>
           <span class="login-muse-chip__text">
             <span class="login-muse-chip__title" data-i18n="auth.muse_teaser_link">También en Muse (Meta · WhatsApp)</span>
-            <span class="login-muse-chip__rest" data-i18n-html="auth.muse_teaser_rest">Oprime aquí para <strong>copiar</strong> el mensaje al portapapeles y <strong>abrir Muse</strong>, o abre <strong>WhatsApp</strong> directamente. Después, <strong>pégalo</strong> y <strong>envíalo</strong>.</span>
+            <span class="login-muse-chip__rest" data-i18n="auth.muse_teaser_rest">Oprime para conectar</span>
           </span>
           <span class="login-muse-chip__chev" aria-hidden="true">→</span>
-        </a>
+        </button>
+
+        <div
+          id="loginMuseModal"
+          class="login-muse-modal"
+          hidden
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="loginMuseModalTitle"
+        >
+          <div class="login-muse-modal__backdrop" data-muse-close tabindex="-1"></div>
+          <div class="login-muse-modal__panel">
+            <button type="button" class="login-muse-modal__close" data-muse-close aria-label="Cerrar">×</button>
+            <p class="login-muse-modal__badge" aria-hidden="true">Muse</p>
+            <h3 id="loginMuseModalTitle" class="login-muse-modal__title" data-i18n="auth.muse_modal_title">Conectar NutriPlant PRO</h3>
+            <p class="login-muse-modal__status" id="loginMuseModalStatus" data-i18n-html="auth.muse_modal_status"><strong>Ya se copió</strong> el mensaje al portapapeles.</p>
+            <ol class="login-muse-modal__steps">
+              <li data-i18n-html="auth.muse_modal_step1"><strong>1.</strong> Mensaje copiado</li>
+              <li data-i18n-html="auth.muse_modal_step2"><strong>2.</strong> Abre <strong>Muse</strong> (app/web) o <strong>WhatsApp</strong></li>
+              <li data-i18n-html="auth.muse_modal_step3"><strong>3.</strong> <strong>Pégalo</strong> y <strong>envíalo</strong></li>
+            </ol>
+            <div class="login-muse-modal__actions">
+              <button type="button" class="login-muse-modal__btn login-muse-modal__btn--primary" id="loginMuseOpenBtn" data-i18n="auth.muse_modal_open">Abrir Muse</button>
+              <button type="button" class="login-muse-modal__btn login-muse-modal__btn--wa" id="loginMuseWaBtn" data-i18n="auth.muse_modal_wa">Abrir WhatsApp</button>
+              <button type="button" class="login-muse-modal__btn login-muse-modal__btn--ghost" id="loginMuseCopyBtn" data-i18n="auth.muse_modal_copy">Copiar de nuevo</button>
+            </div>
+          </div>
+        </div>
 
         <!-- Ocultos hasta que Applicate / FieldKYA SALES estén listos para el público. -->
         <div class="login-sibling-row" role="group" aria-label="Applicate y FieldKYA" hidden>
@@ -6086,10 +6113,24 @@ Auth: OAuth"
   <script>
     (function () {
       var chip = document.getElementById('loginMuseChip');
-      if (!chip) return;
+      var modal = document.getElementById('loginMuseModal');
+      if (!chip || !modal) return;
+      var openBtn = document.getElementById('loginMuseOpenBtn');
+      var waBtn = document.getElementById('loginMuseWaBtn');
+      var copyBtn = document.getElementById('loginMuseCopyBtn');
       var prompt =
         chip.getAttribute('data-muse-prompt') ||
         'Crea un conector personalizado y conéctalo:\nNombre: NutriPlant PRO\nTransporte: remote streamable HTTP\nURL: https://nutriplantpro.com/mcp\nAuth: OAuth';
+
+      function tKey(key, fallback) {
+        try {
+          if (window.NpI18n && typeof window.NpI18n.t === 'function') {
+            var v = window.NpI18n.t(key);
+            if (v && v !== key) return v;
+          }
+        } catch (e) {}
+        return fallback;
+      }
 
       function toast(msg) {
         var el = document.getElementById('loginMuseToast');
@@ -6105,17 +6146,7 @@ Auth: OAuth"
         window.clearTimeout(toast._t);
         toast._t = window.setTimeout(function () {
           el.classList.remove('is-on');
-        }, 3200);
-      }
-
-      function copiedLabel() {
-        try {
-          if (window.NpI18n && typeof window.NpI18n.t === 'function') {
-            var t = window.NpI18n.t('auth.muse_teaser_copied');
-            if (t && t !== 'auth.muse_teaser_copied') return t;
-          }
-        } catch (e) {}
-        return 'Mensaje copiado — pégalo en Muse';
+        }, 2800);
       }
 
       function copyPrompt() {
@@ -6147,14 +6178,13 @@ Auth: OAuth"
         var android = /Android/i.test(ua);
         if (ios) return chip.getAttribute('data-muse-ios') || 'https://applink.muse.ai/';
         if (android) return chip.getAttribute('data-muse-android') || 'https://agent.meta.ai/chat';
-        return chip.getAttribute('data-muse-web') || chip.href || 'https://muse.ai/chat?nr=1';
+        return chip.getAttribute('data-muse-web') || 'https://muse.ai/chat?nr=1';
       }
 
       function openMuse() {
         var url = museOpenUrl();
         var ua = navigator.userAgent || '';
         var mobile = /iPhone|iPad|iPod|Android/i.test(ua);
-        /* En móvil: intenta hatch:// (app). Si no salió de la página, cae al app/universal link. */
         if (mobile) {
           var left = false;
           var markLeft = function () {
@@ -6173,17 +6203,65 @@ Auth: OAuth"
         window.open(url, '_blank', 'noopener,noreferrer');
       }
 
-      chip.addEventListener('click', function (ev) {
-        ev.preventDefault();
+      function openWhatsApp() {
+        var href = 'https://wa.me/?text=' + encodeURIComponent(prompt);
+        window.open(href, '_blank', 'noopener,noreferrer');
+      }
+
+      function openModal() {
+        modal.hidden = false;
+        document.body.style.overflow = 'hidden';
+        if (window.NpI18n && typeof window.NpI18n.apply === 'function') {
+          try {
+            window.NpI18n.apply(modal);
+          } catch (e) {}
+        }
+        if (openBtn) openBtn.focus();
+      }
+
+      function closeModal() {
+        modal.hidden = true;
+        document.body.style.overflow = '';
+        chip.focus();
+      }
+
+      chip.addEventListener('click', function () {
         copyPrompt()
           .then(function () {
-            toast(copiedLabel());
+            toast(tKey('auth.muse_teaser_copied', 'Mensaje copiado'));
           })
           .catch(function () {})
           .then(function () {
-            openMuse();
+            openModal();
           });
       });
+
+      modal.querySelectorAll('[data-muse-close]').forEach(function (el) {
+        el.addEventListener('click', closeModal);
+      });
+      document.addEventListener('keydown', function (ev) {
+        if (ev.key === 'Escape' && !modal.hidden) closeModal();
+      });
+
+      if (openBtn) {
+        openBtn.addEventListener('click', function () {
+          openMuse();
+        });
+      }
+      if (waBtn) {
+        waBtn.addEventListener('click', function () {
+          openWhatsApp();
+        });
+      }
+      if (copyBtn) {
+        copyBtn.addEventListener('click', function () {
+          copyPrompt()
+            .then(function () {
+              toast(tKey('auth.muse_teaser_copied', 'Mensaje copiado'));
+            })
+            .catch(function () {});
+        });
+      }
     })();
   </script>
 </body>
