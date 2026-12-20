@@ -239,6 +239,7 @@ let fertiProgAutoTimer = null;
 let fertiDistPushTimer = null;
 let fertiSummaryInputTimer = null;
 let fertiWeeksRenderPending = false;
+let fertiDoseEditing = null; // { weekId, colId } mientras hay foco en una celda de dosis
 let fertiChartsResizeTimer = null;
 let fertiWaterInputsBound = false;
 let fertiWaterContributionOxide = {
@@ -1299,6 +1300,7 @@ function onFertiColumnMaterialChange(colId, materialId) {
 }
 
 function fertiProgramCellIsEditing() {
+  if (fertiDoseEditing) return true;
   try {
     const active = document.activeElement;
     return !!(
@@ -1313,33 +1315,24 @@ function fertiProgramCellIsEditing() {
   }
 }
 
-function onWeekKgInput(weekId, colId, kg) {
-  const week = fertiWeeks.find(w => w.id === weekId); if (!week) return;
-  if (!week.kgByCol) week.kgByCol = {};
-  week.kgByCol[colId] = fertProgToSI(parseFloat(kg) || 0, 'dose_mass_area');
-  computeWeekTotals(week);
-  markFertiProgDirty();
-  /* Resumen/gráficas: no en cada tecla — da tiempo a terminar el número. */
+function fertiScheduleSummaryWhileTyping() {
   if (fertiSummaryInputTimer) clearTimeout(fertiSummaryInputTimer);
   fertiSummaryInputTimer = setTimeout(function () {
     fertiSummaryInputTimer = null;
-    if (fertiProgramCellIsEditing()) return;
+    /* Si sigue escribiendo, reintentar: no tirar el recálculo. */
+    if (fertiProgramCellIsEditing()) {
+      fertiScheduleSummaryWhileTyping();
+      return;
+    }
     try { updateFertiSummary(); } catch (e) {}
-  }, 900);
-  if (fertiDistPushTimer) clearTimeout(fertiDistPushTimer);
-  fertiDistPushTimer = setTimeout(function () {
-    fertiDistPushTimer = null;
-    if (fertiProgramCellIsEditing()) return;
-    fertiPushProgramSplitToDistribution();
-  }, 1300);
+    if (fertiWeeksRenderPending) {
+      try { renderFertiWeeks(); } catch (e2) {}
+    }
+  }, 700);
 }
 
-function onWeekKgChange(weekId, colId, kg) {
-  const week = fertiWeeks.find(w => w.id === weekId); if (!week) return;
-  if (!week.kgByCol) week.kgByCol = {};
-  week.kgByCol[colId] = fertProgToSI(parseFloat(kg) || 0, 'dose_mass_area');
-  computeWeekTotals(week);
-  markFertiProgDirty();
+let fertiDoseCommitQueued = false;
+function fertiFlushDoseEditCommit() {
   if (fertiSummaryInputTimer) {
     clearTimeout(fertiSummaryInputTimer);
     fertiSummaryInputTimer = null;
@@ -1349,9 +1342,61 @@ function onWeekKgChange(weekId, colId, kg) {
     fertiDistPushTimer = null;
   }
   fertiWeeksRenderPending = false;
+  try { syncFertiProgramFromDOM(); } catch (eSync) {}
   try { updateFertiSummary(); } catch (e) {}
-  renderFertiWeeks();
-  fertiPushProgramSplitToDistribution();
+  try { renderFertiWeeks(); } catch (eR) {}
+  try { fertiPushProgramSplitToDistribution(); } catch (eP) {}
+}
+
+function fertiQueueDoseEditCommit() {
+  if (fertiDoseCommitQueued) return;
+  fertiDoseCommitQueued = true;
+  setTimeout(function () {
+    fertiDoseCommitQueued = false;
+    if (fertiProgramCellIsEditing()) return;
+    fertiFlushDoseEditCommit();
+  }, 0);
+}
+
+function fertiOnDoseCellFocus(weekId, colId) {
+  fertiDoseEditing = { weekId: weekId, colId: colId };
+}
+
+function fertiOnDoseCellBlur(weekId, colId, el) {
+  try {
+    const week = fertiWeeks.find(w => w.id === weekId);
+    if (week && el) {
+      if (!week.kgByCol) week.kgByCol = {};
+      week.kgByCol[colId] = fertProgToSI(parseFloat(el.value) || 0, 'dose_mass_area');
+      computeWeekTotals(week);
+    }
+  } catch (e) {}
+  if (fertiDoseEditing && fertiDoseEditing.weekId === weekId && fertiDoseEditing.colId === colId) {
+    fertiDoseEditing = null;
+  }
+  markFertiProgDirty();
+  fertiQueueDoseEditCommit();
+}
+
+function onWeekKgInput(weekId, colId, kg) {
+  const week = fertiWeeks.find(w => w.id === weekId); if (!week) return;
+  if (!week.kgByCol) week.kgByCol = {};
+  week.kgByCol[colId] = fertProgToSI(parseFloat(kg) || 0, 'dose_mass_area');
+  computeWeekTotals(week);
+  fertiDoseEditing = { weekId: weekId, colId: colId };
+  markFertiProgDirty();
+  /* Solo resumen liviano mientras escribe. Dist/remount van al commit (change/blur). */
+  fertiScheduleSummaryWhileTyping();
+}
+
+function onWeekKgChange(weekId, colId, kg) {
+  const week = fertiWeeks.find(w => w.id === weekId); if (!week) return;
+  if (!week.kgByCol) week.kgByCol = {};
+  week.kgByCol[colId] = fertProgToSI(parseFloat(kg) || 0, 'dose_mass_area');
+  computeWeekTotals(week);
+  fertiDoseEditing = null;
+  markFertiProgDirty();
+  fertiQueueDoseEditCommit();
 }
 
 function syncFertiProgramFromDOM() {
@@ -1364,6 +1409,9 @@ function syncFertiProgramFromDOM() {
     const weekId = input.getAttribute('data-week-id');
     const colId = input.getAttribute('data-col-id');
     if (!weekId || !colId) return;
+    /* Ácido va por lámina: no pisar el valor calculado con lo que haya en el input. */
+    const col = (fertiColumns || []).find(c => c && c.id === colId);
+    if (fertiIsWaterAcidColumn(col)) return;
     const week = fertiWeeks.find(w => w.id === weekId);
     if (!week) return;
     if (!week.kgByCol) week.kgByCol = {};
@@ -2005,7 +2053,7 @@ function renderFertiAutomaticProgramStatus() {
 
 // Render semanas
 function renderFertiWeeks() {
-  /* Mientras se edita una dosis, no rematar la tabla (pierde el foco a mitad del número). */
+  /* Mientras se edita una dosis, no rematar la tabla (pierde el foco y puede devolver el valor viejo). */
   if (fertiProgramCellIsEditing()) {
     fertiWeeksRenderPending = true;
     return;
@@ -2015,6 +2063,8 @@ function renderFertiWeeks() {
   if (autoBtnLabel) autoBtnLabel.textContent = fertProgT('auto_button', 'Propuesta automática de programa');
   const container = document.getElementById('fertiWeeksContainer');
   if (!container) return;
+  /* Antes de destruir inputs: el DOM gana (evita pintar kg viejos si el estado se desfasó). */
+  try { syncFertiProgramFromDOM(); } catch (eSyncDom) {}
   updateFertiProgramTimeTitle();
   const materials = getAllFertiMaterials();
   // Mantener nombre legible persistido en columnas para reporte/admin aunque el catálogo cambie.
@@ -2087,7 +2137,7 @@ function renderFertiWeeks() {
             ${fertiJoinFertCols(
               () => '<td class="ferti-insert-slot" aria-hidden="true"></td>',
               (c) => `
-              <td><input type="number" step="0.01" value="${fertProgInputFromSI(week.kgByCol?.[c.id]||0, 'dose_mass_area', 2)}" class="material-input" style="width:88px;" data-week-id="${week.id}" data-col-id="${c.id}" oninput="onWeekKgInput('${week.id}','${c.id}',this.value)" onchange="onWeekKgChange('${week.id}','${c.id}',this.value)"/></td>`
+              <td><input type="number" step="0.01" value="${fertProgInputFromSI(week.kgByCol?.[c.id]||0, 'dose_mass_area', 2)}" class="material-input" style="width:88px;" data-week-id="${week.id}" data-col-id="${c.id}" onfocus="window.fertiOnDoseCellFocus && window.fertiOnDoseCellFocus('${week.id}','${c.id}')" onblur="window.fertiOnDoseCellBlur && window.fertiOnDoseCellBlur('${week.id}','${c.id}',this)" oninput="onWeekKgInput('${week.id}','${c.id}',this.value)" onchange="onWeekKgChange('${week.id}','${c.id}',this.value)"/></td>`
             )}
             ${cols.map((n,i)=>`<td class="nut-col-cell ${i===0?'nut-start':''}" style="width:60px;text-align:right;">${fertiProgNutrientDisplay(week.totals?.[n]||0, n, n === 'SO4' ? (week.totals?.S || 0) : undefined)}</td>`).join('')}
           </tr>
@@ -5421,6 +5471,9 @@ function initFertirriegoProgramUI() {
   window.removeFertiColumn = removeFertiColumn;
   window.onFertiColumnMaterialChange = onFertiColumnMaterialChange;
   window.onWeekKgChange = onWeekKgChange;
+  window.onWeekKgInput = onWeekKgInput;
+  window.fertiOnDoseCellFocus = fertiOnDoseCellFocus;
+  window.fertiOnDoseCellBlur = fertiOnDoseCellBlur;
   window.onChangeFertiStage = onChangeFertiStage;
   window.saveFertirriegoProgram = saveFertirriegoProgram;
   window.setFertiNutrientView = setFertiNutrientView;
