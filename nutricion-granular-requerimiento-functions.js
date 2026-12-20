@@ -537,7 +537,8 @@ function renderGranularNutrientTable(extraction, totalExtraction, adjustment, ef
   // extraction ya viene fusionado (base + overrides) desde calculateGranularNutrientRequirements()
   
   const tableHTML = `
-    <table class="fertirriego-requirement-table">
+    <p class="ferti-req-formula" aria-label="${granularReqT('req_formula_aria', 'Flujo del requerimiento')}">${granularReqT('req_formula', 'Extracción/t × rendimiento → total → ± suelo → ÷ eficiencia → Requerimiento real')}</p>
+    <table class="fertirriego-requirement-table ferti-req-flow-table">
       <thead>
         <tr>
           <th rowspan="2">${granularReqT('concept', 'Concepto')}</th>
@@ -545,16 +546,23 @@ function renderGranularNutrientTable(extraction, totalExtraction, adjustment, ef
         </tr>
       </thead>
       <tbody>
-        <tr>
-          <td><strong>${granularReqT('extraction_per_ton', 'Extracción por tonelada')}<br>(${granularReqUnit('extraction_mass_yield', 'kg/t')})</strong></td>
+        <tr class="ferti-req-row ferti-req-row--extract">
+          <td>
+            <span class="ferti-req-op" title="${granularReqT('req_op_times_yield', '× rendimiento')}">×</span>
+            <strong>${granularReqT('extraction_per_ton', 'Extracción por tonelada')}<br>(${granularReqUnit('extraction_mass_yield', 'kg/t')})</strong>
+          </td>
           ${nutrients.map(n => `<td><input type="number" class="fertirriego-input" id="granular-extract-${n}" value="${getGranularConvertedValue(n, (extraction[n] ?? 0), 'extraction_mass_yield')}" step="0.0001" onchange="updateGranularExtractionPerTon('${n}', this.value)"></td>`).join('')}
         </tr>
-        <tr>
-          <td><strong>${granularReqT('total_extraction', 'Extracción total')}<br>(${granularReqUnit('dose_mass_area', 'kg/ha')})</strong></td>
+        <tr class="ferti-req-row ferti-req-row--total">
+          <td>
+            <span class="ferti-req-op ferti-req-op--result" title="${granularReqT('req_op_result', 'Resultado')}">=</span>
+            <strong>${granularReqT('total_extraction', 'Extracción total')}<br>(${granularReqUnit('dose_mass_area', 'kg/ha')})</strong>
+          </td>
           ${nutrients.map(n => `<td id="granular-extraccion-total-${n}">${getGranularConvertedValue(n, totalExtraction[n], 'dose_mass_area')}</td>`).join('')}
         </tr>
-        <tr>
+        <tr class="ferti-req-row ferti-req-row--soil">
           <td>
+            <span class="ferti-req-op" title="${granularReqT('req_op_soil', '± suelo')}">±</span>
             <strong>${granularReqT('soil_adjustment', 'Req. ajustado por suelo')}<br>(${granularReqUnit('dose_mass_area', 'kg/ha')})</strong>
             <label class="hydro-import-water-wrap ferti-soil-adj-wrap" for="granularImportSoilSelect">
               <select id="granularImportSoilSelect" class="hydro-input hydro-import-water-select${granularLinkedSoilAnalysisId() ? ' is-linked' : ''}" data-soil-sig="${granularEscapeSelect(granularSoilSelectSignature())}" aria-label="${granularReqT('bring_from_soil_analysis', 'Traer de análisis')}" title="${granularReqT('bring_from_soil_title', 'Elige un análisis de suelo: se usa la diferencia considerada del ciclo para ajustar el requerimiento. Si no eliges uno, se mantiene el valor actual.')}" onchange="window.granularOnSoilAnalysisSelect && window.granularOnSoilAnalysisSelect(this.value)">
@@ -571,8 +579,11 @@ function renderGranularNutrientTable(extraction, totalExtraction, adjustment, ef
             return `<td><input type="number" class="fertirriego-input" id="granular-adj-${n}" value="${displayValue}" step="0.0001" onchange="updateGranularAdjustment('${n}', this.value)"></td>`;
           }).join('')}
         </tr>
-        <tr>
-          <td><strong>${granularReqT('efficiency', 'Eficiencia')}<br>(%)</strong></td>
+        <tr class="ferti-req-row ferti-req-row--eff">
+          <td>
+            <span class="ferti-req-op" title="${granularReqT('req_op_div_eff', '÷ eficiencia')}">÷</span>
+            <strong>${granularReqT('efficiency', 'Eficiencia')}<br>(%)</strong>
+          </td>
           ${nutrients.map(n => {
             // CRÍTICO: Usar SIEMPRE el valor pasado como parámetro (incluso si es 0 o muy pequeño)
             // Estos valores YA vienen de los datos guardados o calculados correctamente
@@ -583,8 +594,11 @@ function renderGranularNutrientTable(extraction, totalExtraction, adjustment, ef
             return `<td><input type="number" class="fertirriego-input" id="granular-eff-${n}" value="${displayValue}" step="0.1" min="1" max="100" onchange="updateGranularEfficiency('${n}', this.value)"></td>`;
           }).join('')}
         </tr>
-        <tr class="requirement-real-row">
-          <td><strong>${granularReqT('real_requirement', 'Requerimiento Real')}<br>(${granularReqUnit('dose_mass_area', 'kg/ha')})</strong></td>
+        <tr class="ferti-req-row ferti-req-row--real requirement-real-row">
+          <td>
+            <span class="ferti-req-op ferti-req-op--result" title="${granularReqT('req_op_result', 'Resultado')}">=</span>
+            <strong>${granularReqT('real_requirement', 'Requerimiento Real')}<br>(${granularReqUnit('dose_mass_area', 'kg/ha')})</strong>
+          </td>
           ${nutrients.map(n => `<td id="granular-req-${n}">${getGranularConvertedValue(n, realRequirement[n], 'dose_mass_area')}</td>`).join('')}
         </tr>
       </tbody>
