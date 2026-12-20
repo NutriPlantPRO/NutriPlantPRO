@@ -8926,6 +8926,19 @@ html.embed-login body {
   margin-top: 20px;
 }
 
+.ferti-req-formula {
+  margin: 0 0 10px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  border: 1px solid #bfdbfe;
+  background: linear-gradient(90deg, #eff6ff 0%, #f0fdf4 100%);
+  color: #0f172a;
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1.4;
+  letter-spacing: 0.01em;
+}
+
 .fertirriego-requirement-table {
   width: 100%;
   border-collapse: collapse;
@@ -8933,6 +8946,85 @@ html.embed-login body {
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
   border-radius: 8px;
   overflow: hidden;
+}
+
+.ferti-req-flow-table .ferti-req-op {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 22px;
+  margin: 0 8px 0 0;
+  padding: 0 5px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1;
+  vertical-align: middle;
+  color: #0f172a;
+  background: #e2e8f0;
+  border: 1px solid #cbd5e1;
+}
+.ferti-req-flow-table .ferti-req-op--result {
+  background: #dbeafe;
+  border-color: #93c5fd;
+  color: #1e3a8a;
+}
+.ferti-req-flow-table tbody td:first-child {
+  position: relative;
+}
+.ferti-req-flow-table .ferti-req-row--extract td {
+  background: #ffffff;
+}
+.ferti-req-flow-table .ferti-req-row--extract td:first-child {
+  background: #f8fafc;
+}
+.ferti-req-flow-table .ferti-req-row--total td {
+  background: #f8fafc;
+}
+.ferti-req-flow-table .ferti-req-row--total td:first-child {
+  background: #f1f5f9;
+}
+.ferti-req-flow-table .ferti-req-row--soil td {
+  background: #fffbeb;
+}
+.ferti-req-flow-table .ferti-req-row--soil td:first-child {
+  background: #fef3c7;
+  color: #92400e;
+}
+.ferti-req-flow-table .ferti-req-row--soil .ferti-req-op {
+  background: #fde68a;
+  border-color: #fbbf24;
+  color: #78350f;
+}
+.ferti-req-flow-table .ferti-req-row--eff td {
+  background: #eff6ff;
+}
+.ferti-req-flow-table .ferti-req-row--eff td:first-child {
+  background: #dbeafe;
+  color: #1e3a8a;
+}
+.ferti-req-flow-table .ferti-req-row--eff .ferti-req-op {
+  background: #bfdbfe;
+  border-color: #60a5fa;
+  color: #1e3a8a;
+}
+.ferti-req-flow-table .ferti-req-row--real td,
+.ferti-req-flow-table .requirement-real-row td {
+  background: #ecfdf5;
+}
+.ferti-req-flow-table .ferti-req-row--real td:first-child,
+.ferti-req-flow-table .requirement-real-row td:first-child {
+  background: #d1fae5;
+  color: #065f46;
+}
+.ferti-req-flow-table .ferti-req-row--real .ferti-req-op {
+  background: #a7f3d0;
+  border-color: #34d399;
+  color: #065f46;
+}
+.ferti-req-flow-table tbody tr:hover td {
+  filter: brightness(0.985);
 }
 
 .fertirriego-requirement-table thead {

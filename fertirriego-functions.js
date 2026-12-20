@@ -1612,9 +1612,10 @@ renderNutrientTable = function(extraction, totalExtraction, adjustment, efficien
     return nutrient;
   }
   
-  // Crear tabla
+  // Crear tabla (flujo visual: fórmula + operadores + tinte por paso; sin hint largo)
   let tableHTML = `
-    <table class="fertirriego-requirement-table">
+    <p class="ferti-req-formula" aria-label="${fertiT('req_formula_aria', 'Flujo del requerimiento')}">${fertiT('req_formula', 'Extracción/t × rendimiento → total → ± suelo → ÷ eficiencia → Requerimiento real')}</p>
+    <table class="fertirriego-requirement-table ferti-req-flow-table">
       <thead>
         <tr>
           <th rowspan="2">${fertiT('concept', 'Concepto')}</th>
@@ -1623,20 +1624,27 @@ renderNutrientTable = function(extraction, totalExtraction, adjustment, efficien
       </thead>
       <tbody>
         <!-- Fila 1: Extracción por tonelada -->
-        <tr>
-          <td><strong>${fertiT('extraction_per_yield', 'Extracción por tonelada')}<br>(${fertiUnit('extraction_mass_yield', 'kg/t')})</strong></td>
+        <tr class="ferti-req-row ferti-req-row--extract">
+          <td>
+            <span class="ferti-req-op" title="${fertiT('req_op_times_yield', '× rendimiento')}">×</span>
+            <strong>${fertiT('extraction_per_yield', 'Extracción por tonelada')}<br>(${fertiUnit('extraction_mass_yield', 'kg/t')})</strong>
+          </td>
           ${nutrients.map(n => `<td><input type="number" class="fertirriego-input" id="ferti-extract-${n}" value="${fertiInputFromSI(getConvertedValue(n, extraction[n]), 'extraction_mass_yield')}" step="0.0001" onchange="fertiExtractionInput('${n}', this.value)"></td>`).join('')}
         </tr>
         
         <!-- Fila 2: Extracción total -->
-        <tr>
-          <td><strong>${fertiT('total_extraction', 'Extracción total')}<br>(${fertiUnit('dose_mass_area', 'kg/ha')})</strong></td>
+        <tr class="ferti-req-row ferti-req-row--total">
+          <td>
+            <span class="ferti-req-op ferti-req-op--result" title="${fertiT('req_op_result', 'Resultado')}">=</span>
+            <strong>${fertiT('total_extraction', 'Extracción total')}<br>(${fertiUnit('dose_mass_area', 'kg/ha')})</strong>
+          </td>
           ${nutrients.map(n => `<td id="extraccion-total-${n}">${fertiResultFromSI(getConvertedValue(n, totalExtraction[n]), 'dose_mass_area')}</td>`).join('')}
         </tr>
         
         <!-- Fila 3: Req. ajustado por suelo -->
-        <tr>
+        <tr class="ferti-req-row ferti-req-row--soil">
           <td>
+            <span class="ferti-req-op" title="${fertiT('req_op_soil', '± suelo')}">±</span>
             <strong>${fertiT('soil_adjustment', 'Req. ajustado por suelo')}<br>(${fertiUnit('dose_mass_area', 'kg/ha')})</strong>
             <label class="hydro-import-water-wrap ferti-soil-adj-wrap" for="fertiImportSoilSelect">
               <select id="fertiImportSoilSelect" class="hydro-input hydro-import-water-select${fertiLinkedSoilAnalysisId() ? ' is-linked' : ''}" data-soil-sig="${fertiEscapeSelect(fertiSoilSelectSignature())}" aria-label="${fertiT('bring_from_soil_analysis', 'Traer de análisis')}" title="${fertiT('bring_from_soil_title', 'Elige un análisis de suelo: se usa la diferencia considerada del ciclo para ajustar el requerimiento. Si no eliges uno, se mantiene el valor actual.')}" onchange="window.fertiOnSoilAnalysisSelect && window.fertiOnSoilAnalysisSelect(this.value)">
@@ -1652,14 +1660,20 @@ renderNutrientTable = function(extraction, totalExtraction, adjustment, efficien
         </tr>
         
         <!-- Fila 4: Eficiencia -->
-        <tr>
-          <td><strong>${fertiT('efficiency', 'Eficiencia')}<br>(%)</strong></td>
+        <tr class="ferti-req-row ferti-req-row--eff">
+          <td>
+            <span class="ferti-req-op" title="${fertiT('req_op_div_eff', '÷ eficiencia')}">÷</span>
+            <strong>${fertiT('efficiency', 'Eficiencia')}<br>(%)</strong>
+          </td>
           ${nutrients.map(n => `<td><input type="number" class="fertirriego-input" id="ferti-eff-${n}" value="${efficiency[n]}" step="0.1" min="1" max="100" onchange="updateEfficiency('${n}', this.value)"></td>`).join('')}
         </tr>
         
         <!-- Fila 5: Requerimiento Real -->
-        <tr class="requirement-real-row">
-          <td><strong>${fertiT('actual_requirement', 'Requerimiento Real')}<br>(${fertiUnit('dose_mass_area', 'kg/ha')})</strong></td>
+        <tr class="ferti-req-row ferti-req-row--real requirement-real-row">
+          <td>
+            <span class="ferti-req-op ferti-req-op--result" title="${fertiT('req_op_result', 'Resultado')}">=</span>
+            <strong>${fertiT('actual_requirement', 'Requerimiento Real')}<br>(${fertiUnit('dose_mass_area', 'kg/ha')})</strong>
+          </td>
           ${nutrients.map(n => `<td id="ferti-req-${n}">${fertiResultFromSI(getConvertedValue(n, realRequirement[n]), 'dose_mass_area', fertiAdjDisplayDigits(n) === 1 ? 1 : 2)}</td>`).join('')}
         </tr>
       </tbody>
