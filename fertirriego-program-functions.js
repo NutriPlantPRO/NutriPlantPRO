@@ -1751,15 +1751,20 @@ function openFertiAutoProgramModal() {
     <div class="ferti-auto-modal-box" role="dialog" aria-modal="true" aria-labelledby="fertiAutoProgramTitle">
       <h3 id="fertiAutoProgramTitle"><span class="ferti-auto-program-btn-icon" aria-hidden="true"><img src="assets/N_Hoja_Azul.png" alt="" width="18" height="18" decoding="async"></span>${fertiEscapeAttr(fertProgT('auto_title', 'Propuesta automática de programa'))}</h3>
       <p>${fertiEscapeAttr(fertProgT('auto_confirm_intro', 'Se reemplazarán las filas y fertilizantes del programa con una propuesta calculada desde Distribución.'))}</p>
-      <div class="ferti-auto-preferred">
-        <div class="ferti-auto-preferred-head">
-          <strong>${fertiEscapeAttr(fertProgT('auto_preferred_title', 'Fuentes preferidas'))}</strong>
-          <span><span data-ferti-preferred-count>${overlay._preferredSelected.length}</span>/3</span>
+      <details class="ferti-auto-preferred"${overlay._preferredSelected.length ? ' open' : ''}>
+        <summary class="ferti-auto-preferred-head">
+          <span class="ferti-auto-preferred-title">
+            <strong>${fertiEscapeAttr(fertProgT('auto_preferred_title', 'Si prefieres, elige algunas fuentes de base (opcional)'))}</strong>
+            <span class="ferti-auto-preferred-hint">${fertiEscapeAttr(fertProgT('auto_preferred_hint', 'No es obligatorio — el generador ya arma la propuesta solo'))}</span>
+          </span>
+          <span class="ferti-auto-preferred-count"><span data-ferti-preferred-count>${overlay._preferredSelected.length}</span>/3</span>
+        </summary>
+        <div class="ferti-auto-preferred-body">
+          <p class="ferti-auto-preferred-help">${fertiEscapeAttr(fertProgT('auto_preferred_help', 'Si eliges hasta 3, el generador las dose primero; el resto lo completa con la lógica actual. Si no eliges ninguna, usa solo la lógica estándar.'))}</p>
+          <input id="fertiAutoPreferredSearch" type="search" placeholder="${fertiEscapeAttr(fertProgT('auto_preferred_search', 'Buscar fertilizante…'))}" autocomplete="off">
+          <div id="fertiAutoPreferredList" class="ferti-auto-preferred-list"></div>
         </div>
-        <p class="ferti-auto-preferred-help">${fertiEscapeAttr(fertProgT('auto_preferred_help', 'El generador las dose primero; el resto lo completa con la lógica actual. Máximo 3.'))}</p>
-        <input id="fertiAutoPreferredSearch" type="search" placeholder="${fertiEscapeAttr(fertProgT('auto_preferred_search', 'Buscar fertilizante…'))}" autocomplete="off">
-        <div id="fertiAutoPreferredList" class="ferti-auto-preferred-list"></div>
-      </div>
+      </details>
       <div class="ferti-auto-summary">
         <div><strong>${fertiEscapeAttr(fertProgT('auto_source', 'Distribución objetivo'))}:</strong> ${fertiEscapeAttr(distributionName || state.title || '')}</div>
         <div><strong>${fertiEscapeAttr(fertProgT('auto_periods', 'Periodos'))}:</strong> ${state.stages.length} · ${fertiEscapeAttr(state.axis === 'mes' ? fertProgT('monthly', 'Mensual') : fertProgT('weekly', 'Semanal'))}</div>

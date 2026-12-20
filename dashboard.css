@@ -9738,22 +9738,71 @@ html.embed-login body {
 }
 .ferti-auto-preferred {
   margin: 0 0 14px;
-  padding: 12px;
-  border: 1px solid #e2e8f0;
+  padding: 0;
+  border: 1px solid #cbd5e1;
   border-radius: 10px;
   background: #f8fafc;
+  overflow: hidden;
 }
 .ferti-auto-preferred-head {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 10px;
-  margin-bottom: 6px;
+  margin: 0;
+  padding: 10px 12px;
   color: #0f172a;
   font-size: 14px;
+  list-style: none;
+  cursor: pointer;
+  user-select: none;
+}
+.ferti-auto-preferred-head::-webkit-details-marker {
+  display: none;
+}
+.ferti-auto-preferred-head::after {
+  content: '▸';
+  flex: 0 0 auto;
+  margin-top: 2px;
+  color: #64748b;
+  font-size: 12px;
+  transition: transform 0.15s ease;
+}
+.ferti-auto-preferred[open] > .ferti-auto-preferred-head::after {
+  transform: rotate(90deg);
+}
+.ferti-auto-preferred-title {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1 1 auto;
+  text-align: left;
+}
+.ferti-auto-preferred-title strong {
+  font-size: 13px;
+  line-height: 1.3;
+  color: #0f172a;
+}
+.ferti-auto-preferred-hint {
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.35;
+  color: #64748b;
+}
+.ferti-auto-preferred-count {
+  flex: 0 0 auto;
+  margin-top: 1px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #475569;
+}
+.ferti-auto-preferred-body {
+  padding: 0 12px 12px;
+  border-top: 1px solid #e2e8f0;
 }
 .ferti-auto-preferred-help {
-  margin: 0 0 10px;
+  margin: 10px 0;
   font-size: 12px;
   line-height: 1.45;
   color: #64748b;
