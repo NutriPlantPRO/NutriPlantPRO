@@ -123,6 +123,38 @@
     canvas.style.display = 'block';
   }
 
+  /**
+   * El viewport debe medir el ancho VISIBLE del panel (.content), no el del canvas.
+   * Sin esto el flex crece con el canvas y la página se hace “larga” sin scroll interno.
+   */
+  function constrainThermalScrollports() {
+    var content = document.querySelector('.content');
+    var avail = 0;
+    if (content && content.clientWidth) {
+      avail = Math.max(280, content.clientWidth - 48);
+    } else {
+      avail = Math.max(280, Math.floor((w.innerWidth || 900) * 0.72));
+    }
+    document.querySelectorAll('#thermal-results .np-thermal-chart-viewport').forEach(function (vp) {
+      vp.style.width = '100%';
+      vp.style.maxWidth = avail + 'px';
+      vp.style.minWidth = '0';
+      vp.style.overflowX = 'auto';
+      vp.style.overflowY = 'hidden';
+      vp.style.boxSizing = 'border-box';
+    });
+    var hosts = document.querySelectorAll(
+      '#climate-thermal, #thermal-results, #climate-thermal .thermal-section, #climate-thermal .card'
+    );
+    hosts.forEach(function (el) {
+      if (!el || !el.style) return;
+      el.style.maxWidth = '100%';
+      el.style.minWidth = '0';
+      el.style.overflowX = 'hidden';
+      el.style.boxSizing = 'border-box';
+    });
+  }
+
   function hourlyXTickCallback(labels, isMulti) {
     if (!isMulti) return undefined;
     return function (value, index) {
@@ -1283,11 +1315,19 @@
         true
       );
 
+    constrainThermalScrollports();
     loadChartJs(function (ok) {
       if (!ok || !w.Chart) return;
+      constrainThermalScrollports();
       paintSoilChart(rows, depthEnabled, granularity, scrollW, hourlyScroll);
       paintFrostChart(rows, periodRows, granularity, scrollW, hourlyScroll);
       paintHeatChart(rows, granularity, scrollW, hourlyScroll);
+      constrainThermalScrollports();
+      try {
+        w.requestAnimationFrame(function () {
+          constrainThermalScrollports();
+        });
+      } catch (eRaf) {}
     });
   }
 

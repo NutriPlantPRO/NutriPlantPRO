@@ -2061,8 +2061,13 @@
         barSlotPx: layout.barSlotPx
       };
       if (viewport) {
+        var contentEl = document.querySelector('.content');
+        var availVp =
+          contentEl && contentEl.clientWidth
+            ? Math.max(280, contentEl.clientWidth - 48)
+            : 0;
         viewport.style.width = '100%';
-        viewport.style.maxWidth = '100%';
+        viewport.style.maxWidth = availVp ? availVp + 'px' : '100%';
         viewport.style.minWidth = '0';
         viewport.style.boxSizing = 'border-box';
         viewport.style.overflowX = 'auto';

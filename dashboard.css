@@ -165,6 +165,11 @@ body {
   min-height: calc(100vh - 48px); 
   min-height: calc(var(--app-vh, 100dvh) - 48px); /* Evita huecos al cambiar barras del navegador móvil */
   padding-left: var(--sidebar-w);   /* <-- RESERVA FIJA PARA EL SIDEBAR (ajuste #1) */
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  overflow-x: hidden; /* el scroll horizontal vive DENTRO de viewports de gráfica, no en la página */
 }
 
 /* ===== SIDEBAR ===== */
@@ -1191,39 +1196,70 @@ body.np-dashboard.np-ios-touch .sidebar-overlay.show {
 
 /* ===== CONTENIDO PRINCIPAL ===== */
 .content {
-  flex: 1;
+  flex: 1 1 0; /* basis 0 + min-width 0: no se estira con canvas/tablas anchos */
   padding: 22px;
   padding-top: 70px; /* Espacio para el header fijo */
   min-height: 100%;
+  min-width: 0; /* crítico: sin esto un <canvas> ancho ensancha toda la página */
+  max-width: 100%;
   display: flex;
   flex-direction: column;
+  overflow-x: hidden;
+  box-sizing: border-box;
 }
 
-/* VPD / Riesgo térmico: el scroll lateral queda SOLO en el viewport de la gráfica (no ensancha .content). */
+/*
+ * VPD / Riesgo térmico / Radar: el canvas horario es intrínsecamente muy ancho.
+ * Cadena de contención: hosts con overflow hidden + min-width 0;
+ * SOLO el viewport de la gráfica hace scroll-x interno.
+ */
+.climate-container,
+.climate-content,
+.climate-content > .tab-content,
+.radar-satelital-container,
 #vpd-range-results,
 .np-vpd-critical-graph-host,
 #thermal-results,
 #climate-thermal,
+#climate-vpd,
 .thermal-section,
-.np-thermal-chart-viewport {
+.thermal-section > div {
   width: 100%;
   max-width: 100%;
   min-width: 0;
   box-sizing: border-box;
 }
+.climate-container,
+.climate-content,
+.climate-content > .tab-content,
+.np-vpd-critical-graph-host,
+#thermal-results,
+.thermal-section,
+.thermal-section > div {
+  overflow-x: hidden;
+}
 .np-vpd-critical-chart-viewport,
 .np-thermal-chart-viewport {
-  width: 100%;
-  max-width: 100%;
-  min-width: 0;
+  display: block;
+  width: 100% !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
   box-sizing: border-box;
-  overflow-x: auto;
-  overflow-y: hidden;
+  overflow-x: auto !important;
+  overflow-y: hidden !important;
   -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+  /* crea contexto de contención para que el canvas no “empuje” al flex padre */
+  contain: inline-size;
 }
 .np-vpd-critical-chart-viewport.is-hourly-scroll,
 .np-thermal-chart-viewport.is-hourly-scroll {
   overscroll-behavior-x: contain;
+}
+.np-vpd-critical-chart-viewport canvas,
+.np-thermal-chart-viewport canvas {
+  display: block;
+  max-width: none !important; /* respeta el width en px del scroll interno */
 }
 
 /* Ocultar brevemente mientras se ajusta el scroll (evita parpadeo arriba→abajo) */
