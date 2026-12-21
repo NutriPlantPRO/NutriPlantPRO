@@ -16,10 +16,86 @@
     { key: 'soil54', cm: 54, label: '54 cm', color: '#166534', enabled: true }
   ];
   var OPEN_METEO_FORECAST_PAST_DAYS = 92;
-  var HOURLY_CURVE_PX_PER_HOUR = 11;
+  /** ~32 px/h ≈ 768 px/día: un día se lee casi completo; scroll interno izquierda/derecha. */
+  var HOURLY_CURVE_PX_PER_HOUR = 32;
+  var HOURLY_CURVE_MIN_PX_PER_DAY = 720;
+  var HOURLY_CHART_HEIGHT = 280;
   var chartInstances = [];
   /** Serie horaria solo en memoria de sesión (no se persiste en el proyecto). */
   var sessionLastResult = null;
+
+  function countUniqueDates(rows) {
+    var map = {};
+    (rows || []).forEach(function (r) {
+      if (r && r.date) map[r.date] = true;
+    });
+    return Object.keys(map).length;
+  }
+
+  function hourlyScrollWidth(rows, granularity) {
+    var n = (rows || []).length;
+    if (!n) return 640;
+    if (granularity !== 'hourly') {
+      return Math.max(640, Math.min(1200, n * 8));
+    }
+    var days = Math.max(1, countUniqueDates(rows));
+    return Math.max(
+      640,
+      Math.ceil(n * HOURLY_CURVE_PX_PER_HOUR),
+      days * HOURLY_CURVE_MIN_PX_PER_DAY
+    );
+  }
+
+  function chartViewportHtml(canvasId, widthPx, heightPx, scrollHint) {
+    var h = heightPx || HOURLY_CHART_HEIGHT;
+    var hint = scrollHint
+      ? '<p style="margin:0 0 6px 0;font-size:11px;color:#9a3412;">↔️ ' +
+        scrollHint +
+        '</p>'
+      : '';
+    return (
+      hint +
+      '<div class="np-thermal-chart-viewport" style="width:100%;max-width:100%;min-width:0;box-sizing:border-box;height:' +
+      h +
+      'px;overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;border:1px solid #fed7aa;border-radius:8px;background:#fff;padding:4px 6px;">' +
+      '<div style="width:' +
+      widthPx +
+      'px;min-width:' +
+      widthPx +
+      'px;height:' +
+      (h - 12) +
+      'px;position:relative;">' +
+      '<canvas id="' +
+      canvasId +
+      '" width="' +
+      widthPx +
+      '" height="' +
+      (h - 12) +
+      '" style="display:block;width:' +
+      widthPx +
+      'px;height:' +
+      (h - 12) +
+      'px;"></canvas></div></div>'
+    );
+  }
+
+  function hourlyXTickCallback(labels, isMulti) {
+    if (!isMulti) return undefined;
+    return function (value, index) {
+      var lab = labels[index];
+      if (lab == null && typeof this.getLabelForValue === 'function') {
+        lab = this.getLabelForValue(value);
+      }
+      lab = String(lab || '');
+      if (!lab) return '';
+      if (/00:00$/.test(lab) || lab.indexOf(' 00:00') >= 0) return lab;
+      if (/06:00$|12:00$|18:00$/.test(lab)) {
+        var parts = lab.split(' ');
+        return parts.length > 1 ? parts[parts.length - 1] : lab;
+      }
+      return '';
+    };
+  }
 
   function numOrNull(v) {
     var n = Number(v);
@@ -1067,6 +1143,15 @@
     var depthEnabled = result.depthEnabled || readDepthEnabledFromDom();
     var periodRows = result.periodRows || [];
     var showHourlyCharts = granularity === 'hourly' || rows.length <= 24 * 10;
+    var daySpan = countUniqueDates(rows);
+    var scrollW = hourlyScrollWidth(rows, granularity);
+    var hourlyScroll = granularity === 'hourly' && daySpan > 1;
+    var scrollHint = hourlyScroll
+      ? t(
+          'Cada día ~completo (00:00–23:59). Desplaza izquierda/derecha dentro de la gráfica.',
+          'Each day almost full (00:00–23:59). Scroll left/right inside the chart.'
+        )
+      : '';
 
     var soilChart =
       '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap;">' +
@@ -1078,19 +1163,17 @@
       ' ' +
       soilRefRangeLabel() +
       '</span></div>' +
-      '<div style="position:relative;height:280px;overflow-x:auto;">' +
-      '<div style="min-width:' +
-      Math.max(640, rows.length * (granularity === 'hourly' ? HOURLY_CURVE_PX_PER_HOUR : 4)) +
-      'px;height:260px;"><canvas id="thermal-chart-soil"></canvas></div></div>';
+      chartViewportHtml('thermal-chart-soil', scrollW, HOURLY_CHART_HEIGHT, scrollHint);
 
-    var frostChart =
-      '<div style="position:relative;height:240px;margin-bottom:8px;"><canvas id="thermal-chart-frost"></canvas></div>';
+    var frostChart = chartViewportHtml(
+      'thermal-chart-frost',
+      granularity === 'hourly' ? scrollW : Math.max(640, (periodRows.length || 1) * 56),
+      260,
+      hourlyScroll ? scrollHint : ''
+    );
 
     var heatChart =
-      '<div style="position:relative;height:260px;overflow-x:auto;">' +
-      '<div style="min-width:' +
-      Math.max(640, rows.length * (granularity === 'hourly' ? HOURLY_CURVE_PX_PER_HOUR : 4)) +
-      'px;height:240px;"><canvas id="thermal-chart-heat"></canvas></div></div>' +
+      chartViewportHtml('thermal-chart-heat', scrollW, HOURLY_CHART_HEIGHT, scrollHint) +
       '<p style="margin:8px 0 0;font-size:13px;color:#7c2d12;">' +
       t('Pico de radiación (no se suman watts):', 'Peak radiation (watts are not summed):') +
       ' <strong>' +
@@ -1153,13 +1236,11 @@
   function paintSoilChart(rows, depthEnabled, granularity) {
     var canvas = document.getElementById('thermal-chart-soil');
     if (!canvas || !w.Chart) return;
-    var multiDay = {};
-    rows.forEach(function (r) {
-      if (r.date) multiDay[r.date] = true;
-    });
-    var isMulti = Object.keys(multiDay).length > 1;
+    var dayCount = countUniqueDates(rows);
+    var isMulti = dayCount > 1;
+    var hourlyScroll = granularity === 'hourly' && isMulti;
     var labels = rows.map(function (r) {
-      return hourLabel(r.at, isMulti);
+      return hourLabel(r.at, isMulti || granularity === 'hourly');
     });
     var loDisp = fromSiTemp(SOIL_REF_LO);
     var hiDisp = fromSiTemp(SOIL_REF_HI);
@@ -1186,8 +1267,9 @@
       data: { labels: labels, datasets: datasets },
       plugins: [soilBandPlugin()],
       options: {
-        responsive: true,
+        responsive: !hourlyScroll,
         maintainAspectRatio: false,
+        animation: false,
         interaction: { mode: 'index', intersect: false },
         plugins: {
           legend: { position: 'bottom' },
@@ -1197,6 +1279,9 @@
               t('Temperatura del suelo', 'Soil temperature') +
               (granularity === 'hourly'
                 ? ' · ' + t('hora a hora', 'hour by hour')
+                : '') +
+              (hourlyScroll
+                ? ' · ' + dayCount + ' ' + t('días', 'days')
                 : '')
           },
           tooltip: {
@@ -1211,8 +1296,19 @@
         },
         scales: {
           x: {
-            title: { display: true, text: t('Hora del día', 'Hour of day') },
-            ticks: { maxRotation: 0, autoSkip: true, maxTicksLimit: 12 }
+            title: {
+              display: true,
+              text: isMulti
+                ? t('Fecha / hora', 'Date / time')
+                : t('Hora del día', 'Hour of day')
+            },
+            ticks: {
+              maxRotation: 45,
+              minRotation: 0,
+              autoSkip: !hourlyScroll,
+              maxTicksLimit: hourlyScroll ? dayCount * 5 : 12,
+              callback: hourlyXTickCallback(labels, hourlyScroll)
+            }
           },
           y: {
             title: { display: true, text: tempSymbol() },
@@ -1276,18 +1372,17 @@
       chartInstances.push(chartP);
       return;
     }
-    var multiDay = {};
-    rows.forEach(function (r) {
-      if (r.date) multiDay[r.date] = true;
+    var dayCount = countUniqueDates(rows);
+    var isMulti = dayCount > 1;
+    var hourlyScroll = granularity === 'hourly' && isMulti;
+    var frostLabels = rows.map(function (r) {
+      return hourLabel(r.at, isMulti || granularity === 'hourly');
     });
-    var isMulti = Object.keys(multiDay).length > 1;
     var frostLine = fromSiTemp(FROST_THRESHOLD);
     var chart = new w.Chart(canvas.getContext('2d'), {
       type: 'line',
       data: {
-        labels: rows.map(function (r) {
-          return hourLabel(r.at, isMulti);
-        }),
+        labels: frostLabels,
         datasets: [
           {
             label: t('T aire', 'Air T') + ' (' + tempSymbol() + ')',
@@ -1328,15 +1423,28 @@
         ]
       },
       options: {
-        responsive: true,
+        responsive: !hourlyScroll,
         maintainAspectRatio: false,
+        animation: false,
         interaction: { mode: 'index', intersect: false },
         plugins: {
-          legend: { position: 'bottom' },
-          annotation: undefined
+          legend: { position: 'bottom' }
         },
         scales: {
-          x: { ticks: { maxRotation: 0, autoSkip: true, maxTicksLimit: 12 } },
+          x: {
+            title: {
+              display: true,
+              text: isMulti
+                ? t('Fecha / hora', 'Date / time')
+                : t('Hora del día', 'Hour of day')
+            },
+            ticks: {
+              maxRotation: 45,
+              autoSkip: !hourlyScroll,
+              maxTicksLimit: hourlyScroll ? dayCount * 5 : 12,
+              callback: hourlyXTickCallback(frostLabels, hourlyScroll)
+            }
+          },
           y: {
             title: { display: true, text: tempSymbol() },
             grace: '8%'
@@ -1372,17 +1480,16 @@
   function paintHeatChart(rows, granularity) {
     var canvas = document.getElementById('thermal-chart-heat');
     if (!canvas || !w.Chart) return;
-    var multiDay = {};
-    rows.forEach(function (r) {
-      if (r.date) multiDay[r.date] = true;
+    var dayCount = countUniqueDates(rows);
+    var isMulti = dayCount > 1;
+    var hourlyScroll = granularity === 'hourly' && isMulti;
+    var heatLabels = rows.map(function (r) {
+      return hourLabel(r.at, isMulti || granularity === 'hourly');
     });
-    var isMulti = Object.keys(multiDay).length > 1;
     var chart = new w.Chart(canvas.getContext('2d'), {
       type: 'line',
       data: {
-        labels: rows.map(function (r) {
-          return hourLabel(r.at, isMulti);
-        }),
+        labels: heatLabels,
         datasets: [
           {
             label: t('T aire', 'Air T') + ' (' + tempSymbol() + ')',
@@ -1413,8 +1520,9 @@
         ]
       },
       options: {
-        responsive: true,
+        responsive: !hourlyScroll,
         maintainAspectRatio: false,
+        animation: false,
         interaction: { mode: 'index', intersect: false },
         plugins: {
           legend: { position: 'bottom' },
@@ -1422,11 +1530,28 @@
             display: true,
             text:
               t('Aire y radiación solar', 'Air and solar radiation') +
-              (granularity ? ' · ' + granularity : '')
+              (hourlyScroll
+                ? ' · ' + dayCount + ' ' + t('días', 'days')
+                : granularity
+                  ? ' · ' + granularity
+                  : '')
           }
         },
         scales: {
-          x: { ticks: { maxRotation: 0, autoSkip: true, maxTicksLimit: 12 } },
+          x: {
+            title: {
+              display: true,
+              text: isMulti
+                ? t('Fecha / hora', 'Date / time')
+                : t('Hora del día', 'Hour of day')
+            },
+            ticks: {
+              maxRotation: 45,
+              autoSkip: !hourlyScroll,
+              maxTicksLimit: hourlyScroll ? dayCount * 5 : 12,
+              callback: hourlyXTickCallback(heatLabels, hourlyScroll)
+            }
+          },
           yTemp: {
             type: 'linear',
             position: 'left',

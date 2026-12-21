@@ -16,8 +16,13 @@
   var CRITICAL_CHART_DASHBOARD_HEIGHT = 320;
   var CRITICAL_CHART_DASHBOARD_MIN_WIDTH = 680;
   var CRITICAL_CHART_DASHBOARD_MAX_WIDTH = 1280;
-  /** Ancho mínimo por hora en curva multi-día (activa scroll lateral). */
-  var HOURLY_CURVE_PX_PER_HOUR = 11;
+  /**
+   * Ancho mínimo por hora en curva multi-día (scroll lateral interno).
+   * ~32 px/h ≈ 768 px por día: un día se lee casi completo (00:00–23:59) sin aplastarlo.
+   */
+  var HOURLY_CURVE_PX_PER_HOUR = 32;
+  /** Ancho mínimo por día calendario en Vista Hora (refuerza el scroll día a día). */
+  var HOURLY_CURVE_MIN_PX_PER_DAY = 720;
   var CHART_BAR_PX = 20;
   var CHART_VIEWPORT_H = 228;
   var CHART_INNER_H = 200;
@@ -1052,10 +1057,28 @@
               color: ink
             },
             ticks: {
-              maxRotation: multiDay ? 60 : 45,
-              font: { size: multiDay ? 8 : 9 },
+              maxRotation: multiDay ? 45 : 45,
+              minRotation: 0,
+              autoSkip: !multiDay,
+              font: { size: multiDay ? 9 : 9 },
               color: ink,
-              maxTicksLimit: multiDay ? Math.min(24, Math.max(8, dayCount * 3)) : 12
+              maxTicksLimit: multiDay ? dayCount * 5 : 12,
+              callback: multiDay
+                ? function (value, index) {
+                    var lab = this.getLabelForValue
+                      ? this.getLabelForValue(value)
+                      : points[index] && points[index].label;
+                    if (lab == null && points[index]) lab = points[index].label;
+                    lab = String(lab || '');
+                    if (!lab) return '';
+                    if (/00:00$/.test(lab) || lab.indexOf(' 00:00') >= 0) return lab;
+                    if (/06:00$|12:00$|18:00$/.test(lab)) {
+                      var parts = lab.split(' ');
+                      return parts.length > 1 ? parts[parts.length - 1] : lab;
+                    }
+                    return '';
+                  }
+                : undefined
             },
             grid: { color: gridTone }
           },
@@ -2029,7 +2052,7 @@
       var needW = Math.max(
         layout.canvasWidth,
         Math.ceil(hourlyPoints.length * HOURLY_CURVE_PX_PER_HOUR),
-        hourlyDaySpan * 160
+        hourlyDaySpan * HOURLY_CURVE_MIN_PX_PER_DAY
       );
       layout = {
         barCount: layout.barCount,
