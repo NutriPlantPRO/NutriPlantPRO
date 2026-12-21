@@ -46,37 +46,62 @@
     );
   }
 
-  function chartViewportHtml(canvasId, widthPx, heightPx, scrollHint) {
+  function chartViewportHtml(canvasId, widthPx, heightPx, scrollHint, enableScroll) {
     var h = heightPx || HOURLY_CHART_HEIGHT;
+    var innerH = h - 12;
     var hint = scrollHint
       ? '<p style="margin:0 0 6px 0;font-size:11px;color:#9a3412;">↔️ ' +
         scrollHint +
         '</p>'
       : '';
+    var scrollClass = enableScroll ? ' is-hourly-scroll' : '';
     return (
       hint +
-      '<div class="np-thermal-chart-viewport" style="width:100%;max-width:100%;min-width:0;box-sizing:border-box;height:' +
+      '<div class="np-thermal-chart-viewport' +
+      scrollClass +
+      '" style="width:100%;max-width:100%;min-width:0;box-sizing:border-box;height:' +
       h +
       'px;overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;border:1px solid #fed7aa;border-radius:8px;background:#fff;padding:4px 6px;">' +
-      '<div style="width:' +
+      '<div data-np-thermal-inner="1" style="width:' +
       widthPx +
       'px;min-width:' +
       widthPx +
+      'px;max-width:' +
+      widthPx +
       'px;height:' +
-      (h - 12) +
-      'px;position:relative;">' +
+      innerH +
+      'px;position:relative;box-sizing:border-box;">' +
       '<canvas id="' +
       canvasId +
       '" width="' +
       widthPx +
       '" height="' +
-      (h - 12) +
+      innerH +
       '" style="display:block;width:' +
       widthPx +
-      'px;height:' +
-      (h - 12) +
+      'px !important;max-width:none !important;height:' +
+      innerH +
       'px;"></canvas></div></div>'
     );
+  }
+
+  /** Chart.js a veces reescribe el canvas; vuelve a fijar px para el scroll interno. */
+  function lockThermalCanvasSize(canvas, widthPx, heightPx) {
+    if (!canvas || !widthPx) return;
+    var h = heightPx || HOURLY_CHART_HEIGHT - 12;
+    var inner = canvas.parentElement;
+    if (inner && inner.getAttribute('data-np-thermal-inner') === '1') {
+      inner.style.width = widthPx + 'px';
+      inner.style.minWidth = widthPx + 'px';
+      inner.style.maxWidth = widthPx + 'px';
+      inner.style.height = h + 'px';
+    }
+    canvas.width = widthPx;
+    canvas.height = h;
+    canvas.style.width = widthPx + 'px';
+    canvas.style.maxWidth = 'none';
+    canvas.style.height = h + 'px';
+    canvas.style.display = 'block';
   }
 
   function hourlyXTickCallback(labels, isMulti) {
@@ -1144,12 +1169,17 @@
     var periodRows = result.periodRows || [];
     var showHourlyCharts = granularity === 'hourly' || rows.length <= 24 * 10;
     var daySpan = countUniqueDates(rows);
-    var scrollW = hourlyScrollWidth(rows, granularity);
-    var hourlyScroll = granularity === 'hourly' && daySpan > 1;
+    /** Curvas hora-a-hora multi-día: siempre scroll ancho (también si la vista no es "Hora"). */
+    var paintHourlyCurves =
+      granularity === 'hourly' || (showHourlyCharts && daySpan > 1 && rows.length > 24);
+    var scrollW = paintHourlyCurves
+      ? hourlyScrollWidth(rows, 'hourly')
+      : hourlyScrollWidth(rows, granularity);
+    var hourlyScroll = paintHourlyCurves && daySpan > 1;
     var scrollHint = hourlyScroll
       ? t(
-          'Cada día ~completo (00:00–23:59). Desplaza izquierda/derecha dentro de la gráfica.',
-          'Each day almost full (00:00–23:59). Scroll left/right inside the chart.'
+          'Cada día ~completo (00:00–23:59). Desplaza con la barra / trackpad DENTRO de esta gráfica (la página no se ensancha).',
+          'Each day almost full (00:00–23:59). Scroll with the bar / trackpad INSIDE this chart (the page width stays put).'
         )
       : '';
 
@@ -1163,17 +1193,26 @@
       ' ' +
       soilRefRangeLabel() +
       '</span></div>' +
-      chartViewportHtml('thermal-chart-soil', scrollW, HOURLY_CHART_HEIGHT, scrollHint);
+      chartViewportHtml('thermal-chart-soil', scrollW, HOURLY_CHART_HEIGHT, scrollHint, hourlyScroll);
 
     var frostChart = chartViewportHtml(
       'thermal-chart-frost',
-      granularity === 'hourly' ? scrollW : Math.max(640, (periodRows.length || 1) * 56),
+      paintHourlyCurves || granularity === 'hourly'
+        ? scrollW
+        : Math.max(640, (periodRows.length || 1) * 56),
       260,
-      hourlyScroll ? scrollHint : ''
+      hourlyScroll ? scrollHint : '',
+      hourlyScroll
     );
 
     var heatChart =
-      chartViewportHtml('thermal-chart-heat', scrollW, HOURLY_CHART_HEIGHT, scrollHint) +
+      chartViewportHtml(
+        'thermal-chart-heat',
+        scrollW,
+        HOURLY_CHART_HEIGHT,
+        scrollHint,
+        hourlyScroll
+      ) +
       '<p style="margin:8px 0 0;font-size:13px;color:#7c2d12;">' +
       t('Pico de radiación (no se suman watts):', 'Peak radiation (watts are not summed):') +
       ' <strong>' +
@@ -1227,20 +1266,27 @@
 
     loadChartJs(function (ok) {
       if (!ok || !w.Chart) return;
-      paintSoilChart(rows, depthEnabled, granularity);
-      paintFrostChart(rows, periodRows, granularity);
-      paintHeatChart(rows, granularity);
+      paintSoilChart(rows, depthEnabled, granularity, scrollW, hourlyScroll);
+      paintFrostChart(rows, periodRows, granularity, scrollW, hourlyScroll);
+      paintHeatChart(rows, granularity, scrollW, hourlyScroll);
     });
   }
 
-  function paintSoilChart(rows, depthEnabled, granularity) {
+  function paintSoilChart(rows, depthEnabled, granularity, scrollW, hourlyScroll) {
     var canvas = document.getElementById('thermal-chart-soil');
     if (!canvas || !w.Chart) return;
     var dayCount = countUniqueDates(rows);
     var isMulti = dayCount > 1;
-    var hourlyScroll = granularity === 'hourly' && isMulti;
+    hourlyScroll = !!hourlyScroll;
+    var widthPx = hourlyScroll
+      ? scrollW || hourlyScrollWidth(rows, 'hourly')
+      : canvas.parentElement
+        ? canvas.parentElement.clientWidth || 640
+        : 640;
+    var heightPx = HOURLY_CHART_HEIGHT - 12;
+    lockThermalCanvasSize(canvas, widthPx, heightPx);
     var labels = rows.map(function (r) {
-      return hourLabel(r.at, isMulti || granularity === 'hourly');
+      return hourLabel(r.at, isMulti || granularity === 'hourly' || hourlyScroll);
     });
     var loDisp = fromSiTemp(SOIL_REF_LO);
     var hiDisp = fromSiTemp(SOIL_REF_HI);
@@ -1267,7 +1313,7 @@
       data: { labels: labels, datasets: datasets },
       plugins: [soilBandPlugin()],
       options: {
-        responsive: !hourlyScroll,
+        responsive: false,
         maintainAspectRatio: false,
         animation: false,
         interaction: { mode: 'index', intersect: false },
@@ -1320,13 +1366,18 @@
         }
       }
     });
+    lockThermalCanvasSize(canvas, widthPx, heightPx);
+    try {
+      chart.resize();
+    } catch (eResize) {}
     chartInstances.push(chart);
   }
 
-  function paintFrostChart(rows, periodRows, granularity) {
+  function paintFrostChart(rows, periodRows, granularity, scrollW, hourlyScroll) {
     var canvas = document.getElementById('thermal-chart-frost');
     if (!canvas || !w.Chart) return;
-    if (granularity !== 'hourly' && periodRows && periodRows.length) {
+    hourlyScroll = !!hourlyScroll;
+    if (!hourlyScroll && granularity !== 'hourly' && periodRows && periodRows.length) {
       var chartP = new w.Chart(canvas.getContext('2d'), {
         type: 'bar',
         data: {
@@ -1374,9 +1425,15 @@
     }
     var dayCount = countUniqueDates(rows);
     var isMulti = dayCount > 1;
-    var hourlyScroll = granularity === 'hourly' && isMulti;
+    var widthPx = hourlyScroll
+      ? scrollW || hourlyScrollWidth(rows, 'hourly')
+      : canvas.parentElement
+        ? canvas.parentElement.clientWidth || 640
+        : 640;
+    var heightPx = 248;
+    lockThermalCanvasSize(canvas, widthPx, heightPx);
     var frostLabels = rows.map(function (r) {
-      return hourLabel(r.at, isMulti || granularity === 'hourly');
+      return hourLabel(r.at, isMulti || granularity === 'hourly' || hourlyScroll);
     });
     var frostLine = fromSiTemp(FROST_THRESHOLD);
     var chart = new w.Chart(canvas.getContext('2d'), {
@@ -1423,7 +1480,7 @@
         ]
       },
       options: {
-        responsive: !hourlyScroll,
+        responsive: false,
         maintainAspectRatio: false,
         animation: false,
         interaction: { mode: 'index', intersect: false },
@@ -1474,17 +1531,28 @@
         }
       ]
     });
+    lockThermalCanvasSize(canvas, widthPx, heightPx);
+    try {
+      chart.resize();
+    } catch (eResizeF) {}
     chartInstances.push(chart);
   }
 
-  function paintHeatChart(rows, granularity) {
+  function paintHeatChart(rows, granularity, scrollW, hourlyScroll) {
     var canvas = document.getElementById('thermal-chart-heat');
     if (!canvas || !w.Chart) return;
     var dayCount = countUniqueDates(rows);
     var isMulti = dayCount > 1;
-    var hourlyScroll = granularity === 'hourly' && isMulti;
+    hourlyScroll = !!hourlyScroll;
+    var widthPx = hourlyScroll
+      ? scrollW || hourlyScrollWidth(rows, 'hourly')
+      : canvas.parentElement
+        ? canvas.parentElement.clientWidth || 640
+        : 640;
+    var heightPx = HOURLY_CHART_HEIGHT - 12;
+    lockThermalCanvasSize(canvas, widthPx, heightPx);
     var heatLabels = rows.map(function (r) {
-      return hourLabel(r.at, isMulti || granularity === 'hourly');
+      return hourLabel(r.at, isMulti || granularity === 'hourly' || hourlyScroll);
     });
     var chart = new w.Chart(canvas.getContext('2d'), {
       type: 'line',
@@ -1520,7 +1588,7 @@
         ]
       },
       options: {
-        responsive: !hourlyScroll,
+        responsive: false,
         maintainAspectRatio: false,
         animation: false,
         interaction: { mode: 'index', intersect: false },
@@ -1567,6 +1635,10 @@
         }
       }
     });
+    lockThermalCanvasSize(canvas, widthPx, heightPx);
+    try {
+      chart.resize();
+    } catch (eResizeH) {}
     chartInstances.push(chart);
   }
 

@@ -1199,15 +1199,20 @@ body.np-dashboard.np-ios-touch .sidebar-overlay.show {
   flex-direction: column;
 }
 
-/* VPD rango: el scroll lateral queda SOLO aquí (no en todo .content). */
+/* VPD / Riesgo térmico: el scroll lateral queda SOLO en el viewport de la gráfica (no ensancha .content). */
 #vpd-range-results,
-.np-vpd-critical-graph-host {
+.np-vpd-critical-graph-host,
+#thermal-results,
+#climate-thermal,
+.thermal-section,
+.np-thermal-chart-viewport {
   width: 100%;
   max-width: 100%;
   min-width: 0;
   box-sizing: border-box;
 }
-.np-vpd-critical-chart-viewport {
+.np-vpd-critical-chart-viewport,
+.np-thermal-chart-viewport {
   width: 100%;
   max-width: 100%;
   min-width: 0;
@@ -1216,7 +1221,8 @@ body.np-dashboard.np-ios-touch .sidebar-overlay.show {
   overflow-y: hidden;
   -webkit-overflow-scrolling: touch;
 }
-.np-vpd-critical-chart-viewport.is-hourly-scroll {
+.np-vpd-critical-chart-viewport.is-hourly-scroll,
+.np-thermal-chart-viewport.is-hourly-scroll {
   overscroll-behavior-x: contain;
 }
 
