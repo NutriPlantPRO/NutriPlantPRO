@@ -307,7 +307,7 @@ Consulta nunca muta.
 
 1. Deep link al mapa web del proyecto → usuario traza → chat confirma.  
 2. Usuario pega coords de vértices → chat las coloca en radar satelital → **genera el polígono** en plataforma.  
-3. Investigar mapa clicable en ChatGPT (aspiracional).
+3. **Mapa en ChatGPT (MCP Apps UI):** tool `show_field_location_map` → widget (buscar / GPS / coords / punto|polígono). Polígono ≥3 + `project_id` → `set_my_project_location` (misma geometría en NutriPlant). Punto = consulta free (VPD etc.), **no** sustituye Clima PRO.
 
 **Deseo consulta:** lectura satelital + radar gráfico tras existir polígono.
 

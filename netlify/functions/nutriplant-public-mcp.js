@@ -105,9 +105,10 @@ async function handleMcpMessage(msg, event, origin) {
       protocolVersion: PROTOCOL,
       capabilities: {
         tools: { listChanged: false },
-        prompts: { listChanged: false }
+        prompts: { listChanged: false },
+        resources: { listChanged: false }
       },
-      serverInfo: { name: 'NutriPlant PRO', version: '0.8.1' },
+      serverInfo: { name: 'NutriPlant PRO', version: '0.8.2' },
       instructions: tools.PUBLIC_INSTRUCTIONS
     });
   }
@@ -116,7 +117,16 @@ async function handleMcpMessage(msg, event, origin) {
     return mcpResult(id, { tools: tools.toolsList() });
   }
 
-  if (method === 'resources/list') return mcpResult(id, { resources: [] });
+  if (method === 'resources/list') {
+    return mcpResult(id, { resources: tools.resourcesList() });
+  }
+
+  if (method === 'resources/read') {
+    const uri = msg.params && msg.params.uri;
+    const resource = tools.resourceRead(uri);
+    if (!resource) return mcpError(id, -32602, 'Resource desconocido: ' + String(uri || ''));
+    return mcpResult(id, resource);
+  }
 
   if (method === 'prompts/list') {
     return mcpResult(id, { prompts: tools.promptsList() });
@@ -222,8 +232,18 @@ async function handleMcpMessage(msg, event, origin) {
     try {
       const out = await tools.callTool(name, args, user);
       const failed = out && out.ok === false;
+      const uiUri = out && out._uiResourceUri;
+      if (out && Object.prototype.hasOwnProperty.call(out, '_uiResourceUri')) {
+        delete out._uiResourceUri;
+      }
       const payload = textResult(out);
       if (failed) payload.isError = true;
+      if (uiUri) {
+        payload._meta = Object.assign({}, payload._meta || {}, {
+          ui: { resourceUri: uiUri },
+          'openai/outputTemplate': uiUri
+        });
+      }
       return mcpResult(id, payload);
     } catch (e) {
       return mcpResult(id, textResult({ ok: false, error: e.message || String(e) }));
@@ -277,7 +297,7 @@ exports.handler = async function (event) {
     return json(200, {
       ok: true,
       name: 'NutriPlant PRO',
-      version: '0.8.1',
+      version: '0.8.2',
       mcp: origin + '/mcp',
       manual: 'https://nutriplantpro.com/manual-tecnico/',
       socio: false,

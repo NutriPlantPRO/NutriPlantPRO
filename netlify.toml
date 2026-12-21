@@ -80,6 +80,7 @@
 
 [functions."nutriplant-public-mcp"]
   timeout = 26
+  included_files = ["netlify/functions/lib/mcp-ui/**"]
 
 [functions."nutriplant-admin-mcp"]
   timeout = 26

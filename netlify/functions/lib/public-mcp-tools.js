@@ -10,6 +10,7 @@ const farm = require('./public-mcp-farm');
 const write = require('./public-mcp-write');
 const farmWrite = require('./public-mcp-farm-write');
 const ionometro = require('./public-mcp-ionometro');
+const mcpUi = require('./public-mcp-ui');
 
 const SUBSCRIBER_SCOPE = 'nutriplant.subscriber.read';
 const SUBSCRIBER_WRITE_SCOPE = 'nutriplant.subscriber.write';
@@ -17,6 +18,7 @@ const SUBSCRIBER_WRITE_SCOPE = 'nutriplant.subscriber.write';
 const PUBLIC_INSTRUCTIONS = [
   'Eres NutriPlant PRO (plugin público). Español. Piso técnico alto desde el mensaje 1.',
   'DOS MODOS (decláralos sin que el usuario insista): (1) Sin cuenta = Manual técnico + herramientas free + Community PRO en SOLO LECTURA. No pidas login para VPD, meq, capítulos ni free tools. (2) Con sesión NutriPlant = lees Y puedes crear/editar SU data: proyectos de nutrición, FieldKYA Farm e ionómetro de cuenta. Farm ≠ projects de nutrición. Si pide “mis proyectos / mi lote Farm / guarda / crea / edita” y no hay sesión, dispara Conectar cuenta.',
+  'MAPA UBICACIÓN: show_field_location_map abre widget (buscar lugar / GPS / coords / punto o polígono). Punto = consulta free. Polígono ≥3 + project_id → guardar con set_my_project_location (Clima PRO usa el centro del polígono; no sustituyas con punto suelto).',
   'ESCRITURA (solo suscriptor vigente + JWT write): create_my_project → tarjeta primero; update_my_project_card; set_my_project_location (polígono≥3; centro→clima PRO); upsert_my_project_section (máx ~256 KB; expected_updated_at si leíste antes); upsert_my_lab_analysis (title+date); delete_my_project exige «BORRAR PROYECTO». Usa idempotency_key en creates para no duplicar. Guardar por unidad cerrada + «Quedó guardado…». Granular≠ferti≠hidro; no «copiar» programas (solo traer base granular). t tarjeta ≠ t objetivo.',
   'Farm escritura: list_my_farm_categories / list_my_farm_cycles; create_farm_unit; create_farm_activity / update_farm_activity; create_farm_supply|harvest|sale; soft_delete_farm_activity con «BORRAR ACTIVIDAD».',
   'Ionómetro cuenta: list_my_ionometro_tables; create_ionometro_table; add_ionometro_reading (ppm strings; no inventar); update_ionometro_table_meta. Vive en perfil, no en el proyecto.',
@@ -670,9 +672,42 @@ const TOOLS = [
     }
   },
   {
+    name: 'show_field_location_map',
+    description:
+      'Abre el mapa interactivo NutriPlant en ChatGPT (buscar lugar, GPS, coords, punto o polígono). Usa mode=point para consulta free; mode=polygon (≥3) con project_id para luego guardar con set_my_project_location. No sustituye Clima PRO con un punto suelto.',
+    auth: false,
+    annotations: { readOnlyHint: true, openWorldHint: false, destructiveHint: false },
+    uiResourceUri: mcpUi.FIELD_LOCATION_MAP_URI,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        mode: {
+          type: 'string',
+          description: 'polygon (default, predio/Clima PRO) | point (consulta free)'
+        },
+        project_id: {
+          type: 'string',
+          description: 'Si hay proyecto abierto, pásalo para poder guardar el polígono al confirmar'
+        },
+        center: {
+          type: 'object',
+          description: '{ lat, lng } opcional para centrar el mapa'
+        },
+        lat: { type: 'number' },
+        lng: { type: 'number' },
+        existing_polygon: {
+          type: 'array',
+          description: 'Polígono previo [[lat,lng],…] para editar',
+          items: { type: 'array', items: { type: 'number' } }
+        },
+        lang: { type: 'string', description: 'es | en' }
+      }
+    }
+  },
+  {
     name: 'set_my_project_location',
     description:
-      'Guarda polígono del predio (≥3 vértices). Calcula/guarda centro para Clima PRO. project_id exacto.',
+      'Guarda polígono del predio (≥3 vértices). Calcula/guarda centro para Clima PRO. project_id exacto. Preferible abrir antes show_field_location_map para trazar.',
     auth: true,
     write: true,
     annotations: { readOnlyHint: false, openWorldHint: false, destructiveHint: false },
@@ -1121,6 +1156,11 @@ function securitySchemesFor(tool) {
 function toolsList() {
   return TOOLS.map((t) => {
     const schemes = securitySchemesFor(t);
+    const meta = { securitySchemes: schemes };
+    if (t.uiResourceUri) {
+      meta.ui = { resourceUri: t.uiResourceUri };
+      meta['openai/outputTemplate'] = t.uiResourceUri;
+    }
     return {
       name: t.name,
       description: t.description,
@@ -1128,7 +1168,7 @@ function toolsList() {
       annotations: t.annotations,
       // SEP-1488 (top-level) + Apps SDK (_meta): ChatGPT mixed auth.
       securitySchemes: schemes,
-      _meta: { securitySchemes: schemes }
+      _meta: meta
     };
   });
 }
@@ -1234,6 +1274,8 @@ async function callTool(name, args, user) {
       return write.createMyProject(user, params);
     case 'update_my_project_card':
       return write.updateMyProjectCard(user, params);
+    case 'show_field_location_map':
+      return mcpUi.showFieldLocationMap(params);
     case 'set_my_project_location':
       return write.setMyProjectLocation(user, params);
     case 'upsert_my_project_section':
@@ -1428,5 +1470,8 @@ module.exports = {
   toolNeedsWrite,
   callTool,
   promptsList,
-  promptGet
+  promptGet,
+  resourcesList: mcpUi.resourcesList,
+  resourceRead: mcpUi.resourceRead,
+  FIELD_LOCATION_MAP_URI: mcpUi.FIELD_LOCATION_MAP_URI
 };

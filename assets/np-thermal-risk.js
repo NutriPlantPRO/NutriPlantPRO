@@ -1,0 +1,1631 @@
+/**
+ * NutriPlant PRO — Análisis: Clima → Riesgo térmico
+ * Pestaña interna: temperatura de suelo, helada, calor/radiación.
+ * No modifica VPD / Lluvia / ISH.
+ */
+(function (w) {
+  'use strict';
+
+  var SOIL_REF_LO = 18;
+  var SOIL_REF_HI = 28;
+  var FROST_THRESHOLD = 0;
+  var DEPTHS = [
+    { key: 'soil0', cm: 0, label: '0 cm', color: '#ea580c', enabled: true },
+    { key: 'soil6', cm: 6, label: '6 cm', color: '#2563eb', enabled: true },
+    { key: 'soil18', cm: 18, label: '18 cm', color: '#7c3aed', enabled: true },
+    { key: 'soil54', cm: 54, label: '54 cm', color: '#166534', enabled: true }
+  ];
+  var OPEN_METEO_FORECAST_PAST_DAYS = 92;
+  var HOURLY_CURVE_PX_PER_HOUR = 11;
+  var chartInstances = [];
+  /** Serie horaria solo en memoria de sesión (no se persiste en el proyecto). */
+  var sessionLastResult = null;
+
+  function numOrNull(v) {
+    var n = Number(v);
+    return Number.isFinite(n) ? n : null;
+  }
+
+  function t(es, en) {
+    if (w.NpWaterClimateUI && typeof w.NpWaterClimateUI.t === 'function') {
+      return w.NpWaterClimateUI.t(es, en);
+    }
+    try {
+      var p = w.NpPrefs && typeof w.NpPrefs.get === 'function' ? w.NpPrefs.get() : null;
+      if (p && p.language === 'en') return en || es;
+    } catch (e) {}
+    return es;
+  }
+
+  function unitSystem() {
+    try {
+      var p = w.NpPrefs && typeof w.NpPrefs.get === 'function' ? w.NpPrefs.get() : null;
+      if (p && p.unit_system === 'us_customary') return 'us_customary';
+    } catch (e) {}
+    return 'metric';
+  }
+
+  function isUs() {
+    return unitSystem() === 'us_customary';
+  }
+
+  function tempSymbol() {
+    return isUs() ? '°F' : '°C';
+  }
+
+  function fromSiTemp(celsius) {
+    var n = numOrNull(celsius);
+    if (n == null) return null;
+    if (w.NpWaterClimateUI && typeof w.NpWaterClimateUI.fromSI === 'function') {
+      try {
+        return w.NpWaterClimateUI.fromSI(n, 'temperature');
+      } catch (e) {}
+    }
+    if (isUs()) return (n * 9) / 5 + 32;
+    return n;
+  }
+
+  function fmtDepthCm(cm) {
+    var n = numOrNull(cm);
+    if (n == null) return '—';
+    if (w.NpWaterClimateUI && typeof w.NpWaterClimateUI.resultFromSI === 'function') {
+      try {
+        return w.NpWaterClimateUI.resultFromSI(n, 'depth', n === 0 ? 0 : 1);
+      } catch (e) {}
+    }
+    return n + ' cm';
+  }
+
+  function depthLabel(cm) {
+    return fmtDepthCm(cm);
+  }
+
+  function soilRefRangeLabel() {
+    var lo = fromSiTemp(SOIL_REF_LO);
+    var hi = fromSiTemp(SOIL_REF_HI);
+    if (lo == null || hi == null) return SOIL_REF_LO + '–' + SOIL_REF_HI + ' °C';
+    return Math.round(lo) + '–' + Math.round(hi) + ' ' + tempSymbol();
+  }
+
+  function todayIso() {
+    if (typeof w.getTodayIsoDate === 'function') return w.getTodayIsoDate();
+    var d = new Date();
+    return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
+  }
+
+  function pad2(n) {
+    return String(n).padStart(2, '0');
+  }
+
+  function compareIso(a, b) {
+    if (typeof w.compareIsoDates === 'function') return w.compareIsoDates(a, b);
+    return String(a || '').localeCompare(String(b || ''));
+  }
+
+  function addDays(iso, days) {
+    if (typeof w.addDaysIso === 'function') return w.addDaysIso(iso, days);
+    var d = new Date(iso + 'T00:00:00');
+    if (isNaN(d.getTime())) return iso;
+    d.setDate(d.getDate() + days);
+    return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
+  }
+
+  function dateToIso(v) {
+    if (typeof w.dateToIsoLike === 'function') return w.dateToIsoLike(v);
+    return String(v || '').slice(0, 10);
+  }
+
+  function forecastMaxIso() {
+    if (typeof w.vpdForecastMaxIso === 'function') return w.vpdForecastMaxIso();
+    return addDays(todayIso(), 7);
+  }
+
+  function getProject() {
+    try {
+      if (w.projectManager && typeof w.projectManager.getCurrentProject === 'function') {
+        var pm = w.projectManager.getCurrentProject();
+        if (pm) return pm;
+      }
+    } catch (e) {}
+    return w.currentProject || null;
+  }
+
+  function getLocation(project) {
+    if (typeof w.getVPDLocation === 'function') return w.getVPDLocation(project || getProject());
+    return null;
+  }
+
+  function ensureState() {
+    if (typeof w.ensureClimateAnalysisStructures === 'function') w.ensureClimateAnalysisStructures();
+    var p = getProject();
+    if (!p) return null;
+    if (!p.climateAnalysis || typeof p.climateAnalysis !== 'object') p.climateAnalysis = {};
+    if (!p.climateAnalysis.thermalRisk || typeof p.climateAnalysis.thermalRisk !== 'object') {
+      p.climateAnalysis.thermalRisk = {
+        rangeState: null,
+        lastResult: null,
+        depthEnabled: { soil0: true, soil6: true, soil18: true, soil54: true }
+      };
+    }
+    if (!p.climateAnalysis.thermalRisk.depthEnabled) {
+      p.climateAnalysis.thermalRisk.depthEnabled = { soil0: true, soil6: true, soil18: true, soil54: true };
+    }
+    return p.climateAnalysis.thermalRisk;
+  }
+
+  function destroyCharts() {
+    chartInstances.forEach(function (c) {
+      try {
+        if (c && typeof c.destroy === 'function') c.destroy();
+      } catch (e) {}
+    });
+    chartInstances = [];
+  }
+
+  function loadChartJs(cb) {
+    if (w.NpVpdRangeCharts && typeof w.NpVpdRangeCharts.loadChartJs === 'function') {
+      w.NpVpdRangeCharts.loadChartJs(cb);
+      return;
+    }
+    if (typeof w.loadChartJsForReport === 'function') {
+      w.loadChartJsForReport(cb);
+      return;
+    }
+    if (typeof cb === 'function') cb(!!w.Chart);
+  }
+
+  function soilBandPlugin() {
+    var loDisp = fromSiTemp(SOIL_REF_LO);
+    var hiDisp = fromSiTemp(SOIL_REF_HI);
+    return {
+      id: 'npThermalSoilBand',
+      beforeDatasetsDraw: function (chart) {
+        var yScale = chart.scales && chart.scales.y;
+        var area = chart.chartArea;
+        if (!yScale || !area || loDisp == null || hiDisp == null) return;
+        var yLo = yScale.getPixelForValue(loDisp);
+        var yHi = yScale.getPixelForValue(hiDisp);
+        if (!Number.isFinite(yLo) || !Number.isFinite(yHi)) return;
+        var top = Math.min(yLo, yHi);
+        var bottom = Math.max(yLo, yHi);
+        top = Math.max(top, area.top);
+        bottom = Math.min(bottom, area.bottom);
+        if (bottom <= top) return;
+        var ctx = chart.ctx;
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(area.left, area.top, area.right - area.left, area.bottom - area.top);
+        ctx.clip();
+        ctx.fillStyle = 'rgba(74, 222, 128, 0.14)';
+        ctx.fillRect(area.left, top, area.right - area.left, bottom - top);
+        ctx.strokeStyle = 'rgba(34, 197, 94, 0.4)';
+        ctx.lineWidth = 1;
+        ctx.setLineDash([5, 4]);
+        ctx.beginPath();
+        if (yLo >= area.top && yLo <= area.bottom) {
+          ctx.moveTo(area.left, yLo);
+          ctx.lineTo(area.right, yLo);
+        }
+        if (yHi >= area.top && yHi <= area.bottom) {
+          ctx.moveTo(area.left, yHi);
+          ctx.lineTo(area.right, yHi);
+        }
+        ctx.stroke();
+        ctx.restore();
+      }
+    };
+  }
+
+  function fmtTemp(v, digits) {
+    var n = numOrNull(v);
+    if (n == null) return '—';
+    if (w.NpWaterClimateUI && typeof w.NpWaterClimateUI.resultFromSI === 'function') {
+      return w.NpWaterClimateUI.resultFromSI(n, 'temperature', digits == null ? 1 : digits);
+    }
+    var disp = fromSiTemp(n);
+    return (disp == null ? n : disp).toFixed(digits == null ? 1 : digits) + ' ' + tempSymbol();
+  }
+
+  /** Número de temperatura en unidad de preferencia, sin símbolo (tablas/gráficas). */
+  function fmtTempNum(v, digits) {
+    var disp = fromSiTemp(v);
+    if (disp == null) return '—';
+    return disp.toFixed(digits == null ? 1 : digits);
+  }
+
+  function fmtWind(kmh) {
+    var n = numOrNull(kmh);
+    if (n == null) return '—';
+    if (w.NpWaterClimateUI && typeof w.NpWaterClimateUI.resultFromSI === 'function') {
+      try {
+        return w.NpWaterClimateUI.resultFromSI(n, 'speed', 1);
+      } catch (e) {}
+    }
+    if (isUs()) return ((n / 1.609344)).toFixed(1) + ' mph';
+    return n.toFixed(1) + ' km/h';
+  }
+
+  function hourLabel(at, multiDay) {
+    var s = String(at || '');
+    var date = s.slice(0, 10);
+    var time = s.length >= 16 ? s.slice(11, 16) : '';
+    if (multiDay && date) return date.slice(5, 10) + ' ' + time;
+    return time || s;
+  }
+
+  async function fetchOpenMeteoThermalHourly(lat, lng, startDate, endDate, sourceType) {
+    var base =
+      sourceType === 'archive'
+        ? 'https://archive-api.open-meteo.com/v1/archive'
+        : 'https://api.open-meteo.com/v1/forecast';
+    var hourlyVars = [
+      'temperature_2m',
+      'dew_point_2m',
+      'wind_speed_10m',
+      'cloud_cover',
+      'shortwave_radiation',
+      'soil_temperature_0cm',
+      'soil_temperature_6cm',
+      'soil_temperature_18cm',
+      'soil_temperature_54cm'
+    ].join(',');
+    var url =
+      base +
+      '?latitude=' +
+      encodeURIComponent(lat) +
+      '&longitude=' +
+      encodeURIComponent(lng) +
+      '&start_date=' +
+      encodeURIComponent(startDate) +
+      '&end_date=' +
+      encodeURIComponent(endDate) +
+      '&hourly=' +
+      hourlyVars +
+      '&wind_speed_unit=kmh' +
+      '&timezone=auto';
+    var controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    var timer = controller
+      ? setTimeout(function () {
+          try {
+            controller.abort();
+          } catch (e) {}
+        }, 28000)
+      : null;
+    var res;
+    try {
+      res = await fetch(url, controller ? { signal: controller.signal } : undefined);
+    } catch (fetchErr) {
+      if (fetchErr && fetchErr.name === 'AbortError') {
+        throw new Error('Tiempo de espera agotado consultando clima (' + sourceType + ')');
+      }
+      throw fetchErr;
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+    if (!res.ok) throw new Error('Clima ' + sourceType + ' HTTP ' + res.status);
+    var data = await res.json();
+    if (data && data.error) {
+      throw new Error(data.reason ? String(data.reason) : 'Clima ' + sourceType + ' rechazó la consulta');
+    }
+    var hourly = data && data.hourly ? data.hourly : null;
+    if (!hourly || !Array.isArray(hourly.time)) return [];
+    var out = [];
+    for (var i = 0; i < hourly.time.length; i++) {
+      var at = String(hourly.time[i] || '');
+      var air = numOrNull(hourly.temperature_2m && hourly.temperature_2m[i]);
+      out.push({
+        at: at,
+        date: at.slice(0, 10),
+        airTemp: air,
+        dewPoint: numOrNull(hourly.dew_point_2m && hourly.dew_point_2m[i]),
+        windSpeed: numOrNull(hourly.wind_speed_10m && hourly.wind_speed_10m[i]),
+        cloudCover: numOrNull(hourly.cloud_cover && hourly.cloud_cover[i]),
+        shortwaveRadiationWm2: numOrNull(hourly.shortwave_radiation && hourly.shortwave_radiation[i]),
+        soil0: numOrNull(hourly.soil_temperature_0cm && hourly.soil_temperature_0cm[i]),
+        soil6: numOrNull(hourly.soil_temperature_6cm && hourly.soil_temperature_6cm[i]),
+        soil18: numOrNull(hourly.soil_temperature_18cm && hourly.soil_temperature_18cm[i]),
+        soil54: numOrNull(hourly.soil_temperature_54cm && hourly.soil_temperature_54cm[i])
+      });
+    }
+    return out;
+  }
+
+  async function fetchOpenMeteoThermalChunked(lat, lng, startDate, endDate, sourceType) {
+    var out = [];
+    var cursor = startDate;
+    var chunkDays = 90;
+    while (compareIso(cursor, endDate) <= 0) {
+      var chunkEnd = addDays(cursor, chunkDays - 1);
+      if (compareIso(chunkEnd, endDate) > 0) chunkEnd = endDate;
+      out = out.concat(await fetchOpenMeteoThermalHourly(lat, lng, cursor, chunkEnd, sourceType));
+      cursor = addDays(chunkEnd, 1);
+    }
+    return out;
+  }
+
+  async function fetchThermalHourlyRows(lat, lng, startDate, endDate) {
+    var today = todayIso();
+    var forecastFloor = addDays(today, -OPEN_METEO_FORECAST_PAST_DAYS);
+    var hourlyRows = [];
+
+    if (compareIso(startDate, today) <= 0) {
+      var pastEnd = compareIso(endDate, today) <= 0 ? endDate : today;
+      if (compareIso(startDate, forecastFloor) >= 0) {
+        hourlyRows = hourlyRows.concat(
+          await fetchOpenMeteoThermalHourly(lat, lng, startDate, pastEnd, 'forecast')
+        );
+      } else {
+        var archiveEnd =
+          compareIso(pastEnd, addDays(forecastFloor, -1)) <= 0
+            ? pastEnd
+            : addDays(forecastFloor, -1);
+        if (compareIso(startDate, archiveEnd) <= 0) {
+          try {
+            hourlyRows = hourlyRows.concat(
+              await fetchOpenMeteoThermalChunked(lat, lng, startDate, archiveEnd, 'archive')
+            );
+          } catch (archiveErr) {
+            console.warn('Riesgo térmico: archive falló, se continúa con forecast reciente', archiveErr);
+          }
+        }
+        if (compareIso(forecastFloor, pastEnd) <= 0) {
+          hourlyRows = hourlyRows.concat(
+            await fetchOpenMeteoThermalHourly(lat, lng, forecastFloor, pastEnd, 'forecast')
+          );
+        }
+      }
+    }
+
+    if (compareIso(endDate, today) > 0) {
+      var futureStart = compareIso(startDate, today) > 0 ? startDate : addDays(today, 1);
+      if (compareIso(futureStart, endDate) <= 0) {
+        hourlyRows = hourlyRows.concat(
+          await fetchOpenMeteoThermalHourly(lat, lng, futureStart, endDate, 'forecast')
+        );
+      }
+    }
+
+    var seen = {};
+    var deduped = [];
+    hourlyRows
+      .sort(function (a, b) {
+        return String(a.at || '').localeCompare(String(b.at || ''));
+      })
+      .forEach(function (r) {
+        if (!r || !r.at || seen[r.at]) return;
+        seen[r.at] = true;
+        deduped.push(r);
+      });
+    return deduped;
+  }
+
+  function analyzeRows(rows) {
+    var soilHoursBelow = 0;
+    var soilHoursAbove = 0;
+    var soilHoursIn = 0;
+    var frostHours = 0;
+    var frostEvents = [];
+    var minAir = null;
+    var minAirAt = null;
+    var peakRad = null;
+    var peakRadAt = null;
+    var nightFrostDetails = [];
+    var inFrostRun = false;
+    var frostRunStart = null;
+    var frostRunMin = null;
+
+    function closeFrostRun(endAt) {
+      if (!inFrostRun) return;
+      frostEvents.push({
+        startAt: frostRunStart,
+        endAt: endAt,
+        minTemp: frostRunMin
+      });
+      inFrostRun = false;
+      frostRunStart = null;
+      frostRunMin = null;
+    }
+
+    (rows || []).forEach(function (r) {
+      var soil = numOrNull(r.soil0);
+      if (soil != null) {
+        if (soil < SOIL_REF_LO) soilHoursBelow += 1;
+        else if (soil > SOIL_REF_HI) soilHoursAbove += 1;
+        else soilHoursIn += 1;
+      }
+      var air = numOrNull(r.airTemp);
+      if (air != null) {
+        if (minAir == null || air < minAir) {
+          minAir = air;
+          minAirAt = r.at;
+        }
+        if (air <= FROST_THRESHOLD) {
+          frostHours += 1;
+          if (!inFrostRun) {
+            inFrostRun = true;
+            frostRunStart = r.at;
+            frostRunMin = air;
+          } else if (frostRunMin == null || air < frostRunMin) {
+            frostRunMin = air;
+          }
+          var hour = r.at && r.at.length >= 13 ? Number(r.at.slice(11, 13)) : null;
+          var isNight = hour == null || hour >= 18 || hour < 8;
+          if (isNight) {
+            nightFrostDetails.push({
+              at: r.at,
+              airTemp: air,
+              dewPoint: r.dewPoint,
+              windSpeed: r.windSpeed,
+              cloudCover: r.cloudCover,
+              soil0: r.soil0
+            });
+          }
+        } else {
+          closeFrostRun(r.at);
+        }
+      } else {
+        closeFrostRun(r.at);
+      }
+      var rad = numOrNull(r.shortwaveRadiationWm2);
+      if (rad != null && (peakRad == null || rad > peakRad)) {
+        peakRad = rad;
+        peakRadAt = r.at;
+      }
+    });
+    closeFrostRun(rows && rows.length ? rows[rows.length - 1].at : null);
+
+    return {
+      soilHoursBelow: soilHoursBelow,
+      soilHoursAbove: soilHoursAbove,
+      soilHoursIn: soilHoursIn,
+      frostHours: frostHours,
+      frostEvents: frostEvents,
+      minAir: minAir,
+      minAirAt: minAirAt,
+      peakRad: peakRad,
+      peakRadAt: peakRadAt,
+      nightFrostDetails: nightFrostDetails
+    };
+  }
+
+  function periodKey(dateIso, granularity) {
+    if (!dateIso) return '';
+    if (granularity === 'monthly' || granularity === 'yearly') return dateIso.slice(0, 7);
+    if (granularity === 'weekly') {
+      var d = new Date(dateIso + 'T00:00:00');
+      if (isNaN(d.getTime())) return dateIso;
+      var day = d.getDay();
+      var diff = day === 0 ? -6 : 1 - day;
+      var monday = new Date(d);
+      monday.setDate(d.getDate() + diff);
+      return (
+        monday.getFullYear() +
+        '-' +
+        pad2(monday.getMonth() + 1) +
+        '-' +
+        pad2(monday.getDate())
+      );
+    }
+    return dateIso;
+  }
+
+  function aggregateByPeriod(rows, granularity) {
+    var g = granularity === 'yearly' ? 'monthly' : granularity;
+    if (g === 'hourly') g = 'daily';
+    var map = {};
+    var order = [];
+    (rows || []).forEach(function (r) {
+      var key = periodKey(r.date, g);
+      if (!key) return;
+      if (!map[key]) {
+        map[key] = [];
+        order.push(key);
+      }
+      map[key].push(r);
+    });
+    return order.map(function (key) {
+      var stats = analyzeRows(map[key]);
+      return {
+        period: key,
+        count: map[key].length,
+        minAir: stats.minAir,
+        minAirAt: stats.minAirAt,
+        frostHours: stats.frostHours,
+        soilHoursBelow: stats.soilHoursBelow,
+        soilHoursAbove: stats.soilHoursAbove,
+        soilHoursIn: stats.soilHoursIn,
+        peakRad: stats.peakRad,
+        peakRadAt: stats.peakRadAt
+      };
+    });
+  }
+
+  function defaultDates(granularity) {
+    var today = todayIso();
+    if (granularity === 'yearly') {
+      return { start: addDays(today, -365), end: today };
+    }
+    if (granularity === 'hourly') {
+      return { start: addDays(today, -2), end: today };
+    }
+    if (granularity === 'weekly') {
+      return { start: addDays(today, -28), end: today };
+    }
+    if (granularity === 'monthly') {
+      return { start: addDays(today, -90), end: today };
+    }
+    return { start: addDays(today, -14), end: today };
+  }
+
+  function limitsHintHtml(granularity) {
+    var body =
+      granularity === 'hourly'
+        ? t(
+            '<strong>Vista Hora:</strong> curvas hora a hora. Pronóstico confiable ~7 días adelante; histórico reciente ~15 días atrás.',
+            '<strong>Hourly view:</strong> hour-by-hour curves. Reliable forecast ~7 days ahead; recent history ~15 days back.'
+          )
+        : t(
+            '<strong>Aviso:</strong> puedes ir hacia atrás y hasta Hoy + 7 días. Más allá del pronóstico se descarga lo disponible.',
+            '<strong>Notice:</strong> you can go back and up to Today + 7 days. Beyond the forecast horizon, whatever is available is downloaded.'
+          );
+    return (
+      '<p id="thermal-range-limits-hint" style="margin:0 0 12px 0;color:#9a3412;font-size:12px;line-height:1.45;background:#fff7ed;border:1px dashed #fdba74;border-radius:6px;padding:8px 10px;">' +
+      body +
+      '</p>'
+    );
+  }
+
+  function createClimateThermalRiskTabHTML(hasPolygon, loc) {
+    if (!hasPolygon) {
+      return (
+        '<div style="background:#fef3c7;border:1px solid #fbbf24;border-radius:8px;padding:16px;">' +
+        '<p style="margin:0;color:#92400e;">⚠️ ' +
+        t('Agrega un polígono en <strong>Ubicación</strong>.', 'Add a polygon in <strong>Location</strong>.') +
+        '</p></div>'
+      );
+    }
+    var state = ensureState();
+    var gran =
+      (state && state.rangeState && state.rangeState.granularity) || 'hourly';
+    var defaults = defaultDates(gran);
+    var start =
+      (state && state.rangeState && state.rangeState.startDate) || defaults.start;
+    var end = (state && state.rangeState && state.rangeState.endDate) || defaults.end;
+    var depthEnabled = (state && state.depthEnabled) || {};
+
+    var depthToggles = DEPTHS.map(function (d) {
+      var on = depthEnabled[d.key] !== false;
+      return (
+        '<label style="display:inline-flex;align-items:center;gap:6px;margin-right:12px;font-size:13px;color:#374151;cursor:pointer;">' +
+        '<input type="checkbox" class="thermal-depth-toggle" data-depth="' +
+        d.key +
+        '"' +
+        (on ? ' checked' : '') +
+        ' />' +
+        '<span style="width:10px;height:10px;border-radius:2px;background:' +
+        d.color +
+        ';display:inline-block;"></span>' +
+        depthLabel(d.cm) +
+        '</label>'
+      );
+    }).join('');
+
+    return (
+      '<div class="card" style="padding:24px;">' +
+      '<h3 style="margin:0 0 8px 0;color:#9a3412;font-size:18px;font-weight:600;">🔥 ' +
+      t('Riesgo térmico', 'Thermal risk') +
+      '</h3>' +
+      '<p style="margin:0 0 8px 0;font-size:13px;color:#7c2d12;">' +
+      t('Punto del predio:', 'Field point:') +
+      ' <strong>' +
+      loc.lat.toFixed(5) +
+      ', ' +
+      loc.lng.toFixed(5) +
+      '</strong>. ' +
+      t(
+        'Un selector actualiza suelo, helada y calor/radiación. Zona horaria local del punto.',
+        'One selector updates soil, frost and heat/radiation. Local timezone of the point.'
+      ) +
+      '</p>' +
+      limitsHintHtml(gran) +
+      '<div style="display:grid;grid-template-columns:repeat(3,minmax(160px,1fr));gap:12px;align-items:end;margin-bottom:12px;">' +
+      '<div>' +
+      '<label style="display:block;font-weight:600;color:#374151;margin-bottom:6px;">' +
+      t('Vista', 'View') +
+      '</label>' +
+      '<select id="thermal-range-granularity" onchange="window.syncThermalRangeGranularityUi&&window.syncThermalRangeGranularityUi()" style="width:100%;padding:10px;border:1px solid #d1d5db;border-radius:6px;">' +
+      '<option value="hourly"' +
+      (gran === 'hourly' ? ' selected' : '') +
+      '>' +
+      t('Hora', 'Hour') +
+      '</option>' +
+      '<option value="daily"' +
+      (gran === 'daily' ? ' selected' : '') +
+      '>' +
+      t('Diario', 'Daily') +
+      '</option>' +
+      '<option value="weekly"' +
+      (gran === 'weekly' ? ' selected' : '') +
+      '>' +
+      t('Semanal', 'Weekly') +
+      '</option>' +
+      '<option value="monthly"' +
+      (gran === 'monthly' ? ' selected' : '') +
+      '>' +
+      t('Mensual', 'Monthly') +
+      '</option>' +
+      '<option value="yearly"' +
+      (gran === 'yearly' ? ' selected' : '') +
+      '>' +
+      t('Anual', 'Yearly') +
+      '</option>' +
+      '</select>' +
+      '</div>' +
+      '<div>' +
+      '<label style="display:block;font-weight:600;color:#374151;margin-bottom:6px;">' +
+      t('Fecha inicio', 'Start date') +
+      '</label>' +
+      '<input type="date" id="thermal-range-start" value="' +
+      start +
+      '" style="width:100%;padding:10px;border:1px solid #d1d5db;border-radius:6px;" />' +
+      '</div>' +
+      '<div>' +
+      '<label style="display:block;font-weight:600;color:#374151;margin-bottom:6px;">' +
+      t('Fecha fin', 'End date') +
+      '</label>' +
+      '<input type="date" id="thermal-range-end" value="' +
+      end +
+      '" style="width:100%;padding:10px;border:1px solid #d1d5db;border-radius:6px;" />' +
+      '</div>' +
+      '</div>' +
+      '<div style="margin-bottom:12px;">' +
+      '<div style="font-size:12px;font-weight:600;color:#374151;margin-bottom:6px;">' +
+      t('Profundidades de suelo', 'Soil depths') +
+      '</div>' +
+      depthToggles +
+      '</div>' +
+      '<button type="button" id="thermal-btn-fetch" onclick="window.fetchThermalRiskSeries&&window.fetchThermalRiskSeries(event)" ' +
+      'style="padding:12px 18px;background:#ea580c;color:#fff;border:none;border-radius:8px;font-weight:600;cursor:pointer;margin-bottom:12px;">⬇️ ' +
+      t('Descargar serie', 'Download series') +
+      '</button>' +
+      '<p id="thermal-status" style="margin:0 0 12px 0;font-size:13px;color:#64748b;"></p>' +
+      '<div id="thermal-results"></div>' +
+      '</div>'
+    );
+  }
+
+  function syncThermalRangeGranularityUi() {
+    var g = document.getElementById('thermal-range-granularity');
+    var startEl = document.getElementById('thermal-range-start');
+    var endEl = document.getElementById('thermal-range-end');
+    var hint = document.getElementById('thermal-range-limits-hint');
+    var granularity = g && g.value ? g.value : 'daily';
+    if (granularity === 'yearly' && startEl && endEl) {
+      var today = todayIso();
+      startEl.value = addDays(today, -365);
+      endEl.value = today;
+    } else if (startEl && endEl) {
+      if (!endEl.value && startEl.value) endEl.value = startEl.value;
+      if (
+        startEl.value &&
+        endEl.value &&
+        compareIso(dateToIso(startEl.value), dateToIso(endEl.value)) > 0
+      ) {
+        endEl.value = startEl.value;
+      }
+    }
+    var hintHtml = limitsHintHtml(granularity);
+    if (hint) hint.outerHTML = hintHtml;
+  }
+
+  function readDepthEnabledFromDom() {
+    var enabled = { soil0: true, soil6: true, soil18: true, soil54: true };
+    document.querySelectorAll('.thermal-depth-toggle').forEach(function (el) {
+      var key = el.getAttribute('data-depth');
+      if (key) enabled[key] = !!el.checked;
+    });
+    var state = ensureState();
+    if (state) state.depthEnabled = enabled;
+    return enabled;
+  }
+
+  function summaryChipsHtml(stats) {
+    return (
+      '<div style="display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px 0;">' +
+      chip(
+        t('Helada', 'Frost'),
+        stats.frostHours + ' h ≤ ' + fmtTemp(FROST_THRESHOLD, 0),
+        stats.frostHours > 0 ? '#b91c1c' : '#15803d',
+        stats.frostHours > 0 ? '#fee2e2' : '#dcfce7'
+      ) +
+      chip(
+        t('Suelo bajo', 'Soil low'),
+        stats.soilHoursBelow + ' h < ' + fmtTemp(SOIL_REF_LO, 0),
+        '#1d4ed8',
+        '#dbeafe'
+      ) +
+      chip(
+        t('Suelo alto', 'Soil high'),
+        stats.soilHoursAbove + ' h > ' + fmtTemp(SOIL_REF_HI, 0),
+        '#c2410c',
+        '#ffedd5'
+      ) +
+      chip(
+        t('Pico radiación', 'Peak radiation'),
+        stats.peakRad != null ? Math.round(stats.peakRad) + ' W/m²' : '—',
+        '#7c2d12',
+        '#fff7ed'
+      ) +
+      '</div>'
+    );
+  }
+
+  function chip(label, value, color, bg) {
+    return (
+      '<span style="display:inline-flex;flex-direction:column;gap:2px;padding:8px 12px;border-radius:8px;background:' +
+      bg +
+      ';border:1px solid ' +
+      color +
+      '33;min-width:120px;">' +
+      '<span style="font-size:11px;font-weight:600;color:' +
+      color +
+      ';">' +
+      label +
+      '</span>' +
+      '<span style="font-size:14px;font-weight:700;color:#111827;">' +
+      value +
+      '</span></span>'
+    );
+  }
+
+  function sectionShell(id, title, summaryHtml, chartHtml, tableHtml, open) {
+    return (
+      '<details class="thermal-section" id="' +
+      id +
+      '" ' +
+      (open ? 'open' : '') +
+      ' style="background:#fff;border:1px solid #fed7aa;border-radius:12px;margin-bottom:14px;overflow:hidden;">' +
+      '<summary style="cursor:pointer;padding:14px 16px;font-weight:600;color:#9a3412;background:#fff7ed;list-style:none;display:flex;align-items:center;justify-content:space-between;gap:12px;">' +
+      '<span>' +
+      title +
+      '</span>' +
+      '<span style="font-size:12px;font-weight:500;color:#7c2d12;">' +
+      summaryHtml +
+      '</span>' +
+      '</summary>' +
+      '<div style="padding:16px;">' +
+      chartHtml +
+      tableHtml +
+      '</div></details>'
+    );
+  }
+
+  function buildSoilTable(rows, depthEnabled) {
+    var cols = DEPTHS.filter(function (d) {
+      return depthEnabled[d.key] !== false;
+    });
+    if (!cols.length) cols = DEPTHS.slice(0, 1);
+    var head =
+      '<tr><th style="padding:6px;border:1px solid #fed7aa;">' +
+      t('Hora', 'Hour') +
+      '</th>' +
+      cols
+        .map(function (d) {
+          return (
+            '<th style="padding:6px;border:1px solid #fed7aa;color:' +
+            d.color +
+            ';">' +
+            depthLabel(d.cm) +
+            '</th>'
+          );
+        })
+        .join('') +
+      '<th style="padding:6px;border:1px solid #fed7aa;">' +
+      t('vs rango', 'vs range') +
+      '</th></tr>';
+    var body = (rows || [])
+      .slice(0, 500)
+      .map(function (r) {
+        var soil = numOrNull(r.soil0);
+        var zone =
+          soil == null
+            ? '—'
+            : soil < SOIL_REF_LO
+              ? t('bajo', 'low')
+              : soil > SOIL_REF_HI
+                ? t('alto', 'high')
+                : t('en rango', 'in range');
+        return (
+          '<tr><td style="padding:5px;border:1px solid #fed7aa;text-align:center;">' +
+          String(r.at || '').replace('T', ' ').slice(0, 16) +
+          '</td>' +
+          cols
+            .map(function (d) {
+              return (
+                '<td style="padding:5px;border:1px solid #fed7aa;text-align:center;">' +
+                fmtTempNum(r[d.key]) +
+                '</td>'
+              );
+            })
+            .join('') +
+          '<td style="padding:5px;border:1px solid #fed7aa;text-align:center;">' +
+          zone +
+          '</td></tr>'
+        );
+      })
+      .join('');
+    return (
+      '<details style="margin-top:12px;">' +
+      '<summary style="cursor:pointer;font-size:13px;font-weight:600;color:#7c2d12;">📋 ' +
+      t('Tabla de temperaturas de suelo', 'Soil temperature table') +
+      '</summary>' +
+      '<div style="overflow:auto;max-height:320px;margin-top:8px;">' +
+      '<table style="width:100%;border-collapse:collapse;font-size:12px;"><thead>' +
+      head +
+      '</thead><tbody>' +
+      body +
+      '</tbody></table></div></details>'
+    );
+  }
+
+  function buildFrostTable(nightRows, frostEvents, stats) {
+    var eventsHtml =
+      '<p style="margin:0 0 8px 0;font-size:13px;color:#7c2d12;">' +
+      t('Mínima del aire:', 'Air minimum:') +
+      ' <strong>' +
+      fmtTemp(stats.minAir) +
+      '</strong>' +
+      (stats.minAirAt
+        ? ' · ' + t('hora', 'time') + ' ' + String(stats.minAirAt).replace('T', ' ').slice(0, 16)
+        : '') +
+      ' · ' +
+      t('Horas ≤ umbral de helada:', 'Hours ≤ frost threshold:') +
+      ' <strong>' +
+      stats.frostHours +
+      '</strong> (≤ ' +
+      fmtTemp(FROST_THRESHOLD, 0) +
+      ')</p>';
+    if (frostEvents && frostEvents.length) {
+      eventsHtml +=
+        '<p style="margin:0 0 8px 0;font-size:12px;color:#92400e;">' +
+        t('Episodios de helada:', 'Frost episodes:') +
+        ' ' +
+        frostEvents.length +
+        '</p>';
+    }
+    var head =
+      '<tr>' +
+      [
+        t('Hora', 'Hour'),
+        t('Aire', 'Air') + ' (' + tempSymbol() + ')',
+        t('Punto de rocío', 'Dew point') + ' (' + tempSymbol() + ')',
+        t('Viento', 'Wind'),
+        t('Nubosidad', 'Cloud cover'),
+        t('Suelo superficie', 'Surface soil') + ' (' + depthLabel(0) + ')'
+      ]
+        .map(function (h) {
+          return '<th style="padding:6px;border:1px solid #fecaca;">' + h + '</th>';
+        })
+        .join('') +
+      '</tr>';
+    var body = (nightRows || [])
+      .slice(0, 300)
+      .map(function (r) {
+        return (
+          '<tr>' +
+          '<td style="padding:5px;border:1px solid #fecaca;text-align:center;">' +
+          String(r.at || '').replace('T', ' ').slice(0, 16) +
+          '</td>' +
+          '<td style="padding:5px;border:1px solid #fecaca;text-align:center;">' +
+          fmtTempNum(r.airTemp) +
+          '</td>' +
+          '<td style="padding:5px;border:1px solid #fecaca;text-align:center;">' +
+          fmtTempNum(r.dewPoint) +
+          '</td>' +
+          '<td style="padding:5px;border:1px solid #fecaca;text-align:center;">' +
+          fmtWind(r.windSpeed) +
+          '</td>' +
+          '<td style="padding:5px;border:1px solid #fecaca;text-align:center;">' +
+          (r.cloudCover != null ? Math.round(r.cloudCover) + ' %' : '—') +
+          '</td>' +
+          '<td style="padding:5px;border:1px solid #fecaca;text-align:center;">' +
+          fmtTempNum(r.soil0) +
+          '</td></tr>'
+        );
+      })
+      .join('');
+    return (
+      eventsHtml +
+      '<p style="margin:0 0 8px 0;font-size:12px;color:#78716c;">' +
+      t(
+        'Suelo a 0 cm = referencia de superficie, no temperatura de hoja.',
+        '0 cm soil = surface reference, not leaf temperature.'
+      ) +
+      '</p>' +
+      '<details style="margin-top:8px;">' +
+      '<summary style="cursor:pointer;font-size:13px;font-weight:600;color:#991b1b;">📋 ' +
+      t('Detalle nocturno (aire ≤ umbral de helada)', 'Night detail (air ≤ frost threshold)') +
+      ' (≤ ' +
+      fmtTemp(FROST_THRESHOLD, 0) +
+      ')</summary>' +
+      '<div style="overflow:auto;max-height:280px;margin-top:8px;">' +
+      (body
+        ? '<table style="width:100%;border-collapse:collapse;font-size:12px;"><thead>' +
+          head +
+          '</thead><tbody>' +
+          body +
+          '</tbody></table>'
+        : '<p style="font-size:13px;color:#64748b;">' +
+          t('Sin horas de helada en el periodo.', 'No frost hours in the period.') +
+          '</p>') +
+      '</div></details>'
+    );
+  }
+
+  function buildHeatTable(rows) {
+    var head =
+      '<tr><th style="padding:6px;border:1px solid #fed7aa;">' +
+      t('Hora', 'Hour') +
+      '</th><th style="padding:6px;border:1px solid #fed7aa;">' +
+      t('T aire', 'Air T') +
+      ' (' +
+      tempSymbol() +
+      ')</th><th style="padding:6px;border:1px solid #fed7aa;">' +
+      t('Radiación', 'Radiation') +
+      ' (W/m²)</th></tr>';
+    var body = (rows || [])
+      .slice(0, 500)
+      .map(function (r) {
+        return (
+          '<tr><td style="padding:5px;border:1px solid #fed7aa;text-align:center;">' +
+          String(r.at || '').replace('T', ' ').slice(0, 16) +
+          '</td><td style="padding:5px;border:1px solid #fed7aa;text-align:center;">' +
+          fmtTempNum(r.airTemp) +
+          '</td><td style="padding:5px;border:1px solid #fed7aa;text-align:center;">' +
+          (r.shortwaveRadiationWm2 != null ? Math.round(r.shortwaveRadiationWm2) : '—') +
+          '</td></tr>'
+        );
+      })
+      .join('');
+    return (
+      '<details style="margin-top:12px;">' +
+      '<summary style="cursor:pointer;font-size:13px;font-weight:600;color:#7c2d12;">📋 ' +
+      t('Tabla aire / radiación', 'Air / radiation table') +
+      '</summary>' +
+      '<div style="overflow:auto;max-height:280px;margin-top:8px;">' +
+      '<table style="width:100%;border-collapse:collapse;font-size:12px;"><thead>' +
+      head +
+      '</thead><tbody>' +
+      body +
+      '</tbody></table></div></details>'
+    );
+  }
+
+  function buildPeriodSummaryTable(periodRows) {
+    if (!periodRows || !periodRows.length) return '';
+    var head =
+      '<tr>' +
+      [
+        t('Periodo', 'Period'),
+        t('T mín aire', 'Min air T') + ' (' + tempSymbol() + ')',
+        t('H helada', 'Frost h'),
+        t('Suelo bajo', 'Soil low'),
+        t('Suelo alto', 'Soil high'),
+        t('Pico rad.', 'Peak rad.')
+      ]
+        .map(function (h) {
+          return '<th style="padding:6px;border:1px solid #fed7aa;">' + h + '</th>';
+        })
+        .join('') +
+      '</tr>';
+    var body = periodRows
+      .map(function (r) {
+        return (
+          '<tr>' +
+          '<td style="padding:5px;border:1px solid #fed7aa;text-align:center;">' +
+          r.period +
+          '</td>' +
+          '<td style="padding:5px;border:1px solid #fed7aa;text-align:center;">' +
+          fmtTempNum(r.minAir) +
+          '</td>' +
+          '<td style="padding:5px;border:1px solid #fed7aa;text-align:center;">' +
+          r.frostHours +
+          '</td>' +
+          '<td style="padding:5px;border:1px solid #fed7aa;text-align:center;">' +
+          r.soilHoursBelow +
+          '</td>' +
+          '<td style="padding:5px;border:1px solid #fed7aa;text-align:center;">' +
+          r.soilHoursAbove +
+          '</td>' +
+          '<td style="padding:5px;border:1px solid #fed7aa;text-align:center;">' +
+          (r.peakRad != null ? Math.round(r.peakRad) : '—') +
+          '</td></tr>'
+        );
+      })
+      .join('');
+    return (
+      '<details open style="margin-top:8px;">' +
+      '<summary style="cursor:pointer;font-size:13px;font-weight:600;color:#7c2d12;">📋 ' +
+      t('Resumen por periodo', 'Period summary') +
+      '</summary>' +
+      '<div style="overflow:auto;max-height:320px;margin-top:8px;">' +
+      '<table style="width:100%;border-collapse:collapse;font-size:12px;"><thead>' +
+      head +
+      '</thead><tbody>' +
+      body +
+      '</tbody></table></div></details>'
+    );
+  }
+
+  function renderResults(result) {
+    var box = document.getElementById('thermal-results');
+    if (!box || !result) return;
+    destroyCharts();
+    var rows = result.hourlyRows || [];
+    var stats = result.stats || analyzeRows(rows);
+    var granularity = (result.meta && result.meta.granularity) || 'hourly';
+    var depthEnabled = result.depthEnabled || readDepthEnabledFromDom();
+    var periodRows = result.periodRows || [];
+    var showHourlyCharts = granularity === 'hourly' || rows.length <= 24 * 10;
+
+    var soilChart =
+      '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap;">' +
+      '<span style="font-size:13px;color:#7c2d12;">' +
+      t('Curvas por profundidad · horas bajo/sobre el rango en superficie (0 cm)', 'Depth curves · hours below/above range at surface (0 cm)') +
+      '</span>' +
+      '<span style="display:inline-block;padding:4px 10px;border-radius:999px;background:#dcfce7;color:#166534;font-size:12px;font-weight:600;">' +
+      t('Rango de referencia:', 'Reference range:') +
+      ' ' +
+      soilRefRangeLabel() +
+      '</span></div>' +
+      '<div style="position:relative;height:280px;overflow-x:auto;">' +
+      '<div style="min-width:' +
+      Math.max(640, rows.length * (granularity === 'hourly' ? HOURLY_CURVE_PX_PER_HOUR : 4)) +
+      'px;height:260px;"><canvas id="thermal-chart-soil"></canvas></div></div>';
+
+    var frostChart =
+      '<div style="position:relative;height:240px;margin-bottom:8px;"><canvas id="thermal-chart-frost"></canvas></div>';
+
+    var heatChart =
+      '<div style="position:relative;height:260px;overflow-x:auto;">' +
+      '<div style="min-width:' +
+      Math.max(640, rows.length * (granularity === 'hourly' ? HOURLY_CURVE_PX_PER_HOUR : 4)) +
+      'px;height:240px;"><canvas id="thermal-chart-heat"></canvas></div></div>' +
+      '<p style="margin:8px 0 0;font-size:13px;color:#7c2d12;">' +
+      t('Pico de radiación (no se suman watts):', 'Peak radiation (watts are not summed):') +
+      ' <strong>' +
+      (stats.peakRad != null ? Math.round(stats.peakRad) + ' W/m²' : '—') +
+      '</strong>' +
+      (stats.peakRadAt
+        ? ' · ' + String(stats.peakRadAt).replace('T', ' ').slice(0, 16)
+        : '') +
+      '</p>';
+
+    var periodTable = granularity !== 'hourly' ? buildPeriodSummaryTable(periodRows) : '';
+
+    box.innerHTML =
+      summaryChipsHtml(stats) +
+      sectionShell(
+        'thermal-sec-soil',
+        '🌡️ ' + t('Temperatura del suelo', 'Soil temperature'),
+        stats.soilHoursBelow +
+          ' h ' +
+          t('bajo', 'low') +
+          ' · ' +
+          stats.soilHoursAbove +
+          ' h ' +
+          t('alto', 'high'),
+        soilChart,
+        buildSoilTable(showHourlyCharts ? rows : rows.slice(0, 120), depthEnabled) + periodTable,
+        true
+      ) +
+      sectionShell(
+        'thermal-sec-frost',
+        '❄️ ' + t('Helada', 'Frost'),
+        stats.frostHours +
+          ' h ≤ ' +
+          fmtTemp(FROST_THRESHOLD, 0) +
+          ' · ' +
+          t('mín', 'min') +
+          ' ' +
+          fmtTemp(stats.minAir),
+        frostChart,
+        buildFrostTable(stats.nightFrostDetails, stats.frostEvents, stats),
+        true
+      ) +
+      sectionShell(
+        'thermal-sec-heat',
+        '☀️ ' + t('Calor y radiación', 'Heat and radiation'),
+        stats.peakRad != null ? Math.round(stats.peakRad) + ' W/m² ' + t('pico', 'peak') : '—',
+        heatChart,
+        buildHeatTable(showHourlyCharts ? rows : rows.slice(0, 120)),
+        true
+      );
+
+    loadChartJs(function (ok) {
+      if (!ok || !w.Chart) return;
+      paintSoilChart(rows, depthEnabled, granularity);
+      paintFrostChart(rows, periodRows, granularity);
+      paintHeatChart(rows, granularity);
+    });
+  }
+
+  function paintSoilChart(rows, depthEnabled, granularity) {
+    var canvas = document.getElementById('thermal-chart-soil');
+    if (!canvas || !w.Chart) return;
+    var multiDay = {};
+    rows.forEach(function (r) {
+      if (r.date) multiDay[r.date] = true;
+    });
+    var isMulti = Object.keys(multiDay).length > 1;
+    var labels = rows.map(function (r) {
+      return hourLabel(r.at, isMulti);
+    });
+    var loDisp = fromSiTemp(SOIL_REF_LO);
+    var hiDisp = fromSiTemp(SOIL_REF_HI);
+    var datasets = DEPTHS.filter(function (d) {
+      return depthEnabled[d.key] !== false;
+    }).map(function (d) {
+      return {
+        label: depthLabel(d.cm),
+        data: rows.map(function (r) {
+          return fromSiTemp(r[d.key]);
+        }),
+        borderColor: d.color,
+        backgroundColor: d.color,
+        borderWidth: 2,
+        pointRadius: rows.length > 48 ? 0 : 2,
+        tension: 0.25,
+        spanGaps: true,
+        fill: false
+      };
+    });
+    if (!datasets.length) return;
+    var chart = new w.Chart(canvas.getContext('2d'), {
+      type: 'line',
+      data: { labels: labels, datasets: datasets },
+      plugins: [soilBandPlugin()],
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        interaction: { mode: 'index', intersect: false },
+        plugins: {
+          legend: { position: 'bottom' },
+          title: {
+            display: true,
+            text:
+              t('Temperatura del suelo', 'Soil temperature') +
+              (granularity === 'hourly'
+                ? ' · ' + t('hora a hora', 'hour by hour')
+                : '')
+          },
+          tooltip: {
+            callbacks: {
+              afterBody: function () {
+                return [
+                  t('Rango de referencia', 'Reference range') + ': ' + soilRefRangeLabel()
+                ];
+              }
+            }
+          }
+        },
+        scales: {
+          x: {
+            title: { display: true, text: t('Hora del día', 'Hour of day') },
+            ticks: { maxRotation: 0, autoSkip: true, maxTicksLimit: 12 }
+          },
+          y: {
+            title: { display: true, text: tempSymbol() },
+            suggestedMin:
+              loDisp != null ? Math.min(fromSiTemp(10), loDisp - (isUs() ? 8 : 4)) : undefined,
+            suggestedMax:
+              hiDisp != null ? Math.max(fromSiTemp(30), hiDisp + (isUs() ? 4 : 2)) : undefined
+          }
+        }
+      }
+    });
+    chartInstances.push(chart);
+  }
+
+  function paintFrostChart(rows, periodRows, granularity) {
+    var canvas = document.getElementById('thermal-chart-frost');
+    if (!canvas || !w.Chart) return;
+    if (granularity !== 'hourly' && periodRows && periodRows.length) {
+      var chartP = new w.Chart(canvas.getContext('2d'), {
+        type: 'bar',
+        data: {
+          labels: periodRows.map(function (r) {
+            return r.period;
+          }),
+          datasets: [
+            {
+              label: t('Horas ≤ umbral helada', 'Hours ≤ frost threshold'),
+              data: periodRows.map(function (r) {
+                return r.frostHours;
+              }),
+              backgroundColor: 'rgba(185, 28, 28, 0.75)'
+            },
+            {
+              label: t('T mín aire', 'Min air T') + ' (' + tempSymbol() + ')',
+              data: periodRows.map(function (r) {
+                return fromSiTemp(r.minAir);
+              }),
+              type: 'line',
+              borderColor: '#1d4ed8',
+              backgroundColor: '#1d4ed8',
+              yAxisID: 'yTemp',
+              tension: 0.2,
+              pointRadius: 3
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { position: 'bottom' } },
+          scales: {
+            y: { title: { display: true, text: t('Horas', 'Hours') }, beginAtZero: true },
+            yTemp: {
+              position: 'right',
+              title: { display: true, text: tempSymbol() },
+              grid: { drawOnChartArea: false }
+            }
+          }
+        }
+      });
+      chartInstances.push(chartP);
+      return;
+    }
+    var multiDay = {};
+    rows.forEach(function (r) {
+      if (r.date) multiDay[r.date] = true;
+    });
+    var isMulti = Object.keys(multiDay).length > 1;
+    var frostLine = fromSiTemp(FROST_THRESHOLD);
+    var chart = new w.Chart(canvas.getContext('2d'), {
+      type: 'line',
+      data: {
+        labels: rows.map(function (r) {
+          return hourLabel(r.at, isMulti);
+        }),
+        datasets: [
+          {
+            label: t('T aire', 'Air T') + ' (' + tempSymbol() + ')',
+            data: rows.map(function (r) {
+              return fromSiTemp(r.airTemp);
+            }),
+            borderColor: '#1d4ed8',
+            backgroundColor: '#1d4ed8',
+            borderWidth: 2,
+            pointRadius: rows.length > 48 ? 0 : 2,
+            tension: 0.25,
+            fill: false
+          },
+          {
+            label: t('Punto de rocío', 'Dew point'),
+            data: rows.map(function (r) {
+              return fromSiTemp(r.dewPoint);
+            }),
+            borderColor: '#0ea5e9',
+            borderDash: [4, 3],
+            borderWidth: 1.5,
+            pointRadius: 0,
+            tension: 0.25,
+            fill: false
+          },
+          {
+            label:
+              t('Suelo superficie', 'Surface soil') + ' (' + depthLabel(0) + ')',
+            data: rows.map(function (r) {
+              return fromSiTemp(r.soil0);
+            }),
+            borderColor: '#ea580c',
+            borderWidth: 1.5,
+            pointRadius: 0,
+            tension: 0.25,
+            fill: false
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        interaction: { mode: 'index', intersect: false },
+        plugins: {
+          legend: { position: 'bottom' },
+          annotation: undefined
+        },
+        scales: {
+          x: { ticks: { maxRotation: 0, autoSkip: true, maxTicksLimit: 12 } },
+          y: {
+            title: { display: true, text: tempSymbol() },
+            grace: '8%'
+          }
+        }
+      },
+      plugins: [
+        {
+          id: 'npFrostZeroLine',
+          beforeDatasetsDraw: function (chartInst) {
+            var yScale = chartInst.scales && chartInst.scales.y;
+            var area = chartInst.chartArea;
+            if (!yScale || !area || frostLine == null) return;
+            var y0 = yScale.getPixelForValue(frostLine);
+            if (!Number.isFinite(y0) || y0 < area.top || y0 > area.bottom) return;
+            var ctx = chartInst.ctx;
+            ctx.save();
+            ctx.strokeStyle = 'rgba(185, 28, 28, 0.55)';
+            ctx.lineWidth = 1.5;
+            ctx.setLineDash([6, 4]);
+            ctx.beginPath();
+            ctx.moveTo(area.left, y0);
+            ctx.lineTo(area.right, y0);
+            ctx.stroke();
+            ctx.restore();
+          }
+        }
+      ]
+    });
+    chartInstances.push(chart);
+  }
+
+  function paintHeatChart(rows, granularity) {
+    var canvas = document.getElementById('thermal-chart-heat');
+    if (!canvas || !w.Chart) return;
+    var multiDay = {};
+    rows.forEach(function (r) {
+      if (r.date) multiDay[r.date] = true;
+    });
+    var isMulti = Object.keys(multiDay).length > 1;
+    var chart = new w.Chart(canvas.getContext('2d'), {
+      type: 'line',
+      data: {
+        labels: rows.map(function (r) {
+          return hourLabel(r.at, isMulti);
+        }),
+        datasets: [
+          {
+            label: t('T aire', 'Air T') + ' (' + tempSymbol() + ')',
+            data: rows.map(function (r) {
+              return fromSiTemp(r.airTemp);
+            }),
+            borderColor: '#c2410c',
+            backgroundColor: '#c2410c',
+            yAxisID: 'yTemp',
+            borderWidth: 2,
+            pointRadius: rows.length > 48 ? 0 : 2,
+            tension: 0.25,
+            fill: false
+          },
+          {
+            label: t('Radiación (W/m²)', 'Radiation (W/m²)'),
+            data: rows.map(function (r) {
+              return numOrNull(r.shortwaveRadiationWm2);
+            }),
+            borderColor: '#ca8a04',
+            backgroundColor: 'rgba(250, 204, 21, 0.18)',
+            yAxisID: 'yRad',
+            borderWidth: 2,
+            pointRadius: 0,
+            tension: 0.2,
+            fill: true
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        interaction: { mode: 'index', intersect: false },
+        plugins: {
+          legend: { position: 'bottom' },
+          title: {
+            display: true,
+            text:
+              t('Aire y radiación solar', 'Air and solar radiation') +
+              (granularity ? ' · ' + granularity : '')
+          }
+        },
+        scales: {
+          x: { ticks: { maxRotation: 0, autoSkip: true, maxTicksLimit: 12 } },
+          yTemp: {
+            type: 'linear',
+            position: 'left',
+            title: { display: true, text: tempSymbol() }
+          },
+          yRad: {
+            type: 'linear',
+            position: 'right',
+            title: { display: true, text: 'W/m²' },
+            grid: { drawOnChartArea: false },
+            beginAtZero: true
+          }
+        }
+      }
+    });
+    chartInstances.push(chart);
+  }
+
+  async function fetchThermalRiskSeries(evt) {
+    var loc = getLocation();
+    if (!loc || loc.lat == null || loc.lng == null) {
+      alert('⚠️ ' + t('Primero agrega un polígono en Ubicación.', 'First add a polygon in Location.'));
+      return;
+    }
+    var granularityEl = document.getElementById('thermal-range-granularity');
+    var startEl = document.getElementById('thermal-range-start');
+    var endEl = document.getElementById('thermal-range-end');
+    var statusEl = document.getElementById('thermal-status');
+    var granularity = granularityEl ? granularityEl.value : 'hourly';
+    var startDate = dateToIso(startEl ? startEl.value : '');
+    var endDate = dateToIso(endEl ? endEl.value : '');
+    if (!startDate || !endDate) {
+      alert('⚠️ ' + t('Selecciona fecha inicio y fin.', 'Select start and end dates.'));
+      return;
+    }
+    if (compareIso(startDate, endDate) > 0) {
+      alert(
+        '⚠️ ' +
+          t(
+            'La fecha inicio debe ser menor o igual a la fecha fin.',
+            'Start date must be before or equal to end date.'
+          )
+      );
+      return;
+    }
+    var forecastMax = forecastMaxIso();
+    if (compareIso(endDate, forecastMax) > 0) {
+      var go = w.confirm(
+        t(
+          'Aviso: el pronóstico confiable llega ~hasta ' +
+            forecastMax +
+            ' (hoy + 7 días).\n\n¿Continuar con lo disponible?',
+          'Notice: reliable forecast goes ~to ' +
+            forecastMax +
+            ' (today + 7 days).\n\nContinue with whatever is available?'
+        )
+      );
+      if (!go) return;
+    }
+
+    var depthEnabled = readDepthEnabledFromDom();
+    var btn = evt && evt.target ? evt.target : document.getElementById('thermal-btn-fetch');
+    var original = btn ? btn.innerHTML : '';
+    if (btn) {
+      btn.disabled = true;
+      btn.innerHTML = '⏳ ' + t('Descargando...', 'Downloading...');
+    }
+    if (statusEl) {
+      statusEl.textContent = t('Consultando Open-Meteo…', 'Querying Open-Meteo…');
+    }
+    try {
+      loadChartJs(function () {});
+      var hourlyRows = await fetchThermalHourlyRows(loc.lat, loc.lng, startDate, endDate);
+      if (!hourlyRows.length) {
+        throw new Error(t('Sin datos para ese rango.', 'No data for that range.'));
+      }
+      var stats = analyzeRows(hourlyRows);
+      var periodRows = aggregateByPeriod(hourlyRows, granularity);
+      var result = {
+        meta: {
+          granularity: granularity,
+          startDate: startDate,
+          endDate: endDate,
+          generatedAt: new Date().toISOString(),
+          location: { lat: loc.lat, lng: loc.lng },
+          sampleHours: hourlyRows.length,
+          soilRefLo: SOIL_REF_LO,
+          soilRefHi: SOIL_REF_HI
+        },
+        hourlyRows: hourlyRows,
+        periodRows: periodRows,
+        stats: stats,
+        depthEnabled: depthEnabled
+      };
+      var state = ensureState();
+      if (state) {
+        state.rangeState = {
+          granularity: granularity,
+          startDate: startDate,
+          endDate: endDate
+        };
+        state.depthEnabled = depthEnabled;
+        // Persistido: resumen liviano. Serie horaria solo en sessionLastResult.
+        state.lastResult = {
+          meta: result.meta,
+          periodRows: periodRows,
+          stats: stats,
+          depthEnabled: depthEnabled
+        };
+      }
+      sessionLastResult = result;
+      if (typeof w.persistClimateAnalysis === 'function') {
+        try {
+          w.persistClimateAnalysis();
+        } catch (ePersist) {}
+      }
+      renderResults(result);
+      if (statusEl) {
+        statusEl.textContent =
+          t('Serie lista:', 'Series ready:') +
+          ' ' +
+          hourlyRows.length +
+          ' ' +
+          t('horas', 'hours') +
+          ' · ' +
+          startDate +
+          ' → ' +
+          endDate;
+      }
+    } catch (e) {
+      console.error('fetchThermalRiskSeries:', e);
+      var errMsg = e && e.message ? String(e.message) : t('Error de red', 'Network error');
+      if (statusEl) statusEl.textContent = '❌ ' + errMsg;
+      alert(
+        '❌ ' +
+          t('No se pudo descargar la serie de riesgo térmico.', 'Could not download thermal risk series.') +
+          '\n\n' +
+          errMsg
+      );
+    } finally {
+      if (btn) {
+        btn.disabled = false;
+        btn.innerHTML = original || '⬇️ ' + t('Descargar serie', 'Download series');
+      }
+    }
+  }
+
+  function restoreThermalRiskIfNeeded() {
+    var box = document.getElementById('thermal-results');
+    if (!box) return;
+    if (sessionLastResult && sessionLastResult.hourlyRows && sessionLastResult.hourlyRows.length) {
+      if (box.getAttribute('data-thermal-restored') === '1' && box.innerHTML.trim()) return;
+      box.setAttribute('data-thermal-restored', '1');
+      renderResults(sessionLastResult);
+      return;
+    }
+    var state = ensureState();
+    if (state && state.lastResult && state.lastResult.stats && !box.innerHTML.trim()) {
+      box.innerHTML =
+        summaryChipsHtml(state.lastResult.stats) +
+        '<p style="margin:0;font-size:13px;color:#7c2d12;">' +
+        t(
+          'Hay un resumen guardado de la última descarga. Pulsa «Descargar serie» para volver a ver gráficas y tablas hora a hora.',
+          'A summary from the last download is saved. Press “Download series” to reload hourly charts and tables.'
+        ) +
+        '</p>';
+    }
+  }
+
+  function onDepthToggleChange() {
+    if (!sessionLastResult || !sessionLastResult.hourlyRows) return;
+    var depthEnabled = readDepthEnabledFromDom();
+    sessionLastResult.depthEnabled = depthEnabled;
+    renderResults(sessionLastResult);
+  }
+
+  function bindThermalDepthToggles() {
+    var root = document.getElementById('climate-thermal');
+    if (!root || root.getAttribute('data-thermal-depth-bound') === '1') return;
+    root.setAttribute('data-thermal-depth-bound', '1');
+    root.addEventListener('change', function (e) {
+      var tEl = e.target;
+      if (!tEl || !tEl.classList || !tEl.classList.contains('thermal-depth-toggle')) return;
+      onDepthToggleChange();
+    });
+  }
+
+  w.NpThermalRisk = {
+    createClimateThermalRiskTabHTML: createClimateThermalRiskTabHTML,
+    fetchThermalRiskSeries: fetchThermalRiskSeries,
+    syncThermalRangeGranularityUi: syncThermalRangeGranularityUi,
+    restoreThermalRiskIfNeeded: restoreThermalRiskIfNeeded,
+    bindThermalDepthToggles: bindThermalDepthToggles,
+    SOIL_REF_LO: SOIL_REF_LO,
+    SOIL_REF_HI: SOIL_REF_HI
+  };
+  w.createClimateThermalRiskTabHTML = createClimateThermalRiskTabHTML;
+  w.fetchThermalRiskSeries = fetchThermalRiskSeries;
+  w.syncThermalRangeGranularityUi = syncThermalRangeGranularityUi;
+  w.restoreThermalRiskIfNeeded = restoreThermalRiskIfNeeded;
+  w.bindThermalDepthToggles = bindThermalDepthToggles;
+})(typeof window !== 'undefined' ? window : this);

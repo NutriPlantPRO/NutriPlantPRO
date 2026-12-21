@@ -247,28 +247,23 @@
 
     <h2>5. Conversor de sensor 0–100 → % volumétrico (pestaña 4)</h2>
     <p>
-      Misma herramienta 🫧. Muchos lectores capacitivos entregan un índice <strong>0–100</strong> que <strong>no es % volumétrico</strong>.
-      Esta pestaña traduce la lectura a θ (% vol.) usando el almacén del suelo.
+      Misma herramienta 🫧. UI en tres pasos: (1) cómo habla el medidor, (2) lectura 0–100,
+      (3) PMP y CC del suelo (desde textura o lab). El 0–100 <strong>no es % volumétrico</strong>; el resultado es θ.
     </p>
-    <h3>Escala del equipo</h3>
+    <h3>Escala del medidor</h3>
     <ul>
-      <li><strong>0 = húmedo · 100 = seco</strong> (default; común en capacitivos) → índice = (100 − lectura) / 100.</li>
+      <li><strong>0 = húmedo · 100 = seco</strong> (default; común) → índice = (100 − lectura) / 100.</li>
       <li><strong>0 = seco · 100 = húmedo</strong> → índice = lectura / 100.</li>
     </ul>
-    <h3>Mapeo a % vol. (sí depende del suelo)</h3>
-    <p>
-      Opción recomendada: interpolación lineal entre <strong>PMP y CC</strong> de la pestaña 1
-      (seco del sensor ≈ PMP; húmedo ≈ CC). Alternativa: entre 0% vol. y un θ máx. editable.
-    </p>
+    <h3>Cálculo (siempre con el suelo)</h3>
+    <p>Seco del medidor ≈ <strong>PMP</strong>; húmedo ≈ <strong>CC</strong>. Interpolación lineal:</p>
     <div class="mt-formula">
-      θ ≈ PMP + índice × (CC − PMP) &nbsp;(mapeo PMP–CC)
+      θ ≈ PMP + índice × (CC − PMP)
     </div>
-    <h3>Traer CC / PMP desde textura</h3>
+    <h3>Traer PMP / CC desde textura</h3>
     <p>
-      Flujo práctico: en pestaña 2 pones <strong>arena, limo y arcilla</strong> (o el triángulo) → clase USDA →
-      botón <strong>«Traer CC / PMP desde textura (pestaña 2)»</strong> carga el <strong>punto medio típico</strong>
-      de CC y PMP ilustrativos a la pestaña 1 y recalcula el conversor.
-      Si tienes laboratorio, afina CC/PMP a mano después.
+      Pestaña 2: <strong>arena, limo y arcilla</strong> → clase USDA → botón
+      <strong>«Traer PMP y CC desde textura»</strong> (punto medio típico). Lab: editar en pestaña 1.
     </p>
     <div class="mt-note">
       <p>
@@ -485,28 +480,23 @@
 
     <h2>5. Sensor 0–100 → volumetric % converter (tab 4)</h2>
     <p>
-      Same 🫧 tool. Many capacitive readers output a <strong>0–100</strong> index that is <strong>not volumetric %</strong>.
-      This tab maps the reading to θ (% vol.) using the soil water store.
+      Same 🫧 tool. Three steps: (1) how the meter speaks, (2) 0–100 reading,
+      (3) soil PWP and FC (from texture or lab). The 0–100 is <strong>not volumetric %</strong>; the result is θ.
     </p>
-    <h3>Device scale</h3>
+    <h3>Meter scale</h3>
     <ul>
-      <li><strong>0 = wet · 100 = dry</strong> (default; common on capacitive meters) → index = (100 − reading) / 100.</li>
+      <li><strong>0 = wet · 100 = dry</strong> (default; common) → index = (100 − reading) / 100.</li>
       <li><strong>0 = dry · 100 = wet</strong> → index = reading / 100.</li>
     </ul>
-    <h3>Mapping to % vol. (does depend on soil)</h3>
-    <p>
-      Recommended: linear interpolation between <strong>PWP and FC</strong> from tab 1
-      (sensor dry ≈ PWP; wet ≈ FC). Alternative: between 0% vol. and an editable θ max.
-    </p>
+    <h3>Calculation (always uses the soil)</h3>
+    <p>Meter dry ≈ <strong>PWP</strong>; wet ≈ <strong>FC</strong>. Linear interpolation:</p>
     <div class="mt-formula">
-      θ ≈ PWP + index × (FC − PWP) &nbsp;(PWP–FC mapping)
+      θ ≈ PWP + index × (FC − PWP)
     </div>
-    <h3>Pull FC / PWP from texture</h3>
+    <h3>Pull PWP / FC from texture</h3>
     <p>
-      Practical flow: on tab 2 enter <strong>sand, silt and clay</strong> (or the triangle) → USDA class →
-      button <strong>“Pull FC / PWP from texture (tab 2)”</strong> loads the <strong>typical midpoint</strong>
-      of illustrative FC and PWP into tab 1 and recalculates the converter.
-      If you have lab data, refine FC/PWP by hand afterward.
+      Tab 2: <strong>sand, silt and clay</strong> → USDA class →
+      <strong>“Pull PWP and FC from texture”</strong> (typical midpoint). Lab: edit on tab 1.
     </p>
     <div class="mt-note">
       <p>

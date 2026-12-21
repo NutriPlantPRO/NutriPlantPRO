@@ -301,6 +301,7 @@ function crossProjectSignals(data, params) {
     chapters: {
       flujo: chapter('flujo-nutriplant-pro'),
       vpd: chapter('vpd-deficit-presion-vapor'),
+      thermal_risk: chapter('riesgo-termico-clima'),
       foliar: chapter('analisis-foliar-dop'),
       foliar_window: chapter('ventanas-aplicacion-foliar'),
       meq: chapter('porcentaje-meq-aniones-cationes')

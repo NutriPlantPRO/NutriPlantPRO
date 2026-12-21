@@ -77,6 +77,7 @@ module.exports = [
       assert.ok(names.indexOf('list_my_farm_monitor_findings') >= 0);
       assert.ok(names.indexOf('list_my_farm_sales') >= 0);
       assert.ok(names.indexOf('create_my_project') >= 0);
+      assert.ok(names.indexOf('show_field_location_map') >= 0);
       assert.ok(names.indexOf('create_farm_activity') >= 0);
       assert.ok(names.indexOf('add_ionometro_reading') >= 0);
       assert.ok(names.indexOf('list_my_farm_categories') >= 0);
@@ -1239,17 +1240,53 @@ module.exports = [
     }
   },
   {
-    name: 'Público: initialize declara modos en instructions + v0.8.1',
+    name: 'Público: initialize declara modos en instructions + v0.8.2',
     run: async function () {
       var res = await handler(
         mcpEvent('POST', { jsonrpc: '2.0', id: 9, method: 'initialize', params: {} })
       );
       var body = JSON.parse(res.body);
-      assert.equal(body.result.serverInfo.version, '0.8.1');
+      assert.equal(body.result.serverInfo.version, '0.8.2');
       assert.match(body.result.instructions, /DOS MODOS|Sin cuenta/i);
       assert.match(body.result.instructions, /create_my_project|ESCRITURA/i);
       assert.match(body.result.instructions, /suscriptor vigente|idempotency_key/i);
+      assert.match(body.result.instructions, /show_field_location_map/i);
       assert.ok(body.result.capabilities.prompts);
+      assert.ok(body.result.capabilities.resources);
+    }
+  },
+  {
+    name: 'Público: show_field_location_map + resource UI',
+    run: async function () {
+      var list = tools.toolsList();
+      var mapTool = list.find(function (t) { return t.name === 'show_field_location_map'; });
+      assert.ok(mapTool);
+      assert.equal(mapTool.securitySchemes[0].type, 'noauth');
+      assert.ok(mapTool._meta.ui && mapTool._meta.ui.resourceUri);
+      var shown = await tools.callTool('show_field_location_map', {
+        mode: 'polygon',
+        project_id: 'proj-demo'
+      }, null);
+      assert.equal(shown.ok, true);
+      assert.equal(shown.input.mode, 'polygon');
+      assert.equal(shown.input.project_id, 'proj-demo');
+      assert.ok(shown._uiResourceUri);
+      var resources = tools.resourcesList();
+      assert.equal(resources[0].uri, shown._uiResourceUri);
+      var read = tools.resourceRead(shown._uiResourceUri);
+      assert.ok(read && read.contents && read.contents[0].text.indexOf('leaflet') >= 0);
+      var res = await handler(
+        mcpEvent('POST', {
+          jsonrpc: '2.0',
+          id: 44,
+          method: 'tools/call',
+          params: { name: 'show_field_location_map', arguments: { mode: 'point' } }
+        })
+      );
+      var body = JSON.parse(res.body);
+      assert.ok(body.result._meta);
+      assert.equal(body.result._meta.ui.resourceUri, shown._uiResourceUri);
+      assert.equal(body.result._meta['openai/outputTemplate'], shown._uiResourceUri);
     }
   }
 ];

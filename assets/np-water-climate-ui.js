@@ -43,6 +43,12 @@
   };
 
   var phrases = {
+    'Riesgo térmico': 'Thermal risk',
+    'Temperatura del suelo': 'Soil temperature',
+    'Calor y radiación': 'Heat and radiation',
+    'Descargar serie': 'Download series',
+    'Profundidades de suelo': 'Soil depths',
+    'Rango de referencia:': 'Reference range:',
     'Lámina de riego y balance hídrico': 'Irrigation depth and water balance',
     'Ventanas de Aplicación Foliar': 'Foliar Application Windows',
     'Uniformidad de riego': 'Irrigation uniformity',

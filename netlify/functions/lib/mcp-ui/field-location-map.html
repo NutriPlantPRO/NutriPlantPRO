@@ -1,0 +1,494 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>NutriPlant · Ubicación</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    :root {
+      --bg: #0b1220;
+      --panel: #111827;
+      --line: #1f2937;
+      --text: #e5e7eb;
+      --muted: #94a3b8;
+      --accent: #2563eb;
+      --ok: #059669;
+      --warn: #d97706;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      height: 100%;
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+    .wrap {
+      display: grid;
+      grid-template-rows: auto 1fr auto;
+      height: 100%;
+      min-height: 420px;
+    }
+    .bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      padding: 10px 12px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--line);
+    }
+    .bar label { font-size: 12px; color: var(--muted); }
+    .bar input, .bar select, .bar button {
+      font: inherit;
+      font-size: 13px;
+      border-radius: 8px;
+      border: 1px solid #334155;
+      background: #0f172a;
+      color: var(--text);
+      padding: 7px 10px;
+    }
+    .bar input { min-width: 140px; flex: 1 1 140px; }
+    .bar button {
+      cursor: pointer;
+      background: #1e293b;
+      white-space: nowrap;
+    }
+    .bar button.primary { background: var(--accent); border-color: #1d4ed8; font-weight: 700; }
+    .bar button.ok { background: var(--ok); border-color: #047857; font-weight: 700; }
+    .bar button:disabled { opacity: 0.45; cursor: not-allowed; }
+    #map { width: 100%; height: 100%; min-height: 280px; background: #0a0f1a; }
+    .foot {
+      padding: 8px 12px 10px;
+      border-top: 1px solid var(--line);
+      background: var(--panel);
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.4;
+    }
+    .foot strong { color: var(--text); }
+    .modes { display: inline-flex; gap: 4px; }
+    .modes button.active { background: var(--accent); border-color: #1d4ed8; }
+    .hint-warn { color: #fbbf24; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="bar">
+      <div class="modes" role="group" aria-label="Modo">
+        <button type="button" id="btnModePoint" data-mode="point">Punto</button>
+        <button type="button" id="btnModePoly" data-mode="polygon" class="active">Polígono</button>
+      </div>
+      <input id="searchQ" type="search" placeholder="Buscar lugar…" autocomplete="off" />
+      <button type="button" id="btnSearch">Buscar</button>
+      <button type="button" id="btnHere">Ubicar donde estoy</button>
+      <input id="latIn" type="number" step="any" placeholder="Lat" style="min-width:90px;flex:0 0 90px" />
+      <input id="lngIn" type="number" step="any" placeholder="Lng" style="min-width:90px;flex:0 0 90px" />
+      <button type="button" id="btnGoCoords">Ir</button>
+      <button type="button" id="btnUndo" disabled>Quitar vértice</button>
+      <button type="button" id="btnClear">Limpiar</button>
+      <button type="button" id="btnConfirm" class="ok" disabled>Usar selección</button>
+    </div>
+    <div id="map" role="application" aria-label="Mapa de ubicación NutriPlant"></div>
+    <div class="foot" id="status">Cargando mapa…</div>
+  </div>
+  <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+(function () {
+  'use strict';
+
+  var TEMPLATE = 'ui://widget/field-location-map.html';
+  var state = {
+    mode: 'polygon',
+    projectId: '',
+    lang: 'es',
+    vertices: [],
+    point: null,
+    marker: null,
+    polyLayer: null,
+    map: null
+  };
+
+  var el = {
+    status: document.getElementById('status'),
+    searchQ: document.getElementById('searchQ'),
+    latIn: document.getElementById('latIn'),
+    lngIn: document.getElementById('lngIn'),
+    btnModePoint: document.getElementById('btnModePoint'),
+    btnModePoly: document.getElementById('btnModePoly'),
+    btnUndo: document.getElementById('btnUndo'),
+    btnConfirm: document.getElementById('btnConfirm')
+  };
+
+  function t(es, en) {
+    return state.lang === 'en' ? en : es;
+  }
+
+  function openai() {
+    return typeof window !== 'undefined' ? window.openai : undefined;
+  }
+
+  function setStatus(html) {
+    el.status.innerHTML = html;
+  }
+
+  function polygonCenter(poly) {
+    if (!poly || !poly.length) return null;
+    var lat = 0, lng = 0;
+    for (var i = 0; i < poly.length; i++) {
+      lat += Number(poly[i][0]) || 0;
+      lng += Number(poly[i][1]) || 0;
+    }
+    return { lat: lat / poly.length, lng: lng / poly.length };
+  }
+
+  function polygonAreaHa(poly) {
+    if (!poly || poly.length < 3) return null;
+    var R = 6371000;
+    var rad = Math.PI / 180;
+    var sum = 0;
+    for (var i = 0; i < poly.length; i++) {
+      var j = (i + 1) % poly.length;
+      var lat1 = Number(poly[i][0]) * rad;
+      var lat2 = Number(poly[j][0]) * rad;
+      var dLng = (Number(poly[j][1]) - Number(poly[i][1])) * rad;
+      sum += dLng * (2 + Math.sin(lat1) + Math.sin(lat2));
+    }
+    var area = Math.abs((sum * R * R) / 2);
+    return Math.round((area / 10000) * 1000) / 1000;
+  }
+
+  function selectionPayload() {
+    if (state.mode === 'point') {
+      if (!state.point) return null;
+      return {
+        ok: true,
+        kind: 'point',
+        point: state.point,
+        project_id: state.projectId || null,
+        note_es:
+          'Punto para consulta (VPD/clima free). Para Clima PRO / radar del proyecto hace falta polígono ≥3 vértices.',
+        note_en:
+          'Point for lookup (free VPD/climate). Project PRO climate/radar needs a polygon with ≥3 vertices.'
+      };
+    }
+    if (state.vertices.length < 3) return null;
+    var center = polygonCenter(state.vertices);
+    var areaHa = polygonAreaHa(state.vertices);
+    return {
+      ok: true,
+      kind: 'polygon',
+      polygon: state.vertices.map(function (v) { return [v[0], v[1]]; }),
+      center: center,
+      area_hectares: areaHa,
+      project_id: state.projectId || null,
+      note_es: 'Polígono listo para set_my_project_location (guardar en NutriPlant).',
+      note_en: 'Polygon ready for set_my_project_location (save in NutriPlant).'
+    };
+  }
+
+  function refreshLayers() {
+    if (!state.map) return;
+    if (state.marker) {
+      state.map.removeLayer(state.marker);
+      state.marker = null;
+    }
+    if (state.polyLayer) {
+      state.map.removeLayer(state.polyLayer);
+      state.polyLayer = null;
+    }
+    if (state.mode === 'point' && state.point) {
+      state.marker = L.marker([state.point.lat, state.point.lng]).addTo(state.map);
+      el.latIn.value = String(state.point.lat);
+      el.lngIn.value = String(state.point.lng);
+    }
+    if (state.mode === 'polygon' && state.vertices.length) {
+      state.polyLayer = L.polygon(state.vertices.map(function (v) {
+        return [v[0], v[1]];
+      }), { color: '#2563eb', weight: 2, fillOpacity: 0.2 }).addTo(state.map);
+      state.vertices.forEach(function (v) {
+        L.circleMarker([v[0], v[1]], { radius: 4, color: '#93c5fd' }).addTo(state.polyLayer);
+      });
+    }
+    el.btnUndo.disabled = !(state.mode === 'polygon' && state.vertices.length);
+    el.btnConfirm.disabled = !selectionPayload();
+    updateStatusText();
+  }
+
+  function updateStatusText() {
+    if (state.mode === 'point') {
+      if (!state.point) {
+        setStatus(t(
+          'Modo <strong>punto</strong>: busca, ubícate o haz clic en el mapa. Sirve para consulta (p. ej. VPD free), no sustituye el polígono del proyecto.',
+          '<strong>Point</strong> mode: search, locate, or click the map. For lookups (e.g. free VPD), not a substitute for the project polygon.'
+        ));
+        return;
+      }
+      setStatus(t(
+        'Punto <strong>' + state.point.lat.toFixed(5) + ', ' + state.point.lng.toFixed(5) + '</strong>. Pulsa <strong>Usar selección</strong>.',
+        'Point <strong>' + state.point.lat.toFixed(5) + ', ' + state.point.lng.toFixed(5) + '</strong>. Press <strong>Use selection</strong>.'
+      ));
+      return;
+    }
+    if (state.vertices.length < 3) {
+      setStatus(t(
+        'Modo <strong>polígono</strong>: clic en el mapa para vértices (≥3). Buscar / GPS / coords para centrar. ' +
+          (state.projectId ? 'Proyecto: <strong>' + state.projectId + '</strong>.' : '<span class="hint-warn">Sin project_id: la selección irá al chat para pegar o guardar después.</span>'),
+        '<strong>Polygon</strong> mode: click the map for vertices (≥3). Search / GPS / coords to center. ' +
+          (state.projectId ? 'Project: <strong>' + state.projectId + '</strong>.' : '<span class="hint-warn">No project_id: selection goes to chat to paste or save later.</span>')
+      ));
+      return;
+    }
+    var area = polygonAreaHa(state.vertices);
+    var c = polygonCenter(state.vertices);
+    setStatus(t(
+      'Polígono <strong>' + state.vertices.length + '</strong> vértices · ~<strong>' + area + ' ha</strong> · centro ' +
+        c.lat.toFixed(5) + ', ' + c.lng.toFixed(5) + '. Pulsa <strong>Usar selección</strong> para enviarlo a NutriPlant.',
+      'Polygon <strong>' + state.vertices.length + '</strong> vertices · ~<strong>' + area + ' ha</strong> · center ' +
+        c.lat.toFixed(5) + ', ' + c.lng.toFixed(5) + '. Press <strong>Use selection</strong> to send it to NutriPlant.'
+    ));
+  }
+
+  function setMode(mode) {
+    state.mode = mode === 'point' ? 'point' : 'polygon';
+    el.btnModePoint.classList.toggle('active', state.mode === 'point');
+    el.btnModePoly.classList.toggle('active', state.mode === 'polygon');
+    refreshLayers();
+  }
+
+  function flyTo(lat, lng, zoom) {
+    if (!state.map) return;
+    state.map.setView([lat, lng], zoom || Math.max(state.map.getZoom(), 15));
+  }
+
+  function applyPoint(lat, lng) {
+    state.point = { lat: Number(lat), lng: Number(lng) };
+    if (state.mode !== 'point') setMode('point');
+    else refreshLayers();
+    flyTo(state.point.lat, state.point.lng, 16);
+  }
+
+  async function searchPlace(q) {
+    q = String(q || '').trim();
+    if (!q) return;
+    setStatus(t('Buscando…', 'Searching…'));
+    try {
+      var url = 'https://photon.komoot.io/api/?q=' + encodeURIComponent(q) + '&limit=1';
+      var res = await fetch(url);
+      var data = await res.json();
+      var f = data && data.features && data.features[0];
+      if (!f || !f.geometry || !f.geometry.coordinates) {
+        setStatus(t('No se encontró el lugar.', 'Place not found.'));
+        return;
+      }
+      var lng = f.geometry.coordinates[0];
+      var lat = f.geometry.coordinates[1];
+      flyTo(lat, lng, 15);
+      if (state.mode === 'point') applyPoint(lat, lng);
+      else {
+        el.latIn.value = String(lat);
+        el.lngIn.value = String(lng);
+        setStatus(t('Mapa centrado. Marca vértices con clic.', 'Map centered. Click to add vertices.'));
+      }
+    } catch (e) {
+      setStatus(t('No se pudo buscar el lugar.', 'Could not search for that place.'));
+    }
+  }
+
+  function locateHere() {
+    if (!navigator.geolocation) {
+      setStatus(t('Este entorno no permite geolocalización.', 'Geolocation is not available here.'));
+      return;
+    }
+    setStatus(t('Obteniendo ubicación…', 'Getting location…'));
+    navigator.geolocation.getCurrentPosition(
+      function (pos) {
+        var lat = pos.coords.latitude;
+        var lng = pos.coords.longitude;
+        flyTo(lat, lng, 16);
+        if (state.mode === 'point') applyPoint(lat, lng);
+        else {
+          el.latIn.value = String(lat);
+          el.lngIn.value = String(lng);
+          setStatus(t('Ubicación actual. Marca el polígono con clic.', 'Current location. Click to draw the polygon.'));
+        }
+      },
+      function () {
+        setStatus(t('No se pudo obtener tu ubicación.', 'Could not get your location.'));
+      },
+      { enableHighAccuracy: true, timeout: 12000 }
+    );
+  }
+
+  function goCoords() {
+    var lat = parseFloat(el.latIn.value);
+    var lng = parseFloat(el.lngIn.value);
+    if (!isFinite(lat) || !isFinite(lng)) {
+      setStatus(t('Ingresa lat y lng numéricos.', 'Enter numeric lat and lng.'));
+      return;
+    }
+    flyTo(lat, lng, 16);
+    if (state.mode === 'point') applyPoint(lat, lng);
+    else setStatus(t('Coords aplicadas al centro del mapa.', 'Coords applied as map center.'));
+  }
+
+  async function confirmSelection() {
+    var payload = selectionPayload();
+    if (!payload) return;
+    el.btnConfirm.disabled = true;
+    setStatus(t('Enviando selección…', 'Sending selection…'));
+
+    var api = openai();
+    var saved = null;
+
+    if (
+      payload.kind === 'polygon' &&
+      payload.project_id &&
+      api &&
+      typeof api.callTool === 'function'
+    ) {
+      try {
+        saved = await api.callTool('set_my_project_location', {
+          project_id: payload.project_id,
+          polygon: payload.polygon,
+          center: payload.center,
+          area_hectares: payload.area_hectares
+        });
+      } catch (e) {
+        saved = { ok: false, error: String(e && e.message ? e.message : e) };
+      }
+    }
+
+    var follow =
+      (payload.kind === 'polygon'
+        ? t(
+            'Selección de mapa NutriPlant (polígono):\n',
+            'NutriPlant map selection (polygon):\n'
+          )
+        : t(
+            'Selección de mapa NutriPlant (punto — consulta, no Clima PRO del proyecto):\n',
+            'NutriPlant map selection (point — lookup, not project PRO climate):\n'
+          )) + JSON.stringify(payload, null, 2);
+
+    if (saved) {
+      follow +=
+        '\n\n' +
+        t('Resultado guardado en NutriPlant:\n', 'Save result in NutriPlant:\n') +
+        JSON.stringify(saved, null, 2);
+    }
+
+    if (api && typeof api.sendFollowUpMessage === 'function') {
+      try {
+        await api.sendFollowUpMessage({ prompt: follow });
+      } catch (e2) {
+        /* ignore */
+      }
+    }
+
+    if (saved && saved.ok !== false && !(saved.isError)) {
+      setStatus(t(
+        '✅ Polígono enviado a NutriPlant. Ya puede usarse el centro para clima/radar del proyecto.',
+        '✅ Polygon sent to NutriPlant. Center is ready for project climate/radar.'
+      ));
+    } else if (payload.kind === 'point') {
+      setStatus(t(
+        '✅ Punto enviado al chat. Úsalo para consulta free; para Clima PRO traza un polígono.',
+        '✅ Point sent to chat. Use it for free lookup; for PRO climate draw a polygon.'
+      ));
+    } else if (!payload.project_id) {
+      setStatus(t(
+        '✅ Polígono enviado al chat. Con project_id el complemento puede llamar set_my_project_location.',
+        '✅ Polygon sent to chat. With a project_id the plugin can call set_my_project_location.'
+      ));
+    } else {
+      setStatus(t(
+        'Selección lista en el chat. Si no se guardó solo, pide guardar con set_my_project_location.',
+        'Selection is in the chat. If it was not saved, ask to save with set_my_project_location.'
+      ));
+    }
+    el.btnConfirm.disabled = false;
+  }
+
+  function applyToolInput(input) {
+    input = input && typeof input === 'object' ? input : {};
+    if (input.lang === 'en' || input.language === 'en') state.lang = 'en';
+    if (input.mode === 'point' || input.mode === 'polygon') setMode(input.mode);
+    if (input.project_id) state.projectId = String(input.project_id);
+    if (Array.isArray(input.existing_polygon) && input.existing_polygon.length >= 3) {
+      state.vertices = input.existing_polygon.map(function (p) {
+        return [Number(p[0]), Number(p[1])];
+      });
+      setMode('polygon');
+      var c0 = polygonCenter(state.vertices);
+      if (c0) flyTo(c0.lat, c0.lng, 15);
+    } else if (input.center && input.center.lat != null && input.center.lng != null) {
+      flyTo(Number(input.center.lat), Number(input.center.lng), 14);
+    }
+    refreshLayers();
+  }
+
+  function bootMap() {
+    state.map = L.map('map', { zoomControl: true }).setView([23.6345, -102.5528], 5);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      attribution: '&copy; OpenStreetMap'
+    }).addTo(state.map);
+    state.map.on('click', function (ev) {
+      var lat = ev.latlng.lat;
+      var lng = ev.latlng.lng;
+      if (state.mode === 'point') {
+        applyPoint(lat, lng);
+        return;
+      }
+      state.vertices.push([lat, lng]);
+      refreshLayers();
+    });
+    setTimeout(function () { state.map.invalidateSize(); }, 50);
+  }
+
+  function bindUi() {
+    el.btnModePoint.addEventListener('click', function () { setMode('point'); });
+    el.btnModePoly.addEventListener('click', function () { setMode('polygon'); });
+    document.getElementById('btnSearch').addEventListener('click', function () {
+      searchPlace(el.searchQ.value);
+    });
+    el.searchQ.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Enter') {
+        ev.preventDefault();
+        searchPlace(el.searchQ.value);
+      }
+    });
+    document.getElementById('btnHere').addEventListener('click', locateHere);
+    document.getElementById('btnGoCoords').addEventListener('click', goCoords);
+    document.getElementById('btnUndo').addEventListener('click', function () {
+      state.vertices.pop();
+      refreshLayers();
+    });
+    document.getElementById('btnClear').addEventListener('click', function () {
+      state.vertices = [];
+      state.point = null;
+      refreshLayers();
+    });
+    document.getElementById('btnConfirm').addEventListener('click', confirmSelection);
+  }
+
+  function listenHost() {
+    var api = openai();
+    if (api && api.toolInput) applyToolInput(api.toolInput);
+    if (api && api.toolOutput && api.toolOutput.input) applyToolInput(api.toolOutput.input);
+    window.addEventListener('message', function () {
+      var a = openai();
+      if (a && a.toolInput) applyToolInput(a.toolInput);
+    });
+  }
+
+  bootMap();
+  bindUi();
+  listenHost();
+  setMode('polygon');
+  setStatus(t('Mapa listo.', 'Map ready.'));
+})();
+  </script>
+</body>
+</html>

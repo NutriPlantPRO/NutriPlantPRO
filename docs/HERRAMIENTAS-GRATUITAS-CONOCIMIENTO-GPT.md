@@ -312,13 +312,11 @@ Icono UI: **🫧** (login/dashboard). Cuatro pestañas internas. Manual: capítu
 - «¿Cuánto tiempo regar / qué caudal?» → pestaña **Simulador de humedecimiento**; distinguir tiempo geométrico (goteo) vs tiempo de reposición volumétrica (micro/balance).
 - «¿El bulbo es exacto?» → **No**; modelo empírico documentado + validación de campo.
 
-**Pestaña 4 · Sensor → % vol.** (misma tool):
+**Pestaña 4 · Sensor → % vol.** (misma tool — UI simple 1-2-3):
 
-- Primero elegir cómo mide el equipo: **0 = húmedo / 100 = seco** (default, común) o **0 = seco / 100 = húmedo**. Luego la lectura (ej. 60).
-- Índice de humedad = modo húmedo-en-cero ? `(100 − lectura)/100` : `lectura/100`.
-- Mapeo a % vol.: (a) lineal entre **PMP y CC** de la pestaña 1 (recomendado; **sí depende de textura/lab**), o (b) entre **0 y θ máx.** editable.
-- Botón **Traer CC/PMP desde textura (pestaña 2)**: usa clase USDA del triángulo → punto medio típico CC/PMP. **No pide densidad aparente** (DA sirve para gravimétrico↔volumétrico; este sensor se trata como escala relativa → θ).
-- El 0–100 del sensor **no es % vol.** Botón **Usar como humedad actual** → θ en pestaña 1. Estimación lineal; calibrar en campo.
+- (1) Escala del medidor: **0 = húmedo / 100 = seco** (default) o **0 = seco / 100 = húmedo**. (2) Lectura. (3) **Traer PMP/CC desde textura** (o lab en pestaña 1).
+- Índice = invertida ? `(100 − lectura)/100` : `lectura/100`. **θ = PMP + índice × (CC − PMP)**. Sin selector “0–θ máx” en UI (solo PMP–CC).
+- Muestra PMP/CC en solo lectura. **Sin DA.** Botón **Usar como humedad actual** → θ pestaña 1. Calibrar en campo.
 
 ### 💧 Lámina de riego y balance hídrico (`lamina-riego-free.html`)
 

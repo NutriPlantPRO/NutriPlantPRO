@@ -2522,7 +2522,7 @@
       ensureClimateAnalysisStructures();
       if (getProject().climateAnalysis.lastTab) last = getProject().climateAnalysis.lastTab;
     } catch (e) {}
-    var valid = ['climate-vpd', 'climate-rainfall', 'climate-ish', 'climate-live'];
+    var valid = ['climate-vpd', 'climate-rainfall', 'climate-ish', 'climate-thermal', 'climate-live'];
     if (valid.indexOf(last) < 0) last = 'climate-vpd';
     container.querySelectorAll('.tab-button').forEach(function (b) {
       b.classList.remove('active');
@@ -2568,6 +2568,18 @@
       if (tabId === 'climate-ish') {
         renderClimateIshPanel();
       }
+      if (tabId === 'climate-thermal') {
+        if (typeof window.bindThermalDepthToggles === 'function') {
+          try {
+            window.bindThermalDepthToggles();
+          } catch (errBind) {}
+        }
+        if (typeof window.restoreThermalRiskIfNeeded === 'function') {
+          try {
+            window.restoreThermalRiskIfNeeded();
+          } catch (errThermal) {}
+        }
+      }
       if (tabId === 'climate-live') {
         var p = getProject();
         if (p && p.climateAnalysis && p.climateAnalysis.lastReading) {
@@ -2577,6 +2589,13 @@
     });
     climateRestoreLastTab();
     initIrrigationQuickCalc();
+    try {
+      var activeThermal = container.querySelector('.tab-button.active[data-tab="climate-thermal"]');
+      if (activeThermal) {
+        if (typeof window.bindThermalDepthToggles === 'function') window.bindThermalDepthToggles();
+        if (typeof window.restoreThermalRiskIfNeeded === 'function') window.restoreThermalRiskIfNeeded();
+      }
+    } catch (eInitThermal) {}
   }
 
   function refreshClimateRainfallShellLabels() {

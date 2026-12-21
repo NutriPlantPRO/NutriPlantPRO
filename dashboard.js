@@ -27359,11 +27359,19 @@ function createClimateSectionHTML() {
     typeof window.createClimateLiveTabHTML === 'function'
       ? window.createClimateLiveTabHTML(hasPolygon, loc)
       : '<p>Pestaña tiempo actual no disponible.</p>';
+  var thermalTab =
+    typeof window.createClimateThermalRiskTabHTML === 'function'
+      ? window.createClimateThermalRiskTabHTML(hasPolygon, loc)
+      : '<p>Pestaña riesgo térmico no disponible.</p>';
   var vpdInner = createVPDSectionHTML();
   var satelliteNote =
     typeof window.climateSatelliteNoteHtml === 'function'
       ? window.climateSatelliteNoteHtml()
       : '';
+  var thermalTabLabel =
+    window.NpWaterClimateUI && typeof window.NpWaterClimateUI.t === 'function'
+      ? window.NpWaterClimateUI.t('Riesgo térmico', 'Thermal risk')
+      : 'Riesgo térmico';
   var html =
     '<div class="climate-container">' +
     satelliteNote +
@@ -27374,6 +27382,9 @@ function createClimateSectionHTML() {
     (window.NpWaterClimateUI && typeof window.NpWaterClimateUI.t === 'function'
       ? window.NpWaterClimateUI.t('Rendimiento hídrico', 'Hydric yield')
       : 'Rendimiento hídrico') +
+    '</span></button>' +
+    '<button type="button" class="tab-button" data-tab="climate-thermal"><span class="tab-icon">🔥</span><span class="tab-text">' +
+    thermalTabLabel +
     '</span></button>' +
     '<button type="button" class="tab-button" data-tab="climate-live"><span class="tab-icon">🌤️</span><span class="tab-text">Tiempo actual</span></button>' +
     '</div>' +
@@ -27386,6 +27397,9 @@ function createClimateSectionHTML() {
     '</div>' +
     '<div class="tab-content" id="climate-ish">' +
     ishTab +
+    '</div>' +
+    '<div class="tab-content" id="climate-thermal">' +
+    thermalTab +
     '</div>' +
     '<div class="tab-content" id="climate-live">' +
     liveTab +

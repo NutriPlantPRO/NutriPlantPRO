@@ -181,6 +181,13 @@
       keywords: 'ISH índice satisfacción hídrica rendimiento hídrico techo rendimiento agua semanas ETc ET0 Kc Fp déficit exceso riego mm m3/ha % efectivo Open-Meteo clima ciclo curva solo baja hydric yield water satisfaction'
     },
     {
+      href: 'capitulos/riesgo-termico-clima.html',
+      icon: '🔥',
+      pillar: 'E · Agua y clima',
+      title: 'Riesgo térmico (Clima)',
+      keywords: 'riesgo térmico thermal risk clima suelo temperatura 0 6 18 54 cm helada frost calor radiación shortwave W/m2 pico Open-Meteo banda 18-28 referencia VPD tiempo actual descargar serie hora diario semanal mensual anual'
+    },
+    {
       href: 'capitulos/ventanas-aplicacion-foliar.html',
       icon: '🍃',
       pillar: 'E · Agua y clima',

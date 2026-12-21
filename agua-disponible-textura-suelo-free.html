@@ -211,6 +211,52 @@
       margin-bottom: 12px;
       align-items: end;
     }
+    /* Pestaña 4 · sensor: 2 columnas en desktop, apilado limpio en móvil */
+    .grid-form--sensor {
+      grid-template-columns: 1fr;
+      gap: 10px 14px;
+      align-items: start;
+    }
+    .grid-form--sensor .field-stack--grow {
+      min-width: 0;
+    }
+    .grid-form--sensor .field-stack--narrow {
+      max-width: none;
+    }
+    .grid-form--sensor .field-stack--map-alone,
+    .grid-form--sensor .field-stack--span {
+      grid-column: 1 / -1;
+    }
+    .grid-form--sensor input.in[readonly] {
+      background: #f1f5f9;
+      color: #0f172a;
+      font-weight: 700;
+      cursor: default;
+    }
+    .grid-form--sensor .sens-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px 12px;
+      margin: 2px 0 0;
+    }
+    .grid-form--sensor .sens-actions .hint {
+      margin: 0;
+      flex: 1 1 12rem;
+      font-size: 12px;
+      line-height: 1.35;
+    }
+    @media (min-width: 640px) {
+      .grid-form--sensor {
+        grid-template-columns: minmax(0, 1.6fr) minmax(7.5rem, 0.55fr);
+      }
+      .grid-form--sensor .field-stack--span {
+        grid-column: 1 / -1;
+      }
+      .grid-form--sensor .sens-actions {
+        grid-column: 1 / -1;
+      }
+    }
     .field-stack {
       display: flex;
       flex-direction: column;
@@ -1275,45 +1321,45 @@
   </div>
 
   <div id="panel4" class="section-panel" role="tabpanel" aria-labelledby="tab4">
-    <h2 class="section-h2">Conversor de sensor 0–100 → humedad volumétrica</h2>
-    <p class="hint">Primero elige <strong>cómo habla tu equipo</strong> (0–100). Luego la lectura (ej. 60). El % vol. se estima con <strong>PMP y CC</strong> (dependen de la textura). Puedes <strong>traerlos desde la pestaña 2</strong> (arena/limo/arcilla → clase USDA → CC/PMP típicos) o usar lab en la pestaña 1. <strong>No pedimos densidad aparente</strong> aquí: el sensor ya va hacia volumétrico relativo; la DA serviría si convirtieras humedad gravimétrica (peso), no este caso.</p>
+    <h2 class="section-h2">De lectura del medidor → % volumétrico</h2>
+    <p class="hint">El medidor da un número 0–100. Aquí lo pasamos a <strong>humedad volumétrica</strong> (% vol.), que es lo que ocupas en riego.</p>
 
-    <div class="grid-form">
-      <div class="field-stack" style="grid-column:1/-1;">
-        <label class="f" for="sensScale">¿Cómo mide tu equipo el 0–100?</label>
+    <div class="grid-form grid-form--sensor">
+      <div class="field-stack field-stack--grow">
+        <label class="f" for="sensScale">1 · Cómo habla tu medidor</label>
         <select class="sel" id="sensScale">
-          <option value="inverted" selected>0 = húmedo · 100 = seco (muy común en lectores capacitivos)</option>
+          <option value="inverted" selected>0 = húmedo · 100 = seco (lo más común)</option>
           <option value="normal">0 = seco · 100 = húmedo</option>
         </select>
       </div>
-      <div class="field-stack">
-        <label class="f" for="sensRaw">Lectura del sensor (0–100)</label>
-        <input class="in" type="number" id="sensRaw" min="0" max="100" step="0.1" value="" placeholder="Ej. 60" />
+      <div class="field-stack field-stack--narrow">
+        <label class="f" for="sensRaw">2 · Lectura ahora</label>
+        <input class="in" type="number" id="sensRaw" min="0" max="100" step="0.1" value="" placeholder="60" />
       </div>
-      <div class="field-stack" style="grid-column:1/-1;">
-        <label class="f" for="sensMap">Cómo estimar el % vol. (usa el suelo)</label>
-        <select class="sel" id="sensMap">
-          <option value="pmp_cc" selected>Entre PMP y CC de la pestaña 1 (recomendado · textura/lab)</option>
-          <option value="zero_sat">Entre 0% vol. y un tope θ máx. (sin PMP–CC)</option>
-        </select>
+      <div class="sens-actions field-stack--span">
+        <button type="button" class="btn-sm" id="sensPullTexture">3 · Traer PMP y CC desde textura</button>
+        <p class="hint" id="sensTextureNote">Si no tienes lab: pestaña 2 (arena/limo/arcilla) y este botón. Si sí: edítalos en pestaña 1.</p>
       </div>
-      <div class="field-stack" id="sensThetaMaxWrap" hidden>
-        <label class="f" for="sensThetaMax">Tope húmedo θ máx. (% vol.)</label>
-        <input class="in" type="number" id="sensThetaMax" min="1" max="80" step="0.1" value="40" />
+      <div class="field-stack field-stack--narrow" id="sensPmpShowWrap">
+        <label class="f" for="sensPmpShow">PMP (% vol.)</label>
+        <input class="in" type="number" id="sensPmpShow" readonly tabindex="-1" />
+      </div>
+      <div class="field-stack field-stack--narrow" id="sensCcShowWrap">
+        <label class="f" for="sensCcShow">CC (% vol.)</label>
+        <input class="in" type="number" id="sensCcShow" readonly tabindex="-1" />
       </div>
     </div>
-    <div class="ws-actions" style="margin:8px 0 4px;">
-      <button type="button" class="btn-sm" id="sensPullTexture">Traer CC / PMP desde textura (pestaña 2)</button>
-    </div>
-    <p class="hint" id="sensTextureNote" style="margin-top:0;">Si ya pusiste arena, limo y arcilla en el triángulo, este botón carga CC/PMP ilustrativos de esa clase USDA a la pestaña 1 y recalcula.</p>
+    <!-- Modo avanzado oculto: se mantiene en DOM por persistencia antigua -->
+    <select id="sensMap" hidden aria-hidden="true"><option value="pmp_cc" selected>pmp_cc</option><option value="zero_sat">zero_sat</option></select>
+    <input type="hidden" id="sensThetaMax" value="40" />
 
-    <div class="calc-box" id="sensResults" style="margin-top:12px;">
+    <div class="calc-box" id="sensResults" style="margin-top:10px;">
       <h3>Resultado</h3>
-      <div id="sensHero" class="calc-hero-result" aria-live="polite">Elige la escala del equipo y escribe la lectura.</div>
+      <div id="sensHero" class="calc-hero-result" aria-live="polite">Elige la escala y escribe la lectura.</div>
       <div class="calc-row" id="sensLines"></div>
       <div class="note-drop">
         <span aria-hidden="true" style="font-size:18px;">📡</span>
-        <span>El número 0–100 del equipo <strong>no es % vol.</strong> Para pasarlo a volumétrico hace falta un rango de suelo: con <strong>PMP–CC</strong>, seco del sensor ≈ PMP y húmedo ≈ CC (PMP/CC cambian con la textura). Si tu sensor no llega a saturación real, calibra o usa laboratorio. No sustituye una sonda ya calibrada en % vol.</span>
+        <span>Idea simple: seco del medidor ≈ <strong>PMP</strong>, húmedo ≈ <strong>CC</strong>. El resultado es % vol. Calibrar en campo.</span>
       </div>
       <div class="ws-actions" style="margin-top:12px;">
         <button type="button" class="btn-sm btn-primary" id="sensApplyTheta">Usar como humedad actual (pestaña 1)</button>
@@ -1446,17 +1492,23 @@
     if (scale === 'normal') return r / 100;
     return (100 - r) / 100; /* invertida: 0 húmedo → 1 */
   }
+  function syncSensorSoilShows() {
+    var pmpEl = document.getElementById('pmp');
+    var ccEl = document.getElementById('cc');
+    var pmpShow = document.getElementById('sensPmpShow');
+    var ccShow = document.getElementById('sensCcShow');
+    if (pmpShow && pmpEl) pmpShow.value = pmpEl.value;
+    if (ccShow && ccEl) ccShow.value = ccEl.value;
+  }
   function updateSensorConv() {
     var rawEl = document.getElementById('sensRaw');
     var scaleEl = document.getElementById('sensScale');
-    var mapEl = document.getElementById('sensMap');
-    var maxWrap = document.getElementById('sensThetaMaxWrap');
-    var maxEl = document.getElementById('sensThetaMax');
     var hero = document.getElementById('sensHero');
     var lines = document.getElementById('sensLines');
     if (!rawEl || !hero || !lines) return;
-    var mapMode = mapEl ? mapEl.value : 'pmp_cc';
-    if (maxWrap) maxWrap.hidden = mapMode !== 'zero_sat';
+    syncSensorSoilShows();
+    var mapEl = document.getElementById('sensMap');
+    if (mapEl) mapEl.value = 'pmp_cc';
     var wet = sensorWetness01(rawEl.value, scaleEl ? scaleEl.value : 'inverted');
     if (wet == null) {
       hero.className = 'calc-hero-result is-visible';
@@ -1465,56 +1517,44 @@
         soilT('Humedad volumétrica', 'Volumetric moisture') +
         '</p>' +
         '<p class="calc-hero-result__sub" style="margin:0;">' +
-        soilT('Escribe la lectura del sensor (0–100).', 'Enter the sensor reading (0–100).') +
+        soilT('Escribe la lectura del medidor (paso 2).', 'Enter the meter reading (step 2).') +
         '</p>';
       lines.innerHTML = '';
       window._sensThetaVol = null;
       return;
     }
-    var lo = 0;
-    var hi = 40;
-    var mapLabel = '';
-    if (mapMode === 'pmp_cc') {
-      var pmp = Number(document.getElementById('pmp').value);
-      var cc = Number(document.getElementById('cc').value);
-      if (!isFinite(pmp) || !isFinite(cc) || cc <= pmp) {
-        hero.className = 'calc-hero-result is-visible';
-        hero.innerHTML =
-          '<p class="calc-hero-result__eyebrow">' +
-          soilT('Falta el rango del suelo', 'Soil range needed') +
-          '</p>' +
-          '<p class="calc-hero-result__sub" style="margin:0;">' +
-          soilT(
-            'Revisa CC y PMP en la pestaña 1, o usa «Traer CC / PMP desde textura».',
-            'Check FC and PWP on tab 1, or use “Pull FC / PWP from texture”.'
-          ) +
-          '</p>';
-        lines.innerHTML = '';
-        window._sensThetaVol = null;
-        return;
-      }
-      lo = pmp;
-      hi = cc;
-      mapLabel = soilT('PMP → CC (pestaña 1)', 'PWP → FC (tab 1)');
-    } else {
-      var tmax = Number(maxEl && maxEl.value);
-      if (!isFinite(tmax) || tmax <= 0) tmax = 40;
-      lo = 0;
-      hi = tmax;
-      mapLabel = soilT('0% → θ máx.', '0% → θ max');
+    var pmp = Number(document.getElementById('pmp').value);
+    var cc = Number(document.getElementById('cc').value);
+    if (!isFinite(pmp) || !isFinite(cc) || cc <= pmp) {
+      hero.className = 'calc-hero-result is-visible';
+      hero.innerHTML =
+        '<p class="calc-hero-result__eyebrow">' +
+        soilT('Falta el suelo (PMP y CC)', 'Soil range needed (PWP and FC)') +
+        '</p>' +
+        '<p class="calc-hero-result__sub" style="margin:0;">' +
+        soilT(
+          'Paso 3: trae PMP y CC desde textura, o ponlos en la pestaña 1.',
+          'Step 3: pull PWP and FC from texture, or set them on tab 1.'
+        ) +
+        '</p>';
+      lines.innerHTML = '';
+      window._sensThetaVol = null;
+      return;
     }
+    var lo = pmp;
+    var hi = cc;
     var theta = lo + wet * (hi - lo);
     theta = Math.round(theta * 10) / 10;
     window._sensThetaVol = theta;
     var thetaTxt = theta.toLocaleString(soilIsEn() ? 'en-US' : 'es-MX', { maximumFractionDigits: 1 });
     var scaleTxt =
       scaleEl && scaleEl.value === 'normal'
-        ? soilT('equipo: 0 seco · 100 húmedo', 'device: 0 dry · 100 wet')
-        : soilT('equipo: 0 húmedo · 100 seco', 'device: 0 wet · 100 dry');
+        ? soilT('0 seco · 100 húmedo', '0 dry · 100 wet')
+        : soilT('0 húmedo · 100 seco', '0 wet · 100 dry');
     hero.className = 'calc-hero-result is-visible';
     hero.innerHTML =
       '<p class="calc-hero-result__eyebrow">' +
-      soilT('Humedad volumétrica estimada (θ)', 'Estimated volumetric moisture (θ)') +
+      soilT('Humedad volumétrica del suelo', 'Soil volumetric moisture') +
       '</p>' +
       '<div class="calc-hero-result__values">' +
       '<span class="calc-hero-result__m3">' +
@@ -1524,34 +1564,27 @@
       '</div>' +
       '<p class="calc-hero-result__sub">' +
       soilT(
-        'Ese es el % de humedad en el suelo que usamos en NutriPlant (no el 0–100 del medidor).',
-        'That is the soil moisture % NutriPlant uses (not the meter’s 0–100).'
+        'Ese es el número que ocupas (no el 0–100 del medidor).',
+        'That is the number you use (not the meter’s 0–100).'
       ) +
       '</p>';
     lines.innerHTML =
       '<div>' +
-      soilT('Lectura del medidor', 'Meter reading') +
+      soilT('Medidor', 'Meter') +
       ': <strong>' +
       Number(rawEl.value) +
-      '</strong> · ' +
+      '</strong> (' +
       scaleTxt +
-      '</div>' +
+      ')</div>' +
       '<div>' +
-      soilT('Qué tan húmedo interpreta el sensor', 'How wet the sensor is read') +
-      ': <strong>' +
-      Math.round(wet * 1000) / 10 +
-      '%</strong></div>' +
-      '<div>' +
-      soilT('Rango de suelo usado', 'Soil range used') +
-      ': ' +
-      mapLabel +
-      ' (' +
+      soilT('Suelo usado', 'Soil used') +
+      ': PMP <strong>' +
       lo +
-      ' … ' +
+      '</strong> → CC <strong>' +
       hi +
-      ' % vol.)</div>';
+      '</strong> % vol.</div>';
   }
-  ['sensRaw', 'sensScale', 'sensMap', 'sensThetaMax', 'cc', 'pmp'].forEach(function (id) {
+  ['sensRaw', 'sensScale', 'cc', 'pmp'].forEach(function (id) {
     var el = document.getElementById(id);
     if (!el) return;
     el.addEventListener('input', updateSensorConv);
