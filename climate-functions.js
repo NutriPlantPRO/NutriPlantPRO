@@ -253,6 +253,13 @@
     } else {
       migrateIshState(p.climateAnalysis.ish);
     }
+    if (!p.climateAnalysis.thermalRisk || typeof p.climateAnalysis.thermalRisk !== 'object') {
+      p.climateAnalysis.thermalRisk = {
+        rangeState: null,
+        lastResult: null,
+        depthEnabled: { soil0: true, soil6: true, soil18: true, soil54: true }
+      };
+    }
   }
 
   function defaultIshState() {

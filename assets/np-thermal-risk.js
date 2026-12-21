@@ -21,8 +21,27 @@
   var HOURLY_CURVE_MIN_PX_PER_DAY = 720;
   var HOURLY_CHART_HEIGHT = 280;
   var chartInstances = [];
-  /** Serie horaria solo en memoria de sesión (no se persiste en el proyecto). */
+  /** Caché de sesión + espejo de lo guardado en climateAnalysis.thermalRisk.lastResult. */
   var sessionLastResult = null;
+  var sessionProjectId = null;
+
+  function currentProjectId() {
+    try {
+      if (typeof w.np_getCurrentProjectId === 'function') return String(w.np_getCurrentProjectId() || '');
+    } catch (e) {}
+    try {
+      return String(localStorage.getItem('nutriplant-current-project') || '');
+    } catch (e2) {}
+    return '';
+  }
+
+  function syncSessionToProject() {
+    var pid = currentProjectId();
+    if (sessionProjectId && pid && sessionProjectId !== pid) {
+      sessionLastResult = null;
+    }
+    sessionProjectId = pid || sessionProjectId;
+  }
 
   function countUniqueDates(rows) {
     var map = {};
@@ -1726,33 +1745,17 @@
           endDate: endDate
         };
         state.depthEnabled = depthEnabled;
-        // Persistido: resumen liviano. Serie horaria solo en sessionLastResult.
-        state.lastResult = {
-          meta: result.meta,
-          periodRows: periodRows,
-          stats: stats,
-          depthEnabled: depthEnabled
-        };
+        // Guardar serie completa en el proyecto (como VPD currentRangeTable).
+        state.lastResult = cloneThermalResult(result);
       }
       sessionLastResult = result;
-      if (typeof w.persistClimateAnalysis === 'function') {
-        try {
-          w.persistClimateAnalysis();
-        } catch (ePersist) {}
-      }
+      sessionProjectId = currentProjectId();
+      persistThermalRiskSafe();
+      var boxAfter = document.getElementById('thermal-results');
+      if (boxAfter) boxAfter.removeAttribute('data-thermal-restored');
       renderResults(result);
-      if (statusEl) {
-        statusEl.textContent =
-          t('Serie lista:', 'Series ready:') +
-          ' ' +
-          hourlyRows.length +
-          ' ' +
-          t('horas', 'hours') +
-          ' · ' +
-          startDate +
-          ' → ' +
-          endDate;
-      }
+      if (boxAfter) boxAfter.setAttribute('data-thermal-restored', '1');
+      setThermalStatusReady(hourlyRows.length, startDate, endDate);
     } catch (e) {
       console.error('fetchThermalRiskSeries:', e);
       var errMsg = e && e.message ? String(e.message) : t('Error de red', 'Network error');
@@ -1771,33 +1774,133 @@
     }
   }
 
+  function cloneThermalResult(result) {
+    if (!result) return null;
+    try {
+      return JSON.parse(JSON.stringify(result));
+    } catch (e) {
+      return result;
+    }
+  }
+
+  function persistThermalRiskSafe() {
+    if (typeof w.persistClimateAnalysis !== 'function') return;
+    try {
+      w.persistClimateAnalysis();
+    } catch (ePersist) {
+      console.warn('persistClimateAnalysis thermalRisk', ePersist);
+    }
+  }
+
+  function setThermalStatusReady(hours, startDate, endDate) {
+    var statusEl = document.getElementById('thermal-status');
+    if (!statusEl) return;
+    statusEl.textContent =
+      t('Serie lista:', 'Series ready:') +
+      ' ' +
+      hours +
+      ' ' +
+      t('horas', 'hours') +
+      ' · ' +
+      startDate +
+      ' → ' +
+      endDate +
+      ' · ' +
+      t('guardada en el proyecto', 'saved in the project');
+  }
+
+  function applyThermalFormFromState(state) {
+    if (!state) return;
+    var rs = state.rangeState || (state.lastResult && state.lastResult.meta) || null;
+    if (!rs) return;
+    var gEl = document.getElementById('thermal-range-granularity');
+    var startEl = document.getElementById('thermal-range-start');
+    var endEl = document.getElementById('thermal-range-end');
+    if (gEl && rs.granularity) gEl.value = rs.granularity;
+    if (startEl && rs.startDate) startEl.value = rs.startDate;
+    if (endEl && rs.endDate) endEl.value = rs.endDate;
+    var depthEnabled = state.depthEnabled || (state.lastResult && state.lastResult.depthEnabled);
+    if (depthEnabled) {
+      document.querySelectorAll('.thermal-depth-toggle').forEach(function (el) {
+        var key = el.getAttribute('data-depth');
+        if (key && depthEnabled[key] != null) el.checked = !!depthEnabled[key];
+      });
+    }
+  }
+
+  function getPersistedThermalResult() {
+    var state = ensureState();
+    if (!state || !state.lastResult) return null;
+    if (state.lastResult.hourlyRows && state.lastResult.hourlyRows.length) {
+      return state.lastResult;
+    }
+    return null;
+  }
+
   function restoreThermalRiskIfNeeded() {
     var box = document.getElementById('thermal-results');
     if (!box) return;
-    if (sessionLastResult && sessionLastResult.hourlyRows && sessionLastResult.hourlyRows.length) {
-      if (box.getAttribute('data-thermal-restored') === '1' && box.innerHTML.trim()) return;
-      box.setAttribute('data-thermal-restored', '1');
-      renderResults(sessionLastResult);
+    syncSessionToProject();
+    var state = ensureState();
+    applyThermalFormFromState(state);
+
+    var result = null;
+    if (
+      sessionLastResult &&
+      sessionLastResult.hourlyRows &&
+      sessionLastResult.hourlyRows.length &&
+      (!sessionProjectId || sessionProjectId === currentProjectId())
+    ) {
+      result = sessionLastResult;
+    } else {
+      result = getPersistedThermalResult();
+      if (result) {
+        sessionLastResult = cloneThermalResult(result);
+        sessionProjectId = currentProjectId();
+      }
+    }
+
+    if (!result || !result.hourlyRows || !result.hourlyRows.length) {
+      if (state && state.lastResult && state.lastResult.stats && !box.innerHTML.trim()) {
+        box.innerHTML =
+          summaryChipsHtml(state.lastResult.stats) +
+          '<p style="margin:8px 0 0;font-size:13px;color:#7c2d12;">' +
+          t(
+            'Quedó un resumen, pero no la serie horaria. Pulsa «Descargar serie» otra vez para guardar gráficas completas en el proyecto.',
+            'A summary remains, but not the hourly series. Press “Download series” again to save full charts in the project.'
+          ) +
+          '</p>';
+      }
       return;
     }
-    var state = ensureState();
-    if (state && state.lastResult && state.lastResult.stats && !box.innerHTML.trim()) {
-      box.innerHTML =
-        summaryChipsHtml(state.lastResult.stats) +
-        '<p style="margin:0;font-size:13px;color:#7c2d12;">' +
-        t(
-          'Hay un resumen guardado de la última descarga. Pulsa «Descargar serie» para volver a ver gráficas y tablas hora a hora.',
-          'A summary from the last download is saved. Press “Download series” to reload hourly charts and tables.'
-        ) +
-        '</p>';
-    }
+
+    if (box.getAttribute('data-thermal-restored') === '1' && box.innerHTML.trim()) return;
+    box.setAttribute('data-thermal-restored', '1');
+    renderResults(result);
+    var meta = result.meta || {};
+    setThermalStatusReady(
+      result.hourlyRows.length,
+      meta.startDate || '',
+      meta.endDate || ''
+    );
   }
 
   function onDepthToggleChange() {
     if (!sessionLastResult || !sessionLastResult.hourlyRows) return;
     var depthEnabled = readDepthEnabledFromDom();
     sessionLastResult.depthEnabled = depthEnabled;
+    var state = ensureState();
+    if (state) {
+      state.depthEnabled = depthEnabled;
+      if (state.lastResult) {
+        state.lastResult.depthEnabled = depthEnabled;
+      }
+      persistThermalRiskSafe();
+    }
+    var box = document.getElementById('thermal-results');
+    if (box) box.removeAttribute('data-thermal-restored');
     renderResults(sessionLastResult);
+    if (box) box.setAttribute('data-thermal-restored', '1');
   }
 
   function bindThermalDepthToggles() {
