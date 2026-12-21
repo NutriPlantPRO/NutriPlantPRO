@@ -43,6 +43,72 @@
     sessionProjectId = pid || sessionProjectId;
   }
 
+  function thermalSeriesStorageKey(pid) {
+    var id = pid || currentProjectId();
+    if (!id) return '';
+    var uid = '';
+    try {
+      uid = String(localStorage.getItem('nutriplant_user_id') || '');
+    } catch (e) {}
+    return 'np_thermal_series_v1_' + (uid || 'local') + '_' + id;
+  }
+
+  /**
+   * Serie horaria aparte del JSON del proyecto: no se pierde al recargar ni al
+   * sincronizar clima “ligero” a la nube (anti-cuota / anti-degradación).
+   */
+  function saveThermalSeriesLocal(result, pid) {
+    var key = thermalSeriesStorageKey(pid);
+    if (!key || !result || !result.hourlyRows || !result.hourlyRows.length) return false;
+    try {
+      localStorage.setItem(key, JSON.stringify(result));
+      return true;
+    } catch (e) {
+      console.warn('saveThermalSeriesLocal', e);
+      try {
+        // Reintento sin periodRows (se puede recalcular).
+        var slim = {
+          meta: result.meta || null,
+          stats: result.stats || null,
+          depthEnabled: result.depthEnabled || allDepthsEnabled(),
+          hourlyRows: result.hourlyRows,
+          periodRows: null
+        };
+        localStorage.setItem(key, JSON.stringify(slim));
+        return true;
+      } catch (e2) {
+        console.warn('saveThermalSeriesLocal retry', e2);
+        return false;
+      }
+    }
+  }
+
+  function loadThermalSeriesLocal(pid) {
+    var key = thermalSeriesStorageKey(pid);
+    if (!key) return null;
+    try {
+      var raw = localStorage.getItem(key);
+      if (!raw) return null;
+      var parsed = JSON.parse(raw);
+      if (parsed && parsed.hourlyRows && parsed.hourlyRows.length) return parsed;
+    } catch (e) {
+      console.warn('loadThermalSeriesLocal', e);
+    }
+    return null;
+  }
+
+  function slimThermalLastResultForProject(full) {
+    if (!full) return null;
+    return {
+      meta: full.meta || null,
+      stats: full.stats || null,
+      periodRows: full.periodRows || null,
+      depthEnabled: full.depthEnabled || allDepthsEnabled(),
+      hourlyRows: null,
+      seriesStoredLocally: true
+    };
+  }
+
   function countUniqueDates(rows) {
     var map = {};
     (rows || []).forEach(function (r) {
@@ -2126,12 +2192,12 @@
       }
       sessionLastResult = result;
       sessionProjectId = currentProjectId();
-      persistThermalRiskSafe();
+      var savedLocal = persistThermalRiskSafe();
       var boxAfter = document.getElementById('thermal-results');
       if (boxAfter) boxAfter.removeAttribute('data-thermal-restored');
       renderResults(result);
       if (boxAfter) boxAfter.setAttribute('data-thermal-restored', '1');
-      setThermalStatusReady(hourlyRows.length, startDate, endDate);
+      setThermalStatusReady(hourlyRows.length, startDate, endDate, savedLocal);
     } catch (e) {
       console.error('fetchThermalRiskSeries:', e);
       var errMsg = e && e.message ? String(e.message) : t('Error de red', 'Network error');
@@ -2160,31 +2226,58 @@
   }
 
   function persistThermalRiskSafe() {
-    // Asegura que currentProject (el que guarda persistClimateAnalysis) tenga la misma ref.
     ensureState();
-    if (typeof w.persistClimateAnalysis !== 'function') return;
-    try {
-      w.persistClimateAnalysis();
-    } catch (ePersist) {
-      console.warn('persistClimateAnalysis thermalRisk', ePersist);
-      var name = ePersist && ePersist.name ? String(ePersist.name) : '';
-      var msg = ePersist && ePersist.message ? String(ePersist.message) : '';
-      if (/quota|QuotaExceeded/i.test(name + ' ' + msg)) {
-        try {
-          alert(
-            t(
-              'La serie térmica es muy grande para el almacenamiento local. Se mantiene en esta sesión; al recargar puede pedirte descargarla de nuevo.',
-              'The thermal series is too large for local storage. It stays for this session; after reload you may need to download it again.'
-            )
-          );
-        } catch (eAlert) {}
+    var state = ensureState();
+    var full =
+      sessionLastResult && sessionLastResult.hourlyRows && sessionLastResult.hourlyRows.length
+        ? sessionLastResult
+        : state && state.lastResult && state.lastResult.hourlyRows && state.lastResult.hourlyRows.length
+          ? state.lastResult
+          : null;
+    var seriesOk = false;
+    if (full) {
+      seriesOk = saveThermalSeriesLocal(full);
+      if (state) {
+        // En el JSON del proyecto solo meta/resumen: la serie completa vive en la clave local.
+        state.rangeState = {
+          granularity: (full.meta && full.meta.granularity) || (state.rangeState && state.rangeState.granularity) || 'hourly',
+          startDate: (full.meta && full.meta.startDate) || (state.rangeState && state.rangeState.startDate) || '',
+          endDate: (full.meta && full.meta.endDate) || (state.rangeState && state.rangeState.endDate) || ''
+        };
+        state.depthEnabled = allDepthsEnabled();
+        state.lastResult = slimThermalLastResultForProject(full);
       }
     }
+    if (typeof w.persistClimateAnalysis === 'function') {
+      try {
+        w.persistClimateAnalysis();
+      } catch (ePersist) {
+        console.warn('persistClimateAnalysis thermalRisk', ePersist);
+      }
+    }
+    // Memoria de sesión sigue con la serie completa para no re-descargar en esta pestaña.
+    if (state && full) state.lastResult = full;
+    if (full) sessionLastResult = full;
+    if (full && !seriesOk) {
+      try {
+        alert(
+          t(
+            'No se pudo guardar la serie térmica en este navegador (poco espacio). Al recargar tendrás que descargarla otra vez.',
+            'Could not save the thermal series in this browser (low storage). After reload you will need to download it again.'
+          )
+        );
+      } catch (eAlert) {}
+    }
+    return seriesOk;
   }
 
-  function setThermalStatusReady(hours, startDate, endDate) {
+  function setThermalStatusReady(hours, startDate, endDate, savedLocal) {
     var statusEl = document.getElementById('thermal-status');
     if (!statusEl) return;
+    var saveNote =
+      savedLocal === false
+        ? t('no quedó guardada al recargar', 'not saved for reload')
+        : t('guardada en este navegador', 'saved in this browser');
     statusEl.textContent =
       t('Serie lista:', 'Series ready:') +
       ' ' +
@@ -2196,7 +2289,7 @@
       ' → ' +
       endDate +
       ' · ' +
-      t('guardada en el proyecto', 'saved in the project');
+      saveNote;
   }
 
   function applyThermalFormFromState(state) {
@@ -2212,6 +2305,8 @@
   }
 
   function getPersistedThermalResult() {
+    var local = loadThermalSeriesLocal();
+    if (local) return local;
     var state = ensureState();
     if (!state || !state.lastResult) return null;
     if (state.lastResult.hourlyRows && state.lastResult.hourlyRows.length) {
@@ -2225,6 +2320,26 @@
     if (!box) return;
     syncSessionToProject();
     var state = ensureState();
+    var localSeries = loadThermalSeriesLocal();
+    if (localSeries && localSeries.meta) {
+      if (!state.rangeState) {
+        state.rangeState = {
+          granularity: localSeries.meta.granularity || 'hourly',
+          startDate: localSeries.meta.startDate || '',
+          endDate: localSeries.meta.endDate || ''
+        };
+      } else {
+        if (!state.rangeState.startDate && localSeries.meta.startDate) {
+          state.rangeState.startDate = localSeries.meta.startDate;
+        }
+        if (!state.rangeState.endDate && localSeries.meta.endDate) {
+          state.rangeState.endDate = localSeries.meta.endDate;
+        }
+        if (!state.rangeState.granularity && localSeries.meta.granularity) {
+          state.rangeState.granularity = localSeries.meta.granularity;
+        }
+      }
+    }
     applyThermalFormFromState(state);
 
     var result = null;
@@ -2240,6 +2355,7 @@
       if (result) {
         sessionLastResult = cloneThermalResult(result);
         sessionProjectId = currentProjectId();
+        if (state) state.lastResult = sessionLastResult;
       }
     }
 
@@ -2249,8 +2365,8 @@
           summaryChipsHtml(state.lastResult.stats) +
           '<p style="margin:8px 0 0;font-size:13px;color:#7c2d12;">' +
           t(
-            'Quedó un resumen, pero no la serie horaria. Pulsa «Descargar serie» otra vez para guardar gráficas completas en el proyecto.',
-            'A summary remains, but not the hourly series. Press “Download series” again to save full charts in the project.'
+            'Quedó un resumen, pero no la serie horaria. Pulsa «Descargar serie» otra vez para guardar gráficas completas en este navegador.',
+            'A summary remains, but not the hourly series. Press “Download series” again to save full charts in this browser.'
           ) +
           '</p>';
       }
@@ -2264,7 +2380,8 @@
     setThermalStatusReady(
       result.hourlyRows.length,
       meta.startDate || '',
-      meta.endDate || ''
+      meta.endDate || '',
+      true
     );
   }
 
