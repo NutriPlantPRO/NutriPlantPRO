@@ -722,6 +722,30 @@
     return deduped;
   }
 
+  function rowDateKey(r) {
+    if (!r) return '';
+    if (r.date) return String(r.date).slice(0, 10);
+    var at = String(r.at || '');
+    return at.length >= 10 ? at.slice(0, 10) : '';
+  }
+
+  function bumpDayHours(map, order, dateKey, at) {
+    if (!dateKey) return;
+    if (!map[dateKey]) {
+      map[dateKey] = { date: dateKey, hours: 0, firstAt: at || null, lastAt: at || null };
+      order.push(dateKey);
+    }
+    map[dateKey].hours += 1;
+    if (at) map[dateKey].lastAt = at;
+    if (!map[dateKey].firstAt && at) map[dateKey].firstAt = at;
+  }
+
+  function dayHoursListFromMap(map, order) {
+    return order.map(function (k) {
+      return map[k];
+    });
+  }
+
   function analyzeRows(rows) {
     var soilHoursBelow = 0;
     var soilHoursAbove = 0;
@@ -736,6 +760,12 @@
     var inFrostRun = false;
     var frostRunStart = null;
     var frostRunMin = null;
+    var frostByDayMap = {};
+    var frostByDayOrder = [];
+    var soilBelowByDayMap = {};
+    var soilBelowByDayOrder = [];
+    var soilAboveByDayMap = {};
+    var soilAboveByDayOrder = [];
 
     function closeFrostRun(endAt) {
       if (!inFrostRun) return;
@@ -750,11 +780,16 @@
     }
 
     (rows || []).forEach(function (r) {
+      var dateKey = rowDateKey(r);
       var soil = numOrNull(r.soil0);
       if (soil != null) {
-        if (soil < SOIL_REF_LO) soilHoursBelow += 1;
-        else if (soil > SOIL_REF_HI) soilHoursAbove += 1;
-        else soilHoursIn += 1;
+        if (soil < SOIL_REF_LO) {
+          soilHoursBelow += 1;
+          bumpDayHours(soilBelowByDayMap, soilBelowByDayOrder, dateKey, r.at);
+        } else if (soil > SOIL_REF_HI) {
+          soilHoursAbove += 1;
+          bumpDayHours(soilAboveByDayMap, soilAboveByDayOrder, dateKey, r.at);
+        } else soilHoursIn += 1;
       }
       var air = numOrNull(r.airTemp);
       if (air != null) {
@@ -764,6 +799,7 @@
         }
         if (air <= FROST_THRESHOLD) {
           frostHours += 1;
+          bumpDayHours(frostByDayMap, frostByDayOrder, dateKey, r.at);
           if (!inFrostRun) {
             inFrostRun = true;
             frostRunStart = r.at;
@@ -803,6 +839,9 @@
       soilHoursIn: soilHoursIn,
       frostHours: frostHours,
       frostEvents: frostEvents,
+      frostByDay: dayHoursListFromMap(frostByDayMap, frostByDayOrder),
+      soilBelowByDay: dayHoursListFromMap(soilBelowByDayMap, soilBelowByDayOrder),
+      soilAboveByDay: dayHoursListFromMap(soilAboveByDayMap, soilAboveByDayOrder),
       minAir: minAir,
       minAirAt: minAirAt,
       peakRad: peakRad,
@@ -1052,53 +1091,211 @@
     return enabled;
   }
 
+  function formatDayShort(isoOrAt) {
+    var s = String(isoOrAt || '');
+    var d = s.length >= 10 ? s.slice(0, 10) : '';
+    if (!d || d.length < 10) return s.slice(0, 16) || '—';
+    var monthsEs = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+    var monthsEn = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    var m = Number(d.slice(5, 7)) - 1;
+    var day = d.slice(8, 10);
+    var useEn =
+      w.NpPrefs && typeof w.NpPrefs.get === 'function' && w.NpPrefs.get() && w.NpPrefs.get().language === 'en';
+    var mon = (useEn ? monthsEn : monthsEs)[m] || d.slice(5, 7);
+    return day + '-' + mon;
+  }
+
+  function formatHourHM(isoOrAt) {
+    var s = String(isoOrAt || '');
+    if (s.length >= 16) return s.slice(11, 16);
+    if (s.length >= 13) return s.slice(11, 13) + ':00';
+    return '';
+  }
+
+  function formatFrostEpisodeShort(ev) {
+    if (!ev || !ev.startAt) return '';
+    var day = formatDayShort(ev.startAt);
+    var t0 = formatHourHM(ev.startAt);
+    var t1 = formatHourHM(ev.endAt || ev.startAt);
+    if (t0 && t1 && t0 !== t1) return day + ' ' + t0 + '–' + t1;
+    if (t0) return day + ' ' + t0;
+    return day;
+  }
+
+  function formatDayHoursShort(list, maxItems) {
+    var items = list || [];
+    if (!items.length) return '';
+    var max = maxItems == null ? 4 : maxItems;
+    var parts = items.slice(0, max).map(function (d) {
+      return formatDayShort(d.date) + ' (' + d.hours + ' h)';
+    });
+    if (items.length > max) {
+      parts.push('+' + (items.length - max) + ' ' + t('días', 'days'));
+    }
+    return parts.join(' · ');
+  }
+
+  function peakDayDetail(stats) {
+    if (!stats || stats.peakRad == null || !stats.peakRadAt) {
+      return t('Sin pico en el periodo', 'No peak in the period');
+    }
+    var day = formatDayShort(stats.peakRadAt);
+    var hm = formatHourHM(stats.peakRadAt);
+    return hm ? day + ' · ' + hm : day;
+  }
+
+  function frostChipDetail(stats) {
+    if (!stats || !stats.frostHours) {
+      return t('Sin horas ≤ umbral en el periodo', 'No hours ≤ threshold in the period');
+    }
+    var events = stats.frostEvents || [];
+    if (events.length) {
+      var maxEv = 3;
+      var parts = events.slice(0, maxEv).map(formatFrostEpisodeShort).filter(Boolean);
+      if (events.length > maxEv) {
+        parts.push('+' + (events.length - maxEv) + ' ' + t('episodios', 'episodes'));
+      }
+      return parts.join(' · ');
+    }
+    return formatDayHoursShort(stats.frostByDay, 4);
+  }
+
+  function soilChipDetail(byDay, hours) {
+    if (!hours) {
+      return t('Sin horas fuera de rango', 'No hours out of range');
+    }
+    var list = byDay || [];
+    if (!list.length) return hours + ' h';
+    if (list.length === 1) {
+      var only = list[0];
+      var span =
+        formatHourHM(only.firstAt) && formatHourHM(only.lastAt)
+          ? ' · ' + formatHourHM(only.firstAt) + '–' + formatHourHM(only.lastAt)
+          : '';
+      return formatDayShort(only.date) + ' · ' + only.hours + ' h' + span;
+    }
+    var peak = list.slice().sort(function (a, b) {
+      return (b.hours || 0) - (a.hours || 0);
+    })[0];
+    var head =
+      list.length +
+      ' ' +
+      t('días', 'days') +
+      ' · ' +
+      t('mayor', 'peak day') +
+      ' ' +
+      formatDayShort(peak.date) +
+      ' (' +
+      peak.hours +
+      ' h)';
+    return head + ' · ' + formatDayHoursShort(list, 3);
+  }
+
   function summaryChipsHtml(stats) {
+    stats = stats || {};
     return (
-      '<div style="display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px 0;">' +
+      '<div class="np-thermal-summary-chips" style="display:flex;flex-wrap:wrap;gap:8px;margin:0 0 8px 0;">' +
       chip(
         t('Helada', 'Frost'),
-        stats.frostHours + ' h ≤ ' + fmtTemp(FROST_THRESHOLD, 0),
+        (stats.frostHours || 0) + ' h ≤ ' + fmtTemp(FROST_THRESHOLD, 0),
+        frostChipDetail(stats),
         stats.frostHours > 0 ? '#b91c1c' : '#15803d',
-        stats.frostHours > 0 ? '#fee2e2' : '#dcfce7'
+        stats.frostHours > 0 ? '#fee2e2' : '#dcfce7',
+        'thermal-sec-frost'
       ) +
       chip(
         t('Suelo bajo', 'Soil low'),
-        stats.soilHoursBelow + ' h < ' + fmtTemp(SOIL_REF_LO, 0),
+        (stats.soilHoursBelow || 0) + ' h < ' + fmtTemp(SOIL_REF_LO, 0),
+        soilChipDetail(stats.soilBelowByDay, stats.soilHoursBelow),
         '#1d4ed8',
-        '#dbeafe'
+        '#dbeafe',
+        'thermal-sec-soil'
       ) +
       chip(
         t('Suelo alto', 'Soil high'),
-        stats.soilHoursAbove + ' h > ' + fmtTemp(SOIL_REF_HI, 0),
+        (stats.soilHoursAbove || 0) + ' h > ' + fmtTemp(SOIL_REF_HI, 0),
+        soilChipDetail(stats.soilAboveByDay, stats.soilHoursAbove),
         '#c2410c',
-        '#ffedd5'
+        '#ffedd5',
+        'thermal-sec-soil'
       ) +
       chip(
         t('Pico radiación', 'Peak radiation'),
         stats.peakRad != null ? Math.round(stats.peakRad) + ' W/m²' : '—',
+        peakDayDetail(stats),
         '#7c2d12',
-        '#fff7ed'
+        '#fff7ed',
+        'thermal-sec-heat'
       ) +
-      '</div>'
+      '</div>' +
+      '<p style="margin:0 0 16px 0;font-size:11px;color:#9a3412;">' +
+      t(
+        'Toca un resumen para ir a su gráfica. Ahí ves el detalle día a día (helada → sección Helada; suelo → Temperatura del suelo; pico → Calor y radiación).',
+        'Tap a summary to jump to its chart. Day-by-day detail is there (frost → Frost; soil → Soil temperature; peak → Heat and radiation).'
+      ) +
+      '</p>'
     );
   }
 
-  function chip(label, value, color, bg) {
+  function chip(label, value, detail, color, bg, sectionId) {
+    var detailHtml = detail
+      ? '<span style="font-size:11px;line-height:1.35;font-weight:500;color:#57534e;max-width:220px;">' +
+        escapeHtml(detail) +
+        '</span>'
+      : '';
+    var tag = sectionId ? 'button' : 'span';
+    var attrs = sectionId
+      ? ' type="button" class="np-thermal-summary-chip" data-thermal-jump="' +
+        escapeHtml(sectionId) +
+        '" style="display:inline-flex;flex-direction:column;gap:3px;padding:8px 12px;border-radius:8px;background:' +
+        bg +
+        ';border:1px solid ' +
+        color +
+        '55;min-width:140px;max-width:260px;text-align:left;cursor:pointer;font:inherit;"'
+      : ' style="display:inline-flex;flex-direction:column;gap:3px;padding:8px 12px;border-radius:8px;background:' +
+        bg +
+        ';border:1px solid ' +
+        color +
+        '33;min-width:140px;max-width:260px;"';
     return (
-      '<span style="display:inline-flex;flex-direction:column;gap:2px;padding:8px 12px;border-radius:8px;background:' +
-      bg +
-      ';border:1px solid ' +
-      color +
-      '33;min-width:120px;">' +
+      '<' +
+      tag +
+      attrs +
+      '>' +
       '<span style="font-size:11px;font-weight:600;color:' +
       color +
       ';">' +
-      label +
+      escapeHtml(label) +
       '</span>' +
       '<span style="font-size:14px;font-weight:700;color:#111827;">' +
-      value +
-      '</span></span>'
+      escapeHtml(value) +
+      '</span>' +
+      detailHtml +
+      '</' +
+      tag +
+      '>'
     );
+  }
+
+  function bindThermalSummaryJumps(root) {
+    var box = root || document.getElementById('thermal-results');
+    if (!box || box.getAttribute('data-thermal-jump-bound') === '1') return;
+    box.setAttribute('data-thermal-jump-bound', '1');
+    box.addEventListener('click', function (e) {
+      var btn = e.target && e.target.closest ? e.target.closest('[data-thermal-jump]') : null;
+      if (!btn) return;
+      var id = btn.getAttribute('data-thermal-jump');
+      var sec = id ? document.getElementById(id) : null;
+      if (!sec) return;
+      try {
+        if (sec.tagName === 'DETAILS') sec.open = true;
+      } catch (eOpen) {}
+      try {
+        sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      } catch (eScroll) {
+        sec.scrollIntoView(true);
+      }
+    });
   }
 
   function sectionShell(id, title, summaryHtml, chartHtml, tableHtml, open) {
@@ -1385,7 +1582,9 @@
     if (!box || !result) return;
     destroyCharts();
     var rows = result.hourlyRows || [];
-    var stats = result.stats || analyzeRows(rows);
+    // Recalcular siempre: chips con días/horarios aunque la serie guardada sea anterior.
+    var stats = rows.length ? analyzeRows(rows) : result.stats || analyzeRows([]);
+    if (result) result.stats = stats;
     var granularity = (result.meta && result.meta.granularity) || 'hourly';
     var depthEnabled = result.depthEnabled || readDepthEnabledFromDom();
     var periodRows = result.periodRows || [];
@@ -1523,6 +1722,7 @@
       );
 
     constrainThermalScrollports();
+    bindThermalSummaryJumps(box);
     loadChartJs(function (ok) {
       if (!ok || !w.Chart) return;
       constrainThermalScrollports();
