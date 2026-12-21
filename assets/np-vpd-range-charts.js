@@ -540,34 +540,43 @@
 
   function criticalChartViewportHtml(prefix) {
     var canvasId = prefix + '-critical-canvas';
+    var h = CRITICAL_CHART_DASHBOARD_HEIGHT;
     return (
       '<div class="np-vpd-critical-chart-viewport" data-np-chart-mode="dashboard" style="width:100%;max-width:100%;min-width:0;min-height:' +
-      CRITICAL_CHART_DASHBOARD_HEIGHT +
-      'px;box-sizing:border-box;overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;border:1px solid #fed7aa;border-radius:8px;background:#fff;padding:4px 6px;position:relative;">' +
-      '<div data-np-critical-chart-status style="display:flex;align-items:center;justify-content:center;position:absolute;inset:4px 6px;z-index:2;background:#fff;color:#9a3412;font-size:12px;font-weight:600;text-align:center;padding:12px;box-sizing:border-box;">' +
+      h +
+      'px;box-sizing:border-box;overflow:hidden;border:1px solid #fed7aa;border-radius:8px;background:#fff;padding:4px 6px;position:relative;">' +
+      '<div data-np-critical-chart-status style="display:flex;align-items:center;justify-content:center;position:absolute;inset:4px 6px;z-index:4;background:#fff;color:#9a3412;font-size:12px;font-weight:600;text-align:center;padding:12px;box-sizing:border-box;">' +
       chartT('Cargando gráfica…', 'Loading chart…') +
       '</div>' +
+      '<div class="np-vpd-chart-shell" style="display:flex;align-items:stretch;width:100%;max-width:100%;min-width:0;height:' +
+      h +
+      'px;box-sizing:border-box;">' +
       '<canvas class="np-vpd-yaxis-sticky" data-yaxis-for="' +
       canvasId +
       '" width="' +
       VPD_STICKY_Y_W +
       '" height="' +
-      CRITICAL_CHART_DASHBOARD_HEIGHT +
-      '" style="display:none;position:absolute;left:4px;top:4px;width:' +
+      h +
+      '" style="display:none;flex:0 0 ' +
+      VPD_STICKY_Y_W +
+      'px;width:' +
       VPD_STICKY_Y_W +
       'px;height:' +
-      CRITICAL_CHART_DASHBOARD_HEIGHT +
-      'px;z-index:3;pointer-events:none;"></canvas>' +
+      h +
+      'px;background:#fff;border-right:1px solid #fed7aa;"></canvas>' +
+      '<div class="np-vpd-chart-scroll" style="flex:1 1 auto;min-width:0;height:' +
+      h +
+      'px;overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;">' +
       '<div data-np-chart-inner="critical" style="width:100%;max-width:100%;min-width:0;height:' +
-      CRITICAL_CHART_DASHBOARD_HEIGHT +
+      h +
       'px;min-height:' +
-      CRITICAL_CHART_DASHBOARD_HEIGHT +
+      h +
       'px;box-sizing:border-box;position:relative;">' +
       '<canvas id="' +
       canvasId +
       '" style="display:block;width:100%;height:' +
-      CRITICAL_CHART_DASHBOARD_HEIGHT +
-      'px;visibility:hidden;"></canvas></div></div>'
+      h +
+      'px;visibility:hidden;"></canvas></div></div></div></div>'
     );
   }
 
@@ -581,6 +590,7 @@
     var main = chart.canvas;
     if (!area || !main) return;
     sticky.style.display = 'block';
+    sticky.style.flex = '0 0 ' + VPD_STICKY_Y_W + 'px';
     var h = main.clientHeight || main.height || CRITICAL_CHART_DASHBOARD_HEIGHT;
     var dpr = w.devicePixelRatio || 1;
     sticky.width = Math.max(1, Math.round(VPD_STICKY_Y_W * dpr));
@@ -592,14 +602,14 @@
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, VPD_STICKY_Y_W, h);
     ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, 0, VPD_STICKY_Y_W - 6, h);
-    var fade = ctx.createLinearGradient(VPD_STICKY_Y_W - 14, 0, VPD_STICKY_Y_W, 0);
-    fade.addColorStop(0, 'rgba(255,255,255,1)');
-    fade.addColorStop(1, 'rgba(255,255,255,0)');
-    ctx.fillStyle = fade;
-    ctx.fillRect(VPD_STICKY_Y_W - 14, 0, 14, h);
+    ctx.fillRect(0, 0, VPD_STICKY_Y_W, h);
     var scale = chart.scales && chart.scales.yVpd;
     if (!scale) return;
+    ctx.strokeStyle = 'rgba(254, 215, 170, 0.9)';
+    ctx.beginPath();
+    ctx.moveTo(VPD_STICKY_Y_W - 0.5, area.top);
+    ctx.lineTo(VPD_STICKY_Y_W - 0.5, area.bottom);
+    ctx.stroke();
     ctx.fillStyle = '#7c2d12';
     ctx.font = '10px system-ui, -apple-system, sans-serif';
     ctx.textAlign = 'right';
@@ -613,10 +623,15 @@
       var val = tick && tick.value != null ? tick.value : tick;
       var label =
         typeof val === 'number' && Number.isFinite(val) ? Number(val).toFixed(1) : String(val);
-      ctx.fillText(label, VPD_STICKY_Y_W - 12, y);
+      ctx.fillText(label, VPD_STICKY_Y_W - 8, y);
+      ctx.strokeStyle = 'rgba(154, 52, 18, 0.35)';
+      ctx.beginPath();
+      ctx.moveTo(VPD_STICKY_Y_W - 6, y);
+      ctx.lineTo(VPD_STICKY_Y_W, y);
+      ctx.stroke();
     });
     ctx.save();
-    ctx.translate(11, (area.top + area.bottom) / 2);
+    ctx.translate(12, (area.top + area.bottom) / 2);
     ctx.rotate(-Math.PI / 2);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -1333,6 +1348,11 @@
               font: { size: 10 },
               color: ink
             },
+            afterFit: stickyY
+              ? function (axis) {
+                  axis.width = 10;
+                }
+              : undefined,
             ticks: {
               display: !stickyY,
               font: { size: 9 },
@@ -2331,18 +2351,29 @@
         viewport.style.maxWidth = availVp ? availVp + 'px' : '100%';
         viewport.style.minWidth = '0';
         viewport.style.boxSizing = 'border-box';
-        viewport.style.overflowX = 'auto';
-        viewport.style.overflowY = 'hidden';
-        viewport.style.webkitOverflowScrolling = 'touch';
+        viewport.style.overflow = 'hidden';
         viewport.classList.add('is-hourly-scroll');
+        var scrollPane = viewport.querySelector('.np-vpd-chart-scroll');
+        if (scrollPane) {
+          scrollPane.style.overflowX = 'auto';
+          scrollPane.style.overflowY = 'hidden';
+          scrollPane.style.minWidth = '0';
+          scrollPane.style.flex = '1 1 auto';
+          scrollPane.style.webkitOverflowScrolling = 'touch';
+        }
       }
     } else if (viewport) {
       viewport.style.width = '100%';
       viewport.style.maxWidth = '100%';
       viewport.style.minWidth = '0';
       viewport.style.overflow = 'hidden';
-      viewport.style.overflowX = 'hidden';
       viewport.classList.remove('is-hourly-scroll');
+      var stickyOff = viewport.querySelector('.np-vpd-yaxis-sticky');
+      if (stickyOff) stickyOff.style.display = 'none';
+      var scrollOff = viewport.querySelector('.np-vpd-chart-scroll');
+      if (scrollOff) {
+        scrollOff.style.overflowX = 'hidden';
+      }
     }
     applyCriticalChartLayout(inner, canvas, layout, !hourlyScroll);
     try {

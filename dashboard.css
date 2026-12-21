@@ -1245,26 +1245,30 @@ body.np-dashboard.np-ios-touch .sidebar-overlay.show {
   max-width: 100% !important;
   min-width: 0 !important;
   box-sizing: border-box;
+  overflow: hidden !important;
+  /* crea contexto de contención para que el canvas no “empuje” al flex padre */
+  contain: inline-size;
+}
+.np-vpd-critical-chart-viewport.is-hourly-scroll .np-vpd-chart-scroll,
+.np-thermal-chart-viewport.is-hourly-scroll .np-thermal-chart-scroll {
   overflow-x: auto !important;
   overflow-y: hidden !important;
   -webkit-overflow-scrolling: touch;
   overscroll-behavior-x: contain;
-  /* crea contexto de contención para que el canvas no “empuje” al flex padre */
-  contain: inline-size;
+  min-width: 0;
+  flex: 1 1 auto;
 }
-.np-vpd-critical-chart-viewport.is-hourly-scroll,
-.np-thermal-chart-viewport.is-hourly-scroll {
-  overscroll-behavior-x: contain;
-}
-.np-vpd-critical-chart-viewport canvas,
-.np-thermal-chart-viewport canvas {
+.np-vpd-critical-chart-viewport .np-vpd-chart-scroll canvas,
+.np-thermal-chart-viewport .np-thermal-chart-scroll canvas,
+.np-thermal-chart-viewport.is-hourly-scroll [data-np-thermal-inner] canvas,
+.np-vpd-critical-chart-viewport [data-np-chart-inner] canvas {
   display: block;
   max-width: none !important; /* respeta el width en px del scroll interno */
 }
 .np-thermal-chart-viewport canvas.np-thermal-yaxis-sticky,
 .np-vpd-critical-chart-viewport canvas.np-vpd-yaxis-sticky {
-  max-width: 54px !important;
-  box-shadow: 4px 0 8px rgba(255, 247, 237, 0.9);
+  max-width: 56px !important;
+  flex: 0 0 56px;
 }
 
 /* Leyenda fija fuera del scroll interno (VPD / riesgo térmico) */

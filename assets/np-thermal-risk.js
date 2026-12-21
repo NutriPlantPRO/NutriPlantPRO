@@ -210,7 +210,7 @@
     };
   }
 
-  var STICKY_Y_AXIS_W = 54;
+  var STICKY_Y_AXIS_W = 56;
 
   function chartViewportHtml(canvasId, widthPx, heightPx, scrollHint, enableScroll, legendItems) {
     var h = heightPx || HOURLY_CHART_HEIGHT;
@@ -221,29 +221,7 @@
         '</p>'
       : '';
     var scrollClass = enableScroll ? ' is-hourly-scroll' : '';
-    // Eje Y fijo al viewport (no se va al hacer scroll horizontal de la serie).
-    var stickyY = enableScroll
-      ? '<canvas class="np-thermal-yaxis-sticky" data-yaxis-for="' +
-        canvasId +
-        '" width="' +
-        STICKY_Y_AXIS_W +
-        '" height="' +
-        innerH +
-        '" style="position:absolute;left:4px;top:4px;width:' +
-        STICKY_Y_AXIS_W +
-        'px;height:' +
-        innerH +
-        'px;z-index:3;pointer-events:none;"></canvas>'
-      : '';
-    return (
-      hint +
-      externalLegendHtml(legendItems) +
-      '<div class="np-thermal-chart-viewport' +
-      scrollClass +
-      '" style="width:100%;max-width:100%;min-width:0;box-sizing:border-box;height:' +
-      h +
-      'px;overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;border:1px solid #fed7aa;border-radius:8px;background:#fff;padding:4px 6px;position:relative;">' +
-      stickyY +
+    var chartInner =
       '<div data-np-thermal-inner="1" style="width:' +
       widthPx +
       'px;min-width:' +
@@ -263,7 +241,41 @@
       widthPx +
       'px !important;max-width:none !important;height:' +
       innerH +
-      'px;"></canvas></div></div>'
+      'px;"></canvas></div>';
+    // Eje Y en columna fija + serie en panel con scroll: no tapa la curva.
+    var body = enableScroll
+      ? '<div class="np-thermal-chart-shell" style="display:flex;align-items:stretch;width:100%;max-width:100%;min-width:0;height:' +
+        innerH +
+        'px;box-sizing:border-box;">' +
+        '<canvas class="np-thermal-yaxis-sticky" data-yaxis-for="' +
+        canvasId +
+        '" width="' +
+        STICKY_Y_AXIS_W +
+        '" height="' +
+        innerH +
+        '" style="flex:0 0 ' +
+        STICKY_Y_AXIS_W +
+        'px;width:' +
+        STICKY_Y_AXIS_W +
+        'px;height:' +
+        innerH +
+        'px;display:block;background:#fff;border-right:1px solid #fed7aa;"></canvas>' +
+        '<div class="np-thermal-chart-scroll" style="flex:1 1 auto;min-width:0;height:' +
+        innerH +
+        'px;overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;">' +
+        chartInner +
+        '</div></div>'
+      : chartInner;
+    return (
+      hint +
+      externalLegendHtml(legendItems) +
+      '<div class="np-thermal-chart-viewport' +
+      scrollClass +
+      '" style="width:100%;max-width:100%;min-width:0;box-sizing:border-box;height:' +
+      h +
+      'px;overflow:hidden;border:1px solid #fed7aa;border-radius:8px;background:#fff;padding:4px 6px;">' +
+      body +
+      '</div>'
     );
   }
 
@@ -299,25 +311,24 @@
     sticky.height = Math.max(1, Math.round(h * dpr));
     sticky.style.width = STICKY_Y_AXIS_W + 'px';
     sticky.style.height = h + 'px';
-    sticky.style.left = '4px';
-    sticky.style.top = '4px';
+    sticky.style.flex = '0 0 ' + STICKY_Y_AXIS_W + 'px';
     var ctx = sticky.getContext('2d');
     if (!ctx) return;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, STICKY_Y_AXIS_W, h);
     ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, 0, STICKY_Y_AXIS_W - 6, h);
-    var fade = ctx.createLinearGradient(STICKY_Y_AXIS_W - 14, 0, STICKY_Y_AXIS_W, 0);
-    fade.addColorStop(0, 'rgba(255,255,255,1)');
-    fade.addColorStop(1, 'rgba(255,255,255,0)');
-    ctx.fillStyle = fade;
-    ctx.fillRect(STICKY_Y_AXIS_W - 14, 0, 14, h);
+    ctx.fillRect(0, 0, STICKY_Y_AXIS_W, h);
 
     var ids = scaleIds && scaleIds.length ? scaleIds : ['y'];
     var scale = chart.scales && chart.scales[ids[0]];
     if (!scale) return;
     var title =
-      (scale.options && scale.options.title && scale.options.title.text) || '';
+      (scale.options && scale.options.title && scale.options.title.text) || tempSymbol();
+    ctx.strokeStyle = 'rgba(254, 215, 170, 0.9)';
+    ctx.beginPath();
+    ctx.moveTo(STICKY_Y_AXIS_W - 0.5, area.top);
+    ctx.lineTo(STICKY_Y_AXIS_W - 0.5, area.bottom);
+    ctx.stroke();
     ctx.fillStyle = '#7c2d12';
     ctx.font = '10px system-ui, -apple-system, sans-serif';
     ctx.textAlign = 'right';
@@ -328,11 +339,17 @@
           ? scale.getPixelForTick(ti)
           : scale.getPixelForValue(tick && tick.value != null ? tick.value : tick);
       if (!Number.isFinite(y) || y < area.top - 4 || y > area.bottom + 4) return;
-      ctx.fillText(formatStickyTickLabel(scale, tick), STICKY_Y_AXIS_W - 12, y);
+      ctx.fillStyle = '#7c2d12';
+      ctx.fillText(formatStickyTickLabel(scale, tick), STICKY_Y_AXIS_W - 8, y);
+      ctx.strokeStyle = 'rgba(154, 52, 18, 0.35)';
+      ctx.beginPath();
+      ctx.moveTo(STICKY_Y_AXIS_W - 6, y);
+      ctx.lineTo(STICKY_Y_AXIS_W, y);
+      ctx.stroke();
     });
     if (title) {
       ctx.save();
-      ctx.translate(11, (area.top + area.bottom) / 2);
+      ctx.translate(12, (area.top + area.bottom) / 2);
       ctx.rotate(-Math.PI / 2);
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
@@ -348,7 +365,11 @@
       id: 'npThermalStickyY_' + canvasId,
       afterDraw: function (chart) {
         if (!enabled) return;
-        paintStickyYAxis(chart, canvasId, scaleIds);
+        try {
+          paintStickyYAxis(chart, canvasId, scaleIds);
+        } catch (ePaint) {
+          console.warn('paintStickyYAxis', ePaint);
+        }
       }
     };
   }
@@ -388,9 +409,15 @@
       vp.style.width = '100%';
       vp.style.maxWidth = avail + 'px';
       vp.style.minWidth = '0';
-      vp.style.overflowX = 'auto';
-      vp.style.overflowY = 'hidden';
+      vp.style.overflow = 'hidden';
       vp.style.boxSizing = 'border-box';
+      var scroll = vp.querySelector('.np-thermal-chart-scroll');
+      if (scroll) {
+        scroll.style.overflowX = 'auto';
+        scroll.style.overflowY = 'hidden';
+        scroll.style.minWidth = '0';
+        scroll.style.flex = '1 1 auto';
+      }
     });
     var hosts = document.querySelectorAll(
       '#climate-thermal, #thermal-results, #climate-thermal .thermal-section, #climate-thermal .card'
@@ -2019,6 +2046,11 @@
           y: {
             title: { display: !hourlyScroll, text: tempSymbol() },
             ticks: { display: !hourlyScroll },
+            afterFit: hourlyScroll
+              ? function (axis) {
+                  axis.width = 10;
+                }
+              : undefined,
             suggestedMin:
               loDisp != null ? Math.min(fromSiTemp(10), loDisp - (isUs() ? 8 : 4)) : undefined,
             suggestedMax:
@@ -2170,6 +2202,11 @@
             title: { display: !hourlyScroll, text: tempSymbol() },
             min: yMin,
             max: yMax,
+            afterFit: hourlyScroll
+              ? function (axis) {
+                  axis.width = 10;
+                }
+              : undefined,
             ticks: {
               display: !hourlyScroll,
               callback: function (v) {
@@ -2266,7 +2303,12 @@
             type: 'linear',
             position: 'left',
             title: { display: !hourlyScroll, text: tempSymbol() },
-            ticks: { display: !hourlyScroll }
+            ticks: { display: !hourlyScroll },
+            afterFit: hourlyScroll
+              ? function (axis) {
+                  axis.width = 10;
+                }
+              : undefined
           },
           yRad: {
             type: 'linear',
