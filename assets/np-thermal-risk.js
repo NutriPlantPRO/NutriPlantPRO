@@ -272,24 +272,36 @@
     return addDays(todayIso(), 7);
   }
 
+  /** Misma prioridad que climate-functions.persistClimateAnalysis (currentProject primero). */
   function getProject() {
+    if (typeof w.currentProject !== 'undefined' && w.currentProject) return w.currentProject;
     try {
       if (w.projectManager && typeof w.projectManager.getCurrentProject === 'function') {
-        var pm = w.projectManager.getCurrentProject();
-        if (pm) return pm;
+        return w.projectManager.getCurrentProject();
       }
     } catch (e) {}
-    return w.currentProject || null;
-  }
-
-  function getLocation(project) {
-    if (typeof w.getVPDLocation === 'function') return w.getVPDLocation(project || getProject());
     return null;
   }
 
-  function ensureState() {
-    if (typeof w.ensureClimateAnalysisStructures === 'function') w.ensureClimateAnalysisStructures();
-    var p = getProject();
+  /** currentProject y projectManager a veces no son el mismo objeto: hay que espejar thermalRisk. */
+  function getProjectPeers() {
+    var peers = [];
+    var seen = [];
+    function add(p) {
+      if (!p || seen.indexOf(p) >= 0) return;
+      seen.push(p);
+      peers.push(p);
+    }
+    if (typeof w.currentProject !== 'undefined') add(w.currentProject);
+    try {
+      if (w.projectManager && typeof w.projectManager.getCurrentProject === 'function') {
+        add(w.projectManager.getCurrentProject());
+      }
+    } catch (e) {}
+    return peers;
+  }
+
+  function ensureThermalRiskShape(p) {
     if (!p) return null;
     if (!p.climateAnalysis || typeof p.climateAnalysis !== 'object') p.climateAnalysis = {};
     if (!p.climateAnalysis.thermalRisk || typeof p.climateAnalysis.thermalRisk !== 'object') {
@@ -303,6 +315,39 @@
       p.climateAnalysis.thermalRisk.depthEnabled = { soil0: true, soil6: true, soil18: true, soil54: true };
     }
     return p.climateAnalysis.thermalRisk;
+  }
+
+  function ensureState() {
+    if (typeof w.ensureClimateAnalysisStructures === 'function') w.ensureClimateAnalysisStructures();
+    var peers = getProjectPeers();
+    if (!peers.length) return null;
+    var best = null;
+    peers.forEach(function (p) {
+      var tr = ensureThermalRiskShape(p);
+      if (
+        tr &&
+        tr.lastResult &&
+        tr.lastResult.hourlyRows &&
+        tr.lastResult.hourlyRows.length &&
+        !best
+      ) {
+        best = tr;
+      }
+    });
+    if (!best) best = ensureThermalRiskShape(peers[0]);
+    // Una sola referencia compartida: lo que escribe Riesgo térmico es lo que persiste Clima.
+    peers.forEach(function (p) {
+      ensureThermalRiskShape(p);
+      if (p.climateAnalysis.thermalRisk !== best) {
+        p.climateAnalysis.thermalRisk = best;
+      }
+    });
+    return best;
+  }
+
+  function getLocation(project) {
+    if (typeof w.getVPDLocation === 'function') return w.getVPDLocation(project || getProject());
+    return null;
   }
 
   function destroyCharts() {
@@ -1824,11 +1869,25 @@
   }
 
   function persistThermalRiskSafe() {
+    // Asegura que currentProject (el que guarda persistClimateAnalysis) tenga la misma ref.
+    ensureState();
     if (typeof w.persistClimateAnalysis !== 'function') return;
     try {
       w.persistClimateAnalysis();
     } catch (ePersist) {
       console.warn('persistClimateAnalysis thermalRisk', ePersist);
+      var name = ePersist && ePersist.name ? String(ePersist.name) : '';
+      var msg = ePersist && ePersist.message ? String(ePersist.message) : '';
+      if (/quota|QuotaExceeded/i.test(name + ' ' + msg)) {
+        try {
+          alert(
+            t(
+              'La serie térmica es muy grande para el almacenamiento local. Se mantiene en esta sesión; al recargar puede pedirte descargarla de nuevo.',
+              'The thermal series is too large for local storage. It stays for this session; after reload you may need to download it again.'
+            )
+          );
+        } catch (eAlert) {}
+      }
     }
   }
 

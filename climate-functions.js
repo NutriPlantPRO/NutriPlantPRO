@@ -2513,6 +2513,12 @@
         renderClimateIshPanel();
       } catch (eIsh) {}
     }
+    if (document.getElementById('climate-thermal')) {
+      try {
+        if (typeof window.bindThermalDepthToggles === 'function') window.bindThermalDepthToggles();
+        if (typeof window.restoreThermalRiskIfNeeded === 'function') window.restoreThermalRiskIfNeeded();
+      } catch (eThermal) {}
+    }
   }
 
   function climateSaveLastTab(tabId) {
