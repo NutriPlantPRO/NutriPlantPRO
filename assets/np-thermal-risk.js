@@ -65,7 +65,86 @@
     );
   }
 
-  function chartViewportHtml(canvasId, widthPx, heightPx, scrollHint, enableScroll) {
+  function escapeHtml(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  /** Leyenda fija fuera del scroll: se ve igual al inicio o al final del rango. */
+  function externalLegendHtml(items) {
+    if (!items || !items.length) return '';
+    var parts = items.map(function (it) {
+      if (!it || !it.label) return '';
+      var swatchStyle = it.dashed
+        ? 'width:16px;height:0;border-top:2px dashed ' +
+          (it.color || '#78716c') +
+          ';display:inline-block;flex-shrink:0;'
+        : 'width:16px;height:3px;border-radius:2px;background:' +
+          (it.color || '#78716c') +
+          ';display:inline-block;flex-shrink:0;';
+      return (
+        '<span class="np-chart-ext-legend-item">' +
+        '<span class="np-chart-ext-legend-swatch" style="' +
+        swatchStyle +
+        '"></span>' +
+        escapeHtml(it.label) +
+        '</span>'
+      );
+    });
+    return (
+      '<div class="np-chart-ext-legend" role="list">' + parts.join('') + '</div>'
+    );
+  }
+
+  function dayKeyFromLabel(lab) {
+    lab = String(lab || '');
+    var m = lab.match(/^(\d{2}-\d{2})\b/);
+    return m ? m[1] : '';
+  }
+
+  function isDayStartTick(lab, index, labels) {
+    lab = String(lab || '');
+    if (!lab) return false;
+    if (/00:00$/.test(lab) || lab.indexOf(' 00:00') >= 0) return true;
+    if (index === 0) return true;
+    if (!labels || index <= 0) return false;
+    var cur = dayKeyFromLabel(lab);
+    var prev = dayKeyFromLabel(labels[index - 1]);
+    return !!(cur && prev && cur !== prev);
+  }
+
+  /** Líneas verticales en el cambio de día (medianoche / primer punto del día). */
+  function dayBoundaryPlugin(labels, enabled) {
+    return {
+      id: 'npThermalDayBoundaries',
+      afterDatasetsDraw: function (chart) {
+        if (!enabled || !labels || labels.length < 2) return;
+        var xScale = chart.scales && chart.scales.x;
+        var area = chart.chartArea;
+        if (!xScale || !area) return;
+        var ctx = chart.ctx;
+        ctx.save();
+        ctx.strokeStyle = 'rgba(124, 45, 18, 0.42)';
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([]);
+        for (var i = 1; i < labels.length; i++) {
+          if (!isDayStartTick(labels[i], i, labels)) continue;
+          var x = xScale.getPixelForValue(i);
+          if (!Number.isFinite(x) || x < area.left - 1 || x > area.right + 1) continue;
+          ctx.beginPath();
+          ctx.moveTo(x, area.top);
+          ctx.lineTo(x, area.bottom);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+    };
+  }
+
+  function chartViewportHtml(canvasId, widthPx, heightPx, scrollHint, enableScroll, legendItems) {
     var h = heightPx || HOURLY_CHART_HEIGHT;
     var innerH = h - 12;
     var hint = scrollHint
@@ -76,6 +155,7 @@
     var scrollClass = enableScroll ? ' is-hourly-scroll' : '';
     return (
       hint +
+      externalLegendHtml(legendItems) +
       '<div class="np-thermal-chart-viewport' +
       scrollClass +
       '" style="width:100%;max-width:100%;min-width:0;box-sizing:border-box;height:' +
@@ -164,12 +244,58 @@
       }
       lab = String(lab || '');
       if (!lab) return '';
-      if (/00:00$/.test(lab) || lab.indexOf(' 00:00') >= 0) return lab;
+      if (isDayStartTick(lab, index, labels)) {
+        return dayKeyFromLabel(lab) || lab.replace(/\s*00:00$/, '') || lab;
+      }
       if (/06:00$|12:00$|18:00$/.test(lab)) {
         var parts = lab.split(' ');
         return parts.length > 1 ? parts[parts.length - 1] : lab;
       }
       return '';
+    };
+  }
+
+  function hourlyXTickFont(labels, isMulti) {
+    if (!isMulti) return { size: 9 };
+    return function (ctx) {
+      var index = ctx && ctx.index != null ? ctx.index : -1;
+      var lab = index >= 0 ? labels[index] : '';
+      if (isDayStartTick(lab, index, labels)) {
+        return { size: 10, weight: '700' };
+      }
+      return { size: 9, weight: '400' };
+    };
+  }
+
+  function hourlyXTickColor(labels, isMulti) {
+    if (!isMulti) return '#7c2d12';
+    return function (ctx) {
+      var index = ctx && ctx.index != null ? ctx.index : -1;
+      var lab = index >= 0 ? labels[index] : '';
+      if (isDayStartTick(lab, index, labels)) return '#431407';
+      return '#9a3412';
+    };
+  }
+
+  function multiDayXScaleOpts(labels, hourlyScroll, isMulti, dayCount) {
+    var days = Math.max(1, dayCount || 1);
+    return {
+      title: {
+        display: true,
+        text: isMulti || hourlyScroll
+          ? t('Fecha / hora', 'Date / time')
+          : t('Hora del día', 'Hour of day')
+      },
+      ticks: {
+        maxRotation: 45,
+        minRotation: 0,
+        autoSkip: !hourlyScroll,
+        maxTicksLimit: hourlyScroll ? days * 5 : 12,
+        callback: hourlyXTickCallback(labels, hourlyScroll),
+        font: hourlyXTickFont(labels, hourlyScroll),
+        color: hourlyXTickColor(labels, hourlyScroll)
+      },
+      grid: { color: 'rgba(254, 215, 170, 0.4)' }
     };
   }
 
@@ -1279,6 +1405,33 @@
         )
       : '';
 
+    var soilLegendItems = DEPTHS.filter(function (d) {
+      return depthEnabled[d.key] !== false;
+    }).map(function (d) {
+      return { label: depthLabel(d.cm), color: d.color };
+    });
+    var frostHourlyMode = !!(hourlyScroll || granularity === 'hourly' || paintHourlyCurves);
+    var frostLegendItems = frostHourlyMode
+      ? [
+          { label: t('T aire', 'Air T') + ' (' + tempSymbol() + ')', color: '#1d4ed8' },
+          { label: t('Punto de rocío', 'Dew point'), color: '#0ea5e9', dashed: true },
+          {
+            label: t('Suelo superficie', 'Surface soil') + ' (' + depthLabel(0) + ')',
+            color: '#ea580c'
+          }
+        ]
+      : [
+          {
+            label: t('Horas ≤ umbral helada', 'Hours ≤ frost threshold'),
+            color: 'rgba(185, 28, 28, 0.75)'
+          },
+          { label: t('T mín aire', 'Min air T') + ' (' + tempSymbol() + ')', color: '#1d4ed8' }
+        ];
+    var heatLegendItems = [
+      { label: t('T aire', 'Air T') + ' (' + tempSymbol() + ')', color: '#c2410c' },
+      { label: t('Radiación (W/m²)', 'Radiation (W/m²)'), color: '#ca8a04' }
+    ];
+
     var soilChart =
       '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap;">' +
       '<span style="font-size:13px;color:#7c2d12;">' +
@@ -1289,7 +1442,14 @@
       ' ' +
       soilRefRangeLabel() +
       '</span></div>' +
-      chartViewportHtml('thermal-chart-soil', scrollW, HOURLY_CHART_HEIGHT, scrollHint, hourlyScroll);
+      chartViewportHtml(
+        'thermal-chart-soil',
+        scrollW,
+        HOURLY_CHART_HEIGHT,
+        scrollHint,
+        hourlyScroll,
+        soilLegendItems
+      );
 
     var frostChart = chartViewportHtml(
       'thermal-chart-frost',
@@ -1298,7 +1458,8 @@
         : Math.max(640, (periodRows.length || 1) * 56),
       260,
       hourlyScroll ? scrollHint : '',
-      hourlyScroll
+      hourlyScroll,
+      frostLegendItems
     );
 
     var heatChart =
@@ -1307,7 +1468,8 @@
         scrollW,
         HOURLY_CHART_HEIGHT,
         scrollHint,
-        hourlyScroll
+        hourlyScroll,
+        heatLegendItems
       ) +
       '<p style="margin:8px 0 0;font-size:13px;color:#7c2d12;">' +
       t('Pico de radiación (no se suman watts):', 'Peak radiation (watts are not summed):') +
@@ -1415,14 +1577,14 @@
     var chart = new w.Chart(canvas.getContext('2d'), {
       type: 'line',
       data: { labels: labels, datasets: datasets },
-      plugins: [soilBandPlugin()],
+      plugins: [soilBandPlugin(), dayBoundaryPlugin(labels, hourlyScroll)],
       options: {
         responsive: false,
         maintainAspectRatio: false,
         animation: false,
         interaction: { mode: 'index', intersect: false },
         plugins: {
-          legend: { position: 'bottom' },
+          legend: { display: false },
           title: {
             display: true,
             text:
@@ -1445,21 +1607,7 @@
           }
         },
         scales: {
-          x: {
-            title: {
-              display: true,
-              text: isMulti
-                ? t('Fecha / hora', 'Date / time')
-                : t('Hora del día', 'Hour of day')
-            },
-            ticks: {
-              maxRotation: 45,
-              minRotation: 0,
-              autoSkip: !hourlyScroll,
-              maxTicksLimit: hourlyScroll ? dayCount * 5 : 12,
-              callback: hourlyXTickCallback(labels, hourlyScroll)
-            }
-          },
+          x: multiDayXScaleOpts(labels, hourlyScroll, isMulti, dayCount),
           y: {
             title: { display: true, text: tempSymbol() },
             suggestedMin:
@@ -1513,7 +1661,7 @@
         options: {
           responsive: true,
           maintainAspectRatio: false,
-          plugins: { legend: { position: 'bottom' } },
+          plugins: { legend: { display: false } },
           scales: {
             y: { title: { display: true, text: t('Horas', 'Hours') }, beginAtZero: true },
             yTemp: {
@@ -1589,23 +1737,10 @@
         animation: false,
         interaction: { mode: 'index', intersect: false },
         plugins: {
-          legend: { position: 'bottom' }
+          legend: { display: false }
         },
         scales: {
-          x: {
-            title: {
-              display: true,
-              text: isMulti
-                ? t('Fecha / hora', 'Date / time')
-                : t('Hora del día', 'Hour of day')
-            },
-            ticks: {
-              maxRotation: 45,
-              autoSkip: !hourlyScroll,
-              maxTicksLimit: hourlyScroll ? dayCount * 5 : 12,
-              callback: hourlyXTickCallback(frostLabels, hourlyScroll)
-            }
-          },
+          x: multiDayXScaleOpts(frostLabels, hourlyScroll, isMulti, dayCount),
           y: {
             title: { display: true, text: tempSymbol() },
             grace: '8%'
@@ -1613,6 +1748,7 @@
         }
       },
       plugins: [
+        dayBoundaryPlugin(frostLabels, hourlyScroll),
         {
           id: 'npFrostZeroLine',
           beforeDatasetsDraw: function (chartInst) {
@@ -1697,7 +1833,7 @@
         animation: false,
         interaction: { mode: 'index', intersect: false },
         plugins: {
-          legend: { position: 'bottom' },
+          legend: { display: false },
           title: {
             display: true,
             text:
@@ -1710,20 +1846,7 @@
           }
         },
         scales: {
-          x: {
-            title: {
-              display: true,
-              text: isMulti
-                ? t('Fecha / hora', 'Date / time')
-                : t('Hora del día', 'Hour of day')
-            },
-            ticks: {
-              maxRotation: 45,
-              autoSkip: !hourlyScroll,
-              maxTicksLimit: hourlyScroll ? dayCount * 5 : 12,
-              callback: hourlyXTickCallback(heatLabels, hourlyScroll)
-            }
-          },
+          x: multiDayXScaleOpts(heatLabels, hourlyScroll, isMulti, dayCount),
           yTemp: {
             type: 'linear',
             position: 'left',
@@ -1737,7 +1860,8 @@
             beginAtZero: true
           }
         }
-      }
+      },
+      plugins: [dayBoundaryPlugin(heatLabels, hourlyScroll)]
     });
     lockThermalCanvasSize(canvas, widthPx, heightPx);
     try {

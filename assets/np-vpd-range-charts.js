@@ -888,6 +888,106 @@
     return items;
   }
 
+  function escapeHtmlLegend(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function dayKeyFromHourlyLabel(lab) {
+    lab = String(lab || '');
+    var m = lab.match(/^(\d{2}-\d{2})\b/);
+    return m ? m[1] : '';
+  }
+
+  function isHourlyDayStartTick(lab, index, labels) {
+    lab = String(lab || '');
+    if (!lab) return false;
+    if (/00:00$/.test(lab) || lab.indexOf(' 00:00') >= 0) return true;
+    if (index === 0) return true;
+    if (!labels || index <= 0) return false;
+    var cur = dayKeyFromHourlyLabel(lab);
+    var prev = dayKeyFromHourlyLabel(labels[index - 1]);
+    return !!(cur && prev && cur !== prev);
+  }
+
+  function vpdDayBoundaryPlugin(labels, enabled) {
+    return {
+      id: 'npVpdDayBoundaries',
+      afterDatasetsDraw: function (chart) {
+        if (!enabled || !labels || labels.length < 2) return;
+        var xScale = chart.scales && chart.scales.x;
+        var area = chart.chartArea;
+        if (!xScale || !area) return;
+        var ctx = chart.ctx;
+        ctx.save();
+        ctx.strokeStyle = 'rgba(124, 45, 18, 0.42)';
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([]);
+        for (var i = 1; i < labels.length; i++) {
+          if (!isHourlyDayStartTick(labels[i], i, labels)) continue;
+          var x = xScale.getPixelForValue(i);
+          if (!Number.isFinite(x) || x < area.left - 1 || x > area.right + 1) continue;
+          ctx.beginPath();
+          ctx.moveTo(x, area.top);
+          ctx.lineTo(x, area.bottom);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+    };
+  }
+
+  /** Leyenda fija fuera del viewport con scroll (no se pierde al ir al día 1 o al último). */
+  function mountExternalChartLegend(viewport, items) {
+    if (!viewport || !viewport.parentNode) return;
+    var host = viewport.previousElementSibling;
+    if (!host || !host.classList || !host.classList.contains('np-chart-ext-legend')) {
+      host = document.createElement('div');
+      host.className = 'np-chart-ext-legend';
+      host.setAttribute('role', 'list');
+      viewport.parentNode.insertBefore(host, viewport);
+    }
+    if (!items || !items.length) {
+      host.innerHTML = '';
+      host.style.display = 'none';
+      return;
+    }
+    host.style.display = '';
+    host.innerHTML = items
+      .map(function (it) {
+        if (!it || !it.label) return '';
+        var swatch =
+          it.band
+            ? '<span class="np-chart-ext-legend-swatch np-chart-ext-legend-band" style="background:' +
+              (it.color || 'rgba(74,222,128,0.35)') +
+              ';border:1px solid ' +
+              (it.border || 'rgba(34,197,94,0.55)') +
+              ';"></span>'
+            : '<span class="np-chart-ext-legend-swatch" style="background:' +
+              (it.color || '#c2410c') +
+              ';"></span>';
+        return (
+          '<span class="np-chart-ext-legend-item">' +
+          swatch +
+          escapeHtmlLegend(it.label) +
+          '</span>'
+        );
+      })
+      .join('');
+  }
+
+  function clearExternalChartLegend(viewport) {
+    if (!viewport) return;
+    var host = viewport.previousElementSibling;
+    if (host && host.classList && host.classList.contains('np-chart-ext-legend')) {
+      host.innerHTML = '';
+      host.style.display = 'none';
+    }
+  }
+
   function computeHourlyCurveAxisMax(points) {
     var maxVal = VPD_OPTIMAL_HI;
     (points || []).forEach(function (p) {
@@ -978,12 +1078,36 @@
         chartT('curva 00:00–23:59', 'curve 00:00–23:59');
     var pointR = multiDay ? 2 : 3;
     var pointRHi = multiDay ? 4 : 5;
+    var xLabels = points.map(function (p) {
+      return p.label || '';
+    });
+    var legendVp = opts.legendViewport || null;
+    if (
+      !legendVp &&
+      !opts.pdfExport &&
+      canvas &&
+      typeof canvas.closest === 'function'
+    ) {
+      legendVp = canvas.closest(
+        '.np-vpd-critical-chart-viewport, .np-vpd-chart-viewport, .np-thermal-chart-viewport'
+      );
+    }
+    var useExternalLegend = !opts.pdfExport && !!legendVp;
+    if (useExternalLegend) {
+      mountExternalChartLegend(legendVp, [
+        { label: 'VPD (kPa)', color: '#c2410c' },
+        {
+          label: chartT('Rango óptimo de referencia', 'Reference optimal range'),
+          color: 'rgba(74, 222, 128, 0.35)',
+          border: 'rgba(34, 197, 94, 0.55)',
+          band: true
+        }
+      ]);
+    }
     return new w.Chart(canvas.getContext('2d'), {
       type: 'line',
       data: {
-        labels: points.map(function (p) {
-          return p.label || '';
-        }),
+        labels: xLabels,
         datasets: [
           {
             label: 'VPD (kPa)',
@@ -1011,7 +1135,7 @@
           }
         ]
       },
-      plugins: [vpdOptimalBandPlugin()],
+      plugins: [vpdOptimalBandPlugin(), vpdDayBoundaryPlugin(xLabels, multiDay)],
       options: {
         responsive: useResponsive,
         maintainAspectRatio: false,
@@ -1019,25 +1143,27 @@
         interaction: { mode: 'index', intersect: false },
         layout: { padding: { left: 2, right: 8, top: 4, bottom: 0 } },
         plugins: {
-          legend: {
-            display: true,
-            position: 'bottom',
-            onClick: function (e, legendItem, legend) {
-              if (!legendItem || legendItem.datasetIndex == null || legendItem.datasetIndex < 0) return;
-              var chart = legend.chart;
-              if (chart && typeof chart.toggleDataVisibility === 'function') {
-                chart.toggleDataVisibility(legendItem.datasetIndex);
-                chart.update();
-              }
-            },
-            labels: {
-              usePointStyle: true,
-              boxWidth: 10,
-              font: { size: opts.legendFontSize || 10 },
-              color: ink,
-              generateLabels: criticalChartLegendLabels
-            }
-          },
+          legend: useExternalLegend
+            ? { display: false }
+            : {
+                display: true,
+                position: 'bottom',
+                onClick: function (e, legendItem, legend) {
+                  if (!legendItem || legendItem.datasetIndex == null || legendItem.datasetIndex < 0) return;
+                  var chart = legend.chart;
+                  if (chart && typeof chart.toggleDataVisibility === 'function') {
+                    chart.toggleDataVisibility(legendItem.datasetIndex);
+                    chart.update();
+                  }
+                },
+                labels: {
+                  usePointStyle: true,
+                  boxWidth: 10,
+                  font: { size: opts.legendFontSize || 10 },
+                  color: ink,
+                  generateLabels: criticalChartLegendLabels
+                }
+              },
           title: {
             display: true,
             text: title,
@@ -1060,9 +1186,25 @@
               maxRotation: multiDay ? 45 : 45,
               minRotation: 0,
               autoSkip: !multiDay,
-              font: { size: multiDay ? 9 : 9 },
-              color: ink,
               maxTicksLimit: multiDay ? dayCount * 5 : 12,
+              font: multiDay
+                ? function (ctx) {
+                    var index = ctx && ctx.index != null ? ctx.index : -1;
+                    var lab = index >= 0 ? xLabels[index] : '';
+                    if (isHourlyDayStartTick(lab, index, xLabels)) {
+                      return { size: 10, weight: '700' };
+                    }
+                    return { size: 9, weight: '400' };
+                  }
+                : { size: 9 },
+              color: multiDay
+                ? function (ctx) {
+                    var index = ctx && ctx.index != null ? ctx.index : -1;
+                    var lab = index >= 0 ? xLabels[index] : '';
+                    if (isHourlyDayStartTick(lab, index, xLabels)) return '#431407';
+                    return ink;
+                  }
+                : ink,
               callback: multiDay
                 ? function (value, index) {
                     var lab = this.getLabelForValue
@@ -1071,7 +1213,9 @@
                     if (lab == null && points[index]) lab = points[index].label;
                     lab = String(lab || '');
                     if (!lab) return '';
-                    if (/00:00$/.test(lab) || lab.indexOf(' 00:00') >= 0) return lab;
+                    if (isHourlyDayStartTick(lab, index, xLabels)) {
+                      return dayKeyFromHourlyLabel(lab) || lab.replace(/\s*00:00$/, '') || lab;
+                    }
                     if (/06:00$|12:00$|18:00$/.test(lab)) {
                       var parts = lab.split(' ');
                       return parts.length > 1 ? parts[parts.length - 1] : lab;
@@ -2097,9 +2241,11 @@
           fluid: !hourlyScroll,
           layout: layout,
           multiDay: hourlyDaySpan > 1,
-          dayLabel: dayLabel
+          dayLabel: dayLabel,
+          legendViewport: viewport
         });
       } else if (isPeriod) {
+        clearExternalChartLegend(viewport);
         charts.critical = createPeriodDistributionChart(canvas, periodRows, {
           responsive: false,
           maintainAspectRatio: false,
@@ -2111,6 +2257,7 @@
           endDate: cfg.meta && cfg.meta.endDate
         });
       } else {
+        clearExternalChartLegend(viewport);
         var dailyRows = resolveCriticalChartDailyRows(cfg, prep);
         charts.critical = createCriticalHoursChart(canvas, dailyRows, prep, {
           responsive: false,

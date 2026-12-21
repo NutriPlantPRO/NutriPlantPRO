@@ -1262,6 +1262,39 @@ body.np-dashboard.np-ios-touch .sidebar-overlay.show {
   max-width: none !important; /* respeta el width en px del scroll interno */
 }
 
+/* Leyenda fija fuera del scroll interno (VPD / riesgo térmico) */
+.np-chart-ext-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  align-items: center;
+  margin: 0 0 6px 0;
+  font-size: 12px;
+  color: #7c2d12;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+.np-chart-ext-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.np-chart-ext-legend-swatch {
+  width: 16px;
+  height: 3px;
+  border-radius: 2px;
+  display: inline-block;
+  flex-shrink: 0;
+}
+.np-chart-ext-legend-swatch.np-chart-ext-legend-band {
+  height: 10px;
+  width: 16px;
+  border-radius: 2px;
+  box-sizing: border-box;
+}
+
 /* Ocultar brevemente mientras se ajusta el scroll (evita parpadeo arriba→abajo) */
 .content.restoring-scroll {
   opacity: 0;
