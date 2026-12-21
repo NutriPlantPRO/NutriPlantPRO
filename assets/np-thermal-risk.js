@@ -953,24 +953,6 @@
     var start =
       (state && state.rangeState && state.rangeState.startDate) || defaults.start;
     var end = (state && state.rangeState && state.rangeState.endDate) || defaults.end;
-    var depthEnabled = (state && state.depthEnabled) || {};
-
-    var depthToggles = DEPTHS.map(function (d) {
-      var on = depthEnabled[d.key] !== false;
-      return (
-        '<label style="display:inline-flex;align-items:center;gap:6px;margin-right:12px;font-size:13px;color:#374151;cursor:pointer;">' +
-        '<input type="checkbox" class="thermal-depth-toggle" data-depth="' +
-        d.key +
-        '"' +
-        (on ? ' checked' : '') +
-        ' />' +
-        '<span style="width:10px;height:10px;border-radius:2px;background:' +
-        d.color +
-        ';display:inline-block;"></span>' +
-        depthLabel(d.cm) +
-        '</label>'
-      );
-    }).join('');
 
     return (
       '<div class="card" style="padding:24px;">' +
@@ -1040,12 +1022,6 @@
       '" style="width:100%;padding:10px;border:1px solid #d1d5db;border-radius:6px;" />' +
       '</div>' +
       '</div>' +
-      '<div style="margin-bottom:12px;">' +
-      '<div style="font-size:12px;font-weight:600;color:#374151;margin-bottom:6px;">' +
-      t('Profundidades de suelo', 'Soil depths') +
-      '</div>' +
-      depthToggles +
-      '</div>' +
       '<button type="button" id="thermal-btn-fetch" onclick="window.fetchThermalRiskSeries&&window.fetchThermalRiskSeries(event)" ' +
       'style="padding:12px 18px;background:#ea580c;color:#fff;border:none;border-radius:8px;font-weight:600;cursor:pointer;margin-bottom:12px;">⬇️ ' +
       t('Descargar serie', 'Download series') +
@@ -1081,14 +1057,61 @@
   }
 
   function readDepthEnabledFromDom() {
-    var enabled = { soil0: true, soil6: true, soil18: true, soil54: true };
+    var state = ensureState();
+    var enabled = {
+      soil0: true,
+      soil6: true,
+      soil18: true,
+      soil54: true
+    };
+    if (state && state.depthEnabled) {
+      DEPTHS.forEach(function (d) {
+        if (state.depthEnabled[d.key] != null) enabled[d.key] = !!state.depthEnabled[d.key];
+      });
+    }
+    var found = false;
     document.querySelectorAll('.thermal-depth-toggle').forEach(function (el) {
       var key = el.getAttribute('data-depth');
-      if (key) enabled[key] = !!el.checked;
+      if (!key) return;
+      found = true;
+      enabled[key] = !!el.checked;
     });
-    var state = ensureState();
-    if (state) state.depthEnabled = enabled;
+    if (state && found) state.depthEnabled = enabled;
     return enabled;
+  }
+
+  /** Leyenda interactiva de profundidades: vive junto a la gráfica de suelo (no arriba del tab). */
+  function soilDepthLegendControlsHtml(depthEnabled) {
+    depthEnabled = depthEnabled || {};
+    var toggles = DEPTHS.map(function (d) {
+      var on = depthEnabled[d.key] !== false;
+      return (
+        '<label class="np-chart-ext-legend-item" style="cursor:pointer;user-select:none;">' +
+        '<input type="checkbox" class="thermal-depth-toggle" data-depth="' +
+        d.key +
+        '"' +
+        (on ? ' checked' : '') +
+        ' style="margin:0;accent-color:' +
+        d.color +
+        ';" />' +
+        '<span class="np-chart-ext-legend-swatch" style="background:' +
+        d.color +
+        ';"></span>' +
+        '<span>' +
+        escapeHtml(depthLabel(d.cm)) +
+        '</span></label>'
+      );
+    }).join('');
+    return (
+      '<div class="np-chart-ext-legend np-thermal-soil-depth-legend" role="group" aria-label="' +
+      escapeHtml(t('Profundidades de suelo', 'Soil depths')) +
+      '">' +
+      '<span style="font-size:11px;font-weight:700;color:#9a3412;margin-right:4px;">' +
+      escapeHtml(t('Ver profundidades', 'Show depths')) +
+      ':</span>' +
+      toggles +
+      '</div>'
+    );
   }
 
   function formatDayShort(isoOrAt) {
@@ -1604,11 +1627,6 @@
         )
       : '';
 
-    var soilLegendItems = DEPTHS.filter(function (d) {
-      return depthEnabled[d.key] !== false;
-    }).map(function (d) {
-      return { label: depthLabel(d.cm), color: d.color };
-    });
     var frostHourlyMode = !!(hourlyScroll || granularity === 'hourly' || paintHourlyCurves);
     var frostLegendItems = frostHourlyMode
       ? [
@@ -1634,20 +1652,24 @@
     var soilChart =
       '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap;">' +
       '<span style="font-size:13px;color:#7c2d12;">' +
-      t('Curvas por profundidad · horas bajo/sobre el rango en superficie (0 cm)', 'Depth curves · hours below/above range at surface (0 cm)') +
+      t(
+        'Curvas por profundidad · horas bajo/sobre el rango en superficie (0 cm)',
+        'Depth curves · hours below/above range at surface (0 cm)'
+      ) +
       '</span>' +
       '<span style="display:inline-block;padding:4px 10px;border-radius:999px;background:#dcfce7;color:#166534;font-size:12px;font-weight:600;">' +
       t('Rango de referencia:', 'Reference range:') +
       ' ' +
       soilRefRangeLabel() +
       '</span></div>' +
+      soilDepthLegendControlsHtml(depthEnabled) +
       chartViewportHtml(
         'thermal-chart-soil',
         scrollW,
         HOURLY_CHART_HEIGHT,
         scrollHint,
         hourlyScroll,
-        soilLegendItems
+        null
       );
 
     var frostChart = chartViewportHtml(
