@@ -1261,6 +1261,11 @@ body.np-dashboard.np-ios-touch .sidebar-overlay.show {
   display: block;
   max-width: none !important; /* respeta el width en px del scroll interno */
 }
+.np-thermal-chart-viewport canvas.np-thermal-yaxis-sticky,
+.np-vpd-critical-chart-viewport canvas.np-vpd-yaxis-sticky {
+  max-width: 54px !important;
+  box-shadow: 4px 0 8px rgba(255, 247, 237, 0.9);
+}
 
 /* Leyenda fija fuera del scroll interno (VPD / riesgo térmico) */
 .np-chart-ext-legend {

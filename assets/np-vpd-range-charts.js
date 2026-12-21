@@ -536,7 +536,10 @@
     );
   }
 
+  var VPD_STICKY_Y_W = 54;
+
   function criticalChartViewportHtml(prefix) {
+    var canvasId = prefix + '-critical-canvas';
     return (
       '<div class="np-vpd-critical-chart-viewport" data-np-chart-mode="dashboard" style="width:100%;max-width:100%;min-width:0;min-height:' +
       CRITICAL_CHART_DASHBOARD_HEIGHT +
@@ -544,17 +547,93 @@
       '<div data-np-critical-chart-status style="display:flex;align-items:center;justify-content:center;position:absolute;inset:4px 6px;z-index:2;background:#fff;color:#9a3412;font-size:12px;font-weight:600;text-align:center;padding:12px;box-sizing:border-box;">' +
       chartT('Cargando gráfica…', 'Loading chart…') +
       '</div>' +
+      '<canvas class="np-vpd-yaxis-sticky" data-yaxis-for="' +
+      canvasId +
+      '" width="' +
+      VPD_STICKY_Y_W +
+      '" height="' +
+      CRITICAL_CHART_DASHBOARD_HEIGHT +
+      '" style="display:none;position:absolute;left:4px;top:4px;width:' +
+      VPD_STICKY_Y_W +
+      'px;height:' +
+      CRITICAL_CHART_DASHBOARD_HEIGHT +
+      'px;z-index:3;pointer-events:none;"></canvas>' +
       '<div data-np-chart-inner="critical" style="width:100%;max-width:100%;min-width:0;height:' +
       CRITICAL_CHART_DASHBOARD_HEIGHT +
       'px;min-height:' +
       CRITICAL_CHART_DASHBOARD_HEIGHT +
       'px;box-sizing:border-box;position:relative;">' +
       '<canvas id="' +
-      prefix +
-      '-critical-canvas" style="display:block;width:100%;height:' +
+      canvasId +
+      '" style="display:block;width:100%;height:' +
       CRITICAL_CHART_DASHBOARD_HEIGHT +
       'px;visibility:hidden;"></canvas></div></div>'
     );
+  }
+
+  function paintVpdStickyYAxis(chart, canvasId) {
+    if (!chart || !canvasId) return;
+    var sticky = document.querySelector(
+      'canvas.np-vpd-yaxis-sticky[data-yaxis-for="' + canvasId + '"]'
+    );
+    if (!sticky) return;
+    var area = chart.chartArea;
+    var main = chart.canvas;
+    if (!area || !main) return;
+    sticky.style.display = 'block';
+    var h = main.clientHeight || main.height || CRITICAL_CHART_DASHBOARD_HEIGHT;
+    var dpr = w.devicePixelRatio || 1;
+    sticky.width = Math.max(1, Math.round(VPD_STICKY_Y_W * dpr));
+    sticky.height = Math.max(1, Math.round(h * dpr));
+    sticky.style.width = VPD_STICKY_Y_W + 'px';
+    sticky.style.height = h + 'px';
+    var ctx = sticky.getContext('2d');
+    if (!ctx) return;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, VPD_STICKY_Y_W, h);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, VPD_STICKY_Y_W - 6, h);
+    var fade = ctx.createLinearGradient(VPD_STICKY_Y_W - 14, 0, VPD_STICKY_Y_W, 0);
+    fade.addColorStop(0, 'rgba(255,255,255,1)');
+    fade.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = fade;
+    ctx.fillRect(VPD_STICKY_Y_W - 14, 0, 14, h);
+    var scale = chart.scales && chart.scales.yVpd;
+    if (!scale) return;
+    ctx.fillStyle = '#7c2d12';
+    ctx.font = '10px system-ui, -apple-system, sans-serif';
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'middle';
+    (scale.ticks || []).forEach(function (tick, ti) {
+      var y =
+        typeof scale.getPixelForTick === 'function'
+          ? scale.getPixelForTick(ti)
+          : scale.getPixelForValue(tick && tick.value != null ? tick.value : tick);
+      if (!Number.isFinite(y) || y < area.top - 4 || y > area.bottom + 4) return;
+      var val = tick && tick.value != null ? tick.value : tick;
+      var label =
+        typeof val === 'number' && Number.isFinite(val) ? Number(val).toFixed(1) : String(val);
+      ctx.fillText(label, VPD_STICKY_Y_W - 12, y);
+    });
+    ctx.save();
+    ctx.translate(11, (area.top + area.bottom) / 2);
+    ctx.rotate(-Math.PI / 2);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = '600 10px system-ui, -apple-system, sans-serif';
+    ctx.fillStyle = '#9a3412';
+    ctx.fillText('VPD (kPa)', 0, 0);
+    ctx.restore();
+  }
+
+  function vpdStickyYAxisPlugin(canvasId, enabled) {
+    return {
+      id: 'npVpdStickyY_' + (canvasId || 'critical'),
+      afterDraw: function (chart) {
+        if (!enabled) return;
+        paintVpdStickyYAxis(chart, canvasId || (chart.canvas && chart.canvas.id));
+      }
+    };
   }
 
   function rangeStackedDatasets(items) {
@@ -1104,7 +1183,16 @@
         }
       ]);
     }
-    return new w.Chart(canvas.getContext('2d'), {
+    var stickyY =
+      multiDay && !opts.pdfExport && canvas && canvas.id
+        ? !!document.querySelector(
+            'canvas.np-vpd-yaxis-sticky[data-yaxis-for="' + canvas.id + '"]'
+          )
+        : false;
+    if (!stickyY && legendVp && legendVp.classList && legendVp.classList.contains('is-hourly-scroll')) {
+      stickyY = multiDay && !opts.pdfExport;
+    }
+    var chartInst = new w.Chart(canvas.getContext('2d'), {
       type: 'line',
       data: {
         labels: xLabels,
@@ -1135,7 +1223,11 @@
           }
         ]
       },
-      plugins: [vpdOptimalBandPlugin(), vpdDayBoundaryPlugin(xLabels, multiDay)],
+      plugins: [
+        vpdOptimalBandPlugin(),
+        vpdDayBoundaryPlugin(xLabels, multiDay),
+        vpdStickyYAxisPlugin(canvas.id, stickyY)
+      ],
       options: {
         responsive: useResponsive,
         maintainAspectRatio: false,
@@ -1231,8 +1323,14 @@
             position: 'left',
             min: 0,
             max: axisMax,
-            title: { display: true, text: 'VPD (kPa)', font: { size: 10 }, color: ink },
+            title: {
+              display: !stickyY,
+              text: 'VPD (kPa)',
+              font: { size: 10 },
+              color: ink
+            },
             ticks: {
+              display: !stickyY,
               font: { size: 9 },
               color: ink,
               callback: function (v) {
@@ -1244,6 +1342,17 @@
         }
       }
     });
+    if (stickyY) {
+      try {
+        paintVpdStickyYAxis(chartInst, canvas.id);
+      } catch (eSticky) {}
+    } else {
+      var hideSticky = document.querySelector(
+        'canvas.np-vpd-yaxis-sticky[data-yaxis-for="' + (canvas.id || '') + '"]'
+      );
+      if (hideSticky) hideSticky.style.display = 'none';
+    }
+    return chartInst;
   }
 
   function createRangeStackedChart(canvas, summaryRows, opts) {
