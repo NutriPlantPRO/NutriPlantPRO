@@ -605,6 +605,52 @@
     };
   }
 
+  /** Zona bajo el umbral de helada + línea etiquetada (se ve aunque no haya helada). */
+  function frostThresholdPlugin(frostLineDisp) {
+    var label =
+      t('Umbral helada', 'Frost threshold') + ' ' + fmtTemp(FROST_THRESHOLD, 0);
+    return {
+      id: 'npFrostThreshold',
+      beforeDatasetsDraw: function (chartInst) {
+        var yScale = chartInst.scales && chartInst.scales.y;
+        var area = chartInst.chartArea;
+        if (!yScale || !area || frostLineDisp == null) return;
+        var y0 = yScale.getPixelForValue(frostLineDisp);
+        if (!Number.isFinite(y0)) return;
+        var ctx = chartInst.ctx;
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(area.left, area.top, area.right - area.left, area.bottom - area.top);
+        ctx.clip();
+        // Franja de riesgo: todo lo que está en o bajo el umbral.
+        var bandTop = Math.max(area.top, Math.min(area.bottom, y0));
+        var bandH = area.bottom - bandTop;
+        if (bandH > 0) {
+          ctx.fillStyle = 'rgba(185, 28, 28, 0.12)';
+          ctx.fillRect(area.left, bandTop, area.right - area.left, bandH);
+        }
+        if (y0 >= area.top - 1 && y0 <= area.bottom + 1) {
+          ctx.strokeStyle = 'rgba(185, 28, 28, 0.85)';
+          ctx.lineWidth = 2;
+          ctx.setLineDash([7, 4]);
+          ctx.beginPath();
+          ctx.moveTo(area.left, y0);
+          ctx.lineTo(area.right, y0);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.fillStyle = '#991b1b';
+          ctx.font = 'bold 11px system-ui, sans-serif';
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'bottom';
+          var ty = y0 - 4;
+          if (ty < area.top + 12) ty = y0 + 14;
+          ctx.fillText(label, area.left + 6, ty);
+        }
+        ctx.restore();
+      }
+    };
+  }
+
   function fmtTemp(v, digits) {
     var n = numOrNull(v);
     if (n == null) return '—';
@@ -1649,6 +1695,11 @@
           {
             label: t('Suelo superficie', 'Surface soil') + ' (' + depthLabel(0) + ')',
             color: '#ea580c'
+          },
+          {
+            label: t('Umbral helada', 'Frost threshold') + ' ' + fmtTemp(FROST_THRESHOLD, 0),
+            color: '#b91c1c',
+            dashed: true
           }
         ]
       : [
@@ -1685,16 +1736,33 @@
         soilDepthLegendItems()
       );
 
-    var frostChart = chartViewportHtml(
-      'thermal-chart-frost',
-      paintHourlyCurves || granularity === 'hourly'
-        ? scrollW
-        : Math.max(640, (periodRows.length || 1) * 56),
-      260,
-      hourlyScroll ? scrollHint : '',
-      hourlyScroll,
-      frostLegendItems
-    );
+    var frostChart =
+      '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap;">' +
+      '<span style="font-size:13px;color:#7c2d12;">' +
+      t(
+        'Si las curvas quedan por encima de la franja roja, no hubo horas de helada en el periodo.',
+        'If the curves stay above the red band, there were no frost hours in the period.'
+      ) +
+      '</span>' +
+      '<span style="display:inline-block;padding:4px 10px;border-radius:999px;background:' +
+      (stats.frostHours > 0 ? '#fee2e2' : '#dcfce7') +
+      ';color:' +
+      (stats.frostHours > 0 ? '#b91c1c' : '#166534') +
+      ';font-size:12px;font-weight:600;">' +
+      (stats.frostHours > 0
+        ? t('Con helada', 'Frost present') + ': ' + stats.frostHours + ' h'
+        : t('Sin helada', 'No frost') + ' · ' + t('mín', 'min') + ' ' + fmtTemp(stats.minAir)) +
+      '</span></div>' +
+      chartViewportHtml(
+        'thermal-chart-frost',
+        paintHourlyCurves || granularity === 'hourly'
+          ? scrollW
+          : Math.max(640, (periodRows.length || 1) * 56),
+        280,
+        hourlyScroll ? scrollHint : '',
+        hourlyScroll,
+        frostLegendItems
+      );
 
     var heatChart =
       chartViewportHtml(
@@ -1915,12 +1983,27 @@
       : canvas.parentElement
         ? canvas.parentElement.clientWidth || 640
         : 640;
-    var heightPx = 248;
-    lockThermalCanvasSize(canvas, widthPx, heightPx);
     var frostLabels = rows.map(function (r) {
       return hourLabel(r.at, isMulti || granularity === 'hourly' || hourlyScroll);
     });
     var frostLine = fromSiTemp(FROST_THRESHOLD);
+    var frostPad = isUs() ? 4 : 2;
+    var yVals = [];
+    rows.forEach(function (r) {
+      var a = fromSiTemp(r.airTemp);
+      var d = fromSiTemp(r.dewPoint);
+      var s = fromSiTemp(r.soil0);
+      if (a != null) yVals.push(a);
+      if (d != null) yVals.push(d);
+      if (s != null) yVals.push(s);
+    });
+    var dataMin = yVals.length ? Math.min.apply(null, yVals) : frostLine;
+    var dataMax = yVals.length ? Math.max.apply(null, yVals) : frostLine + 10;
+    // Siempre incluir el umbral con aire debajo, para que la “línea de helada” no quede pegada al borde.
+    var yMin = Math.min(dataMin, frostLine) - frostPad;
+    var yMax = Math.max(dataMax, frostLine + frostPad) + frostPad;
+    var heightPxFrost = 268;
+    lockThermalCanvasSize(canvas, widthPx, heightPxFrost);
     var chart = new w.Chart(canvas.getContext('2d'), {
       type: 'line',
       data: {
@@ -1976,35 +2059,22 @@
           x: multiDayXScaleOpts(frostLabels, hourlyScroll, isMulti, dayCount),
           y: {
             title: { display: true, text: tempSymbol() },
-            grace: '8%'
+            min: yMin,
+            max: yMax,
+            ticks: {
+              callback: function (v) {
+                return Number(v).toFixed(0);
+              }
+            }
           }
         }
       },
       plugins: [
         dayBoundaryPlugin(frostLabels, hourlyScroll),
-        {
-          id: 'npFrostZeroLine',
-          beforeDatasetsDraw: function (chartInst) {
-            var yScale = chartInst.scales && chartInst.scales.y;
-            var area = chartInst.chartArea;
-            if (!yScale || !area || frostLine == null) return;
-            var y0 = yScale.getPixelForValue(frostLine);
-            if (!Number.isFinite(y0) || y0 < area.top || y0 > area.bottom) return;
-            var ctx = chartInst.ctx;
-            ctx.save();
-            ctx.strokeStyle = 'rgba(185, 28, 28, 0.55)';
-            ctx.lineWidth = 1.5;
-            ctx.setLineDash([6, 4]);
-            ctx.beginPath();
-            ctx.moveTo(area.left, y0);
-            ctx.lineTo(area.right, y0);
-            ctx.stroke();
-            ctx.restore();
-          }
-        }
+        frostThresholdPlugin(frostLine)
       ]
     });
-    lockThermalCanvasSize(canvas, widthPx, heightPx);
+    lockThermalCanvasSize(canvas, widthPx, heightPxFrost);
     try {
       chart.resize();
     } catch (eResizeF) {}
