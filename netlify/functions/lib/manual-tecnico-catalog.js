@@ -185,7 +185,7 @@ module.exports = {
       url: `${BASE}/capitulos/riesgo-termico-clima.html`,
       pillar: 'E — Agua y clima',
       summary:
-        'Clima PRO → 5ª pestaña (antes de Tiempo actual). Open-Meteo horario en centro del polígono. Un selector (Hora/Diario/Semanal/Mensual/Anual) + Descargar serie actualiza: (1) T suelo 0/6/18/54 cm con toggles + banda referencia 18–28 °C y horas bajo/sobre en 0 cm; (2) helada: Tmín aire, horas ≤0 °C, detalle nocturno aire/rocío/viento/nubes + suelo 0 cm=superficie≠hoja; (3) calor+shortwave W/m² (misma familia que VPD), resumen=pico no suma watts. Persiste en climateAnalysis.thermalRisk (serie horaria incluida). ES/EN + métrico/US. ≠ VPD ≠ ISH ≠ lámina ≠ ventanas foliar. No créditos Radar.',
+        'Clima PRO → 5ª pestaña (antes de Tiempo actual). Open-Meteo horario en centro del polígono. Un selector (Hora/Diario/Semanal/Mensual/Anual) + Descargar serie actualiza: (1) T suelo 0/6/18/54 cm siempre visibles + banda referencia 18–28 °C y horas bajo/sobre en 0 cm; (2) helada: Tmín aire, horas ≤0 °C, detalle nocturno aire/rocío/viento/nubes + suelo 0 cm=superficie≠hoja; (3) calor+shortwave W/m² (misma familia que VPD), resumen=pico no suma watts. Persiste en climateAnalysis.thermalRisk (serie horaria incluida). ES/EN + métrico/US. ≠ VPD ≠ ISH ≠ lámina ≠ ventanas foliar. No créditos Radar.',
       status: 'published'
     },
     {

@@ -1056,62 +1056,14 @@
     if (hint) hint.outerHTML = hintHtml;
   }
 
-  function readDepthEnabledFromDom() {
-    var state = ensureState();
-    var enabled = {
-      soil0: true,
-      soil6: true,
-      soil18: true,
-      soil54: true
-    };
-    if (state && state.depthEnabled) {
-      DEPTHS.forEach(function (d) {
-        if (state.depthEnabled[d.key] != null) enabled[d.key] = !!state.depthEnabled[d.key];
-      });
-    }
-    var found = false;
-    document.querySelectorAll('.thermal-depth-toggle').forEach(function (el) {
-      var key = el.getAttribute('data-depth');
-      if (!key) return;
-      found = true;
-      enabled[key] = !!el.checked;
-    });
-    if (state && found) state.depthEnabled = enabled;
-    return enabled;
+  function allDepthsEnabled() {
+    return { soil0: true, soil6: true, soil18: true, soil54: true };
   }
 
-  /** Leyenda interactiva de profundidades: vive junto a la gráfica de suelo (no arriba del tab). */
-  function soilDepthLegendControlsHtml(depthEnabled) {
-    depthEnabled = depthEnabled || {};
-    var toggles = DEPTHS.map(function (d) {
-      var on = depthEnabled[d.key] !== false;
-      return (
-        '<label class="np-chart-ext-legend-item" style="cursor:pointer;user-select:none;">' +
-        '<input type="checkbox" class="thermal-depth-toggle" data-depth="' +
-        d.key +
-        '"' +
-        (on ? ' checked' : '') +
-        ' style="margin:0;accent-color:' +
-        d.color +
-        ';" />' +
-        '<span class="np-chart-ext-legend-swatch" style="background:' +
-        d.color +
-        ';"></span>' +
-        '<span>' +
-        escapeHtml(depthLabel(d.cm)) +
-        '</span></label>'
-      );
-    }).join('');
-    return (
-      '<div class="np-chart-ext-legend np-thermal-soil-depth-legend" role="group" aria-label="' +
-      escapeHtml(t('Profundidades de suelo', 'Soil depths')) +
-      '">' +
-      '<span style="font-size:11px;font-weight:700;color:#9a3412;margin-right:4px;">' +
-      escapeHtml(t('Ver profundidades', 'Show depths')) +
-      ':</span>' +
-      toggles +
-      '</div>'
-    );
+  function soilDepthLegendItems() {
+    return DEPTHS.map(function (d) {
+      return { label: depthLabel(d.cm), color: d.color };
+    });
   }
 
   function formatDayShort(isoOrAt) {
@@ -1343,11 +1295,8 @@
     );
   }
 
-  function buildSoilTable(rows, depthEnabled) {
-    var cols = DEPTHS.filter(function (d) {
-      return depthEnabled[d.key] !== false;
-    });
-    if (!cols.length) cols = DEPTHS.slice(0, 1);
+  function buildSoilTable(rows) {
+    var cols = DEPTHS.slice();
     var head =
       '<tr><th style="padding:6px;border:1px solid #fed7aa;">' +
       t('Hora', 'Hour') +
@@ -1609,7 +1558,6 @@
     var stats = rows.length ? analyzeRows(rows) : result.stats || analyzeRows([]);
     if (result) result.stats = stats;
     var granularity = (result.meta && result.meta.granularity) || 'hourly';
-    var depthEnabled = result.depthEnabled || readDepthEnabledFromDom();
     var periodRows = result.periodRows || [];
     var showHourlyCharts = granularity === 'hourly' || rows.length <= 24 * 10;
     var daySpan = countUniqueDates(rows);
@@ -1662,14 +1610,13 @@
       ' ' +
       soilRefRangeLabel() +
       '</span></div>' +
-      soilDepthLegendControlsHtml(depthEnabled) +
       chartViewportHtml(
         'thermal-chart-soil',
         scrollW,
         HOURLY_CHART_HEIGHT,
         scrollHint,
         hourlyScroll,
-        null
+        soilDepthLegendItems()
       );
 
     var frostChart = chartViewportHtml(
@@ -1717,7 +1664,7 @@
           ' h ' +
           t('alto', 'high'),
         soilChart,
-        buildSoilTable(showHourlyCharts ? rows : rows.slice(0, 120), depthEnabled) + periodTable,
+        buildSoilTable(showHourlyCharts ? rows : rows.slice(0, 120)) + periodTable,
         true
       ) +
       sectionShell(
@@ -1748,7 +1695,7 @@
     loadChartJs(function (ok) {
       if (!ok || !w.Chart) return;
       constrainThermalScrollports();
-      paintSoilChart(rows, depthEnabled, granularity, scrollW, hourlyScroll);
+      paintSoilChart(rows, granularity, scrollW, hourlyScroll);
       paintFrostChart(rows, periodRows, granularity, scrollW, hourlyScroll);
       paintHeatChart(rows, granularity, scrollW, hourlyScroll);
       constrainThermalScrollports();
@@ -1760,7 +1707,7 @@
     });
   }
 
-  function paintSoilChart(rows, depthEnabled, granularity, scrollW, hourlyScroll) {
+  function paintSoilChart(rows, granularity, scrollW, hourlyScroll) {
     var canvas = document.getElementById('thermal-chart-soil');
     if (!canvas || !w.Chart) return;
     var dayCount = countUniqueDates(rows);
@@ -1778,9 +1725,7 @@
     });
     var loDisp = fromSiTemp(SOIL_REF_LO);
     var hiDisp = fromSiTemp(SOIL_REF_HI);
-    var datasets = DEPTHS.filter(function (d) {
-      return depthEnabled[d.key] !== false;
-    }).map(function (d) {
+    var datasets = DEPTHS.map(function (d) {
       return {
         label: depthLabel(d.cm),
         data: rows.map(function (r) {
@@ -2134,7 +2079,7 @@
       if (!go) return;
     }
 
-    var depthEnabled = readDepthEnabledFromDom();
+    var depthEnabled = allDepthsEnabled();
     var btn = evt && evt.target ? evt.target : document.getElementById('thermal-btn-fetch');
     var original = btn ? btn.innerHTML : '';
     if (btn) {
@@ -2264,13 +2209,6 @@
     if (gEl && rs.granularity) gEl.value = rs.granularity;
     if (startEl && rs.startDate) startEl.value = rs.startDate;
     if (endEl && rs.endDate) endEl.value = rs.endDate;
-    var depthEnabled = state.depthEnabled || (state.lastResult && state.lastResult.depthEnabled);
-    if (depthEnabled) {
-      document.querySelectorAll('.thermal-depth-toggle').forEach(function (el) {
-        var key = el.getAttribute('data-depth');
-        if (key && depthEnabled[key] != null) el.checked = !!depthEnabled[key];
-      });
-    }
   }
 
   function getPersistedThermalResult() {
@@ -2330,34 +2268,8 @@
     );
   }
 
-  function onDepthToggleChange() {
-    if (!sessionLastResult || !sessionLastResult.hourlyRows) return;
-    var depthEnabled = readDepthEnabledFromDom();
-    sessionLastResult.depthEnabled = depthEnabled;
-    var state = ensureState();
-    if (state) {
-      state.depthEnabled = depthEnabled;
-      if (state.lastResult) {
-        state.lastResult.depthEnabled = depthEnabled;
-      }
-      persistThermalRiskSafe();
-    }
-    var box = document.getElementById('thermal-results');
-    if (box) box.removeAttribute('data-thermal-restored');
-    renderResults(sessionLastResult);
-    if (box) box.setAttribute('data-thermal-restored', '1');
-  }
-
-  function bindThermalDepthToggles() {
-    var root = document.getElementById('climate-thermal');
-    if (!root || root.getAttribute('data-thermal-depth-bound') === '1') return;
-    root.setAttribute('data-thermal-depth-bound', '1');
-    root.addEventListener('change', function (e) {
-      var tEl = e.target;
-      if (!tEl || !tEl.classList || !tEl.classList.contains('thermal-depth-toggle')) return;
-      onDepthToggleChange();
-    });
-  }
+  /** No-op: se dejaron de ocultar profundidades; se muestran las 4 siempre. */
+  function bindThermalDepthToggles() {}
 
   w.NpThermalRisk = {
     createClimateThermalRiskTabHTML: createClimateThermalRiskTabHTML,
