@@ -631,7 +631,11 @@
       id: 'npVpdStickyY_' + (canvasId || 'critical'),
       afterDraw: function (chart) {
         if (!enabled) return;
-        paintVpdStickyYAxis(chart, canvasId || (chart.canvas && chart.canvas.id));
+        try {
+          paintVpdStickyYAxis(chart, canvasId || (chart.canvas && chart.canvas.id));
+        } catch (ePaint) {
+          console.warn('paintVpdStickyYAxis', ePaint);
+        }
       }
     };
   }
@@ -1849,7 +1853,11 @@
   function setCriticalChartStatus(viewport, state) {
     if (!viewport) return;
     var status = viewport.querySelector('[data-np-critical-chart-status]');
-    var canvas = viewport.querySelector('canvas');
+    // No usar querySelector('canvas'): el eje Y sticky también es canvas y queda primero.
+    var canvas =
+      viewport.querySelector('[data-np-chart-inner="critical"] canvas') ||
+      viewport.querySelector('canvas[id$="-critical-canvas"]') ||
+      viewport.querySelector('canvas:not(.np-vpd-yaxis-sticky)');
     if (!status) return;
     if (state === 'loading') {
       status.style.display = 'flex';
