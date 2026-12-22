@@ -2048,10 +2048,10 @@ const TOOLS = [
   {
     name: 'update_my_granular_program',
     description:
-      'Programa granular. Una aplicación es una pasada, no un fertilizante. Si el usuario pide cuatro meses, son cuatro aplicaciones. Dentro de cada aplicación van todos sus fertilizantes y los % por TM suman 100 %. agregar_aplicacion crea esa pasada. fertilizantes es la mezcla completa de esa aplicación: [{fertilizante, porcentaje}]. fertilizante y porcentaje agregan o corrigen un producto dentro de la misma aplicación. No crees una aplicación nueva por cada fertilizante. dosis es kg/ha de esa aplicación. Si el usuario pide una sugerencia, primero suggest_my_granular_blend. Cloruro de Potasio solo si acepta_cloruro es verdadero, después de preguntar. La plataforma calcula la relación NPK, el aporte y la diferencia contra el requerimiento real.',
+      'Programa granular. Una aplicación es una pasada, no un fertilizante. Si el usuario pide cuatro meses, son cuatro aplicaciones. Dentro de cada aplicación van todos sus fertilizantes y los % por TM suman 100 %. agregar_aplicacion crea esa pasada. fertilizantes es la mezcla completa de esa aplicación y reemplaza la mezcla guardada: [{fertilizante, porcentaje}]. fertilizante y porcentaje agregan o corrigen un producto dentro de la misma aplicación. No crees una aplicación nueva por cada fertilizante. dosis es kg/ha de esa aplicación. Si el usuario pide una sugerencia, primero suggest_my_granular_blend. Cloruro de Potasio solo si acepta_cloruro es verdadero, después de preguntar. La plataforma calcula la relación NPK, el aporte y la diferencia contra el requerimiento real. Pide confirmación antes de reemplazar una mezcla ya guardada.',
     auth: true,
     write: true,
-    annotations: { readOnlyHint: false, openWorldHint: false, destructiveHint: false },
+    annotations: { readOnlyHint: false, openWorldHint: false, destructiveHint: true },
     inputSchema: {
       type: 'object',
       properties: {

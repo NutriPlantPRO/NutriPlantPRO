@@ -1453,7 +1453,7 @@ module.exports = [
       });
       assert.equal(names.indexOf('project_deep_links'), -1);
       var listed = tools.toolsList();
-      ['update_my_fertirriego_program', 'update_my_hydro_cycle_program', 'upsert_my_hydro_cycle_catalog', 'update_my_hydro_fertilizer_calc', 'update_my_hydro_cycle_catalog'].forEach(function (n) {
+      ['update_my_fertirriego_program', 'update_my_hydro_cycle_program', 'upsert_my_hydro_cycle_catalog', 'update_my_hydro_fertilizer_calc', 'update_my_hydro_cycle_catalog', 'update_my_granular_program'].forEach(function (n) {
         var tool = listed.find(function (t) { return t.name === n; });
         assert.ok(tool, n);
         assert.equal(tool.annotations.destructiveHint, true, n);
