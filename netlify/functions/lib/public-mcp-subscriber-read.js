@@ -8,6 +8,7 @@
 const soilLab = require('./public-mcp-soil-lab');
 const fluidLab = require('./public-mcp-fluid-lab');
 const waterLab = require('./public-mcp-water-lab');
+const builtinCatalogs = require('./nutrition-catalogs-builtin.json');
 
 function numOrNull(v) {
   if (v == null || v === '') return null;
@@ -959,6 +960,78 @@ function fertiIsCustomId(id) {
   return id != null && String(id).indexOf('custom_') === 0;
 }
 
+function fertiBuiltinMaterialsMap() {
+  const map = {};
+  const rows = Array.isArray(builtinCatalogs.fertirriego_solubles) ? builtinCatalogs.fertirriego_solubles : [];
+  rows.forEach((row) => {
+    if (row && row.id) map[String(row.id)] = row;
+  });
+  return map;
+}
+
+function fertiMaterialForColumn(column, customMap) {
+  const mid = column && (column.materialId || column.material_id);
+  if (!mid) return null;
+  const custom = customMap && customMap[String(mid)] ? customMap[String(mid)] : null;
+  if (custom) return custom;
+  const builtin = fertiBuiltinMaterialsMap();
+  return builtin[String(mid)] || null;
+}
+
+function fertiTotalsLookEmpty(week) {
+  const totals = week && week.totals;
+  if (!totals || typeof totals !== 'object') return true;
+  return ['N_NO3', 'N_NH4', 'P2O5', 'K2O', 'CaO', 'MgO', 'SO4', 'P', 'K', 'Ca', 'Mg'].every((key) => {
+    return !(numOrNull(totals[key]) > 0);
+  });
+}
+
+function fertiWeekHasDose(week) {
+  const kg = (week && week.kgByCol) || {};
+  return Object.keys(kg).some((key) => (numOrNull(kg[key]) || 0) > 0);
+}
+
+function fertiTotalsFromDoses(week, columns, customMap) {
+  const totals = {
+    N_NO3: 0,
+    N_NH4: 0,
+    P2O5: 0,
+    K2O: 0,
+    CaO: 0,
+    MgO: 0,
+    SO4: 0,
+    S: 0,
+    Cl: 0,
+    Fe: 0,
+    Mn: 0,
+    B: 0,
+    Zn: 0,
+    Cu: 0,
+    Mo: 0,
+    SiO2: 0
+  };
+  (columns || []).forEach((col) => {
+    if (!col) return;
+    const mat = fertiMaterialForColumn(col, customMap) || col;
+    const amount = numOrNull(week && week.kgByCol ? week.kgByCol[col.id] : 0) || 0;
+    const productKg = mat.unit === 'L' && numOrNull(mat.density) ? amount * numOrNull(mat.density) : amount;
+    Object.keys(totals).forEach((key) => {
+      totals[key] += productKg * ((numOrNull(mat[key]) || 0) / 100);
+    });
+    if (!(totals.SO4 > 0) && numOrNull(mat.S) > 0) {
+      totals.S += productKg * (numOrNull(mat.S) / 100);
+    }
+  });
+  totals.P = totals.P2O5 / 2.291;
+  totals.K = totals.K2O / 1.204;
+  totals.Ca = totals.CaO / 1.399;
+  totals.Mg = totals.MgO / 1.658;
+  Object.keys(totals).forEach((key) => {
+    totals[key] = fertiRound(totals[key], 4);
+  });
+  return totals;
+}
+
 function fertiCustomMaterialsMap(data) {
   const f = (data && data.fertirriego) || {};
   const raw =
@@ -980,6 +1053,7 @@ function fertiCustomMaterialsMap(data) {
 function fertiCompositionPct(mat) {
   if (!mat || typeof mat !== 'object') return null;
   const keys = [
+    'N',
     'N_NO3',
     'N_NH4',
     'P2O5',
@@ -1022,6 +1096,7 @@ function fertiFertilizersFromProgram(program, week, customMap) {
       const composition =
         fertiCompositionPct(c) ||
         fertiCompositionPct(custom) ||
+        fertiCompositionPct(fertiMaterialForColumn(c, customs)) ||
         (c.composition && typeof c.composition === 'object' ? fertiCompositionPct(c.composition) : null);
       return {
         column_id: c.id,
@@ -1158,7 +1233,13 @@ function fertigationDeep(data, stageIndexParam, pageParams) {
       water
     );
   }
-  const weeks = program.weeks;
+  const customMapForTotals = fertiCustomMaterialsMap(data);
+  const weeks = program.weeks.map((week) => {
+    if (!fertiWeekHasDose(week) || !fertiTotalsLookEmpty(week)) return week;
+    return Object.assign({}, week, {
+      totals: fertiTotalsFromDoses(week, program.columns || [], customMapForTotals)
+    });
+  });
   const page = pageParams && typeof pageParams === 'object' ? pageParams : {};
   // Optional window so ChatGPT can continue after a truncated reply (never invent “hay más” without fetching).
   let stagesFrom = parseInt(page.stages_from != null ? page.stages_from : page.from, 10);
@@ -1189,6 +1270,7 @@ function fertigationDeep(data, stageIndexParam, pageParams) {
       composition_pct:
         fertiCompositionPct(c) ||
         fertiCompositionPct(custom) ||
+        fertiCompositionPct(fertiMaterialForColumn(c, customMap)) ||
         (c && c.composition && typeof c.composition === 'object' ? fertiCompositionPct(c.composition) : null)
     };
   });
@@ -1463,14 +1545,16 @@ function granularDeep(data) {
           return {
             id: mid,
             name: m.name || (custom && custom.name) || mid || null,
-            blend_pct: numOrNull(m.pct != null ? m.pct : m.percent),
+            blend_pct: numOrNull(
+              m.percentage != null ? m.percentage : m.pct != null ? m.pct : m.percent
+            ),
             kg_ha: numOrNull(m.kgHa != null ? m.kgHa : m.dose),
             is_custom: isCustom,
             composition_pct: composition
           };
         })
       : null,
-    totals: ap.totals || ap.composition || ap.nutrients || null
+    totals: ap.results || ap.totals || ap.composition || ap.nutrients || null
   }));
 
   let customCount = 0;

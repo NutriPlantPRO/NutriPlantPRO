@@ -437,7 +437,17 @@ function resourceRead(uri) {
           _meta: {
             ui: {
               prefersBorder: true,
-              domain: 'nutriplantpro.com'
+              domain: 'nutriplantpro.com',
+              csp: {
+                resourceDomains: [
+                  'https://cdn.jsdelivr.net',
+                  'https://tile.openstreetmap.org',
+                  'https://a.tile.openstreetmap.org',
+                  'https://b.tile.openstreetmap.org',
+                  'https://c.tile.openstreetmap.org'
+                ],
+                connectDomains: ['https://photon.komoot.io']
+              }
             }
           }
         }

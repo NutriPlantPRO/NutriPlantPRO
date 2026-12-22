@@ -284,16 +284,36 @@ async function listMyCropCatalog(user, params) {
 async function listMyProjects(user) {
   const got = await fetchOwnProjects(user.userId);
   if (!got.ok) return got;
+  const projects = got.rows.map((r) => ({
+    id: r.id,
+    name: r.name || r.title || 'Sin nombre',
+    crop: cropOf(r.data),
+    updated_at: r.updated_at,
+    modules: summarizeProject(r).modules
+  }));
+  const supabase = serviceClient();
+  if (supabase && projects.length) {
+    const ids = projects.map((p) => p.id);
+    const { data, error } = await supabase
+      .from('radar_requests')
+      .select('project_id')
+      .eq('user_id', user.userId)
+      .in('project_id', ids)
+      .not('image_storage_path', 'is', null);
+    if (!error && Array.isArray(data)) {
+      const withRadar = {};
+      data.forEach((row) => {
+        if (row && row.project_id) withRadar[String(row.project_id)] = true;
+      });
+      projects.forEach((project) => {
+        if (withRadar[String(project.id)]) project.modules.radar = true;
+      });
+    }
+  }
   return {
     ok: true,
-    count: got.rows.length,
-    projects: got.rows.map((r) => ({
-      id: r.id,
-      name: r.name || r.title || 'Sin nombre',
-      crop: cropOf(r.data),
-      updated_at: r.updated_at,
-      modules: summarizeProject(r).modules
-    }))
+    count: projects.length,
+    projects
   };
 }
 

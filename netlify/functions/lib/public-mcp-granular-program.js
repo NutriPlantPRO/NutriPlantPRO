@@ -39,6 +39,14 @@ function round2(n) {
   return Math.round(Number(n) * 100) / 100;
 }
 
+const MICRO_KEYS = { Fe: true, Mn: true, B: true, Zn: true, Cu: true, Mo: true };
+
+function roundNutrient(key, n) {
+  const digits = MICRO_KEYS[key] ? 4 : 2;
+  const p = Math.pow(10, digits);
+  return Math.round(Number(n) * p) / p;
+}
+
 function builtinMaterials() {
   return (catalogs.builtin && catalogs.builtin.granular_materials) || {};
 }
@@ -208,7 +216,7 @@ function recalcApp(app) {
   const dose = num(app.doseKgHa) || 0;
   const results = {};
   COMP_KEYS.forEach((key) => {
-    results[key] = round2((composition[key] * dose) / 100);
+    results[key] = roundNutrient(key, (composition[key] * dose) / 100);
   });
   app.composition = composition;
   app.results = results;
@@ -223,6 +231,93 @@ function materialRow(name, percentage, composition) {
     row[key] = round2(((composition[key] || 0) * percentage) / 100);
   });
   return row;
+}
+
+function applicationGroupKey(app) {
+  const title = String((app && app.title) || '').trim();
+  const materials = app && Array.isArray(app.materials) ? app.materials : [];
+  if (materials.length !== 1 || !title) return title;
+  const parts = title.split('·').map((part) => part.trim()).filter(Boolean);
+  if (parts.length < 2) return title;
+  const last = fold(parts[parts.length - 1]);
+  const material = fold(materials[0] && materials[0].name);
+  if (!last || !material) return title;
+  if (material === last || material.indexOf(last) === 0 || last.indexOf(material) === 0) {
+    return parts.slice(0, -1).join(' · ');
+  }
+  return title;
+}
+
+function rawCompositionFromMaterial(material) {
+  const percentage = num(material && material.percentage) || 0;
+  const composition = emptyComposition();
+  COMP_KEYS.forEach((key) => {
+    const stored = num(material && material[key]) || 0;
+    composition[key] = percentage > 0 ? (stored * 100) / percentage : stored;
+  });
+  return composition;
+}
+
+function integrateSplitApplications(applications) {
+  const list = Array.isArray(applications) ? applications : [];
+  const groups = [];
+  const indexByKey = {};
+  list.forEach((app) => {
+    const key = applicationGroupKey(app) || String((app && app.id) || groups.length);
+    if (indexByKey[key] == null) {
+      indexByKey[key] = groups.length;
+      groups.push({ key: key, apps: [app] });
+    } else {
+      groups[indexByKey[key]].apps.push(app);
+    }
+  });
+  const out = [];
+  groups.forEach((group) => {
+    const splittable =
+      group.apps.length > 1 &&
+      group.apps.every((app) => {
+        const materials = Array.isArray(app.materials) ? app.materials : [];
+        return (
+          materials.length === 1 &&
+          Math.abs((num(materials[0].percentage) || 0) - 100) < 0.05 &&
+          (num(app.doseKgHa) || 0) > 0
+        );
+      });
+    if (!splittable) {
+      group.apps.forEach((app) => out.push(app));
+      return;
+    }
+    const dose = group.apps.reduce((sum, app) => sum + (num(app.doseKgHa) || 0), 0);
+    const materials = group.apps.map((app) => {
+      const material = app.materials[0];
+      const kg = num(app.doseKgHa) || 0;
+      const percentage = dose > 0 ? (kg / dose) * 100 : 0;
+      return materialRow(material.name, percentage, rawCompositionFromMaterial(material));
+    });
+    const sumPct = materials.reduce((sum, row) => sum + (num(row.percentage) || 0), 0);
+    if (materials.length && Math.abs(sumPct - 100) > 0.001) {
+      const last = materials[materials.length - 1];
+      const source = group.apps[group.apps.length - 1].materials[0];
+      materials[materials.length - 1] = materialRow(
+        last.name,
+        (num(last.percentage) || 0) + (100 - sumPct),
+        rawCompositionFromMaterial(source)
+      );
+    }
+    out.push(
+      recalcApp({
+        id: group.apps[0].id,
+        number: out.length + 1,
+        title: group.key,
+        doseKgHa: dose,
+        materials: materials
+      })
+    );
+  });
+  out.forEach((app, index) => {
+    app.number = index + 1;
+  });
+  return out;
 }
 
 function readProgram(data) {
@@ -252,7 +347,7 @@ function buildProgramView(data, projectName, items, customCrops) {
   const applications = state.applications.map((raw, index) => {
     const app = recalcApp(Object.assign({}, raw, { materials: Array.isArray(raw.materials) ? raw.materials.slice() : [] }));
     NUTRIENTS.forEach((key) => {
-      totals[key] = round2(totals[key] + (num(app.results && app.results[key]) || 0));
+      totals[key] = totals[key] + (num(app.results && app.results[key]) || 0);
     });
     return {
       number: app.number || index + 1,
@@ -274,10 +369,13 @@ function buildProgramView(data, projectName, items, customCrops) {
       }, {})
     };
   });
+  NUTRIENTS.forEach((key) => {
+    totals[key] = roundNutrient(key, totals[key]);
+  });
   const difference = {};
   NUTRIENTS.forEach((key) => {
     const req = requirement && num(requirement[key]) != null ? num(requirement[key]) : null;
-    difference[key] = req == null ? null : round2(totals[key] - req);
+    difference[key] = req == null ? null : roundNutrient(key, totals[key] - req);
   });
   return {
     kind: 'granular_program',
@@ -613,12 +711,16 @@ async function updateMyGranularProgram(user, params) {
   const state = readProgram(data);
   const applications = state.applications;
 
-  if (p.agregar_aplicacion === true || (!applications.length && (p.fertilizante || p.dosis != null))) {
+  const wantedTitle = p.titulo ? String(p.titulo).trim() : '';
+  const existingByTitle = wantedTitle
+    ? applications.find((item) => fold(item.title) === fold(wantedTitle) || fold(applicationGroupKey(item)) === fold(wantedTitle))
+    : null;
+  if ((p.agregar_aplicacion === true || (!applications.length && (p.fertilizante || p.fertilizantes || p.dosis != null))) && !existingByTitle) {
     const number = applications.length + 1;
     applications.push({
       id: 'app_' + Date.now(),
       number: number,
-      title: p.titulo ? String(p.titulo).trim() : number + 'ª Aplicación Granular',
+      title: wantedTitle || number + 'ª Aplicación Granular',
       materials: [],
       doseKgHa: 0,
       composition: emptyComposition(),
@@ -626,7 +728,7 @@ async function updateMyGranularProgram(user, params) {
     });
   }
 
-  const app = findApp(applications, p.aplicacion);
+  const app = existingByTitle && p.agregar_aplicacion === true ? existingByTitle : findApp(applications, p.aplicacion || wantedTitle);
   if (!app) return { ok: false, error: 'Primero agrega una aplicación granular.' };
 
   if (p.titulo && p.agregar_aplicacion !== true) app.title = String(p.titulo).trim();
@@ -636,7 +738,32 @@ async function updateMyGranularProgram(user, params) {
     app.doseKgHa = dose;
   }
 
-  const productToken = p.fertilizante || p.producto;
+  const blend = Array.isArray(p.fertilizantes) ? p.fertilizantes : null;
+  if (blend && blend.length) {
+    const rows = [];
+    for (let i = 0; i < blend.length; i++) {
+      const item = blend[i] || {};
+      const product = resolveMaterial(item.fertilizante || item.nombre || item.name, materials.items);
+      if (!product) {
+        return {
+          ok: false,
+          error: 'Ese fertilizante no está en el catálogo granular: ' + String(item.fertilizante || item.nombre || item.name || '')
+        };
+      }
+      if (product.chloride && p.acepta_cloruro !== true) {
+        return {
+          ok: false,
+          error: 'Cloruro de Potasio aporta cloro. Pregunta si el cultivo lo tolera. Si el usuario lo acepta, manda acepta_cloruro verdadero.'
+        };
+      }
+      const pct = num(item.porcentaje != null ? item.porcentaje : item.percentage);
+      if (pct == null || pct < 0) return { ok: false, error: 'Di el % por TM de cada fertilizante de la aplicación.' };
+      rows.push(materialRow(product.name, pct, product.composition_pct));
+    }
+    app.materials = rows;
+  }
+
+  const productToken = blend && blend.length ? '' : p.fertilizante || p.producto;
   if (productToken) {
     const product = resolveMaterial(productToken, materials.items);
     if (!product) {
@@ -663,15 +790,28 @@ async function updateMyGranularProgram(user, params) {
     else app.materials.push(row);
   }
 
+  const integrated = integrateSplitApplications(applications);
+  applications.length = 0;
+  integrated.forEach((item) => applications.push(item));
   applications.forEach((item, index) => {
     item.number = index + 1;
     recalcApp(item);
   });
 
+  const req = state.granular.requirements && typeof state.granular.requirements === 'object' ? state.granular.requirements : {};
+  const cropToken = req.cropType || (state.granular.lastUI && state.granular.lastUI.cropType) || '';
+  const crop = cropToken ? granular.resolveCrop(cropToken, {}) : null;
   const program = Object.assign({}, state.program, {
     applications: applications,
     counter: applications.length,
     mode: false,
+    cropSnapshot: cropToken
+      ? {
+          cropType: crop ? crop.id : cropToken,
+          cropLabel: crop ? crop.name : cropToken,
+          savedAt: new Date().toISOString()
+        }
+      : state.program.cropSnapshot || null,
     timestamp: new Date().toISOString()
   });
   const granularData = Object.assign({}, state.granular, { program: program });
@@ -689,12 +829,14 @@ async function updateMyGranularProgram(user, params) {
   if (!saved.ok) return saved;
   const view = buildProgramView(saved.row.data || data, saved.row.name || saved.row.title, materials.items, materials.customCrops);
   const last = view.applications[view.applications.length - 1];
+  const mixSum = last ? num(last.percentage_sum) : null;
   return {
     ok: true,
     message:
       'Quedó el programa granular' +
       (last ? ' con ' + last.title + (last.npk && last.npk !== '-:-:-' ? ', relación ' + last.npk : '') : '') +
       (last && !(last.dose_kg_ha > 0) ? '. Falta la dosis en kg/ha' : '') +
+      (mixSum != null && Math.abs(mixSum - 100) > 0.05 ? '. La mezcla de esa aplicación suma ' + mixSum + ' %. Debe sumar 100 %' : '') +
       '.',
     view: view,
     _uiResourceUri: require('./public-mcp-ui').GRANULAR_PROGRAM_VIEW_URI
@@ -723,6 +865,7 @@ async function showMyGranularProgram(user, params) {
 module.exports = {
   resolveMaterial,
   recalcApp,
+  integrateSplitApplications,
   npkRatio,
   buildProgramView,
   suggestBlend,

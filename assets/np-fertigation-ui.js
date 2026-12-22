@@ -523,8 +523,31 @@
       var hasStored = Object.keys(totals).some(function (key) {
         return (Number(stored[key]) || 0) !== 0;
       }) || (Number(stored.N_NO3) || 0) !== 0 || (Number(stored.N_NH4) || 0) !== 0;
-      var result = stored;
-      if (!hasStored) {
+      var result = null;
+      var materials = application && Array.isArray(application.materials) ? application.materials : [];
+      if (materials.length) {
+        var compositionFromMaterials = {};
+        var anyMaterial = false;
+        Object.keys(totals).forEach(function (key) { compositionFromMaterials[key] = 0; });
+        materials.forEach(function (material) {
+          if (!material || typeof material !== 'object') return;
+          Object.keys(totals).forEach(function (key) {
+            var value = Number(material[key]);
+            if (!isFinite(value)) return;
+            compositionFromMaterials[key] += value;
+            if (value !== 0) anyMaterial = true;
+          });
+        });
+        if (anyMaterial) {
+          var materialDose = Number(application && application.doseKgHa) || 0;
+          result = {};
+          Object.keys(totals).forEach(function (key) {
+            result[key] = materialDose * compositionFromMaterials[key] / 100;
+          });
+        }
+      }
+      if (!result && hasStored) result = stored;
+      if (!result) {
         var dose = Number(application && application.doseKgHa) || 0;
         var composition = application && application.composition && typeof application.composition === 'object'
           ? application.composition

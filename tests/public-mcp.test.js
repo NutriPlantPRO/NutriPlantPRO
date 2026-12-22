@@ -1163,6 +1163,67 @@ module.exports = [
       assert.equal(lectura.rows[0].days, 15);
       assert.equal(lectura.rows[0].rain_riego_mm, 10);
       assert.ok(lectura.chart && lectura.chart.lines.ndvi[0] === 0.62);
+      var radarWriteLectura = require('../netlify/functions/lib/public-mcp-radar-write.js');
+      var recovered = radarWriteLectura.lecturaStateFromRequests([
+        {
+          id: 'old-1',
+          created_at: '2026-12-01T10:00:00.000Z',
+          image_storage_path: 'old.png',
+          meta: { lectura: true, period_index: 0, date_start: '2026-11-01', date_end: '2026-11-15', frequency: 'quincenal' }
+        },
+        {
+          id: 'new-0',
+          created_at: '2026-12-22T18:00:01.000Z',
+          image_storage_path: 'a.png',
+          meta: {
+            lectura: true,
+            period_index: 0,
+            period_label: '8 dic – 22 dic',
+            date_start: '2026-12-01',
+            date_end: '2026-12-22',
+            period_date_start: '2026-12-08',
+            period_date_end: '2026-12-22',
+            frequency: 'quincenal',
+            ndvi_mean: 0.61
+          }
+        },
+        {
+          id: 'new-1',
+          created_at: '2026-12-22T18:00:02.000Z',
+          image_storage_path: 'b.png',
+          meta: {
+            lectura: true,
+            period_index: 1,
+            period_label: '23 nov – 7 dic',
+            date_start: '2026-11-23',
+            date_end: '2026-12-07',
+            frequency: 'quincenal'
+          }
+        },
+        {
+          id: 'pilot-1',
+          created_at: '2026-12-22T18:00:03.000Z',
+          image_storage_path: 'pilot.png',
+          meta: { lectura: false, date_start: '2026-12-01', date_end: '2026-12-22' }
+        }
+      ]);
+      assert.equal(recovered.rows.length, 2);
+      assert.equal(recovered.rows[0].request_id, 'new-0');
+      assert.equal(recovered.rows[1].request_id, 'new-1');
+      assert.equal(recovered.rows[0].ndvi_mean, 0.61);
+      assert.equal(recovered.rows[0].date_start, '2026-12-08');
+      assert.equal(recovered.rows[0].date_end, '2026-12-22');
+      assert.equal(recovered.frequency, 'quincenal');
+      var radarNdviSrc = require('fs').readFileSync(require('path').join(__dirname, '../netlify/functions/radar-ndvi.js'), 'utf8');
+      assert.match(radarNdviSrc, /action === 'lectura_recover'/);
+      var lecturaUiSrc = require('fs').readFileSync(require('path').join(__dirname, '../assets/np-lectura-satelital.js'), 'utf8');
+      assert.match(lecturaUiSrc, /lectura_recover/);
+      var recoveredView = climateRadar.summarizeLecturaSatelital(
+        { areaHectares: 10, lecturaSatelital: recovered },
+        { irrigationQuickCalc: { kc: 0.8 } }
+      );
+      assert.equal(recoveredView.has_data, true);
+      assert.equal(recoveredView.rows.length, 2);
       var radarPart = await tools.callTool('get_placement_map', { section: 'radar' }, { id: 'user-test' });
       assert.match(radarPart.map, /Rangos FAO/);
       assert.match(radarPart.map, /Kc medio/);
@@ -1877,6 +1938,7 @@ module.exports = [
       assert.match(body.result.instructions, /create_my_project|ESCRITURA/i);
       assert.match(body.result.instructions, /suscriptor vigente|idempotency_key/i);
       assert.match(body.result.instructions, /show_field_location_map/i);
+      assert.match(body.result.instructions, /solo show_field_location_map y las herramientas show_/i);
       assert.ok(body.result.capabilities.prompts);
       assert.ok(body.result.capabilities.resources);
     }
@@ -1901,6 +1963,10 @@ module.exports = [
       assert.equal(resources[0].uri, shown._uiResourceUri);
       var read = tools.resourceRead(shown._uiResourceUri);
       assert.ok(read && read.contents && read.contents[0].text.indexOf('leaflet') >= 0);
+      var mapCsp = read.contents[0]._meta.ui.csp;
+      assert.ok(mapCsp.resourceDomains.indexOf('https://cdn.jsdelivr.net') >= 0);
+      assert.ok(mapCsp.resourceDomains.indexOf('https://a.tile.openstreetmap.org') >= 0);
+      assert.ok(mapCsp.connectDomains.indexOf('https://photon.komoot.io') >= 0);
       var res = await handler(
         mcpEvent('POST', {
           jsonrpc: '2.0',
@@ -1913,6 +1979,16 @@ module.exports = [
       assert.ok(body.result._meta);
       assert.equal(body.result._meta.ui.resourceUri, shown._uiResourceUri);
       assert.equal(body.result._meta['openai/outputTemplate'], shown._uiResourceUri);
+      var listed = tools.toolsList();
+      var withUi = listed.filter(function (t) { return t._meta && t._meta.ui && t._meta.ui.resourceUri; });
+      assert.equal(withUi.length, 27);
+      withUi.forEach(function (t) {
+        assert.equal(t.name.indexOf('show_'), 0);
+      });
+      var calc = listed.find(function (t) { return t.name === 'calculate_my_environmental_vpd'; });
+      assert.equal(!!(calc._meta && calc._meta.ui), false);
+      var saveProgram = listed.find(function (t) { return t.name === 'update_my_fertirriego_program'; });
+      assert.equal(!!(saveProgram._meta && saveProgram._meta.ui), false);
     }
   },
   {
@@ -2808,6 +2884,16 @@ module.exports = [
       assert.match(part.map, /sube el nivel de fósforo/);
       assert.match(part.map, /no tiene curva de requerimiento/);
       assert.match(part.map, /aplicado arriba no baja/);
+      var split = prog.integrateSplitApplications([
+        { id: 'a1', title: 'Julio · Llenado · MAP', doseKgHa: 30, materials: [{ name: 'MAP', percentage: 100, N: 11, P2O5: 52 }] },
+        { id: 'a2', title: 'Julio · Llenado · Nitrato', doseKgHa: 70, materials: [{ name: 'Nitrato de Potasio', percentage: 100, N: 13, K2O: 46 }] }
+      ]);
+      assert.equal(split.length, 1);
+      assert.equal(split[0].title, 'Julio · Llenado');
+      assert.equal(split[0].doseKgHa, 100);
+      assert.equal(split[0].materials.length, 2);
+      assert.ok(Math.abs(split[0].materials[0].percentage - 30) < 0.05);
+      assert.ok(Math.abs(split[0].results.N - (30 * 0.11 + 70 * 0.13)) < 0.05);
       assert.equal(prog.isComplex({ N: 12, P2O5: 11, K2O: 18 }), true);
       assert.equal(prog.isComplex({ N: 11, P2O5: 52, K2O: 0 }), false);
       var created = prog.readCompositionInput({ composicion: { N: 12, P2O5: 11, K2O: 18, SO4: 24 } }, null);
@@ -3081,6 +3167,16 @@ module.exports = [
       assert.equal(contribution.P2O5, 25);
       assert.equal(contribution.K2O, 38);
       assert.equal(contribution.SO4, 12);
+      var fromMaterials = prog.aggregateGranularProgramContribution({
+        applications: [{
+          doseKgHa: 200,
+          materials: [{ name: 'Urea', percentage: 100, N: 46, P2O5: 0, K2O: 0 }],
+          composition: { N: 0, P2O5: 0, K2O: 0 },
+          results: { N: 0, P2O5: 0, K2O: 0 }
+        }]
+      });
+      assert.equal(fromMaterials.N, 92);
+      assert.equal(fromMaterials.P2O5, 0);
       var data = {
         fertirriego: { requirements: { cropType: 'aguacate', targetYield: 12 } },
         granular: {
@@ -3094,6 +3190,21 @@ module.exports = [
       assert.equal(before.granular_program_available, true);
       assert.equal(before.granular_program_linked, false);
       assert.equal(before.granular_program_kg_ha.N, 40);
+      assert.equal(before.granular_crop, 'Aguacate');
+      var fromRequirement = prog.buildProgramView({
+        granular: {
+          requirements: { cropType: 'aguacate', targetYield: 20 },
+          program: {
+            applications: [{
+              doseKgHa: 200,
+              materials: [{ name: 'Urea', percentage: 100, N: 46 }],
+              results: { N: 0, P2O5: 0, K2O: 0 }
+            }]
+          }
+        }
+      }, 'Hass', {});
+      assert.equal(fromRequirement.granular_crop, 'Aguacate');
+      assert.equal(fromRequirement.granular_program_kg_ha.N, 92);
       data.fertirriego.program = {
         granularProgramLinked: true,
         baseContribution: before.granular_program_kg_ha
@@ -3646,6 +3757,91 @@ module.exports = [
       assert.ok(Math.abs(converted.composition.P2O5 - 22.91) < 0.02);
       assert.ok(Math.abs(converted.composition.K2O - 24.08) < 0.02);
       assert.ok(Math.abs(converted.composition.SO4 - 15) < 0.02);
+    }
+  },
+  {
+    name: 'Público: compatibilidad por nombre e id da el mismo resultado',
+    run: function () {
+      var x = require('../netlify/functions/lib/public-mcp-free-calc-extra.js');
+      var byName = x.fertilizerCompatibility({ a: 'Nitrato de Calcio', b: 'MAP' });
+      var byId = x.fertilizerCompatibility({ a: 'nitrato_calcio_granular', b: 'map' });
+      var unknown = x.fertilizerCompatibility({ a: 'fertilizante inventado', b: 'map' });
+      assert.equal(byName.ok, true);
+      assert.equal(byName.level, 'I');
+      assert.equal(byName.level, byId.level);
+      assert.equal(unknown.ok, false);
+    }
+  },
+  {
+    name: 'Público: lectura general recupera porcentaje granular y nutrientes de fertirriego',
+    run: function () {
+      var read = require('../netlify/functions/lib/public-mcp-subscriber-read.js');
+      var granular = read.granularDeep({
+        granular: {
+          program: {
+            applications: [
+              {
+                doseKgHa: 10,
+                materials: [{ name: 'MAP', percentage: 100, N: 11, P2O5: 52 }]
+              }
+            ]
+          }
+        }
+      });
+      assert.equal(granular.applications[0].materials[0].blend_pct, 100);
+      assert.equal(granular.applications[0].materials[0].composition_pct.N, 11);
+      var ferti = read.fertigationDeep({
+        fertirriego: {
+          program: {
+            timeUnit: 'mes',
+            columns: [{ id: 'col_0', materialId: 'map', name: 'map' }],
+            weeks: [{ stage: 'Enero', kgByCol: { col_0: 21.756 } }],
+            chartWaterByStageM3ha: [120]
+          }
+        }
+      });
+      assert.ok(ferti.stages[0].kg_per_ha_elemental.N_NH4 > 0);
+      assert.ok(ferti.stages[0].kg_per_ha_elemental.P > 0);
+      assert.ok(ferti.stages[0].fertilizers_kg_ha[0].composition_pct.P2O5 > 0);
+    }
+  },
+  {
+    name: 'Público: micros granulares no se redondean a cero',
+    run: function () {
+      var granular = require('../netlify/functions/lib/public-mcp-granular-program.js');
+      var view = granular.buildProgramView(
+        {
+          granular: {
+            program: {
+              applications: [
+                {
+                  doseKgHa: 0.00842,
+                  materials: [{ name: 'Sulfato de Manganeso', percentage: 100, Mn: 32, SO4: 55 }]
+                }
+              ]
+            }
+          }
+        },
+        'Prueba',
+        [],
+        {}
+      );
+      assert.ok(view.totals_kg_ha.Mn > 0.002);
+      assert.ok(view.applications[0].contribution_kg_ha.Mn > 0.002);
+    }
+  },
+  {
+    name: 'Público: mezcla granular acepta percentage',
+    run: function () {
+      var tools = require('../netlify/functions/lib/public-mcp-tools.js');
+      return tools.callTool('granular_mix_blend', {
+        materials: [{ name: 'MAP', percentage: 100 }],
+        dose_kg_ha: 100
+      }, null).then(function (r) {
+        assert.equal(r.ok, true);
+        assert.equal(r.blend_pct.N, 11);
+        assert.equal(r.blend_pct.P2O5, 52);
+      });
     }
   }
 ];

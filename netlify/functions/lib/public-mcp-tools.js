@@ -42,7 +42,8 @@ const PUBLIC_INSTRUCTIONS = [
   'Eres NutriPlant PRO (plugin público). Español. Piso técnico alto desde el mensaje 1.',
   'MAPA DE COLOCACIÓN: antes de leer o guardar un proyecto de nutrición, llama get_placement_map sin section. Lee esa respuesta completa, sin recortarla. Trae la ruta y dice qué section pedir. Vuelve a llamar get_placement_map con esa section y lee la parte completa. Pide solo las partes de lo que vas a consultar o guardar. Esa hoja manda en carpeta, casilla, llave y orden. Sin sesión, para “cómo usar NutriPlant”, usa lookup_chapter como-usar-nutriplant-pro. No inventes el mapa.',
   'DOS MODOS (decláralos sin que el usuario insista): (1) Sin cuenta = Manual técnico + herramientas free + Community PRO en SOLO LECTURA. No pidas login para VPD, meq, capítulos ni free tools. (2) Con sesión NutriPlant = lees Y puedes crear/editar SU data: proyectos de nutrición, FieldKYA Farm e ionómetro de cuenta. Farm ≠ projects de nutrición. Si pide “mis proyectos / mi lote Farm / guarda / crea / edita” y no hay sesión, dispara Conectar cuenta.',
-  'MAPA UBICACIÓN: show_field_location_map abre widget (buscar lugar / GPS / coords / punto o polígono). Punto = consulta free. Polígono ≥3 + project_id → guardar con set_my_project_location (Clima PRO usa el centro del polígono; no sustituyas con punto suelto). Si piden ver NDVI, NDMI, NDRE, RGB, pendiente o altura, llama show_my_radar_image: muestra la imagen en el chat.',
+  'PANTALLAS: solo show_field_location_map y las herramientas show_ abren una pantalla NutriPlant. Guardar, calcular, generar, actualizar o traer datos no abre pantalla: contesta en el chat. Cuando el resultado ya está listo y hay que ver tabla, gráfica o imagen, llama una sola vez la herramienta show_ de ese módulo. No abras una pantalla en cada paso intermedio.',
+  'MAPA UBICACIÓN: show_field_location_map abre el mapa (buscar lugar / GPS / coords / punto o polígono). Punto = consulta free. Polígono ≥3 + project_id → guardar con set_my_project_location (Clima PRO usa el centro del polígono; no sustituyas con punto suelto). Si piden ver NDVI, NDMI, NDRE, RGB, pendiente o altura, llama show_my_radar_image: muestra la imagen en el chat.',
   'ESCRITURA (solo suscriptor vigente + JWT write): create_my_project → tarjeta primero; update_my_project_card; set_my_project_location (polígono≥3; centro→clima PRO); generate_my_radar_image exige «GENERAR RADAR»; generate_my_radar_relief; generate_my_lectura_satelital exige «GENERAR HISTORICO»; refresh_my_lectura_satelital; update_my_lectura_satelital; list_fao_kc; generate_my_radar_edafico; refresh_my_radar_edafico; update_my_radar_edafico; calculate_my_environmental_vpd; fetch_my_environmental_climate; download_my_vpd_range; calculate_my_advanced_vpd; fetch_my_rain_et0; set_my_rain_chart_kc; update_my_water_balance; fetch_my_ish_climate; update_my_ish; download_my_thermal_risk; fetch_my_live_weather; update_my_base_balance; update_my_granular_requirement; upsert_my_granular_crop; delete_my_granular_crop exige «BORRAR CULTIVO»; list_my_granular_fertilizers; upsert_my_granular_fertilizer; suggest_my_granular_blend; update_my_granular_program; update_my_fertirriego_requirement; upsert_my_fertirriego_crop; update_my_fertirriego_distribution; update_my_fertirriego_program; list_my_fertirriego_fertilizers; upsert_my_fertirriego_fertilizer; update_my_hydro_cycle_program; upsert_my_hydro_cycle_catalog; update_my_hydro_cycle_catalog; update_my_hydro_solution; update_my_hydro_fertilizer_calc; upsert_my_project_section (máx ~256 KB; expected_updated_at si leíste antes); upsert_my_lab_analysis (title+date); delete_my_project exige «BORRAR PROYECTO». Usa idempotency_key en creates para no duplicar. Guardar por unidad cerrada + «Quedó guardado…». Granular≠ferti≠hidro; no «copiar» programas (solo traer base granular). El cultivo de la tarjeta es identidad y no elige el cultivo del Requerimiento. t tarjeta ≠ t objetivo. Antes de gastar créditos Radar, dile al usuario el costo y espera la frase.',
   'Farm escritura: list_my_farm_categories / list_my_farm_cycles; create_farm_unit; create_farm_activity / update_farm_activity; create_farm_supply|harvest|sale; soft_delete_farm_activity con «BORRAR ACTIVIDAD».',
   'Ionómetro cuenta: list_my_ionometro_tables; create_ionometro_table; add_ionometro_reading (ppm strings; no inventar); update_ionometro_table_meta. Vive en perfil, no en el proyecto.',
@@ -1097,7 +1098,6 @@ const TOOLS = [
       'Estimador ambiental simple de Clima. Guarda el VPD del proyecto con la temperatura del aire y la humedad relativa que dio el usuario. Calcula el VPD simple y el déficit de humedad, y muestra la barra de referencia de 0 a 3 kPa, con el óptimo de 0.5 a 1.5. Hace falta el polígono. No uses radiación solar en este cálculo. Si el usuario pide Obtener del Clima, usa fetch_my_environmental_climate. calculate_vpd es otra calculadora y no guarda el VPD del proyecto.',
     auth: true,
     write: true,
-    uiResourceUri: mcpUi.VPD_VIEW_URI,
     annotations: { readOnlyHint: false, openWorldHint: false, destructiveHint: false },
     inputSchema: {
       type: 'object',
@@ -1117,7 +1117,6 @@ const TOOLS = [
       'Botón Obtener del Clima del estimador ambiental simple. Toma el centro del polígono guardado, trae temperatura del aire, humedad relativa, radiación solar e índice UV, estima la temperatura de hoja con la radiación y guarda el VPD del proyecto. Muestra VPD, déficit de humedad, radiación solar, índice UV y la barra de referencia de 0 a 3 kPa, con el óptimo de 0.5 a 1.5 y la marca del VPD actual. No uses un punto suelto ni calculate_vpd_at_point: ese VPD no es el del proyecto.',
     auth: true,
     write: true,
-    uiResourceUri: mcpUi.VPD_VIEW_URI,
     annotations: { readOnlyHint: false, openWorldHint: true, destructiveHint: false },
     inputSchema: {
       type: 'object',
@@ -1149,7 +1148,6 @@ const TOOLS = [
       'Botón Calcular Déficit de Presión de Vapor del estimador avanzado. Calculadora manual. Pide temperatura del aire y humedad relativa. modo hoja: el usuario da la temperatura de hoja medida. modo radiacion: el usuario da la radiación solar en W/m² y la hoja se estima con esa radiación. Guarda el resultado en vpdAnalysis.advanced y muestra VPD, déficit de humedad, la temperatura de hoja y la barra de 0 a 3 kPa, con el óptimo de 0.5 a 1.5. No pide clima ni usa el estimador ambiental simple.',
     auth: true,
     write: true,
-    uiResourceUri: mcpUi.VPD_VIEW_URI,
     annotations: { readOnlyHint: false, openWorldHint: false, destructiveHint: false },
     inputSchema: {
       type: 'object',
@@ -1188,7 +1186,6 @@ const TOOLS = [
       'Botón Descargar serie de Serie VPD por Rango. vista: Hora, Diario, Semanal, Mensual o Un año. fecha_inicio y fecha_fin. Usa el centro del polígono. Guarda el cuadro actual y muestra la tabla por periodo: VPD máx, hora máx, VPD mín, hora mín, horas arriba de 1.5, horas abajo de 0.5, horas óptimas, % de estrés y UV máx, más el detalle de horas y la gráfica. El pronóstico confiable llega unos 7 días hacia adelante. Vista Hora: histórico reciente unos 15 días atrás. Un año, si no dan fechas, usa hoy menos 1 año hasta hoy. Si la fecha fin pasa de 7 días, avisa antes y descarga solo si el usuario lo pide igual.',
     auth: true,
     write: true,
-    uiResourceUri: mcpUi.VPD_RANGE_VIEW_URI,
     annotations: { readOnlyHint: false, openWorldHint: true, destructiveHint: false },
     inputSchema: {
       type: 'object',
@@ -1224,7 +1221,6 @@ const TOOLS = [
       'Botón Obtener lluvia y ET₀ de Clima, Lluvia/Riego. Usa el centro del polígono guardado. Trae hasta 4 años de precipitación acumulada y ET₀ mensual y las guarda en climateAnalysis.rainfall y climateAnalysis.et0. Muestra la tabla, o la gráfica si vista es grafica. No uses un punto suelto. El Kc no se inventa.',
     auth: true,
     write: true,
-    uiResourceUri: mcpUi.RAIN_ET0_VIEW_URI,
     annotations: { readOnlyHint: false, openWorldHint: true, destructiveHint: false },
     inputSchema: {
       type: 'object',
@@ -1258,7 +1254,6 @@ const TOOLS = [
       'Kc manual de la gráfica de lluvia y ET₀. Guarda el coeficiente del cultivo que dio el usuario, de 0 a 2, en climateAnalysis.irrigationQuickCalc.kc, y muestra la gráfica con ETc = ET₀ × Kc del año en curso. No inventes el Kc. Si el usuario no lo dio, pregunta.',
     auth: true,
     write: true,
-    uiResourceUri: mcpUi.RAIN_ET0_VIEW_URI,
     annotations: { readOnlyHint: false, openWorldHint: false, destructiveHint: false },
     inputSchema: {
       type: 'object',
@@ -1276,7 +1271,6 @@ const TOOLS = [
       'Calculadora de balance hídrico de Lluvia/Riego. periodo: 1, 7 o 30 días. Muestra ETo activa y lluvia activa de ese periodo. usar_mi_eto y eto_mm si el usuario da su ETo acumulada. usar_mi_lluvia y lluvia_mm si da el pluviómetro. macrotunel deja la lluvia en 0. Si no se seleccionan, usa la referencia satélite del periodo. cultivo es texto libre. kc manual de 0 a 2. fao_cultivo y fao_etapa eligen la fila FAO y guardan el Kc medio. Si falta la etapa, devuelve las etapas y no inventa el Kc. riego_m3 es el volumen total aplicado en la franja regada, en m³. superficie_regada_ha es la franja en hectáreas. superficie_cultivo_ha, si queda vacía, usa las ha del predio. Superficie regada vacía usa la misma que el cultivo. Con esas hectáreas el riego pasa a mm: 1 mm en 1 ha = 10 m³. Almacén de suelo: textura o cc_pct y pmp_pct, profundidad_cm y humedad_pct. Agua útil = CC − PMP. Zona objetivo 40–60% AU. sugerir_almacen 60au o cc. El usuario elige. No se inventa la humedad. ajuste_almacen deficit, exceso o ninguno, y almacen_m3. Déficit suma m³. Exceso los resta. raices_pct es % del área, no profundidad. sugerir_franja pone superficie regada = cultivo × raíces. usar_pct_analisis_suelo copia Superficie de suelo considerada del último análisis. Muestra la estimación rápida del periodo: ETo, lluvia, ETc, déficit o superávit, riego aplicado y balance. Si hay ajuste de almacén, suma el total integrado.',
     auth: true,
     write: true,
-    uiResourceUri: mcpUi.WATER_BALANCE_VIEW_URI,
     annotations: { readOnlyHint: false, openWorldHint: false, destructiveHint: false },
     inputSchema: {
       type: 'object',
@@ -1337,7 +1331,6 @@ const TOOLS = [
       'Rendimiento hídrico. Obtiene lluvia y ET₀ del ciclo en el centro del polígono. fecha_inicio obligatoria si no está guardada. fecha_fin vacía = hoy. Máximo 52 semanas. Guarda la tabla semanal. No calcula el ISH hasta que el usuario dé el Kc o diga usar el Kc ya guardado.',
     auth: true,
     write: true,
-    uiResourceUri: mcpUi.ISH_VIEW_URI,
     annotations: { readOnlyHint: false, openWorldHint: true, destructiveHint: false },
     inputSchema: {
       type: 'object',
@@ -1356,7 +1349,6 @@ const TOOLS = [
       'Rendimiento hídrico. Guarda fechas, Kc, macrotúnel, % efectivo del riego y celdas de la tabla. kc de 0 a 2, o fao_cultivo y fao_etapa con el Kc medio FAO. Si el Kc ya se usó en Lluvia/Riego, se sugiere y solo se usa con usar_kc_guardado o si el usuario lo dice. macrotunel pone lluvia = 0 en el cálculo y conserva los mm. traer_riego copia el riego de Lluvia/Riego solo si ese periodo es 7 días. riego_efectivo_pct: 100 = todo el riego cuenta. semana, lluvia_mm, et0_mm, riego_mm o riego_m3_ha editan una fila. calcular calcula el ISH. 1 mm = 10 m³/ha.',
     auth: true,
     write: true,
-    uiResourceUri: mcpUi.ISH_VIEW_URI,
     annotations: { readOnlyHint: false, openWorldHint: false, destructiveHint: false },
     inputSchema: {
       type: 'object',
@@ -1408,7 +1400,6 @@ const TOOLS = [
       'Botón Descargar serie de Riesgo térmico. vista: Hora, Diario, Semanal, Mensual o Anual. fecha_inicio y fecha_fin, también hacia adelante para estimar. Si no dan fechas, usa las de la pantalla para esa vista. Centro del polígono. Guarda climateAnalysis.thermalRisk y muestra aire mínima y máxima, helada, suelo a 0, 6, 18 y 54 cm, y el pico de radiación. Gráficas de líneas: suelo por profundidad, helada con la temperatura del aire, y calor con la temperatura del aire en línea y la radiación rellena. El pronóstico confiable llega unos 7 días. Si la fecha fin pasa de eso, avisa y descarga solo si el usuario lo pide igual.',
     auth: true,
     write: true,
-    uiResourceUri: mcpUi.THERMAL_VIEW_URI,
     annotations: { readOnlyHint: false, openWorldHint: true, destructiveHint: false },
     inputSchema: {
       type: 'object',
@@ -1444,7 +1435,6 @@ const TOOLS = [
       'Botón Obtener lectura de Tiempo actual. Usa el centro del polígono del predio. Guarda la lectura y muestra coordenadas, temperatura, humedad relativa, radiación solar, índice UV, punto de rocío, viento, dirección, nubosidad, lluvia acumulada de hoy y ET₀ de hoy. No es el estimador de VPD.',
     auth: true,
     write: true,
-    uiResourceUri: mcpUi.LIVE_WEATHER_VIEW_URI,
     annotations: { readOnlyHint: false, openWorldHint: true, destructiveHint: false },
     inputSchema: {
       type: 'object',
@@ -1476,7 +1466,6 @@ const TOOLS = [
       'Balance de Bases. Coloca meq de K, Ca, Mg, H, Na y Al. La CIC es la suma. Densidad aparente, arranque 1.1 g/cm³. Profundidad, arranque 30 cm. pH de 4.0 a 9.0. Al cambiar los meq, la plataforma sugiere el ajuste: positivo falta, negativo sobra. K 5 %, Ca 70 %, Mg 13 %, H Na y Al hacia 0. ajuste_k y las demás casillas cambian ese ajuste si el usuario lo corrige. enmiendas selecciona por nombre o id: Yeso Agrícola, Cal Agrícola, Cal Dolomítica, Sulfato de Potasio Granular, Sulfato de Magnesio Monohidrato, o una nueva. nueva_enmienda pide nombre, formula y peso_molecular; la fórmula es visual. También %K, %Ca, %Mg, %SO4, %CO3, %H2O y %Si. Queda en el catálogo de la cuenta y se selecciona. superficie_pct de 10 a 100, arranque 100. calcular true pulsa Calcular Enmienda y guarda la dosis en kg/ha.',
     auth: true,
     write: true,
-    uiResourceUri: mcpUi.BASE_BALANCE_VIEW_URI,
     annotations: { readOnlyHint: false, openWorldHint: false, destructiveHint: false },
     inputSchema: {
       type: 'object',
@@ -1543,7 +1532,6 @@ const TOOLS = [
       'Nutrición Granular, requerimiento. Elige el cultivo del catálogo granular y el Rendimiento Objetivo de este módulo, en t/ha. No usa la tarjeta. extraccion ajusta kg/t de ese cultivo. La plataforma multiplica por el rendimiento y da la extracción total. Sin análisis de suelo, la diferencia queda en 0 y Req. ajustado queda igual a la extracción total. traer_analisis elige un análisis de suelo del proyecto: diferencia considerada del ciclo; si el suelo aporta se resta, si falta se suma. La casilla queda extracción total menos esa diferencia. Si baja del 25 % de la extracción total, granular deja ese 25 % y lo avisa. ChatGPT reporta ese 25 %. ajuste_suelo guarda el valor que pida el usuario, aunque sea 0 o menos del 25 %. En granular, esa edición suelta el análisis. eficiencia va por nutriente, de 1 a 100. Arranque: N 75, P2O5 50, K2O CaO MgO SO4 y SiO2 90, micros 85. Requerimiento real = ajustado ÷ (eficiencia/100). La extracción total y el requerimiento real los calcula la plataforma.',
     auth: true,
     write: true,
-    uiResourceUri: mcpUi.GRANULAR_REQ_VIEW_URI,
     annotations: { readOnlyHint: false, openWorldHint: false, destructiveHint: false },
     inputSchema: {
       type: 'object',
@@ -1582,7 +1570,6 @@ const TOOLS = [
       'Agrega o edita un cultivo personalizado del catálogo granular de la cuenta. Nombre y extracción kg/t: N, P2O5, K2O, CaO, MgO, SO4, Fe, Mn, B, Zn, Cu, Mo, SiO2. SO4 es sulfato. Las casillas que no se manden quedan en 0 al crear, como la ventana. Para editar, cultivo_actual es el cultivo de ahora. Si cambias el nombre, cambia el id. Con project_id, la pantalla deja elegido ese cultivo.',
     auth: true,
     write: true,
-    uiResourceUri: mcpUi.GRANULAR_REQ_VIEW_URI,
     annotations: { readOnlyHint: false, openWorldHint: false, destructiveHint: false },
     inputSchema: {
       type: 'object',
@@ -1605,7 +1592,6 @@ const TOOLS = [
       'Elimina un cultivo personalizado del catálogo granular de la cuenta. No elimina cultivos de la plataforma. El usuario debe escribir exactamente BORRAR CULTIVO.',
     auth: true,
     write: true,
-    uiResourceUri: mcpUi.GRANULAR_REQ_VIEW_URI,
     annotations: { readOnlyHint: false, openWorldHint: false, destructiveHint: true },
     inputSchema: {
       type: 'object',
@@ -1624,7 +1610,6 @@ const TOOLS = [
       'Fertirriego, requerimiento. Elige el cultivo del catálogo de fertirriego y el Rendimiento Objetivo de este módulo, en t/ha. No usa la tarjeta. Chile Verde se guarda chile. extraccion ajusta kg/t de ese cultivo. La plataforma multiplica por el rendimiento y da la extracción total. Sin análisis de suelo, la diferencia queda en 0 y Req. ajustado queda igual a la extracción total. traer_analisis elige un análisis de suelo del proyecto: diferencia considerada del ciclo; si el suelo aporta se resta, si falta se suma. La casilla queda extracción total menos esa diferencia. Si baja del 25 % de la extracción total, fertirriego deja ese 25 % y lo avisa. ChatGPT reporta ese 25 %. ajuste_suelo guarda el valor que pida el usuario, aunque sea 0 o menos del 25 %. En fertirriego el análisis sigue traído y solo esa casilla queda manual. eficiencia va por nutriente, de 1 a 100. Arranque: N 75, P2O5 50, K2O CaO MgO SO4 y SiO2 90, micros 85. Requerimiento real = ajustado ÷ (eficiencia/100). La extracción total y el requerimiento real los calcula la plataforma.',
     auth: true,
     write: true,
-    uiResourceUri: mcpUi.FERTIRRIEGO_REQ_VIEW_URI,
     annotations: { readOnlyHint: false, openWorldHint: false, destructiveHint: false },
     inputSchema: {
       type: 'object',
@@ -1663,7 +1648,6 @@ const TOOLS = [
       'Agrega o edita un cultivo personalizado del catálogo de fertirriego de la cuenta. Nombre y extracción kg/t: N, P2O5, K2O, CaO, MgO, SO4, Fe, Mn, B, Zn, Cu, Mo, SiO2. SO4 es sulfato. Las casillas que no se manden quedan en 0 al crear, como la ventana. Para editar, cultivo_actual es el cultivo de ahora. Si cambias el nombre, cambia el id. Con project_id, el requerimiento de fertirriego deja elegido ese cultivo. No guarda cultivos del catálogo granular.',
     auth: true,
     write: true,
-    uiResourceUri: mcpUi.FERTIRRIEGO_REQ_VIEW_URI,
     annotations: { readOnlyHint: false, openWorldHint: false, destructiveHint: false },
     inputSchema: {
       type: 'object',
@@ -1686,7 +1670,6 @@ const TOOLS = [
       'Fertirriego, distribución objetivo. Pregunta si el periodo es semana o mes. Pregunta cuántos periodos hay y qué etapa del cultivo corresponde a la semana 1, semana 2, o al mes 1, mes 2. No inventes el calendario ni uses las etapas de arranque de la pantalla. Etapas: Brotación, Establecimiento, Vegetativo, Prefloración, Floración, Amarre, Llenado, Maduración, Cosecha. etapas es esa lista, en orden. sugerir en verdadero, o sin porcentajes, coloca los % con el mismo criterio de Sugerir %: fenología de cada etapa, relaciones N-P-S y K-Ca-Mg, y el requerimiento real. Cada nutriente suma 100 %. No escribe el programa. La lámina se pregunta después, en el programa.',
     auth: true,
     write: true,
-    uiResourceUri: mcpUi.FERTIRRIEGO_DIST_VIEW_URI,
     annotations: { readOnlyHint: false, openWorldHint: false, destructiveHint: false },
     inputSchema: {
       type: 'object',
@@ -1707,7 +1690,6 @@ const TOOLS = [
       'Fertirriego, programa de nutrición. Traer de programa granular solo si el usuario lo pide: traer_base carga los kg/ha del programa granular y no copia las aplicaciones. propuesta_automatica arma las dosis con la misma lógica del botón Propuesta automática de programa y el catálogo soluble. Si el usuario no nombra fertilizante, usa esa recomendación. Si nombra uno, fertilizantes es esa lista, hasta 3, y el botón completa el resto. Reemplaza las filas del programa. Después, o sin propuesta, el programa se edita a mano: periodo semana o mes, etapas, agregar_fertilizante, cambiar_fertilizante y fertilizante_nuevo, quitar_fertilizante, dosis por periodo, agregar_periodo o quitar_periodo. Si el calendario estaba mal, primero se corrige la curva. La dosis del ácido no se teclea. Un cambio a la vez. Pide confirmación antes. Hace falta requerimiento y curva guardada. Muestra el resultado con show_my_fertirriego_program.',
     auth: true,
     write: true,
-    uiResourceUri: mcpUi.FERTIRRIEGO_PROGRAM_VIEW_URI,
     annotations: { readOnlyHint: false, openWorldHint: false, destructiveHint: true },
     inputSchema: {
       type: 'object',
@@ -1768,7 +1750,6 @@ const TOOLS = [
       'Programa del ciclo del proyecto, en hidroponia.cycleProgram. etapas arma la tabla completa: nombre, meq y micros de cada etapa. agregar_etapa suma una. etapa más meq o micros corrige esa etapa. quitar_etapa la quita y deja al menos una. solucion carga Steiner u otra del catálogo en esa etapa y conserva el nombre. cargar_programa trae un programa del catálogo de la cuenta a la tabla. La CE la calcula la plataforma. Un cambio a la vez. Pide confirmación. Muestra el resultado con show_my_hydro_cycle_program.',
     auth: true,
     write: true,
-    uiResourceUri: mcpUi.HYDRO_CYCLE_VIEW_URI,
     annotations: { readOnlyHint: false, openWorldHint: false, destructiveHint: true },
     inputSchema: {
       type: 'object',
@@ -1832,7 +1813,6 @@ const TOOLS = [
       'Solución nutritiva del proyecto, en hidroponia.stages. solucion elige una del catálogo: Steiner u otra precargada, una propia, o una etapa de un programa del ciclo. meq edita cationes y aniones. ppm edita macros en ppm del elemento y la plataforma pasa a meq. micros y cl van en ppm. La CE, el %, las ppm y el perfil los calcula la plataforma. Un cambio a la vez. Pide confirmación. Muestra el resultado con show_my_hydro_solution.',
     auth: true,
     write: true,
-    uiResourceUri: mcpUi.HYDRO_SOLUTION_VIEW_URI,
     annotations: { readOnlyHint: false, openWorldHint: false, destructiveHint: false },
     inputSchema: {
       type: 'object',
@@ -1869,7 +1849,6 @@ const TOOLS = [
       'Cálculo de fertilizantes de hidroponía. traer_analisis carga las ppm de un análisis de agua del proyecto y su ácido. agua escribe ppm a mano. volumen_m3 es el agua de este cálculo. tanque_l es el volumen del tanque en litros. inyeccion_l_m3 es la tasa en L/m³. Con eso salen el concentrado, las recargas y lo que va en cada tanque. propuesta_automatica reemplaza las filas con la lógica del botón: ácido en tanque C, nitrato de calcio, MAP y MKP, NKS, nitrato de magnesio, SOP, nitrato de amonio por el nitrato restante sin pasar el amonio, sulfato de amonio, sulfato de magnesio y micros. agregar_fertilizante suma una fila del catálogo. quitar_fertilizante la quita. fila más elemento y ppm cambia esa celda. fila más tanque cambia el tanque. El ácido se edita en litros, o en kg si es cítrico, o en ppm de un nutriente que sí aporta. traer_pasta carga el extracto de pasta; no se resta como el agua. fraccion_exceso es 0.25, 0.30 o 0.50, o 25, 30 o 50. aplicar_pasta baja el objetivo una vez por análisis. permitir_pasta_otra_vez deja aplicar otra vez. Un cambio a la vez. Pide confirmación. Muestra el resultado con show_my_hydro_fertilizer_calc.',
     auth: true,
     write: true,
-    uiResourceUri: mcpUi.HYDRO_FERTILIZER_VIEW_URI,
     annotations: { readOnlyHint: false, openWorldHint: false, destructiveHint: true },
     inputSchema: {
       type: 'object',
@@ -2053,7 +2032,6 @@ const TOOLS = [
     description:
       'Sugiere una mezcla física granular a partir del requerimiento real. No la guarda. Arranque si el usuario no elige: MAP para fósforo; Nitrato de Potasio en frutal y Cloruro de Potasio en maíz, caña y otros extensivos; Fosfonitrato 33-03-00 en frutal y Urea en extensivo; Micro Mix si hay requerimiento de micros. Calcula kg/ha de cada fuente a la inversa, pasa esos kilos a % por TM que sumen 100, y la dosis es la suma. El usuario puede cambiar las fuentes.',
     auth: true,
-    uiResourceUri: mcpUi.GRANULAR_PROGRAM_VIEW_URI,
     annotations: { readOnlyHint: true, openWorldHint: false, destructiveHint: false },
     inputSchema: {
       type: 'object',
@@ -2070,10 +2048,9 @@ const TOOLS = [
   {
     name: 'update_my_granular_program',
     description:
-      'Programa granular. agregar_aplicacion crea la aplicación. fertilizante es el nombre del catálogo granular. porcentaje es el % por TM. dosis es kg/ha de esa aplicación. La mezcla física suma 100 %. Si el usuario pide una sugerencia, primero suggest_my_granular_blend. Cloruro de Potasio solo si acepta_cloruro es verdadero, después de preguntar. La plataforma calcula la relación NPK, el aporte y la diferencia contra el requerimiento real.',
+      'Programa granular. Una aplicación es una pasada, no un fertilizante. Si el usuario pide cuatro meses, son cuatro aplicaciones. Dentro de cada aplicación van todos sus fertilizantes y los % por TM suman 100 %. agregar_aplicacion crea esa pasada. fertilizantes es la mezcla completa de esa aplicación: [{fertilizante, porcentaje}]. fertilizante y porcentaje agregan o corrigen un producto dentro de la misma aplicación. No crees una aplicación nueva por cada fertilizante. dosis es kg/ha de esa aplicación. Si el usuario pide una sugerencia, primero suggest_my_granular_blend. Cloruro de Potasio solo si acepta_cloruro es verdadero, después de preguntar. La plataforma calcula la relación NPK, el aporte y la diferencia contra el requerimiento real.',
     auth: true,
     write: true,
-    uiResourceUri: mcpUi.GRANULAR_PROGRAM_VIEW_URI,
     annotations: { readOnlyHint: false, openWorldHint: false, destructiveHint: false },
     inputSchema: {
       type: 'object',
@@ -2082,8 +2059,19 @@ const TOOLS = [
         agregar_aplicacion: { type: 'boolean' },
         aplicacion: { type: 'string', description: 'Número o título de la aplicación. Vacío = la última.' },
         titulo: { type: 'string' },
-        fertilizante: { type: 'string', description: 'Nombre del catálogo granular. Ejemplo: MAP, Nitrato de Potasio.' },
-        porcentaje: { type: 'number', description: '% por TM de ese fertilizante.' },
+        fertilizante: { type: 'string', description: 'Nombre del catálogo granular. Ejemplo: MAP, Nitrato de Potasio. Va dentro de la aplicación, no crea otra.' },
+        porcentaje: { type: 'number', description: '% por TM de ese fertilizante dentro de la aplicación.' },
+        fertilizantes: {
+          type: 'array',
+          description: 'Mezcla completa de esa aplicación. Cada elemento: fertilizante y porcentaje. Los porcentajes suman 100.',
+          items: {
+            type: 'object',
+            properties: {
+              fertilizante: { type: 'string' },
+              porcentaje: { type: 'number' }
+            }
+          }
+        },
         dosis: { type: 'number', description: 'Dosis de la aplicación, kg/ha.' },
         acepta_cloruro: { type: 'boolean', description: 'Verdadero solo si el usuario aceptó Cloruro de Potasio.' },
         expected_updated_at: { type: 'string' }

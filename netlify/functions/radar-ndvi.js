@@ -14,7 +14,7 @@
  *   NUTRIPLANT_ADMIN_KEY                  — opcional; admin_key en body (misma clave ?k= del panel admin)
  *
  * Body JSON:
- *   action: "status" | "view" | "generate" | "delete" | "dem_status" | "generate_dem" | "admin_status" | "admin_dem_status" | "admin_lectura_status" | "admin_user_credits" | "admin_list" | "admin_delete"
+ *   action: "status" | "view" | "generate" | "delete" | "lectura_status" | "lectura_recover" | "dem_status" | "generate_dem" | "admin_status" | "admin_dem_status" | "admin_lectura_status" | "admin_user_credits" | "admin_list" | "admin_delete"
  *   project_id: string
  *   access_token: string (JWT usuario; también se acepta Authorization: Bearer)
  */
@@ -1712,6 +1712,63 @@ exports.handler = async (event) => {
       });
     }
     return jsonResponse(200, { ok: true, items });
+  }
+
+  if (action === 'lectura_recover') {
+    const { lecturaStateFromRequests, lecturaStateHasRows } = require('./lib/public-mcp-radar-write');
+    const loc = proj.data && proj.data.location && typeof proj.data.location === 'object' ? proj.data.location : {};
+    const existing = loc.lecturaSatelital && typeof loc.lecturaSatelital === 'object' ? loc.lecturaSatelital : null;
+    if (lecturaStateHasRows(existing)) {
+      return jsonResponse(200, { ok: true, recovered: false, state: existing });
+    }
+    const { data: lecturaRows, error: lecturaErr } = await supabase
+      .from('radar_requests')
+      .select('id, created_at, image_storage_path, meta')
+      .eq('user_id', userId)
+      .eq('project_id', projectId)
+      .order('created_at', { ascending: false })
+      .limit(80);
+    if (lecturaErr) {
+      return jsonResponse(500, {
+        error: 'lectura_recover_failed',
+        message: lecturaErr.message
+      });
+    }
+    const recovered = lecturaStateFromRequests(lecturaRows);
+    if (!recovered) {
+      return jsonResponse(200, { ok: true, recovered: false, state: null });
+    }
+    const { data: freshProj, error: freshErr } = await supabase
+      .from('projects')
+      .select('id, data')
+      .eq('id', projectId)
+      .eq('user_id', userId)
+      .maybeSingle();
+    if (freshErr || !freshProj) {
+      return jsonResponse(500, {
+        error: 'lectura_recover_failed',
+        message: (freshErr && freshErr.message) || 'No se pudo guardar el histórico recuperado.'
+      });
+    }
+    const freshData = freshProj.data && typeof freshProj.data === 'object' ? freshProj.data : {};
+    const freshLoc =
+      freshData.location && typeof freshData.location === 'object' ? Object.assign({}, freshData.location) : {};
+    if (lecturaStateHasRows(freshLoc.lecturaSatelital)) {
+      return jsonResponse(200, { ok: true, recovered: false, state: freshLoc.lecturaSatelital });
+    }
+    freshLoc.lecturaSatelital = recovered;
+    const { error: saveErr } = await supabase
+      .from('projects')
+      .update({
+        data: Object.assign({}, freshData, { location: freshLoc }),
+        updated_at: new Date().toISOString()
+      })
+      .eq('id', projectId)
+      .eq('user_id', userId);
+    if (saveErr) {
+      return jsonResponse(500, { error: 'lectura_recover_failed', message: saveErr.message });
+    }
+    return jsonResponse(200, { ok: true, recovered: true, state: recovered });
   }
 
   if (action === 'dem_status') {

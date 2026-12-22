@@ -2179,15 +2179,27 @@
       }
       if (migratedWater) saveProjectCurve();
       // Si el programa ya tiene dosis, el % se alinea a esa gráfica. No se reescriben las dosis al recargar.
-      try {
-        if (typeof w.fertiAdoptDistributionFromProgram === 'function') {
-          w.fertiAdoptDistributionFromProgram({ auto: true });
-        }
-      } catch (e6) {}
+      alignDistToLoadedProgram();
       clearActivePresetIfDiverged();
       return;
     }
     renderAll();
+    alignDistToLoadedProgram();
+  }
+
+  /** El programa puede no estar en memoria si se abrió Requerimiento o se recargó. Cargarlo y alinear el %. */
+  function alignDistToLoadedProgram() {
+    try {
+      if (typeof w.flushFertiProgramIfDirty === 'function') w.flushFertiProgramIfDirty();
+      if (w.fertiProgramInitialized !== true && typeof w.loadFertirriegoProgram === 'function') {
+        w.loadFertirriegoProgram();
+      }
+    } catch (eLoad) {}
+    try {
+      if (typeof w.fertiAdoptDistributionFromProgram === 'function') {
+        w.fertiAdoptDistributionFromProgram({ auto: true });
+      }
+    } catch (e6) {}
   }
 
   w.fertiDistRefreshChart = refreshDistCharts;
@@ -2263,6 +2275,7 @@
       return;
     }
     renderAll();
+    alignDistToLoadedProgram();
     scheduleSave();
   };
 

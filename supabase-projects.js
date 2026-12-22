@@ -458,6 +458,16 @@
             payloadData.title = cloudStrongLabel;
             preserved++;
           }
+          var cloudLoc = cloudData.location && typeof cloudData.location === 'object' ? cloudData.location : null;
+          var payloadLoc = payloadData.location && typeof payloadData.location === 'object' ? payloadData.location : null;
+          var cloudLectura = cloudLoc && cloudLoc.lecturaSatelital;
+          var payloadLectura = payloadLoc && payloadLoc.lecturaSatelital;
+          var cloudLecturaRows = !!(cloudLectura && Array.isArray(cloudLectura.rows) && cloudLectura.rows.length);
+          var payloadLecturaRows = !!(payloadLectura && Array.isArray(payloadLectura.rows) && payloadLectura.rows.length);
+          if (cloudLecturaRows && payloadLoc && !payloadLecturaRows) {
+            payloadData.location = Object.assign({}, payloadLoc, { lecturaSatelital: cloudLectura });
+            preserved++;
+          }
           if (preserved > 0) {
             console.warn('🛡️ Sync protegido: se preservaron bloques de nube para evitar sobrescritura vacía en', projectId, 'bloques:', preserved);
           }

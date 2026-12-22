@@ -178,6 +178,89 @@ function granularApplicationDisplayTitle(app) {
   return isAutoGranularAppTitle(app.title) && ui ? ui.autoApplicationTitle(app.number) : app.title;
 }
 
+function granularFoldTitle(value) {
+  return String(value || '')
+    .trim()
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
+}
+
+function granularApplicationGroupKey(app) {
+  const title = String((app && app.title) || '').trim();
+  const materials = app && Array.isArray(app.materials) ? app.materials : [];
+  if (materials.length !== 1 || !title) return title;
+  const parts = title.split('·').map(function (part) { return part.trim(); }).filter(Boolean);
+  if (parts.length < 2) return title;
+  const last = granularFoldTitle(parts[parts.length - 1]);
+  const material = granularFoldTitle(materials[0] && materials[0].name);
+  if (!last || !material) return title;
+  if (material === last || material.indexOf(last) === 0 || last.indexOf(material) === 0) {
+    return parts.slice(0, -1).join(' · ');
+  }
+  return title;
+}
+
+function integrateSplitGranularApplications(list) {
+  const apps = Array.isArray(list) ? list : [];
+  const groups = [];
+  const indexByKey = {};
+  apps.forEach(function (app) {
+    const key = granularApplicationGroupKey(app) || String((app && app.id) || groups.length);
+    if (indexByKey[key] == null) {
+      indexByKey[key] = groups.length;
+      groups.push({ key: key, apps: [app] });
+    } else {
+      groups[indexByKey[key]].apps.push(app);
+    }
+  });
+  const out = [];
+  groups.forEach(function (group) {
+    const splittable = group.apps.length > 1 && group.apps.every(function (app) {
+      const materials = Array.isArray(app.materials) ? app.materials : [];
+      return materials.length === 1 && Math.abs((parseFloat(materials[0].percentage) || 0) - 100) < 0.05 && (parseFloat(app.doseKgHa) || 0) > 0;
+    });
+    if (!splittable) {
+      group.apps.forEach(function (app) { out.push(app); });
+      return;
+    }
+    const dose = group.apps.reduce(function (sum, app) { return sum + (parseFloat(app.doseKgHa) || 0); }, 0);
+    const materials = group.apps.map(function (app) {
+      const material = app.materials[0] || {};
+      const kg = parseFloat(app.doseKgHa) || 0;
+      const percentage = dose > 0 ? (kg / dose) * 100 : 0;
+      const oldPct = parseFloat(material.percentage) || 100;
+      const row = { name: material.name, percentage: percentage };
+      GRANULAR_PROGRAM_NUTRIENTS.forEach(function (key) {
+        const stored = parseFloat(material[key]) || 0;
+        const raw = oldPct > 0 ? (stored * 100) / oldPct : stored;
+        row[key] = (raw * percentage) / 100;
+      });
+      return row;
+    });
+    const sumPct = materials.reduce(function (sum, row) { return sum + (parseFloat(row.percentage) || 0); }, 0);
+    if (materials.length && Math.abs(sumPct - 100) > 0.001) {
+      materials[materials.length - 1].percentage += 100 - sumPct;
+    }
+    const merged = {
+      id: group.apps[0].id,
+      number: out.length + 1,
+      title: group.key,
+      doseKgHa: dose,
+      materials: materials,
+      composition: {},
+      results: {}
+    };
+    calculateTotals(merged);
+    GRANULAR_PROGRAM_NUTRIENTS.forEach(function (key) {
+      merged.results[key] = ((parseFloat(merged.composition[key]) || 0) * dose) / 100;
+    });
+    out.push(merged);
+  });
+  out.forEach(function (app, index) { app.number = index + 1; });
+  return out;
+}
+
 function normalizeGranularApplicationTitles() {
   if (!Array.isArray(applications)) {
     applications = [];
@@ -1817,7 +1900,9 @@ function loadSavedApplications() {
         } catch {}
       }
       applications = Array.isArray(savedData.applications) ? savedData.applications : [];
-      appCounter = savedData.counter || 1;
+      const loadedCount = applications.length;
+      applications = integrateSplitGranularApplications(applications);
+      appCounter = applications.length + 1;
       
       console.log('📂 Aplicaciones cargadas:', applications.length);
       
@@ -1826,6 +1911,7 @@ function loadSavedApplications() {
         console.log('🔄 Renderizando aplicaciones cargadas...');
         renderApplications();
         updateSummary();
+        if (applications.length < loadedCount) saveApplications({ force: true });
         console.log('✅ Aplicaciones restauradas exitosamente');
       } else {
         console.log('📝 No hay aplicaciones para renderizar');
@@ -2206,7 +2292,9 @@ function forceLoadApplications() {
         granularProgramModeInitialized = true;
       }
       applications = Array.isArray(savedData.applications) ? savedData.applications : [];
-      appCounter = savedData.counter || 1;
+      const loadedCountForProject = applications.length;
+      applications = integrateSplitGranularApplications(applications);
+      appCounter = applications.length + 1;
       
       console.log('📂 Aplicaciones cargadas para proyecto:', projectId, 'total:', applications.length);
       
@@ -2215,6 +2303,7 @@ function forceLoadApplications() {
         console.log('🔄 Renderizando aplicaciones...');
         renderApplications();
         updateSummary();
+        if (applications.length < loadedCountForProject) saveApplications({ force: true });
         console.log('✅ Aplicaciones restauradas exitosamente');
       } else {
         console.log('📝 No hay aplicaciones para renderizar');

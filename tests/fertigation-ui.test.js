@@ -165,6 +165,15 @@ module.exports = [
       close(totals.SO4, 9.5);
       close(totals.Zn, 0.3);
       assert.equal(totals.S, 0);
+      var fromMaterials = ferti.aggregateGranularProgramContribution({
+        applications: [{
+          doseKgHa: 200,
+          materials: [{ name: 'Urea', percentage: 100, N: 46, P2O5: 0, K2O: 0 }],
+          composition: { N: 0 },
+          results: { N: 0, P2O5: 0, K2O: 0 }
+        }]
+      });
+      close(fromMaterials.N, 92);
     }
   },
   {
@@ -229,6 +238,20 @@ module.exports = [
       );
       prefs.language = 'en';
       prefs.unit_system = 'us_customary';
+    }
+  },
+  {
+    name: 'fertirriego: al abrir Requerimiento la curva se alinea al programa cargado',
+    run: function () {
+      var fs = require('fs');
+      var path = require('path');
+      var dist = fs.readFileSync(path.join(__dirname, '../fertirriego-distribucion.js'), 'utf8');
+      var prog = fs.readFileSync(path.join(__dirname, '../fertirriego-program-functions.js'), 'utf8');
+      var dash = fs.readFileSync(path.join(__dirname, '../dashboard.js'), 'utf8');
+      assert.match(dist, /alignDistToLoadedProgram/);
+      assert.match(dist, /loadFertirriegoProgram/);
+      assert.match(prog, /fertiDistAdoptFromProgram\(layout\)/);
+      assert.match(dash, /alinear la curva/);
     }
   },
   {

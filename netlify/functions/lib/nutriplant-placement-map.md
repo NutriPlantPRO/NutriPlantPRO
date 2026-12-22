@@ -808,6 +808,7 @@ La lámina de esa etapa va en `chartWaterByStageM3ha`, en el mismo orden de las 
 
 #### Programa granular
 
+Una aplicación es una pasada. Si el usuario dice cuatro meses, el programa tiene cuatro aplicaciones, no una por fertilizante. Dentro de cada aplicación se integran todos sus productos y el **% por TM** de esa aplicación suma 100 %. No se abre otra aplicación para el siguiente fertilizante de la misma pasada.
 En cada fila se elige el producto y va el **% por TM**. Si el usuario pide una sugerencia, esos % salen de `suggest_my_granular_blend` y se confirman antes de guardar.
 Las columnas N, P₂O₅, K₂O, CaO, MgO, SO₄ y micros las calcula la plataforma con la composición del catálogo y ese porcentaje. No se teclean en el programa.  
 **Dosis** es una casilla por aplicación, en kg/ha, y se guarda en `doseKgHa`. En la sugerencia, esa dosis es la suma de los kilos de cada fuente.
@@ -1202,7 +1203,7 @@ La lectura de fertirriego dice el cultivo del requerimiento. No devuelve la tabl
 | `name` del material | `materials[].name`, el nombre exacto del catálogo |
 | `blend_pct`, si vino | `materials[].percentage`. Es la casilla **% por TM** |
 
-La lectura busca el % en `pct` o `percent`. El programa lo guarda en `percentage`. Por eso `blend_pct` puede venir vacío aunque el programa sí tenga el %. Si no vino, no se pone 0. Se pregunta, o se dice que ese % no se pudo leer.  
+El programa guarda el % en `percentage`. La lectura lo muestra en `blend_pct`. Si no vino, no se pone 0. Se pregunta, o se dice que ese % no se pudo leer.  
 El `kg_ha` del material en la lectura también puede venir vacío. El kilo lo calcula la plataforma con la dosis y el %. No se guarda ese `kg_ha` en lugar del %.
 
 La lectura muestra el nombre de la aplicación en `name`, pero busca `name`, `label` o `stage`. El guardado usa `title`. Si `name` vino **Aplicación 1** y no es el título real, no se pisa `title`.

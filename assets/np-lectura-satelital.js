@@ -676,6 +676,46 @@
     // No pintar miniaturas con URLs firmadas viejas; «Mostrar imágenes» las rehidrata si son de este proyecto.
     return scrubEphemeralImageUrlsFromState(ensureRuns(loc.lecturaSatelital || null));
   }
+  function lecturaStateHasRows(state) {
+    if (!state || typeof state !== 'object') return false;
+    if (Array.isArray(state.rows) && state.rows.length) return true;
+    return Array.isArray(state.runs) && state.runs.some(function (run) {
+      return run && Array.isArray(run.rows) && run.rows.length;
+    });
+  }
+  var lecturaRecoverInFlight = null;
+  /** Si la tabla del proyecto se perdió, rearma el último histórico desde las imágenes ya generadas. No cobra créditos. */
+  async function recoverLecturaIfMissing() {
+    var state = loadState();
+    if (lecturaStateHasRows(state)) return state;
+    if (lecturaRecoverInFlight) return lecturaRecoverInFlight;
+    lecturaRecoverInFlight = (async function () {
+      var token = await getToken();
+      var proj = getProject();
+      if (!token || !proj || !proj.id) return loadState();
+      try {
+        var res = await fetch(apiUrl('/api/radar-ndvi'), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+          body: JSON.stringify({ action: 'lectura_recover', project_id: String(proj.id) })
+        });
+        var data = await res.json().catch(function () { return {}; });
+        if (!res.ok || !data || !data.state) return loadState();
+        var recovered = scrubEphemeralImageUrlsFromState(ensureRuns(data.state));
+        if (!lecturaStateHasRows(recovered)) return loadState();
+        saveState(recovered);
+        return recovered;
+      } catch (eRec) {
+        console.warn('Lectura recover:', eRec);
+        return loadState();
+      }
+    })();
+    try {
+      return await lecturaRecoverInFlight;
+    } finally {
+      lecturaRecoverInFlight = null;
+    }
+  }
   function saveState(state) {
     var proj = getProject();
     if (!proj || !proj.id) return;
@@ -912,7 +952,7 @@
     var introParamsAttr = JSON.stringify(introParams).replace(/&/g, '&amp;').replace(/"/g, '&quot;');
     var introHtml = t(
       'radar.lectura_intro_html',
-      'Arma un histórico del <strong>mismo predio</strong> (2 a 6 periodos hacia atrás) con <strong>NDVI</strong>, <strong>NDMI</strong>, <strong>NDRE</strong>, <strong>RGB</strong>, <strong>VPD</strong>, <strong>ET₀</strong>, <strong>lluvia</strong> y tu <strong>riego</strong> (m³ ↔ {unit} con % de franja). Máximo <strong>{max_area}</strong> por predio.',
+      'Arma un histórico del <strong>mismo predio</strong> (2 a 6 periodos hacia atrás) con <strong>NDVI</strong>, <strong>NDMI</strong>, <strong>NDRE</strong>, <strong>VPD</strong>, <strong>ET₀</strong>, <strong>lluvia</strong> y tu <strong>riego</strong> (m³ ↔ {unit} con % de franja). Máximo <strong>{max_area}</strong> por predio.',
       introParams
     );
     return '' +
@@ -956,7 +996,7 @@
           '<div id="lecturaCostHint" style="font-size:12px;color:#166534;margin-top:10px;font-weight:600;"></div>' +
           '<div class="lectura-view-bar" role="group" aria-label="' + t('radar.lectura_view_label', 'Ver imágenes') + '">' +
             '<span class="radar-view-bar__kicker" data-i18n="radar.lectura_view_label">' + t('radar.lectura_view_label', 'Ver imágenes') + '</span>' +
-            '<button type="button" id="lecturaBtnRefresh" class="radar-view-btn" data-i18n="radar.btn_show_images" data-i18n-title="radar.btn_show_images_title" title="' + t('radar.btn_show_images_title', 'Trae y muestra las imágenes NDVI/NDMI/NDRE/RGB guardadas, revisa periodos pendientes y completa clima si falta.') + '">' + t('radar.btn_show_images', '👁 Mostrar imágenes') + '</button>' +
+            '<button type="button" id="lecturaBtnRefresh" class="radar-view-btn" data-i18n="radar.btn_show_images" data-i18n-title="radar.btn_show_images_title" title="' + t('radar.btn_show_images_title', 'Trae y muestra las imágenes NDVI/NDMI/NDRE guardadas, revisa periodos pendientes y completa clima si falta.') + '">' + t('radar.btn_show_images', '👁 Mostrar imágenes') + '</button>' +
             '<div id="lecturaRunsWrap" class="radar-snapshot-picker" style="display:none;">' +
               '<span class="radar-snapshot-picker__label" data-i18n="radar.saved_blocks">' + t('radar.saved_blocks', 'Bloques guardados') + '</span>' +
               '<select id="lecturaRunSelect" class="radar-snapshot-picker__select"></select>' +
@@ -2666,11 +2706,6 @@
         '<div style="' + gridStyle + 'min-width:' + (count * 118) + 'px;">' +
           rows.map(function (r, i) { return miniCard(r, 'ndre', 'NDRE', '#0f766e', i); }).join('') +
         '</div>' +
-        '<div style="font-size:12px;font-weight:800;color:#334155;margin:14px 0 4px;">' + lecturaT('radar.gallery_rgb', 'RGB — vista natural del predio') + '</div>' +
-        scaleLegend('rgb') +
-        '<div style="' + gridStyle + 'min-width:' + (count * 118) + 'px;">' +
-          rows.map(function (r, i) { return miniCard(r, 'rgb', 'RGB', '#334155', i); }).join('') +
-        '</div>' +
         '<div style="font-size:12px;font-weight:800;color:#6d28d9;margin:14px 0 4px;">' + lecturaT('radar.gallery_clouds', '☁️ Nubes y sombras — máscara SCL') + '</div>' +
         scaleLegend('clouds') +
         '<div style="' + gridStyle + 'min-width:' + (count * 118) + 'px;">' +
@@ -3275,7 +3310,8 @@
     opts = opts || {};
     if (lecturaRefreshInFlight) return;
     var state = loadState();
-    if (!state || !state.rows || !state.rows.length) { setStatus('Aún no hay histórico. Configura y pulsa «Generar histórico».'); return; }
+    if (!lecturaStateHasRows(state)) state = await recoverLecturaIfMissing();
+    if (!lecturaStateHasRows(state)) { setStatus('Aún no hay histórico. Configura y pulsa «Generar histórico».'); return; }
     // Si la tabla ya está en pantalla (p. ej. al entrar al tab), no la reconstruyas: evita parpadeo.
     if (!opts.skipInitialPaint) {
       if (lecturaTableMounted(state)) renderAll(state, 'live');
@@ -3311,9 +3347,11 @@
   }
 
   /** Al entrar a Lectura: muestra caché y sincroniza estado/URLs sin obligar a pulsar el botón. */
-  function autoShowLecturaImages() {
+  async function autoShowLecturaImages() {
     var state = loadState();
-    if (!state || !state.rows || !state.rows.length) return;
+    if (!lecturaStateHasRows(state)) state = await recoverLecturaIfMissing();
+    if (!lecturaStateHasRows(state)) return;
+    if (!lecturaTableMounted(state)) renderAll(state);
     var ids = state.rows.map(function (r) { return r.request_id; }).filter(Boolean);
     if (!ids.length) return;
     var now = Date.now();
@@ -3362,7 +3400,7 @@
       var gallery = document.getElementById('lecturaGallery');
       var galleryReady = !!(gallery && gallery.querySelector('img'));
       var chartOk = lecturaChartIsAlive();
-      var alreadyShowing = !!(st && lecturaTableMounted(st) && (galleryReady || chartOk));
+      var alreadyShowing = !!(lecturaStateHasRows(st) && lecturaTableMounted(st) && (galleryReady || chartOk));
       if (alreadyShowing) {
         try {
           ensureLecturaChartResizeObserver();
@@ -3393,7 +3431,7 @@
         lecturaChartPrefsFp = '';
         destroyLecturaChart();
         window.__lecturaChartDeferPending = false;
-        if (st) renderAll(st);
+        if (lecturaStateHasRows(st)) renderAll(st);
         if (!silent) autoShowLecturaImages();
       }
     } else if (target === 'edafico') {
@@ -3437,23 +3475,29 @@
     if (endInput && !endInput.value) endInput.value = todayIso();
 
     var state = loadState();
-    if (state) {
+    function paintLecturaState(next) {
+      if (!lecturaStateHasRows(next)) return;
       var f = document.getElementById('lecturaFreq');
       var c = document.getElementById('lecturaCount');
       var e = document.getElementById('lecturaEndDate');
-      if (f && state.frequency) f.value = state.frequency;
-      if (c && state.periods) c.value = String(state.periods);
-      if (e && state.endDate) e.value = state.endDate;
+      if (f && next.frequency) f.value = next.frequency;
+      if (c && next.periods) c.value = String(next.periods);
+      if (e && next.endDate) e.value = next.endDate;
+      updateCostHint();
+      renderAll(next);
+      var needsHours = (next.rows || []).some(function (r) {
+        return r.vpd_hours_low == null || r.vpd_min == null || r.vpd_max == null;
+      });
+      if (needsHours) enrichClimateAndFinish(next);
+      autoShowLecturaImages();
     }
     updateCostHint();
     fillLecturaKcInput();
-    if (state) {
-      renderAll(state);
-      var needsHours = (state.rows || []).some(function (r) {
-        return r.vpd_hours_low == null || r.vpd_min == null || r.vpd_max == null;
+    if (lecturaStateHasRows(state)) paintLecturaState(state);
+    else {
+      recoverLecturaIfMissing().then(function (recovered) {
+        paintLecturaState(recovered);
       });
-      if (needsHours) enrichClimateAndFinish(state);
-      autoShowLecturaImages();
     }
 
     if (panel.dataset.lecturaBound === '1') return;
@@ -3515,7 +3559,7 @@
             } else {
               intro.innerHTML = lecturaT(
                 'radar.lectura_intro_html',
-                'Arma un histórico del <strong>mismo predio</strong> (2 a 6 periodos hacia atrás) con <strong>NDVI</strong>, <strong>NDMI</strong>, <strong>NDRE</strong>, <strong>RGB</strong>, <strong>VPD</strong>, <strong>ET₀</strong>, <strong>lluvia</strong> y tu <strong>riego</strong> (m³ ↔ {unit} con % de franja). Máximo <strong>{max_area}</strong> por predio.',
+                'Arma un histórico del <strong>mismo predio</strong> (2 a 6 periodos hacia atrás) con <strong>NDVI</strong>, <strong>NDMI</strong>, <strong>NDRE</strong>, <strong>VPD</strong>, <strong>ET₀</strong>, <strong>lluvia</strong> y tu <strong>riego</strong> (m³ ↔ {unit} con % de franja). Máximo <strong>{max_area}</strong> por predio.',
                 obj
               );
             }

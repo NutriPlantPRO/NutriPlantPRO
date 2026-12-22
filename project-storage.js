@@ -678,6 +678,14 @@ class ProjectStorage {
           }
           
           if (isLocationSection && sectionData) {
+            const previousLocation = existingLocation && typeof existingLocation === 'object' ? existingLocation : null;
+            if (
+              previousLocation &&
+              previousLocation.lecturaSatelital &&
+              sectionData.lecturaSatelital == null
+            ) {
+              sectionData.lecturaSatelital = previousLocation.lecturaSatelital;
+            }
             if (!sectionData.projectId) {
               sectionData.projectId = projectData.id || projectId;
             } else if (projectData.id && sectionData.projectId !== projectData.id) {

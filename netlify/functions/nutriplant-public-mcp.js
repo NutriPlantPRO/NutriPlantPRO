@@ -238,7 +238,8 @@ async function handleMcpMessage(msg, event, origin) {
       }
       const payload = textResult(out);
       if (failed) payload.isError = true;
-      if (uiUri) {
+      const canShow = String(name || '').indexOf('show_') === 0;
+      if (uiUri && canShow && !failed) {
         payload._meta = Object.assign({}, payload._meta || {}, {
           ui: { resourceUri: uiUri },
           'openai/outputTemplate': uiUri

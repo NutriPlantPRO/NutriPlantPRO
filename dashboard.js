@@ -2367,7 +2367,6 @@ function sectionTemplate(name) {
                   <option value="ndvi" selected data-i18n="radar.option_ndvi">${rt('radar.option_ndvi', '🔵 NDVI vigor')}</option>
                   <option value="ndmi" data-i18n="radar.option_ndmi">${rt('radar.option_ndmi', '🔵 NDMI humedad del dosel')}</option>
                   <option value="ndre" data-i18n="radar.option_ndre">${rt('radar.option_ndre', '🔵 NDRE clorofila / dosel')}</option>
-                  <option value="rgb" data-i18n="radar.option_rgb">${rt('radar.option_rgb', '🔵 RGB vista natural')}</option>
                   <option value="clouds" data-i18n="radar.option_clouds">${rt('radar.option_clouds', '🔵 Nubes y sombras')}</option>
                 </optgroup>
                 <optgroup label="${rt('radar.option_group_dem', '🟤 Relieve')}" data-i18n-label="radar.option_group_dem">
@@ -2921,6 +2920,12 @@ function selectSection(name, el) {
           if (typeof window.loadFertirriegoProgram === 'function') window.loadFertirriegoProgram();
           if (typeof window.updateFertiSummary === 'function') window.updateFertiSummary();
           else if (typeof window.updateFertiCharts === 'function') window.updateFertiCharts();
+        } else if (typeof window.loadFertirriegoProgram === 'function') {
+          // Requerimiento: cargar el programa aunque no se haya abierto esa pestaña, para alinear la curva.
+          window.loadFertirriegoProgram();
+          if (typeof window.fertiAdoptDistributionFromProgram === 'function') {
+            window.fertiAdoptDistributionFromProgram({ auto: true });
+          }
         }
       } catch (e) {
         console.warn('Fertirriego refresh subtab:', e);
@@ -2933,6 +2938,10 @@ function selectSection(name, el) {
       setTimeout(function() { restoreScrollForKeyStabilized('Fertirriego|' + cachedFertiTab, 3, 90); }, 60);
       if (cachedFertiTab === 'extraccion') {
         setTimeout(function () {
+          if (typeof window.loadFertirriegoProgram === 'function') window.loadFertirriegoProgram();
+          if (typeof window.fertiAdoptDistributionFromProgram === 'function') {
+            window.fertiAdoptDistributionFromProgram({ auto: true });
+          }
           if (typeof window.fertiDistRefreshChart === 'function') window.fertiDistRefreshChart();
         }, 180);
       }
@@ -18723,17 +18732,16 @@ function createLecturaPdfLayerScaleHTML(kind, rt) {
 }
 
 function createLocationRadarBlockHTML(radar, rt, lang) {
-  if (!radar || (!radar.ndviDataUrl && !radar.ndmiDataUrl && !radar.ndreDataUrl && !radar.rgbDataUrl)) return '';
+  if (!radar || (!radar.ndviDataUrl && !radar.ndmiDataUrl && !radar.ndreDataUrl)) return '';
   const locale = lang === 'en' ? 'en-US' : 'es-MX';
   const title = rt('Radar del cultivo (Sentinel-2)', 'Crop Radar (Sentinel-2)');
   const ndviCap = rt('NDVI — vigor vegetativo relativo', 'NDVI — relative vegetation vigor');
   const ndmiCap = rt('NDMI — humedad relativa del dosel', 'NDMI — relative canopy moisture');
   const ndreCap = rt('NDRE — clorofila y estado del dosel', 'NDRE — chlorophyll / canopy status');
-  const rgbCap = rt('RGB — vista natural del predio', 'RGB — natural color view');
   const scaleHtml = createRadarPdfRelativeScaleHTML(rt);
   const note = rt(
-    'Valores relativos dentro del polígono (NDVI/NDMI/NDRE); RGB = color natural. Complementar con visita a campo, riego y otros análisis.',
-    'Relative values within the polygon (NDVI/NDMI/NDRE); RGB = natural color. Complement with field visits, irrigation, and other analyses.'
+    'Valores relativos dentro del polígono (NDVI/NDMI/NDRE). Complementar con visita a campo, riego y otros análisis.',
+    'Relative values within the polygon (NDVI/NDMI/NDRE). Complement with field visits, irrigation, and other analyses.'
   );
   const metaParts = [];
   if (radar.source) metaParts.push(reportEscapeHtml(String(radar.source)));
@@ -18771,8 +18779,7 @@ function createLocationRadarBlockHTML(radar, rt, lang) {
   const cols =
     cell(ndviCap, radar.ndviDataUrl, 'NDVI', true, '#166534') +
     cell(ndmiCap, radar.ndmiDataUrl, 'NDMI', true, '#0f766e') +
-    cell(ndreCap, radar.ndreDataUrl, 'NDRE', true, '#0f766e') +
-    cell(rgbCap, radar.rgbDataUrl, 'RGB', false, '#334155');
+    cell(ndreCap, radar.ndreDataUrl, 'NDRE', true, '#0f766e');
   return `
     <div style="margin-top:12px;border:1px solid #86efac;background:#f8fafc;border-radius:8px;padding:10px;">
       <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:8px;">
@@ -19033,7 +19040,7 @@ function createLocationLecturaBlockHTML(lectura, rt, lang) {
 
   let gallery = '';
   const withImg = rows.filter(function (r) {
-    return r.ndviDataUrl || r.ndmiDataUrl || r.ndreDataUrl || r.rgbDataUrl;
+    return r.ndviDataUrl || r.ndmiDataUrl || r.ndreDataUrl;
   });
   if (withImg.length) {
     const cols = Math.min(withImg.length, 6);
@@ -19072,9 +19079,6 @@ function createLocationLecturaBlockHTML(lectura, rt, lang) {
     }).join('');
     const ndreRow = withImg.map(function (r) {
       return miniThumb(r, r.ndreDataUrl, 'NDRE', '#0f766e');
-    }).join('');
-    const rgbRow = withImg.map(function (r) {
-      return miniThumb(r, r.rgbDataUrl, 'RGB', '#334155');
     }).join('');
     function layerBlock(titleHtml, color, rowHtml, scaleKind) {
       return (
@@ -19118,13 +19122,12 @@ function createLocationLecturaBlockHTML(lectura, rt, lang) {
       layerBlock('NDVI', '#166534', ndviRow, 'ndvi') +
       layerBlock('NDMI', '#0369a1', ndmiRow, 'ndmi') +
       layerBlock('NDRE', '#0f766e', ndreRow, 'ndre') +
-      layerBlock('RGB', '#334155', rgbRow, 'rgb') +
       '</div>';
   }
 
   const note = rtSafe(
-    'NDVI/NDMI/NDRE = promedio de píxeles válidos del predio. RGB = vista natural. ET₀ y lluvia = acumulado. VPD = promedio horario. * quincena ampliada al mes calendario solo para la imagen (clima/riego = 15 d). Complementar con campo y riego.',
-    'NDVI/NDMI/NDRE = mean of valid pixels in the field. RGB = natural color. ET₀ and rain = period sum. VPD = hourly mean. * fortnight expanded to calendar month for imagery only. Complement with field checks and irrigation.'
+    'NDVI/NDMI/NDRE = promedio de píxeles válidos del predio. ET₀ y lluvia = acumulado. VPD = promedio horario. * quincena ampliada al mes calendario solo para la imagen (clima/riego = 15 d). Complementar con campo y riego.',
+    'NDVI/NDMI/NDRE = mean of valid pixels in the field. ET₀ and rain = period sum. VPD = hourly mean. * fortnight expanded to calendar month for imagery only. Complement with field checks and irrigation.'
   );
 
   return (

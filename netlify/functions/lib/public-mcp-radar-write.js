@@ -220,11 +220,13 @@ function riegoByDates(state) {
 }
 
 async function saveLecturaState(loaded, state, expectedUpdatedAt) {
+  const latest = await write.loadOwnProject(loaded.row.user_id, loaded.row.id);
+  if (latest.ok) loaded = latest;
   const data = loaded.row.data && typeof loaded.row.data === 'object' ? loaded.row.data : {};
   const loc = Object.assign({}, data.location && typeof data.location === 'object' ? data.location : {});
   loc.lecturaSatelital = state;
   const next = Object.assign({}, data, { location: loc });
-  return write.persistProjectRow(
+  let saved = await write.persistProjectRow(
     loaded.supabase,
     loaded.row.user_id,
     loaded.row.id,
@@ -233,6 +235,163 @@ async function saveLecturaState(loaded, state, expectedUpdatedAt) {
     next,
     expectedUpdatedAt
   );
+  if (!saved.ok && expectedUpdatedAt && saved.conflict) {
+    const again = await write.loadOwnProject(loaded.row.user_id, loaded.row.id);
+    if (!again.ok) return saved;
+    const fresh = again.row.data && typeof again.row.data === 'object' ? again.row.data : {};
+    const freshLoc = Object.assign({}, fresh.location && typeof fresh.location === 'object' ? fresh.location : {});
+    freshLoc.lecturaSatelital = state;
+    saved = await write.persistProjectRow(
+      again.supabase,
+      again.row.user_id,
+      again.row.id,
+      again.row.name,
+      again.row.title,
+      Object.assign({}, fresh, { location: freshLoc }),
+      null
+    );
+  }
+  return saved;
+}
+
+function lecturaRowsOf(state) {
+  if (!state || typeof state !== 'object') return [];
+  if (Array.isArray(state.rows) && state.rows.length) return state.rows;
+  const runs = Array.isArray(state.runs) ? state.runs : [];
+  const active =
+    runs.find(function (run) {
+      return run && run.id === state.activeRunId;
+    }) || runs[0];
+  return active && Array.isArray(active.rows) ? active.rows : [];
+}
+
+function lecturaPeriodDates(meta) {
+  const start = meta && (meta.period_date_start || meta.date_start);
+  const end = meta && (meta.period_date_end || meta.date_end);
+  if (!start || !end) return null;
+  return { start: String(start).slice(0, 10), end: String(end).slice(0, 10) };
+}
+
+function lecturaStateHasRows(state) {
+  if (!state || typeof state !== 'object') return false;
+  if (Array.isArray(state.rows) && state.rows.length) return true;
+  return (
+    Array.isArray(state.runs) &&
+    state.runs.some(function (run) {
+      return run && Array.isArray(run.rows) && run.rows.length;
+    })
+  );
+}
+
+function lecturaStateFromRequests(requests) {
+  const jobs = (Array.isArray(requests) ? requests : [])
+    .filter(function (row) {
+      const meta = row && row.meta;
+      return !!(meta && meta.lectura && lecturaPeriodDates(meta));
+    })
+    .slice()
+    .sort(function (a, b) {
+      return Date.parse(b.created_at || 0) - Date.parse(a.created_at || 0);
+    });
+  if (jobs.length < 2) return null;
+  const newestTs = Date.parse(jobs[0].created_at || 0);
+  const seen = {};
+  const batch = [];
+  for (let i = 0; i < jobs.length; i++) {
+    const ts = Date.parse(jobs[i].created_at || 0);
+    if (!Number.isFinite(newestTs) || !Number.isFinite(ts) || newestTs - ts > 10 * 60 * 1000) break;
+    const meta = jobs[i].meta || {};
+    const dates = lecturaPeriodDates(meta);
+    const key =
+      meta.period_index != null
+        ? 'i' + String(meta.period_index)
+        : dates.start + '|' + dates.end;
+    if (seen[key]) continue;
+    seen[key] = true;
+    batch.push(jobs[i]);
+    if (batch.length >= 6) break;
+  }
+  if (batch.length < 2) return null;
+  batch.sort(function (a, b) {
+    const ai = a.meta && a.meta.period_index != null ? Number(a.meta.period_index) : 0;
+    const bi = b.meta && b.meta.period_index != null ? Number(b.meta.period_index) : 0;
+    return ai - bi;
+  });
+  const frequency = batch[0].meta && batch[0].meta.frequency === 'mensual' ? 'mensual' : 'quincenal';
+  const rows = batch.map(function (job, idx) {
+    const meta = job.meta || {};
+    const dates = lecturaPeriodDates(meta);
+    const dateStart = dates.start;
+    const dateEnd = dates.end;
+    return {
+      index: meta.period_index != null && Number.isFinite(Number(meta.period_index)) ? Number(meta.period_index) : idx,
+      label: meta.period_label || dateStart + ' – ' + dateEnd,
+      date_start: dateStart,
+      date_end: dateEnd,
+      frequency: meta.frequency === 'mensual' ? 'mensual' : frequency,
+      request_id: job.id || null,
+      status: job.image_storage_path ? 'done' : String(meta.status || 'pending'),
+      ndvi_mean: meta.ndvi_mean != null ? meta.ndvi_mean : null,
+      ndmi_mean: meta.ndmi_mean != null ? meta.ndmi_mean : null,
+      ndre_mean: meta.ndre_mean != null ? meta.ndre_mean : null,
+      riego_m3: null,
+      riego_mm: null
+    };
+  });
+  const nowIso = new Date().toISOString();
+  const createdAt = jobs[0].created_at || nowIso;
+  const runId = 'recovered-' + String(createdAt).replace(/[^0-9]/g, '').slice(0, 14);
+  let endDate = rows[0].date_end;
+  rows.forEach(function (row) {
+    if (row.date_end && row.date_end > endDate) endDate = row.date_end;
+  });
+  return {
+    franja_pct: null,
+    activeRunId: runId,
+    runs: [
+      {
+        id: runId,
+        createdAt: createdAt,
+        frequency: frequency,
+        periods: rows.length,
+        endDate: endDate,
+        updatedAt: nowIso,
+        rows: rows
+      }
+    ],
+    frequency: frequency,
+    periods: rows.length,
+    endDate: endDate,
+    updatedAt: nowIso,
+    rows: rows
+  };
+}
+
+async function ensureLecturaState(loaded) {
+  const data = loaded.row.data && typeof loaded.row.data === 'object' ? loaded.row.data : {};
+  const loc = data.location && typeof data.location === 'object' ? data.location : {};
+  let state =
+    loc.lecturaSatelital && typeof loc.lecturaSatelital === 'object'
+      ? JSON.parse(JSON.stringify(loc.lecturaSatelital))
+      : null;
+  const existingRows = lecturaRowsOf(state);
+  if (existingRows.length) {
+    if (!Array.isArray(state.rows) || !state.rows.length) state.rows = existingRows;
+    return { ok: true, loaded: loaded, state: state, recovered: false };
+  }
+  const { data: requests, error } = await loaded.supabase
+    .from('radar_requests')
+    .select('id, created_at, image_storage_path, meta')
+    .eq('user_id', loaded.row.user_id)
+    .eq('project_id', loaded.row.id)
+    .order('created_at', { ascending: false })
+    .limit(80);
+  if (error) return { ok: false, error: 'radar_requests: ' + error.message };
+  const recovered = lecturaStateFromRequests(requests);
+  if (!recovered) return { ok: true, loaded: loaded, state: null, recovered: false };
+  const saved = await saveLecturaState(loaded, recovered, null);
+  if (!saved.ok) return saved;
+  return { ok: true, loaded: { ok: true, supabase: loaded.supabase, row: saved.row }, state: recovered, recovered: true };
 }
 
 async function generateMyLecturaSatelital(user, params) {
@@ -448,11 +607,14 @@ async function refreshMyLecturaSatelital(user, params) {
   if (!gate.ok) return gate;
   const loaded = await write.loadOwnProject(gate.userId, params && params.project_id);
   if (!loaded.ok) return loaded;
-  const loc = loaded.row.data && loaded.row.data.location;
-  const state = loc && loc.lecturaSatelital;
+  const ensured = await ensureLecturaState(loaded);
+  if (!ensured.ok) return ensured;
+  const state = ensured.state;
   if (!state || !Array.isArray(state.rows) || !state.rows.length) {
     return { ok: false, error: 'No hay histórico de Lectura Satelital en este proyecto.' };
   }
+  loaded.row = ensured.loaded.row;
+  loaded.supabase = ensured.loaded.supabase;
   const ids = state.rows.map((r) => r && r.request_id).filter(Boolean);
   let byId = {};
   if (ids.length) {
@@ -560,6 +722,10 @@ async function showMyLecturaSatelital(user, params) {
   if (!gate.ok) return gate;
   const loaded = await write.loadOwnProject(gate.userId, params && params.project_id);
   if (!loaded.ok) return loaded;
+  const ensured = await ensureLecturaState(loaded);
+  if (!ensured.ok) return ensured;
+  loaded.row = ensured.loaded.row;
+  loaded.supabase = ensured.loaded.supabase;
   const data = loaded.row.data && typeof loaded.row.data === 'object' ? loaded.row.data : {};
   const lectura = require('./public-mcp-climate-radar').summarizeLecturaSatelital(
     data.location,
@@ -1025,5 +1191,7 @@ module.exports = {
   refreshMyRadarEdafico,
   updateMyRadarEdafico,
   showMyRadarEdafico,
-  syncActiveLecturaRun
+  syncActiveLecturaRun,
+  lecturaStateFromRequests,
+  lecturaStateHasRows
 };

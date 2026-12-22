@@ -8,6 +8,7 @@
 
 const write = require('./public-mcp-write');
 const ferti = require('./public-mcp-fertirriego');
+const granularReq = require('./public-mcp-granular');
 const catalog = require('./public-mcp-fertirriego-catalog');
 const generator = require('../../../assets/np-fertigation-program-generator.js');
 const curveApi = require('./public-mcp-fertirriego-curve');
@@ -33,6 +34,44 @@ function granularProgramOf(data) {
   return null;
 }
 
+function granularCropLabel(data, granular, custom) {
+  const snap = granular && granular.cropSnapshot && typeof granular.cropSnapshot === 'object' ? granular.cropSnapshot : null;
+  if (snap && snap.cropLabel) return String(snap.cropLabel);
+  const granularData = data && data.granular && typeof data.granular === 'object' ? data.granular : {};
+  const req = granularData.requirements && typeof granularData.requirements === 'object' ? granularData.requirements : {};
+  const last = granularData.lastUI && typeof granularData.lastUI === 'object' ? granularData.lastUI : {};
+  const token = (snap && snap.cropType) || req.cropType || last.cropType || '';
+  if (!token) return null;
+  const crop = granularReq.resolveCrop(token, {});
+  return crop && crop.name ? crop.name : String(token);
+}
+
+function granularResultsFromMaterials(application) {
+  const materials = application && Array.isArray(application.materials) ? application.materials : [];
+  if (!materials.length) return null;
+  const composition = {};
+  let any = false;
+  BASE_KEYS.forEach((key) => {
+    composition[key] = 0;
+  });
+  materials.forEach((material) => {
+    if (!material || typeof material !== 'object') return;
+    BASE_KEYS.forEach((key) => {
+      const value = Number(material[key]);
+      if (!Number.isFinite(value)) return;
+      composition[key] += value;
+      if (value !== 0) any = true;
+    });
+  });
+  if (!any) return null;
+  const dose = Number(application && application.doseKgHa) || 0;
+  const result = {};
+  BASE_KEYS.forEach((key) => {
+    result[key] = (dose * composition[key]) / 100;
+  });
+  return result;
+}
+
 function aggregateGranularProgramContribution(program) {
   const totals = {};
   BASE_KEYS.forEach((key) => {
@@ -45,8 +84,9 @@ function aggregateGranularProgramContribution(program) {
       BASE_KEYS.some((key) => (Number(stored[key]) || 0) !== 0) ||
       (Number(stored.N_NO3) || 0) !== 0 ||
       (Number(stored.N_NH4) || 0) !== 0;
-    let result = stored;
-    if (!hasStored) {
+    let result = granularResultsFromMaterials(application);
+    if (!result && hasStored) result = stored;
+    if (!result) {
       const dose = Number(application && application.doseKgHa) || 0;
       const composition = application && application.composition && typeof application.composition === 'object' ? application.composition : {};
       result = {};
@@ -634,7 +674,7 @@ function buildProgramView(data, projectName, custom, catalogItems) {
   const lamina = laminaOf(data, program);
   const cycle = lamina.reduce((sum, v) => sum + v, 0);
   const water = waterAnalysisOf(data, program);
-  const crop = granular && granular.cropSnapshot && granular.cropSnapshot.cropLabel ? String(granular.cropSnapshot.cropLabel) : null;
+  const crop = granularCropLabel(data, granular, custom);
   const doses = programDoseRows(program, catalogItems);
   const hasDoses = Array.isArray(program.weeks) && program.weeks.length > 0 && Array.isArray(program.columns) && program.columns.length > 0;
   return {

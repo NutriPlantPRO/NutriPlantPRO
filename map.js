@@ -1315,6 +1315,9 @@ class NutriPlantMap {
       if (existingLoc && existingLoc.radarSelectedRequestId) {
         locationDataToSave.radarSelectedRequestId = existingLoc.radarSelectedRequestId;
       }
+      if (existingLoc && existingLoc.lecturaSatelital) {
+        locationDataToSave.lecturaSatelital = existingLoc.lecturaSatelital;
+      }
       
       // 🚀 CRÍTICO: NO limpiar el polígono actual - solo asegurar que es el único
       // El polígono actual (this.polygon) debe mantenerse visible después de guardar
@@ -3175,14 +3178,19 @@ function np_syncRadarLayerSelectAccent() {
   select.classList.toggle('radar-layer--sat', !isDem);
 }
 
+function np_visibleRadarIndex(index) {
+  const idx = np_normalizeRadarIndex(index);
+  return idx === 'rgb' ? 'ndvi' : idx;
+}
+
 function np_getSelectedRadarIndex() {
   const select = document.getElementById('radarIndexSelect');
   const value = select ? String(select.value || '').toLowerCase() : radarActiveIndex;
-  return np_normalizeRadarIndex(value || radarActiveIndex);
+  return np_visibleRadarIndex(value || radarActiveIndex);
 }
 
 function np_setSelectedRadarIndex(index) {
-  radarActiveIndex = np_normalizeRadarIndex(index);
+  radarActiveIndex = np_visibleRadarIndex(index);
   const select = document.getElementById('radarIndexSelect');
   if (select) select.value = radarActiveIndex;
   np_syncRadarLayerSelectAccent();
@@ -4205,12 +4213,12 @@ function np_updatePilotLayerButtonUi() {
   const idx = np_getPilotRadarIndex();
   const cfg = np_getRadarIndexConfig(idx);
   btn.textContent = cfg.label;
-  btn.title = 'Imagen satelital: mostrando ' + cfg.label + ' (clic para ciclar NDVI → NDMI → NDRE → RGB → Nubes)';
+  btn.title = 'Imagen satelital: mostrando ' + cfg.label + ' (clic para ciclar NDVI → NDMI → NDRE → Nubes)';
   btn.setAttribute('aria-pressed', idx !== 'ndvi' ? 'true' : 'false');
 }
 
 async function np_togglePilotRadarLayer() {
-  const order = ['ndvi', 'ndmi', 'ndre', 'rgb', 'clouds'];
+  const order = ['ndvi', 'ndmi', 'ndre', 'clouds'];
   const cur = np_getPilotRadarIndex();
   const next = order[(order.indexOf(cur) + 1) % order.length];
   np_setPilotRadarIndex(next);
@@ -4224,7 +4232,7 @@ async function np_togglePilotRadarLayer() {
   const cfg = np_getRadarIndexConfig(next);
   if (hint) {
     hint.textContent =
-      'Capa ' + cfg.label + ' activa. Cambia NDVI/NDMI/NDRE/RGB/Nubes desde el selector.';
+      'Capa ' + cfg.label + ' activa. Cambia NDVI/NDMI/NDRE/Nubes desde el selector.';
   }
 }
 

@@ -2916,6 +2916,44 @@ function fertiApplyWaterAnalysisById(analysisId) {
   return true;
 }
 
+function fertiGranularCropLabel(program) {
+  if (program && program.cropSnapshot && program.cropSnapshot.cropLabel) {
+    return String(program.cropSnapshot.cropLabel).trim();
+  }
+  const pid = fertiGetUnifiedProjectId();
+  let cropType = program && program.cropSnapshot && program.cropSnapshot.cropType
+    ? String(program.cropSnapshot.cropType).trim()
+    : '';
+  if (!cropType && pid) {
+    try {
+      if (window.projectStorage && typeof window.projectStorage.loadSection === 'function') {
+        const section = window.projectStorage.loadSection('granular', pid);
+        cropType = section && section.requirements && section.requirements.cropType
+          ? String(section.requirements.cropType).trim()
+          : '';
+      }
+    } catch (e) {}
+  }
+  if (!cropType && pid) {
+    try {
+      const raw = localStorage.getItem('nutriplant_project_' + pid);
+      const project = raw ? JSON.parse(raw) : null;
+      const req = project && project.granular && project.granular.requirements;
+      if (req && req.cropType) cropType = String(req.cropType).trim();
+    } catch (e) {}
+  }
+  if (!cropType) return '';
+  const spanish = {
+    maiz: 'Maíz', maiz_grano: 'Maíz (solo grano)', cana: 'Caña', aguacate: 'Aguacate', limon: 'Limón',
+    banano: 'Banano', trigo: 'Trigo', sorgo: 'Sorgo', arroz: 'Arroz', cebada: 'Cebada'
+  };
+  const fallback = spanish[cropType] || cropType;
+  if (window.NpGranularUI && typeof window.NpGranularUI.cropName === 'function') {
+    return window.NpGranularUI.cropName(cropType, fallback);
+  }
+  return fallback;
+}
+
 function fertiGetProjectGranularProgram() {
   const pid = fertiGetUnifiedProjectId();
   if (!pid) return null;
@@ -2956,9 +2994,7 @@ function fertiRefreshGranularProgramSelect() {
   const count = program && Array.isArray(program.applications) ? program.applications.length : 0;
   let html = `<option value="">${fertiEscapeAttr(fertProgT('select_granular_program', 'Seleccionar programa…'))}</option>`;
   if (count > 0) {
-    const crop = program.cropSnapshot && program.cropSnapshot.cropLabel
-      ? String(program.cropSnapshot.cropLabel).trim()
-      : '';
+    const crop = fertiGranularCropLabel(program);
     const label = fertProgT('granular_program_option', 'Programa granular ({count} aplicaciones)')
       .replace('{count}', String(count));
     html += `<option value="current">${fertiEscapeAttr(crop ? `${label} · ${crop}` : label)}</option>`;
@@ -3512,6 +3548,10 @@ function fertiAdoptDistributionFromProgram(opts) {
     if (distCount === layout.periodCount && typeof window.fertiDistApplyProgramNutrientSplit === 'function') {
       window.fertiDistApplyProgramNutrientSplit(layout.splits);
       return true;
+    }
+    // Si no son los mismos periodos, copiar etapas y % del programa, igual que al volver a Requerimiento.
+    if (typeof window.fertiDistAdoptFromProgram === 'function') {
+      return window.fertiDistAdoptFromProgram(layout);
     }
     return false;
   }

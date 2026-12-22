@@ -611,7 +611,7 @@ function granularMixBlend(params) {
   const lines = [];
   for (let i = 0; i < materials.length; i++) {
     const row = materials[i] || {};
-    const pct = num(row.pct != null ? row.pct : row.percent) || 0;
+    const pct = num(row.pct != null ? row.pct : row.percent != null ? row.percent : row.percentage) || 0;
     sumPct += pct;
     let comp = row.comp || row.composition || null;
     const name = row.name || row.material || row.id;

@@ -509,17 +509,56 @@ function inferCompat(aid, bid) {
   return 'C';
 }
 
+function foldCompat(value) {
+  return String(value || '')
+    .trim()
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+}
+
+function resolveCompatId(raw) {
+  const folded = foldCompat(raw);
+  if (!folded) return '';
+  const underscored = folded.replace(/ /g, '_');
+  if (COMPAT_TR[underscored]) return underscored;
+  const builtin = require('./nutrition-catalogs-builtin.json');
+  const solubles = Array.isArray(builtin.fertirriego_solubles) ? builtin.fertirriego_solubles : [];
+  const hit = solubles.find((row) => {
+    if (!row || !COMPAT_TR[row.id]) return false;
+    return foldCompat(row.id) === folded || foldCompat(row.name) === folded;
+  });
+  if (hit) return hit.id;
+  const aliases = {
+    'fosfato monoamonico': 'map',
+    'fosfato mono amonico': 'map',
+    'nitrato de calcio': 'nitrato_calcio_granular',
+    'nitrato calcico': 'nitrato_calcio_granular'
+  };
+  return aliases[folded] || '';
+}
+
 function fertilizerCompatibility(params) {
-  const a = String((params && (params.a || params.fert_a || params.id_a)) || '')
-    .trim()
-    .toLowerCase();
-  const b = String((params && (params.b || params.fert_b || params.id_b)) || '')
-    .trim()
-    .toLowerCase();
-  if (!a || !b) {
+  const rawA = String((params && (params.a || params.fert_a || params.id_a)) || '').trim();
+  const rawB = String((params && (params.b || params.fert_b || params.id_b)) || '').trim();
+  if (!rawA || !rawB) {
     return {
       ok: false,
       error: 'Indica a y b (ids catálogo: map, mkp, nitrato_calcio_granular, sop…).',
+      known_ids: Object.keys(COMPAT_TR)
+    };
+  }
+  const a = resolveCompatId(rawA);
+  const b = resolveCompatId(rawB);
+  if (!a || !b) {
+    return {
+      ok: false,
+      error: 'No reconocí ese fertilizante. Usa el id o el nombre del catálogo.',
+      a: rawA,
+      b: rawB,
+      unresolved: [!a ? rawA : null, !b ? rawB : null].filter(Boolean),
       known_ids: Object.keys(COMPAT_TR)
     };
   }
