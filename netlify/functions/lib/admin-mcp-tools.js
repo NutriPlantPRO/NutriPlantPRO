@@ -68,14 +68,14 @@ const ADMIN_INSTRUCTIONS = [
   'UNA sola tool: nutriplantAdminQuery. Datos de plataforma (usuarios, pagos, proyectos, FieldKYA Farm, Plan/Nutri/Invest PRO, Radar satelital, Radar Edáfico SoilGrids, Community PRO, lab, clima/VPD) → llámala en el mismo turno: {"action":"NOMBRE","params":{...}}.',
   'PROHIBIDO: decir que no hay herramienta, explicar sin ejecutar, inventar cifras o fechas de cobro. 401/503 → cítalo. describe_api debe devolver version 2.21.0. Radar Edáfico: action radar_edafico_project (o radar_project → radar_edafico). Community PRO: community_*. FieldKYA Farm: farm_overview|farm_list_units|farm_list_activities|farm_summary|farm_list_harvests|farm_list_sales|farm_list_monitor_findings|farm_list_supplies (params.email o user_id; ≠ projects de nutrición). Cobrado = abonos (amount_collected), no solo status collected. Monitoreo: hallazgos + threshold_status; no promediar %; decide el agrónomo.',
   'NO es el plugin público /mcp. Aquí sí hay admin, roster, otros clientes y escritura solo en my_program_* personal y Plan PRO del admin.',
-  'MAPA DE COLOCACIÓN: antes de crear o guardar un programa personal, action placement_map. Sigue esa hoja. No uses las tools del plugin público. Labs, hidroponía y proyectos de clientes no se guardan con my_program_*. describe_api debe devolver version 2.21.0.'
+  'MAPA DE COLOCACIÓN: antes de consultar o guardar una carpeta de nutrición, action placement_map sin section. Lee la ruta completa, sin recortarla. La ruta dice qué parte pedir. Luego vuelve a llamar placement_map con params.section de esa carpeta (curva, fertirriego, granular, labs, hidro, clima, radar, bases) y lee esa parte completa. No uses las tools del plugin público. Labs, hidroponía y proyectos de clientes no se guardan con my_program_*. describe_api debe devolver version 2.21.0.'
 ].join(' ');
 
 const TOOLS = [
   {
     name: 'nutriplantAdminQuery',
     description:
-      'Única tool del Socio Admin. Misma API que /api/admin-assistant: action + params. Usuarios/pagos: subscription_roster. FieldKYA Farm (farm_* incl. farm_list_monitor_findings), proyectos, lab, clima, Plan/Nutri/Invest PRO, Radar, Community PRO (community_*), catálogos. Verifica describe_api → version 2.21.0. Programa personal: action placement_map antes de guardar.',
+      'Única tool del Socio Admin. Misma API que /api/admin-assistant: action + params. Usuarios/pagos: subscription_roster. FieldKYA Farm (farm_* incl. farm_list_monitor_findings), proyectos, lab, clima, Plan/Nutri/Invest PRO, Radar, Community PRO (community_*), catálogos. Verifica describe_api → version 2.21.0. Antes de consultar o guardar una carpeta de nutrición: placement_map sin section trae la ruta; luego placement_map con params.section trae esa parte.',
     annotations: { readOnlyHint: false, openWorldHint: false, destructiveHint: false },
     inputSchema: {
       type: 'object',
@@ -91,7 +91,7 @@ const TOOLS = [
           type: 'object',
           additionalProperties: true,
           description:
-            'Parámetros según action. Frecuentes: project_name|id, type, latest_only, q, email, user_id (Farm), overdue, due_soon, days_ahead, hops, symbol, list_name, mode, item_id, nutri_file_id, post_id (Community PRO), unit_id|month|status (Farm).',
+            'Parámetros según action. Frecuentes: project_name|id, type, latest_only, q, email, user_id (Farm), overdue, due_soon, days_ahead, hops, symbol, list_name, mode, item_id, nutri_file_id, post_id (Community PRO), unit_id|month|status (Farm), section (placement_map: vacío = ruta; luego curva, fertirriego, granular, labs, hidro, clima, radar, bases).',
           properties: {
             project_id: { type: 'string' },
             project_name: { type: 'string' },
@@ -119,6 +119,11 @@ const TOOLS = [
             category_slug: { type: 'string', description: 'community_search / community_recent' },
             include_deleted: { type: 'boolean', description: 'community_*: incluir soft-deleted' },
             days: { type: 'integer', description: 'community_stats: ventana en días' },
+            section: {
+              type: 'string',
+              description:
+                'placement_map: vacío = ruta e índice. Luego la parte a leer: curva, fertirriego, granular, labs, hidro, clima, radar, bases, tarjeta, suelo, casillas_labs, orden_fertirriego. my_program_project_update: draft|fertirriego|granular|calculators.'
+            },
             limit: { type: 'integer' },
             author_id: { type: 'string' },
             crop_tag: { type: 'string' }

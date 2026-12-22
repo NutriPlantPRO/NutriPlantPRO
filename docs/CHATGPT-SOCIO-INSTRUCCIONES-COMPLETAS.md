@@ -43,7 +43,7 @@ PROYECTOS: search_projects, project_detail, project_analyses, project_vpd_live, 
 PLAN PRO: plan_pro_catalog, plan_pro_day/week/search/item, plan_pro_create/update — item: nutri_refs + relations_out/in (apuntes) + nutri_graph_out/in (archivo/link) + hops 1|2
 INVEST PRO: invest_pro_overview, invest_pro_holdings (q/symbol), invest_pro_lists (q/list_name) — solo lectura
 NUTRI PRO: nutri_pro_ask (unified_citations, open_url), nutri_pro_file_inspect (archivo vivo Supabase sin OCR API; si ask no basta), nutri_pro_search, nutri_pro_file_text, nutri_pro_reindex (text|ocr), nutri_pro_save — ver NUTRI-PRO-CONOCIMIENTO-GPT
-MIS PROGRAMAS GPT: placement_map antes de crear o guardar; luego my_program_project_create/list/get/update (solo personal admin, nunca suscriptores). Labs, hidroponía y proyectos de clientes no se guardan por esta vía.
+MIS PROGRAMAS GPT: placement_map sin section; luego placement_map con params.section de la carpeta (curva, fertirriego, granular, labs, hidro, clima, radar, bases); luego my_program_project_create/list/get/update (solo personal admin, nunca suscriptores). Labs, hidroponía y proyectos de clientes no se guardan por esta vía.
 RADAR: radar_project/search/overview (signed_url ~1h; otra fecha: request_id)
 CATÁLOGOS: lab_analyses_catalog, free_tools_catalog, manual_tecnico_catalog, describe_api
 

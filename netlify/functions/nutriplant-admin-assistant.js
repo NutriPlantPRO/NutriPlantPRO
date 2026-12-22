@@ -7912,24 +7912,14 @@ async function handleCommunityStats(sb, params) {
   };
 }
 
-function handlePlacementMap() {
-  const fs = require('fs');
-  const path = require('path');
-  const file = path.join(__dirname, 'lib', 'nutriplant-placement-map.md');
-  let map = '';
-  try {
-    map = fs.readFileSync(file, 'utf8');
-  } catch (err) {
-    return { ok: false, error: 'El mapa de colocación no está disponible.' };
-  }
-  if (!map || map.indexOf('## Ruta') < 0) {
-    return { ok: false, error: 'El mapa de colocación no está disponible.' };
-  }
+function handlePlacementMap(params) {
+  const delivered = require('./lib/nutriplant-placement').deliverPlacement(params || {});
+  if (!delivered.ok) return delivered;
   const privateUse = [
     'Uso en el complemento privado.',
     'Esta hoja manda en la ruta, la carpeta y la casilla.',
     'Las herramientas del plugin público no existen aquí. La única tool es nutriplantAdminQuery.',
-    'Antes de crear o guardar un programa personal, lee esta hoja.',
+    'Antes de consultar o guardar una carpeta de nutrición, pide placement_map sin section, lee la ruta completa y luego pide section de la carpeta. Curva: curva. Fertirriego: fertirriego. Granular: granular. Lab: labs. Hidroponía: hidro. Clima o VPD: clima. Radar: radar. Balance de Bases: bases. Lee cada parte completa. No la recortes.',
     'Crear la tarjeta: action my_program_project_create.',
     'Leer el programa personal: action my_program_project_get.',
     'Leer cualquier proyecto: action project_detail o project_analyses. Eso es lectura.',
@@ -7943,8 +7933,11 @@ function handlePlacementMap() {
   return {
     ok: true,
     domain: 'my_programs',
+    section: delivered.section,
+    next: delivered.next || null,
+    sections: delivered.sections || null,
     private_use: privateUse,
-    map: privateUse + '\n\n' + map
+    map: privateUse + '\n\n' + delivered.map
   };
 }
 
@@ -8087,7 +8080,7 @@ async function handleDescribeApi() {
     fieldkya_farm_gpt:
       'Bitácora de campo FieldKYA Farm (misma cuenta NutriPlant, tablas fieldkya_farm_*). No son projects de nutrición. Acciones: farm_overview (lotes+resumen), farm_list_units, farm_list_activities (month/status/unit_id/q; monitor.* en labores de monitoreo), farm_summary (vendido/cobrado vía amount_collected/por cobrar/utilidad/costo_kg), farm_list_harvests, farm_list_sales (amount_collected + amount_pending), farm_list_monitor_findings (hallazgos + threshold_status; no promediar %), farm_list_supplies. Siempre params.email o user_id del cliente. Solo lectura. Paso 9 = abonos; Paso 10 = hallazgos/umbrales.',
     my_programs_gpt:
-      'Escritura limitada y segura para laboratorio personal de Jesús: my_program_project_create/list/get/update. Antes de crear o guardar un programa, action placement_map. Solo opera proyectos del email admin configurado (default admin@nutriplantpro.com) marcados gptPersonalProgram=true y created_by_gpt=true. Nunca edita proyectos de suscriptores. placement_map no guarda: solo entrega la hoja de colocación y cómo guardarla con my_program_*.',
+      'Escritura limitada y segura para laboratorio personal de Jesús: my_program_project_create/list/get/update. Antes de consultar o guardar una carpeta de nutrición: placement_map sin section, luego placement_map con params.section de esa carpeta. Solo opera proyectos del email admin configurado (default admin@nutriplantpro.com) marcados gptPersonalProgram=true y created_by_gpt=true. Nunca edita proyectos de suscriptores. placement_map no guarda: solo entrega la hoja de colocación y cómo guardarla con my_program_*.',
     climate_gpt:
       'project_climate NO altera al suscriptor. mode=saved → climate_saved (snapshot con lluvia/ET₀ mensual hasta 4 años en rainfall.years y et0.years; tiempo actual con rain_today_mm y et0_today_mm; rolling 1/7/30 d; calculadora balance). mode=live → tiempo_actual_ahora + lluvia/ET₀ del día. mode=rainfall_refresh → lluvia_et0_ahora (4 años en vivo). mode=rolling o all → rolling_windows_ahora + irrigation_quick_calc_live. Si preguntan por histórico mensual o gráficas, usa climate_saved.rainfall.years / et0.years. Si piden «actualizado», usa mode=all.',
     nutri_pro_gpt:
@@ -8115,7 +8108,7 @@ const HANDLERS = {
   my_program_project_list: (sb, p) => handleMyProgramProjectList(sb, p || {}),
   my_program_project_get: (sb, p) => handleMyProgramProjectGet(sb, p || {}),
   my_program_project_update: (sb, p) => handleMyProgramProjectUpdate(sb, p || {}),
-  placement_map: () => handlePlacementMap(),
+  placement_map: (_sb, p) => handlePlacementMap(p || {}),
   plan_pro_catalog: (sb) => handlePlanProCatalog(sb),
   plan_pro_day: (sb, p) => handlePlanProDay(sb, p),
   plan_pro_week: (sb, p) => handlePlanProWeek(sb, p),
@@ -8277,7 +8270,8 @@ function getOpenApiSpec() {
                 },
                 section: {
                   type: 'string',
-                  description: 'my_program_project_update: draft|fertirriego|granular|calculators'
+                  description:
+                    'placement_map: vacío = ruta; luego curva, fertirriego, granular, labs, hidro, clima, radar, bases. my_program_project_update: draft|fertirriego|granular|calculators'
                 },
                 program_data: {
                   type: 'object',

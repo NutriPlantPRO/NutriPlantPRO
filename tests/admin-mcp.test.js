@@ -184,10 +184,19 @@ module.exports = [
     run: async function () {
       var out = await tools.callTool('nutriplantAdminQuery', { action: 'placement_map', params: {} });
       assert.equal(out.ok, true);
+      assert.equal(out.section, null);
       assert.match(out.map, /## Ruta/);
       assert.match(out.map, /my_program_project_update/);
       assert.match(out.private_use, /calculators/);
-      assert.equal(tools.ADMIN_INSTRUCTIONS.indexOf('placement_map') >= 0, true);
+      assert.equal(out.map.indexOf('## 10. Fertirriego') < 0, true);
+      var ferti = await tools.callTool('nutriplantAdminQuery', { action: 'placement_map', params: { section: 'fertirriego' } });
+      assert.equal(ferti.ok, true);
+      assert.equal(ferti.section, 'fertirriego');
+      assert.match(ferti.map, /## 10\. Fertirriego/);
+      assert.match(ferti.map, /Lee esta parte completa/);
+      assert.equal(tools.ADMIN_INSTRUCTIONS.indexOf('params.section') >= 0, true);
+      assert.match(out.map, /Cómo elegir la parte/);
+      assert.match(out.private_use, /Curva: curva/);
     }
   }
 ];

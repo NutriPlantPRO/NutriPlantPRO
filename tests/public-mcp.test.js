@@ -1324,8 +1324,16 @@ module.exports = [
       assert.equal(tools.toolNeedsAuth('get_placement_map'), true);
       var out = await tools.callTool('get_placement_map', {}, { id: 'user-test' });
       assert.equal(out.ok, true);
+      assert.equal(out.section, null);
       assert.match(out.map, /## Ruta/);
-      assert.match(out.map, /fertirriego\.program/);
+      assert.match(out.map, /fertirriego/);
+      assert.equal(out.map.indexOf('## 10. Fertirriego') < 0, true);
+      assert.ok(out.map.length < 12000);
+      var ferti = await tools.callTool('get_placement_map', { section: 'fertirriego' }, { id: 'user-test' });
+      assert.equal(ferti.ok, true);
+      assert.equal(ferti.section, 'fertirriego');
+      assert.match(ferti.map, /## 10\. Fertirriego/);
+      assert.match(ferti.map, /fertirriego\.program/);
       assert.equal(tools.PUBLIC_INSTRUCTIONS.indexOf('get_placement_map') >= 0, true);
     }
   }
