@@ -3647,6 +3647,15 @@ module.exports = [
       var proposed = fert.applyCalcEdit(data, { propuesta_automatica: true }, materials);
       assert.equal(proposed.ok, true, proposed.error);
       assert.equal(proposed.hydro.fertilizers[0].materialId, 'acido_nitrico_55');
+      assert.equal(proposed.hydro.fertilizers[1].materialId, 'nitrato_calcio_granular');
+      var orderIds = proposed.hydro.fertilizers.map(function (row) { return row.materialId; });
+      var mgAt = orderIds.indexOf('nitrato_magnesio') >= 0 ? orderIds.indexOf('nitrato_magnesio') : orderIds.indexOf('sulfato_magnesio');
+      var macroAt = orderIds.indexOf('map') >= 0 ? orderIds.indexOf('map') : orderIds.indexOf('mkp');
+      var microAt = orderIds.indexOf('fe_eddha');
+      assert.ok(mgAt > 1, orderIds.join(','));
+      assert.ok(macroAt > mgAt, orderIds.join(','));
+      assert.ok(microAt > macroAt, orderIds.join(','));
+      assert.ok(orderIds.indexOf('acido_borico') > microAt, orderIds.join(','));
       assert.ok(proposed.hydro.fertilizers.some(function (row) { return row.materialId === 'nitrato_calcio_granular' && row.tank === 'A'; }));
       assert.equal(proposed.hydro.fertilizers.filter(function (row) { return row.materialId === 'nitrato_calcio_granular'; }).length, 1);
       assert.ok(!proposed.hydro.fertilizers.some(function (row) { return row.materialId === 'sulfonit_33_00_00_2s'; }));

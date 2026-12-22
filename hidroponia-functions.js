@@ -3136,8 +3136,8 @@ function hydroAutoCalculateSolution() {
   // 6) El amonio restante se completa con sulfato de amonio (también aporta S).
   addTargetRow('sulfato_amonio_soluble', 'N_NH4', remaining('N_NH4'), 'B', 50);
 
-  // 7) Sulfatos de Mg: antes de micros para que quede junto a las dosis altas de macros.
-  const mgSulfateRow = addTargetRow('sulfato_magnesio', 'Mg', remaining('Mg'), 'B', 55);
+  // 7) Sulfatos de Mg: la dosis se calcula al cerrar macros; en la tabla queda junto al magnesio.
+  const mgSulfateRow = addTargetRow('sulfato_magnesio', 'Mg', remaining('Mg'), 'B', 21);
   const sStillNeeded = remaining('S');
   if (sStillNeeded > 0.05) {
     if (mgSulfateRow) {
@@ -3150,11 +3150,11 @@ function hydroAutoCalculateSolution() {
         mgSulfateRow.element = 'Mg';
       }
     } else {
-      addTargetRow('sulfato_magnesio', 'S', sStillNeeded, 'B', 56);
+      addTargetRow('sulfato_magnesio', 'S', sStillNeeded, 'B', 21);
     }
   }
 
-  // 8) Micronutrientes: quelatos (EDTA/EDDHA/EDHA/DTPA) → tanque A con nitrato de Ca;
+  // 8) Micronutrientes al final. Quelatos (EDTA/EDDHA/EDHA/DTPA) → tanque A;
   //    el resto (B, Mo, sales no queladas) → tanque B.
   [
     ['fe_eddha', 'Fe'],
@@ -3166,7 +3166,7 @@ function hydroAutoCalculateSolution() {
   ].forEach((pair, index) => {
     const mat = byId(pair[0]);
     const chelated = hydroIsChelatedMicroMaterial(mat || pair[0]);
-    addTargetRow(pair[0], pair[1], remaining(pair[1]), chelated ? 'A' : 'B', (chelated ? 15 : 60) + index);
+    addTargetRow(pair[0], pair[1], remaining(pair[1]), chelated ? 'A' : 'B', 60 + index);
   });
 
   hydroState.fertilizers.sort((a, b) => (a.autoOrder || 50) - (b.autoOrder || 50));

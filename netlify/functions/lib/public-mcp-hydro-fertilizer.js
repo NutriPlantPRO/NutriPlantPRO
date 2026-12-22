@@ -430,7 +430,7 @@ function buildProposal(data, hydro, materials) {
   const anNo3Target = Math.min(remaining('N_NO3'), remaining('N_NH4') * anNo3PerNh4);
   addTarget('sulfonit_33_00_00_2s', 'N_NO3', anNo3Target, 'B', 42);
   addTarget('sulfato_amonio_soluble', 'N_NH4', remaining('N_NH4'), 'B', 50);
-  const mgSulfateRow = addTarget('sulfato_magnesio', 'Mg', remaining('Mg'), 'B', 55);
+  const mgSulfateRow = addTarget('sulfato_magnesio', 'Mg', remaining('Mg'), 'B', 21);
   const sStillNeeded = remaining('S');
   if (sStillNeeded > 0.05) {
     if (mgSulfateRow) {
@@ -439,7 +439,7 @@ function buildProposal(data, hydro, materials) {
       const mgPct = num(mat && mat.Mg);
       if (sPct > 0 && mgPct > 0) mgSulfateRow.targetPpm = round2(num(mgSulfateRow.targetPpm) + sStillNeeded * (mgPct / sPct));
     } else {
-      addTarget('sulfato_magnesio', 'S', sStillNeeded, 'B', 56);
+      addTarget('sulfato_magnesio', 'S', sStillNeeded, 'B', 21);
     }
   }
   [
@@ -452,7 +452,7 @@ function buildProposal(data, hydro, materials) {
   ].forEach((pair, index) => {
     const mat = byId(pair[0]);
     const chelated = isChelated(mat || { id: pair[0] });
-    addTarget(pair[0], pair[1], remaining(pair[1]), chelated ? 'A' : 'B', (chelated ? 15 : 60) + index);
+    addTarget(pair[0], pair[1], remaining(pair[1]), chelated ? 'A' : 'B', 60 + index);
   });
   rows.sort((a, b) => (a.autoOrder || 50) - (b.autoOrder || 50));
   return { ok: true, fertilizers: rows, acid: dose };

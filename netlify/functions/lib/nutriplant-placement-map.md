@@ -2298,7 +2298,7 @@ El requerimiento es objetivo menos agua. Si el agua pasa el objetivo, la casilla
 **Gestionar catálogo de fertilizantes y precios** es el mismo catálogo soluble de fertirriego. `list_my_fertirriego_fertilizers` trae precargados, personalizados, precio y composición. En esta pantalla la composición se ve en elemental. Un personalizado, o el precio, se guarda con `upsert_my_fertirriego_fertilizer`. En hidroponía la ventana pide % elemental: P, K, Ca, Mg y S. Si ChatGPT manda esos elementales, la plataforma los pasa a óxido. No se inventa la composición.
 
 **Agregar fertilizante** suma una fila con `agregar_fertilizante`: fertilizante del catálogo, elemento, ppm y tanque.  
-**Propuesta automática** reemplaza las filas. ChatGPT la dispara con `propuesta_automatica`. El orden es el del botón:
+**Propuesta automática** reemplaza las filas. ChatGPT la dispara con `propuesta_automatica`. El orden de la tabla es el del botón: primero el ácido si hay, luego nitrato de calcio, luego magnesio, luego los demás macros, y al final los micros. La cuenta interna sigue este orden:
 1. Ácido del análisis, tanque C, con la dosis de ese análisis y el volumen de agua de este cálculo. El cítrico va en kg. Los demás ácidos van en L. El aporte de N, P o S del ácido resta del faltante. El cítrico no aporta.
 2. Nitrato de calcio, tanque A, cubre el calcio que falta.
 3. MAP, tanque B, cubre amonio sin pasar el fósforo. MKP completa el fósforo que quede.
@@ -2307,8 +2307,8 @@ El requerimiento es objetivo menos agua. Si el agua pasa el objetivo, la casilla
 6. SOP completa el potasio que falte y aporta azufre.
 7. Nitrato de amonio, tanque B, completa el nitrato que todavía falte. La dosis no pasa el amonio que falte. Si el amonio ya está cubierto, esa fila no entra y el nitrato pendiente se queda visible.
 8. Sulfato de amonio completa el amonio y aporta azufre.
-9. Sulfato de magnesio completa el magnesio. Si aún falta azufre, se sube esa dosis.
-10. Micros: Fe, Mn, Zn y Cu quelatados van al tanque A. Boro y molibdeno van al tanque B.
+9. Sulfato de magnesio completa el magnesio. Si aún falta azufre, se sube esa dosis. En la tabla queda junto al nitrato de magnesio.
+10. Micros al final: Fe, Mn, Zn y Cu quelatados van al tanque A. Boro y molibdeno van al tanque B.
 
 El azufre puede quedar un poco arriba o abajo al cerrar con sulfatos. Después se revisa el faltante. Un cambio a la vez.
 
