@@ -2753,32 +2753,34 @@ body.np-dashboard.np-ios-touch .sidebar-overlay.show {
   }
 }
 
-/* Teléfono: Inicio con el mismo ancho y la misma rejilla que la computadora.
+/* Teléfono: el panel usa el mismo ancho que la computadora.
    La página queda ancha para verla con zoom. La computadora no usa esta regla. */
 @media (max-width: 768px) {
-  body:has(.content.inicio-page) .layout {
+  body.np-dashboard .layout {
     overflow-x: auto;
     width: 1280px;
     max-width: none;
   }
-  .content.inicio-page {
+  body.np-dashboard .content {
     flex: 0 0 1208px;
     width: 1208px;
     min-width: 1208px;
     max-width: none;
+  }
+  .content.inicio-page {
     overflow-x: visible;
   }
-  .content.inicio-page .header-buttons,
-  .content.inicio-page .header-buttons-row {
+  body.np-dashboard .header-buttons,
+  body.np-dashboard .header-buttons-row {
     max-width: none;
   }
-  .content.inicio-page .header-buttons {
+  body.np-dashboard .header-buttons {
     gap: 8px;
   }
-  .content.inicio-page .header-buttons-row {
+  body.np-dashboard .header-buttons-row {
     gap: 10px;
   }
-  .content.inicio-page .header-buttons .np-farm-enter--header .np-farm-enter__label {
+  body.np-dashboard .header-buttons .np-farm-enter--header .np-farm-enter__label {
     font-size: 12px;
   }
   .content.inicio-page .np-inicio-new-wrap {
@@ -12494,4 +12496,141 @@ html.embed-login body {
   background: #f8fafc !important;
   color: #0f172a !important;
   border-color: #94a3b8 !important;
+}
+
+/* Teléfono: las demás vistas conservan la rejilla de la computadora.
+   El viewport sigue siendo angosto, así que hay que devolver el layout de escritorio. */
+@media (max-width: 768px) {
+  .grid-3:not(#np-projects-list) {
+    grid-template-columns: 1fr 1fr 1fr;
+  }
+  .view .card .actions:not(.np-project-card__actions) {
+    flex-wrap: nowrap;
+    white-space: nowrap;
+  }
+  .report-lab-subtypes {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .location-stats {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 24px;
+  }
+  .location-stats .stat-item {
+    padding: 12px 8px;
+  }
+  .location-stats .stat-label {
+    font-size: 11px;
+  }
+  .location-header {
+    flex-direction: row;
+    align-items: flex-start;
+  }
+  .header-left {
+    width: auto;
+  }
+  .location-controls {
+    width: auto;
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+  }
+  .location-controls .btn {
+    flex: 0 0 auto;
+  }
+  .analysis-grid,
+  .target-grid {
+    grid-template-columns: repeat(6, 1fr);
+    gap: 15px;
+    max-width: 1000px;
+  }
+  .ranges-grid {
+    grid-template-columns: repeat(6, 1fr);
+    gap: 8px;
+  }
+  .range-item {
+    min-width: auto;
+    width: auto;
+    font-size: 0.875rem;
+    padding: 6px 12px;
+    text-align: center;
+  }
+  .properties-grid {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 15px;
+    max-width: 800px;
+  }
+  .analysis-item,
+  .target-item,
+  .property-item {
+    padding: 12px;
+  }
+  .charts-container {
+    overflow-x: auto;
+  }
+  .charts-grid {
+    min-width: 920px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 30px;
+  }
+  .chart-container {
+    min-width: 430px;
+    min-height: 470px;
+    padding: 20px;
+  }
+  .chart-container canvas {
+    min-height: 390px;
+    height: 390px !important;
+    max-height: 420px;
+  }
+  .ferti-macro-dual-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+  .soil-analysis-layout {
+    grid-template-columns: 280px 1fr;
+  }
+  .np-analysis-compare__tables,
+  .np-analysis-compare__charts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  #agua-form-wrap .agua-fields-ce {
+    grid-template-columns: repeat(3, minmax(10rem, 1fr));
+  }
+  #agua-form-wrap .agua-fields-acid {
+    grid-template-columns: minmax(12rem, 1fr) minmax(18rem, 1.25fr);
+  }
+  #agua-form-wrap .agua-field-lbl,
+  .soil-fields .soil-field-lbl {
+    white-space: nowrap;
+  }
+  .summary-grid {
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  }
+  .application-header {
+    flex-direction: row;
+    align-items: center;
+  }
+  .dose-input-group {
+    flex-direction: row;
+    align-items: center;
+  }
+  .results-grid {
+    grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
+  }
+  .ferti-col-select {
+    width: 30px;
+    min-width: 30px;
+    height: 28px;
+  }
+  .nutrient-item {
+    width: 82px;
+    min-width: 82px;
+    padding: 6px 8px;
+    font-size: 0.9em;
+    min-height: 0;
+  }
+  .radar-view-bar__layer,
+  .radar-view-bar__layer select {
+    max-width: none;
+    min-width: auto;
+    flex: 0 1 auto;
+  }
 }
