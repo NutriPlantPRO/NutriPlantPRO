@@ -12635,9 +12635,9 @@ html.embed-login body {
   }
 }
 
-/* Tablet e iPad: misma vista ancha y misma rejilla que la computadora.
-   La computadora con mouse no usa esta regla. */
-@media (any-pointer: coarse) and (max-width: 1279px) {
+/* Ventana chica: misma vista ancha y misma rejilla que la computadora extendida.
+   La ventana extendida, de 1280 px o más, no usa esta regla. */
+@media (max-width: 1279px) {
   body.np-dashboard .layout {
     overflow-x: auto;
     width: 1280px;
