@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>NutriPlant · Riesgo térmico</title>
+  <style>
+    :root { --bg:#0b1220; --text:#e5e7eb; --muted:#94a3b8; --line:#1f2937; }
+    * { box-sizing: border-box; }
+    html, body { margin:0; background:var(--bg); color:var(--text); font-family: ui-sans-serif, system-ui, sans-serif; }
+    .wrap { padding: 12px; }
+    h1 { margin: 0 0 6px; font-size: 16px; }
+    h2 { margin: 16px 0 6px; font-size: 13px; color: #fdba74; }
+    .meta, .help, .empty, .note { color: var(--muted); font-size: 12px; margin-bottom: 8px; }
+    .empty { color: #fbbf24; }
+    .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin-bottom: 10px; }
+    .card { background: #111827; border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; }
+    .card span { display: block; color: var(--muted); font-size: 11px; }
+    .card strong { display: block; margin-top: 3px; font-size: 15px; }
+    .legend { display: flex; flex-wrap: wrap; gap: 10px; font-size: 11px; color: #cbd5e1; margin: 4px 0 6px; }
+    .legend i { display: inline-block; width: 14px; height: 3px; margin-right: 4px; vertical-align: middle; }
+    .scroll { overflow: auto; max-height: 240px; margin-bottom: 8px; }
+    table { border-collapse: collapse; width: 100%; min-width: 640px; font-size: 11px; }
+    th, td { border-bottom: 1px solid var(--line); padding: 5px 6px; text-align: center; white-space: nowrap; }
+    th { color: #fdba74; }
+    canvas { display: block; width: 100%; height: 240px; background: #020617; border-radius: 10px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>Riesgo térmico</h1>
+    <div class="meta" id="meta"></div>
+    <div class="help" id="help"></div>
+    <div class="empty" id="empty" hidden></div>
+    <div class="cards" id="cards"></div>
+    <h2>Temperatura del suelo</h2>
+    <div class="legend" id="soilLegend"></div>
+    <canvas id="soil" width="720" height="240"></canvas>
+    <h2>Helada · temperatura del aire</h2>
+    <div class="legend" id="frostLegend"></div>
+    <canvas id="frost" width="720" height="240"></canvas>
+    <h2>Calor y radiación</h2>
+    <div class="legend" id="heatLegend"></div>
+    <canvas id="heat" width="720" height="240"></canvas>
+    <div class="note" id="heatNote"></div>
+    <h2 id="periodTitle" hidden>Resumen por periodo</h2>
+    <div class="scroll"><table id="period" hidden></table></div>
+    <h2 id="nightTitle" hidden>Noches con helada</h2>
+    <div class="scroll"><table id="night" hidden></table></div>
+  </div>
+  <script>
+(function () {
+  'use strict';
+  function openai() { return typeof window !== 'undefined' ? window.openai : undefined; }
+  function viewFrom(payload) {
+    if (!payload || typeof payload !== 'object') return null;
+    if (payload.view && payload.view.kind === 'thermal_risk') return payload.view;
+    if (payload.kind === 'thermal_risk') return payload;
+    if (payload.structuredContent) return viewFrom(payload.structuredContent);
+    return null;
+  }
+  function fmt(n, d) {
+    if (n == null || n === '' || !Number.isFinite(Number(n))) return '—';
+    return Number(n).toLocaleString('es-MX', { maximumFractionDigits: d == null ? 1 : d, minimumFractionDigits: d == null ? 1 : d });
+  }
+  function card(label, value) {
+    return '<div class="card"><span>' + label + '</span><strong>' + value + '</strong></div>';
+  }
+  function legend(items) {
+    return items.map(function (item) {
+      return '<span><i style="background:' + item.color + '"></i>' + item.label + '</span>';
+    }).join('');
+  }
+  function extent(points, keys) {
+    var min = null;
+    var max = null;
+    (points || []).forEach(function (p) {
+      keys.forEach(function (key) {
+        var n = Number(p[key]);
+        if (!Number.isFinite(n)) return;
+        if (min == null || n < min) min = n;
+        if (max == null || n > max) max = n;
+      });
+    });
+    if (min == null) return { min: 0, max: 1 };
+    if (min === max) { min -= 1; max += 1; }
+    var pad = (max - min) * 0.08;
+    return { min: min - pad, max: max + pad };
+  }
+  function drawLines(canvas, points, series, opts) {
+    var ctx = canvas.getContext('2d');
+    var w = canvas.width;
+    var h = canvas.height;
+    ctx.clearRect(0, 0, w, h);
+    ctx.fillStyle = '#020617';
+    ctx.fillRect(0, 0, w, h);
+    var pad = { l: 42, r: opts.rightAxis ? 46 : 14, t: 14, b: 28 };
+    var plotW = w - pad.l - pad.r;
+    var plotH = h - pad.t - pad.b;
+    var y = extent(points, series.map(function (s) { return s.key; }).concat(opts.extraKeys || []));
+    if (opts.threshold != null) {
+      if (opts.threshold < y.min) y.min = opts.threshold - 1;
+      if (opts.threshold > y.max) y.max = opts.threshold + 1;
+    }
+    if (opts.band) {
+      var yHi = pad.t + ((y.max - opts.band.hi) / (y.max - y.min)) * plotH;
+      var yLo = pad.t + ((y.max - opts.band.lo) / (y.max - y.min)) * plotH;
+      ctx.fillStyle = 'rgba(34, 197, 94, 0.12)';
+      ctx.fillRect(pad.l, yHi, plotW, Math.max(1, yLo - yHi));
+    }
+    ctx.strokeStyle = '#334155';
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '11px sans-serif';
+    for (var g = 0; g < 4; g++) {
+      var gy = pad.t + (plotH * g) / 3;
+      var val = y.max - ((y.max - y.min) * g) / 3;
+      ctx.beginPath();
+      ctx.moveTo(pad.l, gy);
+      ctx.lineTo(w - pad.r, gy);
+      ctx.stroke();
+      ctx.fillText(val.toFixed(0), 6, gy + 3);
+    }
+    function xAt(i) {
+      if (points.length <= 1) return pad.l;
+      return pad.l + (plotW * i) / (points.length - 1);
+    }
+    function yAt(v, scale) {
+      return pad.t + ((scale.max - v) / (scale.max - scale.min)) * plotH;
+    }
+    if (opts.fillKey) {
+      var rad = extent(points, [opts.fillKey]);
+      rad.min = Math.min(0, rad.min);
+      ctx.beginPath();
+      points.forEach(function (p, i) {
+        var v = Number(p[opts.fillKey]);
+        var yy = Number.isFinite(v) ? yAt(v, rad) : pad.t + plotH;
+        if (i === 0) ctx.moveTo(xAt(i), yy);
+        else ctx.lineTo(xAt(i), yy);
+      });
+      ctx.lineTo(xAt(points.length - 1), pad.t + plotH);
+      ctx.lineTo(xAt(0), pad.t + plotH);
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(250, 204, 21, 0.28)';
+      ctx.fill();
+      ctx.strokeStyle = '#ca8a04';
+      ctx.beginPath();
+      points.forEach(function (p, i) {
+        var v = Number(p[opts.fillKey]);
+        if (!Number.isFinite(v)) return;
+        var yy = yAt(v, rad);
+        if (i === 0) ctx.moveTo(xAt(i), yy);
+        else ctx.lineTo(xAt(i), yy);
+      });
+      ctx.stroke();
+      ctx.fillStyle = '#fde68a';
+      ctx.fillText(Math.round(rad.max) + '', w - 40, pad.t + 4);
+      ctx.fillText('0', w - 28, pad.t + plotH);
+    }
+    series.forEach(function (s) {
+      ctx.strokeStyle = s.color;
+      ctx.lineWidth = s.width || 2;
+      ctx.setLineDash(s.dash || []);
+      ctx.beginPath();
+      var started = false;
+      points.forEach(function (p, i) {
+        var v = Number(p[s.key]);
+        if (!Number.isFinite(v)) { started = false; return; }
+        var yy = yAt(v, y);
+        if (!started) { ctx.moveTo(xAt(i), yy); started = true; }
+        else ctx.lineTo(xAt(i), yy);
+      });
+      ctx.stroke();
+      ctx.setLineDash([]);
+    });
+    if (opts.threshold != null) {
+      var ty = yAt(opts.threshold, y);
+      ctx.strokeStyle = '#b91c1c';
+      ctx.setLineDash([5, 4]);
+      ctx.beginPath();
+      ctx.moveTo(pad.l, ty);
+      ctx.lineTo(w - pad.r, ty);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    var step = Math.max(1, Math.ceil(points.length / 6));
+    ctx.fillStyle = '#94a3b8';
+    points.forEach(function (p, i) {
+      if (i % step !== 0 && i !== points.length - 1) return;
+      ctx.fillText(String(p.label || '').slice(0, 11), Math.min(w - 70, xAt(i)), h - 8);
+    });
+  }
+  function table(el, heads, rows) {
+    el.hidden = false;
+    el.innerHTML = '<thead><tr>' + heads.map(function (h) { return '<th>' + h + '</th>'; }).join('') + '</tr></thead><tbody>' +
+      rows.map(function (cols) {
+        return '<tr>' + cols.map(function (c) { return '<td>' + c + '</td>'; }).join('') + '</tr>';
+      }).join('') + '</tbody>';
+  }
+  function render(view) {
+    var empty = document.getElementById('empty');
+    if (!view) {
+      empty.hidden = false;
+      empty.textContent = 'Todavía no hay una serie de riesgo térmico para mostrar.';
+      return;
+    }
+    empty.hidden = true;
+    document.getElementById('meta').textContent =
+      (view.project ? view.project + ' · ' : '') +
+      'Vista ' + (view.granularity_label || '') + ' · ' + (view.start_date || '') + ' a ' + (view.end_date || '') +
+      ' · ' + (view.sample_hours || 0) + ' horas';
+    document.getElementById('help').textContent =
+      'Suelo de referencia ' + (view.soil_ref || '18–28 °C') + '. Helada: aire ≤ ' + (view.frost_threshold || '0 °C') +
+      '. La radiación se lee por el pico, no se suman los watts.' +
+      (view.series_note ? ' ' + view.series_note : '');
+    var soil0 = (view.soil && view.soil[0]) || {};
+    document.getElementById('cards').innerHTML =
+      card('Aire mínima', fmt(view.min_air) + ' °C') +
+      card('Aire máxima', fmt(view.max_air) + ' °C') +
+      card('Helada', (view.frost_hours || 0) + ' h') +
+      card('Suelo 0 cm mín', fmt(soil0.min) + ' °C') +
+      card('Suelo 0 cm máx', fmt(soil0.max) + ' °C') +
+      card('Suelo bajo', (view.soil_hours_below || 0) + ' h') +
+      card('Suelo alto', (view.soil_hours_above || 0) + ' h') +
+      card('Pico radiación', view.peak_rad == null ? '—' : view.peak_rad + ' W/m²');
+    var points = view.chart_points || [];
+    document.getElementById('soilLegend').innerHTML = legend([
+      { label: '0 cm', color: '#ea580c' },
+      { label: '6 cm', color: '#60a5fa' },
+      { label: '18 cm', color: '#c4b5fd' },
+      { label: '54 cm', color: '#4ade80' },
+      { label: '18–28 °C', color: '#166534' }
+    ]);
+    document.getElementById('frostLegend').innerHTML = legend([
+      { label: 'T aire', color: '#60a5fa' },
+      { label: 'Punto de rocío', color: '#38bdf8' },
+      { label: 'Suelo 0 cm', color: '#ea580c' },
+      { label: 'Umbral 0 °C', color: '#b91c1c' }
+    ]);
+    document.getElementById('heatLegend').innerHTML = legend([
+      { label: 'T aire', color: '#fb923c' },
+      { label: 'Radiación rellena', color: '#facc15' }
+    ]);
+    drawLines(document.getElementById('soil'), points, [
+      { key: 'soil0', color: '#ea580c' },
+      { key: 'soil6', color: '#60a5fa' },
+      { key: 'soil18', color: '#c4b5fd' },
+      { key: 'soil54', color: '#4ade80' }
+    ], { band: { lo: 18, hi: 28 } });
+    drawLines(document.getElementById('frost'), points, [
+      { key: 'airTemp', color: '#60a5fa' },
+      { key: 'dewPoint', color: '#38bdf8', dash: [4, 3], width: 1.5 },
+      { key: 'soil0', color: '#ea580c', width: 1.5 }
+    ], { threshold: 0, extraKeys: ['dewPoint'] });
+    drawLines(document.getElementById('heat'), points, [
+      { key: 'airHeat', color: '#fb923c' }
+    ], { fillKey: 'shortwaveRadiationWm2', rightAxis: true, extraKeys: ['airHeat'] });
+    document.getElementById('heatNote').textContent =
+      'Pico de radiación: ' + (view.peak_rad == null ? '—' : view.peak_rad + ' W/m²') +
+      (view.peak_rad_at ? ' · ' + String(view.peak_rad_at).replace('T', ' ').slice(0, 16) : '') +
+      '. La montaña rellena es la radiación. La línea es la temperatura del aire.';
+    var period = document.getElementById('period');
+    var periodTitle = document.getElementById('periodTitle');
+    if (view.period_rows && view.period_rows.length) {
+      periodTitle.hidden = false;
+      table(period, ['Periodo', 'T mín aire', 'H helada', 'Suelo bajo', 'Suelo alto', 'Pico rad.'], view.period_rows.map(function (r) {
+        return [r.period || '—', fmt(r.minAir), r.frostHours == null ? '—' : r.frostHours, r.soilHoursBelow == null ? '—' : r.soilHoursBelow, r.soilHoursAbove == null ? '—' : r.soilHoursAbove, r.peakRad == null ? '—' : Math.round(r.peakRad)];
+      }));
+    } else {
+      periodTitle.hidden = true;
+      period.hidden = true;
+    }
+    var night = document.getElementById('night');
+    var nightTitle = document.getElementById('nightTitle');
+    if (view.night_frost && view.night_frost.length) {
+      nightTitle.hidden = false;
+      table(night, ['Hora', 'Aire', 'Rocío', 'Viento', 'Nubes', 'Suelo 0 cm'], view.night_frost.map(function (r) {
+        return [r.at || '—', fmt(r.air), fmt(r.dew), fmt(r.wind), fmt(r.clouds, 0), fmt(r.soil0)];
+      }));
+    } else {
+      nightTitle.hidden = true;
+      night.hidden = true;
+    }
+  }
+  function refresh() {
+    var api = openai();
+    render(viewFrom(api && api.toolOutput) || viewFrom(api && api.toolInput) || viewFrom(window.__NP_THERMAL_VIEW__));
+  }
+  window.addEventListener('message', refresh);
+  window.addEventListener('load', refresh);
+  refresh();
+})();
+  </script>
+</body>
+</html>

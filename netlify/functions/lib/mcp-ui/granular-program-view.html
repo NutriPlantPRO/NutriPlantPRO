@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>NutriPlant · Programa granular</title>
+  <style>
+    :root { --bg:#0b1220; --text:#e5e7eb; --muted:#94a3b8; --line:#1f2937; }
+    * { box-sizing: border-box; }
+    html, body { margin:0; background:var(--bg); color:var(--text); font-family: ui-sans-serif, system-ui, sans-serif; }
+    .wrap { padding: 12px; }
+    h1 { margin: 0 0 6px; font-size: 16px; }
+    h2 { margin: 14px 0 6px; font-size: 13px; color: #7dd3fc; }
+    .meta, .help, .empty { color: var(--muted); font-size: 12px; margin-bottom: 8px; }
+    .empty { color: #fbbf24; }
+    table { border-collapse: collapse; width: 100%; font-size: 12px; margin-bottom: 8px; }
+    th, td { border-bottom: 1px solid var(--line); padding: 5px 6px; text-align: right; }
+    th:first-child, td:first-child { text-align: left; }
+    th { color: #cbd5e1; }
+    .scroll { overflow: auto; }
+    .neg { color: #fb923c; }
+    .pos { color: #86efac; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>Programa granular</h1>
+    <div class="meta" id="meta"></div>
+    <div class="help" id="help">El % por TM arma la mezcla. La dosis va en kg/ha. La diferencia es aporte menos requerimiento real.</div>
+    <div class="empty" id="empty" hidden></div>
+    <div id="body" hidden></div>
+  </div>
+  <script>
+(function () {
+  'use strict';
+  var KEYS = ['N','P2O5','K2O','CaO','MgO','SO4','Fe','Mn','B','Zn','Cu','Mo','SiO2'];
+  function openai() { return typeof window !== 'undefined' ? window.openai : undefined; }
+  function viewFrom(payload) {
+    if (!payload || typeof payload !== 'object') return null;
+    if (payload.view && payload.view.kind === 'granular_program') return payload.view;
+    if (payload.kind === 'granular_program') return payload;
+    if (payload.structuredContent) return viewFrom(payload.structuredContent);
+    return null;
+  }
+  function fmt(n) {
+    if (n == null || n === '' || !Number.isFinite(Number(n))) return '—';
+    return Number(n).toLocaleString('es-MX', { maximumFractionDigits: 2 });
+  }
+  function nutrientRow(label, bag, signed) {
+    return '<tr><td>' + label + '</td>' + KEYS.map(function (k) {
+      var v = bag ? bag[k] : null;
+      var cls = signed && v != null ? (v < 0 ? ' class="neg"' : v > 0 ? ' class="pos"' : '') : '';
+      return '<td' + cls + '>' + fmt(v) + '</td>';
+    }).join('') + '</tr>';
+  }
+  function render(view) {
+    var empty = document.getElementById('empty');
+    var body = document.getElementById('body');
+    if (!view || !(view.applications || []).length) {
+      empty.hidden = false;
+      body.hidden = true;
+      empty.textContent = 'Todavía no hay aplicaciones en el programa granular.';
+      return;
+    }
+    empty.hidden = true;
+    body.hidden = false;
+    document.getElementById('meta').textContent = view.project || '';
+    document.getElementById('help').textContent = view.suggestion
+      ? 'Sugerencia, todavía no guardada. Los % suman 100. La dosis sale del requerimiento real. El usuario puede cambiar fuentes, % o dosis.'
+      : 'El % por TM arma la mezcla. La dosis va en kg/ha. La diferencia es aporte menos requerimiento real.';
+    var html = '';
+    view.applications.forEach(function (app) {
+      html += '<h2>' + app.title + ' · Relación NPK ' + (app.npk || '-:-:-') + ' · Dosis ' + fmt(app.dose_kg_ha) + ' kg/ha · Suma ' + fmt(app.percentage_sum) + ' %</h2>';
+      html += '<div class="scroll"><table><thead><tr><th>Material</th><th>% por TM</th>' + KEYS.map(function (k) { return '<th>' + k + '</th>'; }).join('') + '</tr></thead><tbody>';
+      (app.materials || []).forEach(function (row) {
+        html += '<tr><td>' + (row.name || '—') + '</td><td>' + fmt(row.percentage) + '</td>' + KEYS.map(function (k) {
+          return '<td>' + fmt(row.contribution_pct && row.contribution_pct[k]) + '</td>';
+        }).join('') + '</tr>';
+      });
+      html += nutrientRow('Aporte kg/ha', app.contribution_kg_ha) + '</tbody></table></div>';
+    });
+    html += '<h2>Resumen contra el requerimiento real</h2><div class="scroll"><table><thead><tr><th>Concepto</th>' + KEYS.map(function (k) { return '<th>' + k + '</th>'; }).join('') + '</tr></thead><tbody>';
+    html += nutrientRow('Aporte total (kg/ha)', view.totals_kg_ha);
+    html += nutrientRow('Requerimiento real (kg/ha)', view.requirement_kg_ha);
+    html += nutrientRow('Diferencia (kg/ha)', view.difference_kg_ha, true);
+    html += '</tbody></table></div>';
+    body.innerHTML = html;
+  }
+  function refresh() {
+    var api = openai();
+    render(viewFrom(api && api.toolOutput) || viewFrom(api && api.toolInput) || viewFrom(window.__NP_GRAN_PROG__));
+  }
+  window.addEventListener('message', refresh);
+  window.addEventListener('load', refresh);
+  refresh();
+})();
+  </script>
+</body>
+</html>

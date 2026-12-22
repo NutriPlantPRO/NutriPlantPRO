@@ -186,6 +186,8 @@ module.exports = [
       assert.equal(out.ok, true);
       assert.equal(out.section, null);
       assert.match(out.map, /## Ruta/);
+      assert.match(out.map, /El cultivo de la tarjeta es texto de identidad/);
+      assert.match(out.map, /Guardar Predio guarda solo el polígono/);
       assert.match(out.map, /my_program_project_update/);
       assert.match(out.private_use, /calculators/);
       assert.equal(out.map.indexOf('## 10. Fertirriego') < 0, true);

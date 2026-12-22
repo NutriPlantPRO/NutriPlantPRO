@@ -92,5 +92,5 @@ Suscriptor Farm: lectura `list_my_farm_*` (+ `list_my_farm_categories`, `list_my
 Ionómetro cuenta: `list_my_ionometro_tables`, `create_ionometro_table`, `add_ionometro_reading`, `update_ionometro_table_meta`.  
 Pública (cruce a mano): `cross_manual_signals`.
 
-Método → **`lookup_chapter`** (incl. `flujo-nutriplant-pro`, `fieldkya-farm-flujo`, `seguimiento-ionometro`). Guía UI → **`lookup_free_tool`**. Abrir módulo → deep links.
+Método → **`lookup_chapter`** (incl. `flujo-nutriplant-pro`, `fieldkya-farm-flujo`, `seguimiento-ionometro`). Guía UI → **`lookup_free_tool`**. Si das link a NutriPlant, usa solo `https://nutriplantpro.com/dashboard.html`, sin id de proyecto ni sección. El usuario inicia sesión y abre el proyecto. El nombre y el módulo van en el texto.
 

@@ -4,6 +4,7 @@ const { createClient } = require('@supabase/supabase-js');
 const deep = require('./public-mcp-subscriber-read');
 const cross = require('./public-mcp-cross');
 const climateRadar = require('./public-mcp-climate-radar');
+const nutritionCatalogs = require('./nutrition-catalogs');
 
 const ANALYSIS_KEYS = {
   suelo: 'soilAnalyses',
@@ -201,6 +202,85 @@ async function fetchOwnProjects(userId) {
   return { ok: true, rows };
 }
 
+function cropCatalogKeys(moduleName) {
+  const mod = String(moduleName || 'all').trim().toLowerCase();
+  if (mod === 'granular' || mod === 'granular_crops') return ['granular_crops'];
+  if (mod === 'fertirriego' || mod === 'ferti' || mod === 'fertirriego_crops') return ['fertirriego_crops'];
+  return ['granular_crops', 'fertirriego_crops'];
+}
+
+function cropMatches(item, q) {
+  if (!q) return true;
+  const hay = [item.id, item.name].filter(Boolean).join(' ').toLowerCase();
+  return hay.indexOf(q) >= 0;
+}
+
+function buildMyCropCatalog(profile, params) {
+  const keys = cropCatalogKeys(params && (params.module || params.catalog));
+  const q = String((params && (params.q || params.crop)) || '')
+    .trim()
+    .toLowerCase();
+  const catalogs = {};
+  keys.forEach((key) => {
+    const cfg = nutritionCatalogs.CATALOGS[key];
+    const builtin = Object.keys(nutritionCatalogs.builtin[cfg.builtin_key] || {}).map((id) => ({
+      id,
+      name: id,
+      source: 'builtin',
+      extraction_kg_per_ton: nutritionCatalogs.builtin[cfg.builtin_key][id]
+    }));
+    const customRaw = profile && profile[cfg.profile_key];
+    const custom = [];
+    if (customRaw && typeof customRaw === 'object') {
+      Object.keys(customRaw).forEach((cropId) => {
+        const entry = customRaw[cropId] || {};
+        const extraction = entry.extraction && typeof entry.extraction === 'object' ? entry.extraction : entry;
+        custom.push({
+          id: cropId,
+          name: entry.name || cropId,
+          source: 'user',
+          extraction_kg_per_ton: extraction
+        });
+      });
+    }
+    const seen = {};
+    const items = builtin.concat(custom).filter((item) => {
+      const id = String(item.id || '').toLowerCase();
+      if (!id || seen[id]) return false;
+      seen[id] = true;
+      return cropMatches(item, q);
+    });
+    catalogs[key] = {
+      module: cfg.module,
+      label: cfg.label,
+      count: items.length,
+      builtin_count: items.filter((item) => item.source === 'builtin').length,
+      user_count: items.filter((item) => item.source === 'user').length,
+      items
+    };
+  });
+  return catalogs;
+}
+
+async function listMyCropCatalog(user, params) {
+  if (!user || !user.userId) return { ok: false, error: 'Sin user id.' };
+  const supabase = serviceClient();
+  if (!supabase) return { ok: false, error: 'Supabase no configurado.' };
+  const { data, error } = await supabase
+    .from('profiles')
+    .select('id, custom_ferti_crops, custom_granular_crops')
+    .eq('id', user.userId)
+    .maybeSingle();
+  if (error) return { ok: false, error: 'No se pudo leer el catálogo de cultivos.' };
+  const catalogs = buildMyCropCatalog(data || null, params || {});
+  return {
+    ok: true,
+    catalogs,
+    note:
+      'Catálogo de cultivos de esta cuenta. builtin = los de la plataforma. user = los que el usuario dio de alta. Granular y fertirriego son listas distintas. Extracción en kg por tonelada. Esta lectura no elige el cultivo del proyecto y no da de alta un cultivo nuevo.'
+  };
+}
+
 async function listMyProjects(user) {
   const got = await fetchOwnProjects(user.userId);
   if (!got.ok) return got;
@@ -265,6 +345,10 @@ async function getMyProject(user, params) {
   if (wantRadar) {
     const supabase = serviceClient();
     deepRead.radar = await climateRadar.buildSubscriberRadar(supabase, user.userId, row.id, params || {});
+    const lectura = climateRadar.summarizeLecturaSatelital(data.location, data.climateAnalysis);
+    if (!deepRead.radar || typeof deepRead.radar !== 'object') deepRead.radar = {};
+    deepRead.radar.lectura_satelital = lectura;
+    if (lectura && lectura.has_data) deepRead.radar.has_data = true;
     project.modules.radar = !!(deepRead.radar && deepRead.radar.has_data);
   }
   if (wantRadarEdafico) {
@@ -395,6 +479,8 @@ async function getMyProject(user, params) {
 
 module.exports = {
   listMyProjects,
+  listMyCropCatalog,
+  buildMyCropCatalog,
   getMyProject,
   summarizeProject,
   flowStatus,

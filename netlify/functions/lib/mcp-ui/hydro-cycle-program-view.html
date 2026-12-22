@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>NutriPlant · Programa del ciclo</title>
+  <style>
+    :root { --bg:#0b1220; --text:#e5e7eb; --muted:#94a3b8; --line:#1f2937; }
+    * { box-sizing: border-box; }
+    html, body { margin:0; background:var(--bg); color:var(--text); font-family: ui-sans-serif, system-ui, sans-serif; }
+    .wrap { padding: 12px; }
+    h1 { margin: 0 0 6px; font-size: 16px; }
+    h2 { margin: 14px 0 6px; font-size: 13px; color: #cbd5e1; }
+    .meta, .help, .empty { color: var(--muted); font-size: 12px; margin-bottom: 8px; }
+    .empty { color: #fbbf24; }
+    .chart { width: 100%; background: #0f172a; border: 1px solid var(--line); border-radius: 10px; }
+    .legend { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0; font-size: 11px; color: var(--muted); }
+    .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 99px; margin-right: 4px; }
+    table { border-collapse: collapse; width: 100%; font-size: 12px; }
+    th, td { border-bottom: 1px solid var(--line); padding: 5px 6px; text-align: right; }
+    th:first-child, td:first-child, th:nth-child(2), td:nth-child(2) { text-align: left; }
+    .scroll { overflow: auto; }
+    .pick { display: flex; gap: 8px; align-items: center; margin: 8px 0; }
+    select { background: #111827; color: var(--text); border: 1px solid #334155; border-radius: 8px; padding: 6px 8px; }
+    .tern { background: #fff; border-radius: 10px; padding: 8px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>Programa del ciclo</h1>
+    <div class="meta" id="meta"></div>
+    <div class="help" id="note"></div>
+    <div class="empty" id="empty" hidden></div>
+    <div id="body" hidden>
+      <div class="scroll"><table><thead><tr id="head"></tr></thead><tbody id="rows"></tbody></table></div>
+      <h2>Distribución en meq/L</h2>
+      <div class="legend" id="meqLegend"></div>
+      <svg class="chart" id="meqChart" viewBox="0 0 640 220"></svg>
+      <h2>Micros en ppm</h2>
+      <div class="legend" id="microLegend"></div>
+      <svg class="chart" id="microChart" viewBox="0 0 640 180"></svg>
+      <div class="pick">
+        <label for="stageSelect">Etapa</label>
+        <select id="stageSelect"></select>
+      </div>
+      <div id="ternary"></div>
+    </div>
+  </div>
+  <script>
+(function () {
+  'use strict';
+  var MEQ_COLORS = { N_NH4: '#be123c', N_NO3: '#eab308', P: '#a16207', S: '#94a3b8', K: '#ef4444', Ca: '#9f1239', Mg: '#fb7185' };
+  var MICRO_COLORS = { Fe: '#2563eb', Mn: '#7c3aed', Zn: '#0891b2', B: '#059669', Cu: '#d97706', Mo: '#64748b' };
+  var viewState = null;
+  function viewFrom(payload) {
+    if (!payload || typeof payload !== 'object') return null;
+    if (payload.view && payload.view.kind === 'hydro_cycle_program') return payload.view;
+    if (payload.kind === 'hydro_cycle_program') return payload;
+    if (payload.structuredContent) return viewFrom(payload.structuredContent);
+    return null;
+  }
+  function fmt(n) {
+    if (n == null || !Number.isFinite(Number(n))) return '—';
+    return String(Math.round(Number(n) * 100) / 100);
+  }
+  function lineChart(svg, labels, series, colors, height) {
+    var width = 640, padL = 78, padR = 78, padT = 12, padB = svg.id === 'meqChart' ? 52 : 36;
+    var keys = Object.keys(series || {});
+    var max = 0;
+    keys.forEach(function (key) { (series[key] || []).forEach(function (v) { if (Number(v) > max) max = Number(v); }); });
+    if (!(max > 0)) max = 1;
+    var n = Math.max(1, (labels || []).length);
+    function xAt(i) { return padL + (n === 1 ? (width - padL - padR) / 2 : i * (width - padL - padR) / (n - 1)); }
+    function yAt(v) { return padT + (1 - Number(v) / max) * (height - padT - padB); }
+    var html = '<text x="4" y="20" fill="#94a3b8" font-size="10">' + fmt(max) + '</text>';
+    (labels || []).forEach(function (label, i) {
+      html += '<text x="' + xAt(i) + '" y="' + (height - (svg.id === 'meqChart' ? 22 : 8)) + '" fill="#94a3b8" font-size="9" text-anchor="middle">' + String(label).replace(/</g, '') + '</text>';
+    });
+    keys.forEach(function (key) {
+      var pts = (series[key] || []).map(function (v, i) { return xAt(i) + ',' + yAt(v); }).join(' ');
+      html += '<polyline fill="none" stroke="' + (colors[key] || '#fff') + '" stroke-width="2" points="' + pts + '" />';
+    });
+    svg.setAttribute('viewBox', '0 0 ' + width + ' ' + height);
+    svg.innerHTML = html;
+  }
+  function legend(host, series, colors) {
+    host.innerHTML = Object.keys(series || {}).map(function (key) {
+      return '<span><i style="background:' + colors[key] + '"></i>' + key + '</span>';
+    }).join('');
+  }
+  function bary(top, left, right, a, b, c) {
+    return { x: (top.x * a + left.x * b + right.x * c) / 100, y: (top.y * a + left.y * b + right.y * c) / 100 };
+  }
+  function ternarySvg(pct) {
+    var width = 460, height = 430, pad = 44;
+    var base = width - 2 * pad;
+    var triH = base * Math.sqrt(3) / 2;
+    var vTop = { x: width / 2, y: pad };
+    var vLeft = { x: pad, y: pad + triH };
+    var vRight = { x: width - pad, y: pad + triH };
+    function xy(a, b, c) { return bary(vTop, vLeft, vRight, a, b, c); }
+    function clip(pts, a, b, keep) {
+      var out = [];
+      for (var i = 0; i < pts.length; i++) {
+        var cur = pts[i], next = pts[(i + 1) % pts.length];
+        var cCur = (b.x - a.x) * (cur.y - a.y) - (b.y - a.y) * (cur.x - a.x);
+        var cNext = (b.x - a.x) * (next.y - a.y) - (b.y - a.y) * (next.x - a.x);
+        var keepCur = keep(cCur), keepNext = keep(cNext);
+        if (keepCur) {
+          if (keepNext) out.push(next);
+          else if (Math.abs(cCur - cNext) > 1e-12) {
+            var t = cCur / (cCur - cNext);
+            out.push({ x: cur.x + t * (next.x - cur.x), y: cur.y + t * (next.y - cur.y) });
+          }
+        } else if (keepNext) {
+          if (Math.abs(cCur - cNext) > 1e-12) {
+            var u = cCur / (cCur - cNext);
+            out.push({ x: cur.x + u * (next.x - cur.x), y: cur.y + u * (next.y - cur.y) });
+          }
+          out.push(next);
+        }
+      }
+      return out;
+    }
+    function inside(px, py, pts) {
+      var hit = false;
+      for (var i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+        var yi = pts[i].y, yj = pts[j].y;
+        if (((yi > py) !== (yj > py)) && (px < (pts[j].x - pts[i].x) * (py - yi) / (yj - yi) + pts[i].x)) hit = !hit;
+      }
+      return hit;
+    }
+    var anions = [[20, 10, 70], [28.75, 1.25, 70], [80, 1.25, 18.75], [80, 10, 10]].map(function (p) { return xy(p[0], p[1], p[2]); });
+    var cationsFull = [[10, 62.5, 27.5], [32.5, 62.5, 5], [65, 30, 5], [65, 22.5, 12.5], [37.5, 22.5, 40], [10, 50, 40]].map(function (p) { return xy(p[0], p[1], p[2]); });
+    var cutA = xy(10, 50, 40);
+    var cutSum = 65 + 25 + 15;
+    var cutB = xy(65 / cutSum * 100, 25 / cutSum * 100, 15 / cutSum * 100);
+    var crossLeft = (cutB.x - cutA.x) * (vLeft.y - cutA.y) - (cutB.y - cutA.y) * (vLeft.x - cutA.x);
+    var keepSign = Math.sign(crossLeft) || 1;
+    var cations = clip(cationsFull, cutA, cutB, function (c) { return c * keepSign >= 0; });
+    var an = xy(pct.N_NO3 || 0, pct.P || 0, pct.S || 0);
+    var cat = xy(pct.K || 0, pct.Ca || 0, pct.Mg || 0);
+    var anIn = inside(an.x, an.y, anions);
+    var catIn = inside(cat.x, cat.y, cations);
+    var grid = '';
+    for (var g = 1; g <= 9; g++) {
+      var t = g / 10;
+      grid += '<line x1="' + (vTop.x + (vLeft.x - vTop.x) * t) + '" y1="' + (vTop.y + (vLeft.y - vTop.y) * t) + '" x2="' + (vTop.x + (vRight.x - vTop.x) * t) + '" y2="' + (vTop.y + (vRight.y - vTop.y) * t) + '" stroke="#93c5fd" stroke-width="0.6" />';
+      grid += '<line x1="' + (vLeft.x + (vRight.x - vLeft.x) * t) + '" y1="' + (vLeft.y + (vRight.y - vLeft.y) * t) + '" x2="' + (vLeft.x + (vTop.x - vLeft.x) * t) + '" y2="' + (vLeft.y + (vTop.y - vLeft.y) * t) + '" stroke="#93c5fd" stroke-width="0.6" />';
+      grid += '<line x1="' + (vRight.x + (vTop.x - vRight.x) * t) + '" y1="' + (vRight.y + (vTop.y - vRight.y) * t) + '" x2="' + (vRight.x + (vLeft.x - vRight.x) * t) + '" y2="' + (vRight.y + (vLeft.y - vRight.y) * t) + '" stroke="#93c5fd" stroke-width="0.6" />';
+    }
+    function poly(pts, fill, stroke) {
+      return '<polygon points="' + pts.map(function (p) { return p.x + ',' + p.y; }).join(' ') + '" fill="' + fill + '" stroke="' + stroke + '" stroke-width="1.5" />';
+    }
+    var leftMid = { x: (vTop.x + vLeft.x) / 2, y: (vTop.y + vLeft.y) / 2 };
+    var rightMid = { x: (vTop.x + vRight.x) / 2, y: (vTop.y + vRight.y) / 2 };
+    var bottomMid = { x: (vLeft.x + vRight.x) / 2, y: (vLeft.y + vRight.y) / 2 };
+    return '<svg viewBox="0 0 ' + width + ' ' + height + '" width="100%" style="max-width:460px;display:block;margin:0 auto;background:#fff">' +
+      grid +
+      poly(anions, 'rgba(234,179,8,0.35)', '#ca8a04') +
+      poly(cations, 'rgba(185,28,28,0.28)', '#b91c1c') +
+      '<line x1="' + cutA.x + '" y1="' + cutA.y + '" x2="' + cutB.x + '" y2="' + cutB.y + '" stroke="#b91c1c" stroke-width="1.5" stroke-dasharray="6,4" />' +
+      '<polygon points="' + vTop.x + ',' + vTop.y + ' ' + vRight.x + ',' + vRight.y + ' ' + vLeft.x + ',' + vLeft.y + '" fill="none" stroke="#2563eb" stroke-width="2" />' +
+      '<rect x="' + (an.x - 7) + '" y="' + (an.y - 7) + '" width="14" height="14" fill="' + (anIn ? '#eab308' : '#b45309') + '" stroke="#fff" stroke-width="2" />' +
+      '<circle cx="' + cat.x + '" cy="' + cat.y + '" r="7" fill="' + (catIn ? '#ef4444' : '#dc2626') + '" stroke="#fff" stroke-width="2" />' +
+      '<text x="' + (leftMid.x - 28) + '" y="' + leftMid.y + '" text-anchor="end" font-size="12" font-weight="700" fill="#334155">Mg²⁺ / SO₄²⁻</text>' +
+      '<text x="' + (rightMid.x + 28) + '" y="' + rightMid.y + '" text-anchor="start" font-size="12" font-weight="700" fill="#334155">Ca²⁺ / H₂PO₄⁻</text>' +
+      '<text x="' + bottomMid.x + '" y="' + (bottomMid.y + 26) + '" text-anchor="middle" font-size="12" font-weight="700" fill="#334155">K⁺ / NO₃⁻</text>' +
+      '</svg>';
+  }
+  function paintTernary(index) {
+    var stage = (viewState.stages || [])[index];
+    if (!stage) return;
+    var pct = stage.ternary || {};
+    document.getElementById('ternary').innerHTML =
+      '<h2>Triángulo · ' + stage.name + '</h2>' +
+      '<p class="help">Aniones N-NO₃⁻ ' + fmt(pct.N_NO3) + '% · P ' + fmt(pct.P) + '% · S ' + fmt(pct.S) + '%. Cationes K⁺ ' + fmt(pct.K) + '% · Ca²⁺ ' + fmt(pct.Ca) + '% · Mg²⁺ ' + fmt(pct.Mg) + '%. NH₄ queda fuera del triángulo.</p>' +
+      '<p class="help">Rangos: aniones N-NO₃⁻ 20–80, P-H₂PO₄⁻ 1.25–10, S-SO₄²⁻ 10–70. Cationes K⁺ 10–65, Ca²⁺ 22.5–62.5, Mg²⁺ 0.5–40.</p>' +
+      '<p class="help">Perfil: <strong>' + String((stage.phenology && stage.phenology.label) || '—').replace(/</g, '') + '</strong>. ' + String((stage.phenology && stage.phenology.why) || '').replace(/</g, '') + '</p>' +
+      '<div class="tern">' + ternarySvg(pct) + '</div>';
+  }
+  function render(view) {
+    var empty = document.getElementById('empty');
+    var body = document.getElementById('body');
+    if (!view) {
+      empty.hidden = false;
+      empty.textContent = 'Sin programa del ciclo para mostrar.';
+      body.hidden = true;
+      return;
+    }
+    viewState = view;
+    document.getElementById('meta').textContent = (view.project || '') + (view.program_name ? ' · ' + view.program_name : '');
+    document.getElementById('note').textContent = view.note || '';
+    empty.hidden = true;
+    body.hidden = false;
+    var stages = view.stages || [];
+    document.getElementById('head').innerHTML = '<th>#</th><th>Etapa</th><th>Perfil</th><th>CE</th><th>NH₄</th><th>NO₃</th><th>P</th><th>S</th><th>K</th><th>Ca</th><th>Mg</th><th>Fe</th><th>Mn</th><th>Zn</th><th>B</th><th>Cu</th><th>Mo</th>';
+    document.getElementById('rows').innerHTML = stages.map(function (st) {
+      var m = st.meq || {}, p = st.micros_ppm || {}, ph = st.phenology || {};
+      return '<tr><td>' + st.numero + '</td><td>' + st.name + '</td><td>' + (ph.label || '—') + '</td><td>' + fmt(st.ce) + '</td>' +
+        ['N_NH4','N_NO3','P','S','K','Ca','Mg'].map(function (k) { return '<td>' + fmt(m[k]) + '</td>'; }).join('') +
+        ['Fe','Mn','Zn','B','Cu','Mo'].map(function (k) { return '<td>' + fmt(p[k]) + '</td>'; }).join('') + '</tr>';
+    }).join('');
+    legend(document.getElementById('meqLegend'), (view.chart && view.chart.meq) || {}, MEQ_COLORS);
+    legend(document.getElementById('microLegend'), (view.chart && view.chart.micros) || {}, MICRO_COLORS);
+    lineChart(document.getElementById('meqChart'), (view.chart && view.chart.labels) || [], (view.chart && view.chart.meq) || {}, MEQ_COLORS, 240);
+    var meqSvg = document.getElementById('meqChart');
+    var tags = stages.map(function (st, i) {
+      var n = Math.max(1, stages.length);
+      var x = 78 + (n === 1 ? (640 - 156) / 2 : i * (640 - 156) / (n - 1));
+      var ph = st.phenology || {};
+      return '<text x="' + x + '" y="234" fill="' + (ph.color || '#94a3b8') + '" font-size="9" text-anchor="middle">' + String(ph.short || '').replace(/</g, '') + '</text>';
+    }).join('');
+    meqSvg.innerHTML += tags;
+    lineChart(document.getElementById('microChart'), (view.chart && view.chart.labels) || [], (view.chart && view.chart.micros) || {}, MICRO_COLORS, 180);
+    var select = document.getElementById('stageSelect');
+    select.innerHTML = stages.map(function (st, i) { return '<option value="' + i + '">' + st.numero + ' · ' + st.name + '</option>'; }).join('');
+    var index = Number(view.selected_index) || 0;
+    select.value = String(index);
+    select.onchange = function () { paintTernary(Number(select.value) || 0); };
+    paintTernary(index);
+  }
+  function refresh() {
+    var api = window.openai || null;
+    render(viewFrom(api && api.toolOutput) || viewFrom(api && api.toolInput) || viewFrom(window.__NP_HYDRO_CYCLE__));
+  }
+  window.addEventListener('message', refresh);
+  window.addEventListener('load', refresh);
+  refresh();
+})();
+  </script>
+</body>
+</html>

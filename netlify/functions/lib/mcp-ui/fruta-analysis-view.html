@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>NutriPlant · Análisis de fruta</title>
+  <style>
+    :root { --bg:#0b1220; --text:#e5e7eb; --muted:#94a3b8; --line:#1f2937; }
+    * { box-sizing: border-box; }
+    html, body { margin:0; background:var(--bg); color:var(--text); font-family: ui-sans-serif, system-ui, sans-serif; }
+    .wrap { padding: 12px; }
+    h1 { margin: 0 0 6px; font-size: 16px; }
+    h2 { margin: 16px 0 6px; font-size: 13px; color: #7dd3fc; }
+    .meta, .help, .empty { color: var(--muted); font-size: 12px; margin-bottom: 8px; }
+    .empty { color: #fbbf24; }
+    table { border-collapse: collapse; width: 100%; font-size: 12px; }
+    th, td { border-bottom: 1px solid var(--line); padding: 5px 6px; text-align: left; vertical-align: middle; }
+    th { color: #cbd5e1; }
+    .scroll { overflow: auto; }
+    .chart { background: #111827; border: 1px solid var(--line); border-radius: 10px; padding: 8px; margin-top: 8px; }
+    svg { width: 100%; height: auto; display: block; }
+    .legend { display: flex; flex-wrap: wrap; gap: 8px; font-size: 11px; color: var(--muted); margin-top: 4px; }
+    .legend i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 4px; }
+    .toggles { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+    .toggles button { border: 1px solid #334155; background: #111827; color: #cbd5e1; border-radius: 999px; padding: 4px 8px; font-size: 11px; }
+    .toggles button.is-on { color: #fff; }
+    .meter { display: inline-flex; align-items: center; gap: 6px; min-width: 168px; }
+    .track { position: relative; flex: 0 0 108px; width: 108px; height: 12px; background: #1e293b; border-radius: 999px; overflow: hidden; border: 1px solid #334155; }
+    .track .mid { position: absolute; left: 50%; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: #94a3b8; }
+    .track .fill { position: absolute; top: 2px; bottom: 2px; border-radius: 999px; }
+    .pct { flex: 0 0 58px; font-size: 11px; font-weight: 800; text-align: right; font-variant-numeric: tabular-nums; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>Análisis de fruta (ICC)</h1>
+    <div class="meta" id="meta"></div>
+    <div class="help" id="help"></div>
+    <div class="empty" id="empty" hidden></div>
+    <div id="body" hidden>
+      <h2>Macronutrientes (%)</h2>
+      <div class="scroll"><table><thead><tr><th>Elemento</th><th>Resultado</th><th>Óptimo</th><th>ICC</th><th>Estado</th></tr></thead><tbody id="macros"></tbody></table></div>
+      <h2>Micronutrientes (ppm)</h2>
+      <div class="scroll"><table><thead><tr><th>Elemento</th><th>Resultado</th><th>Óptimo</th><th>ICC</th><th>Estado</th></tr></thead><tbody id="micros"></tbody></table></div>
+      <h2>Calidad de fruta</h2>
+      <div class="scroll"><table><thead><tr><th>Determinación</th><th>Resultado</th><th>Óptimo</th><th>ICC</th><th>Estado</th></tr></thead><tbody id="calidad"></tbody></table></div>
+      <h2>Calcio en fruta</h2>
+      <div class="scroll"><table><thead><tr><th>Determinación</th><th>Resultado</th><th>Óptimo</th><th>ICC</th><th>Estado</th></tr></thead><tbody id="calcio"></tbody></table></div>
+      <h2>ICC de cada determinación</h2>
+      <div class="chart" id="iccChart"></div>
+      <div id="compare" hidden>
+        <h2>Comparar análisis del proyecto</h2>
+        <div class="toggles" id="toggles"></div>
+        <div id="tables"></div>
+        <div id="charts"></div>
+      </div>
+    </div>
+  </div>
+  <script>
+(function () {
+  'use strict';
+  var selected = {};
+  function openai() { return typeof window !== 'undefined' ? window.openai : undefined; }
+  function viewFrom(payload) {
+    if (!payload || typeof payload !== 'object') return null;
+    if (payload.view && payload.view.kind === 'fruta_analysis') return payload.view;
+    if (payload.kind === 'fruta_analysis') return payload;
+    if (payload.structuredContent) return viewFrom(payload.structuredContent);
+    return null;
+  }
+  function esc(text) {
+    return String(text == null ? '' : text).replace(/[&<>"]/g, function (ch) {
+      return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[ch];
+    });
+  }
+  function fmt(n, d) {
+    if (n == null || n === '' || !Number.isFinite(Number(n))) return '—';
+    return Number(n).toLocaleString('es-MX', { maximumFractionDigits: d == null ? 2 : d, minimumFractionDigits: 0 });
+  }
+  function focusReport(view) {
+    var reports = view.reports || [];
+    return reports.find(function (row) { return row.id && row.id === view.focus_id; }) || reports[0] || null;
+  }
+  function meter(row) {
+    var icc = row && row.icc_percent;
+    if (icc == null || !Number.isFinite(Number(icc))) return '—';
+    var n = Number(icc);
+    var abs = Math.abs(n);
+    var color = row.color || '#94a3b8';
+    var label = (n >= 0 ? '+' : '') + n.toFixed(1) + '%';
+    var fill = '';
+    if (abs < 0.05) {
+      fill = '<span class="fill" style="left:50%;width:8px;margin-left:-4px;background:' + color + ';"></span>';
+    } else {
+      var half = Math.max(4, Math.min(50, abs / 2));
+      fill = n >= 0
+        ? '<span class="fill" style="left:50%;width:' + half.toFixed(1) + '%;background:' + color + ';"></span>'
+        : '<span class="fill" style="right:50%;width:' + half.toFixed(1) + '%;background:' + color + ';"></span>';
+    }
+    return '<span class="meter"><span class="track"><span class="mid"></span>' + fill + '</span><span class="pct" style="color:' + color + '">' + label + '</span></span>';
+  }
+  function rowsHtml(list) {
+    return (list || []).map(function (row) {
+      return '<tr><td>' + esc(row.label) + '</td><td>' + fmt(row.value, 3) + (row.unit ? ' ' + esc(row.unit) : '') + '</td><td>' + fmt(row.optimal, 3) + '</td><td>' + meter(row) + '</td><td style="color:' + esc(row.color || '#94a3b8') + '">' + esc(row.status || '—') + '</td></tr>';
+    }).join('');
+  }
+  function iccChart(readout) {
+    var rows = []
+      .concat(readout.macros || [], readout.micros || [], readout.calidad || [], readout.calcio || [])
+      .filter(function (row) { return row.icc_percent != null; });
+    if (!rows.length) return '<div class="help">Todavía no hay resultados para graficar el ICC.</div>';
+    var w = 680, rowH = 20, top = 8, left = 92, right = 62, bottom = 8;
+    var h = top + bottom + rows.length * rowH;
+    var plotW = w - left - right;
+    var mid = left + plotW / 2;
+    var svg = '<svg viewBox="0 0 ' + w + ' ' + h + '" role="img" aria-label="ICC por determinación">';
+    svg += '<line x1="' + mid + '" y1="' + top + '" x2="' + mid + '" y2="' + (h - bottom) + '" stroke="#64748b"/>';
+    rows.forEach(function (row, i) {
+      var y = top + i * rowH + 10;
+      var icc = Number(row.icc_percent);
+      var half = Math.max(3, Math.min(plotW / 2, (Math.abs(icc) / 100) * (plotW / 2)));
+      var x = icc >= 0 ? mid : mid - half;
+      svg += '<text x="4" y="' + (y + 3) + '" fill="#cbd5e1" font-size="10">' + esc(row.label) + '</text>';
+      svg += '<rect x="' + x + '" y="' + (y - 4) + '" width="' + half + '" height="9" rx="4" fill="' + esc(row.color || '#94a3b8') + '"></rect>';
+      svg += '<text x="' + (w - 4) + '" y="' + (y + 3) + '" fill="' + esc(row.color || '#94a3b8') + '" font-size="10" text-anchor="end">' + (icc >= 0 ? '+' : '') + icc.toFixed(1) + '%</text>';
+    });
+    svg += '</svg>';
+    return svg + '<div class="legend"><span>Negativo a la izquierda</span><span>Positivo a la derecha</span><span>Color = semáforo</span></div>';
+  }
+  function renderFocus(view) {
+    var readout = (focusReport(view) || {}).readout || {};
+    document.getElementById('macros').innerHTML = rowsHtml(readout.macros);
+    document.getElementById('micros').innerHTML = rowsHtml(readout.micros);
+    document.getElementById('calidad').innerHTML = rowsHtml(readout.calidad);
+    document.getElementById('calcio').innerHTML = rowsHtml(readout.calcio);
+    document.getElementById('iccChart').innerHTML = iccChart(readout);
+  }
+  function activeReports(view) {
+    return (view.reports || []).map(function (row, idx) { return { row: row, idx: idx }; }).filter(function (item) {
+      return selected[item.row.id || item.idx] !== false;
+    });
+  }
+  function renderTables(view) {
+    var active = activeReports(view);
+    document.getElementById('tables').innerHTML = (view.blocks || []).map(function (block) {
+      var head = '<tr><th>' + esc(block.title) + '</th>' + active.map(function (item) { return '<th style="color:' + item.row.color + '">' + esc(item.row.label) + '</th>'; }).join('') + '</tr>';
+      var body = (block.rows || []).map(function (row) {
+        return '<tr><td>' + esc(row.label) + '</td>' + active.map(function (item) {
+          var v = row.values[item.idx];
+          var icc = row.iccs ? row.iccs[item.idx] : null;
+          var extra = icc == null ? '' : ' · ' + (icc >= 0 ? '+' : '') + Number(icc).toFixed(1) + '%';
+          return '<td>' + fmt(v, 3) + extra + '</td>';
+        }).join('') + '</tr>';
+      }).join('');
+      return '<div class="scroll"><table><thead>' + head + '</thead><tbody>' + body + '</tbody></table></div>';
+    }).join('');
+  }
+  function svgChart(block, view) {
+    var active = activeReports(view);
+    var labels = (block.rows || []).map(function (row) { return row.label; });
+    var max = 0;
+    active.forEach(function (item) {
+      (block.rows || []).forEach(function (row) {
+        var v = row.values[item.idx];
+        if (v != null && v > max) max = v;
+      });
+    });
+    if (!(max > 0)) max = 1;
+    var isBar = block.chart === 'bar';
+    var w = 680, h = 230, left = 36, right = 12, top = 12, bottom = 42;
+    var plotW = w - left - right, plotH = h - top - bottom;
+    var n = Math.max(labels.length, 1);
+    function xAt(i) { return left + (isBar ? (plotW * (i + 0.5) / n) : (n === 1 ? plotW / 2 : (plotW * i) / (n - 1))); }
+    function yAt(v) { return top + plotH - (Math.max(0, v) / max) * plotH; }
+    var svg = '<svg viewBox="0 0 ' + w + ' ' + h + '" role="img" aria-label="' + esc(block.title) + '">';
+    svg += '<line x1="' + left + '" y1="' + (top + plotH) + '" x2="' + (w - right) + '" y2="' + (top + plotH) + '" stroke="#334155"/>';
+    labels.forEach(function (label, i) {
+      svg += '<text x="' + xAt(i) + '" y="' + (h - 14) + '" fill="#94a3b8" font-size="9" text-anchor="middle">' + esc(label) + '</text>';
+    });
+    if (isBar) {
+      var groupW = plotW / n;
+      var barW = Math.max(4, Math.min(14, (groupW - 8) / Math.max(active.length, 1)));
+      active.forEach(function (item, j) {
+        (block.rows || []).forEach(function (row, i) {
+          var v = row.values[item.idx];
+          if (v == null) return;
+          var x = left + groupW * i + groupW / 2 + (j - (active.length - 1) / 2) * (barW + 2) - barW / 2;
+          var y = yAt(v);
+          svg += '<rect x="' + x + '" y="' + y + '" width="' + barW + '" height="' + Math.max(1, top + plotH - y) + '" fill="' + item.row.color + '"></rect>';
+        });
+      });
+    } else {
+      active.forEach(function (item) {
+        var pts = [];
+        (block.rows || []).forEach(function (row, i) {
+          var v = row.values[item.idx];
+          if (v == null) return;
+          pts.push(xAt(i) + ',' + yAt(v));
+        });
+        if (pts.length) svg += '<polyline fill="none" stroke="' + item.row.color + '" stroke-width="2" points="' + pts.join(' ') + '"></polyline>';
+        (block.rows || []).forEach(function (row, i) {
+          var v = row.values[item.idx];
+          if (v == null) return;
+          svg += '<circle cx="' + xAt(i) + '" cy="' + yAt(v) + '" r="3" fill="' + item.row.color + '"></circle>';
+        });
+      });
+    }
+    svg += '</svg>';
+    var legend = '<div class="legend">' + active.map(function (item) {
+      return '<span><i style="background:' + item.row.color + '"></i>' + esc(item.row.label) + '</span>';
+    }).join('') + '</div>';
+    return '<div class="chart"><h2>' + esc(block.title) + ' · ' + (isBar ? 'barras' : 'línea') + '</h2>' + svg + legend + '</div>';
+  }
+  function renderCompare(view) {
+    var host = document.getElementById('toggles');
+    host.innerHTML = '';
+    (view.reports || []).forEach(function (row, idx) {
+      var key = row.id || idx;
+      if (selected[key] == null) selected[key] = true;
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.textContent = row.label;
+      btn.style.borderColor = row.color;
+      if (selected[key] !== false) { btn.className = 'is-on'; btn.style.background = row.color; }
+      btn.addEventListener('click', function () {
+        selected[key] = selected[key] === false;
+        renderCompare(view);
+      });
+      host.appendChild(btn);
+    });
+    renderTables(view);
+    var charts = document.getElementById('charts');
+    if (view.vista === 'tabla' || !view.compare) charts.innerHTML = '';
+    else charts.innerHTML = (view.blocks || []).filter(function (block) { return block.chart; }).map(function (block) { return svgChart(block, view); }).join('');
+  }
+  function render(view) {
+    var empty = document.getElementById('empty');
+    var body = document.getElementById('body');
+    if (!view) {
+      empty.hidden = false;
+      body.hidden = true;
+      empty.textContent = 'Todavía no hay un análisis de fruta para mostrar.';
+      return;
+    }
+    empty.hidden = true;
+    body.hidden = false;
+    var focus = focusReport(view);
+    document.getElementById('meta').textContent = (view.project ? view.project + ' · ' : '') + (focus ? focus.label : '');
+    document.getElementById('help').textContent = view.note || '';
+    renderFocus(view);
+    var compare = document.getElementById('compare');
+    compare.hidden = !view.compare;
+    if (view.compare) renderCompare(view);
+  }
+  function refresh() {
+    var api = openai();
+    render(viewFrom(api && api.toolOutput) || viewFrom(api && api.toolInput) || viewFrom(window.__NP_FRUTA_VIEW__));
+  }
+  window.addEventListener('message', refresh);
+  window.addEventListener('load', refresh);
+  refresh();
+})();
+  </script>
+</body>
+</html>

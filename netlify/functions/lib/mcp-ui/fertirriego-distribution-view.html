@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>NutriPlant · Distribución objetivo</title>
+  <style>
+    :root { --bg:#0b1220; --text:#e5e7eb; --muted:#94a3b8; --line:#1f2937; }
+    * { box-sizing: border-box; }
+    html, body { margin:0; background:var(--bg); color:var(--text); font-family: ui-sans-serif, system-ui, sans-serif; }
+    .wrap { padding: 12px; }
+    h1 { margin: 0 0 6px; font-size: 16px; }
+    .meta, .help, .empty { color: var(--muted); font-size: 12px; margin-bottom: 8px; }
+    .empty { color: #fbbf24; }
+    .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; margin-bottom: 10px; }
+    .card { background: #111827; border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; }
+    .card span { display: block; color: var(--muted); font-size: 11px; }
+    .card strong { display: block; margin-top: 3px; font-size: 16px; }
+    table { border-collapse: collapse; width: 100%; font-size: 12px; }
+    th, td { border-bottom: 1px solid var(--line); padding: 5px 6px; text-align: right; }
+    th:first-child, td:first-child, th:nth-child(2), td:nth-child(2) { text-align: left; }
+    th { color: #cbd5e1; }
+    .scroll { overflow: auto; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>Distribución objetivo</h1>
+    <div class="meta" id="meta"></div>
+    <div class="help" id="note"></div>
+    <div class="empty" id="empty" hidden></div>
+    <div id="body" hidden>
+      <div class="cards" id="cards"></div>
+      <div class="scroll"><table><thead><tr id="head"></tr></thead><tbody id="rows"></tbody></table></div>
+    </div>
+  </div>
+  <script>
+(function () {
+  'use strict';
+  var NUTS = [
+    ['n','N'], ['p','P2O5'], ['k','K2O'], ['ca','CaO'], ['mg','MgO'], ['s','SO4'],
+    ['fe','Fe'], ['mn','Mn'], ['b','B'], ['zn','Zn'], ['cu','Cu'], ['mo','Mo'], ['si','SiO2']
+  ];
+  function openai() { return window.openai || null; }
+  function viewFrom(payload) {
+    if (!payload || typeof payload !== 'object') return null;
+    if (payload.view && payload.view.kind === 'fertirriego_distribution') return payload.view;
+    if (payload.kind === 'fertirriego_distribution') return payload;
+    if (payload.structuredContent) return viewFrom(payload.structuredContent);
+    return null;
+  }
+  function fmt(n) {
+    if (n == null || n === '' || !Number.isFinite(Number(n))) return '—';
+    return String(Math.round(Number(n) * 10) / 10);
+  }
+  function card(label, value) {
+    return '<div class="card"><span>' + label + '</span><strong>' + value + '</strong></div>';
+  }
+  function render(view) {
+    var empty = document.getElementById('empty');
+    var body = document.getElementById('body');
+    if (!view) {
+      empty.hidden = false;
+      empty.textContent = 'Sin distribución para mostrar.';
+      body.hidden = true;
+      return;
+    }
+    document.getElementById('meta').textContent = view.project || '';
+    document.getElementById('note').textContent = view.note || '';
+    if (!view.saved || !view.stages || !view.stages.length) {
+      empty.hidden = false;
+      empty.textContent = view.note || 'Todavía no hay curva guardada.';
+      body.hidden = true;
+      return;
+    }
+    empty.hidden = true;
+    body.hidden = false;
+    document.getElementById('cards').innerHTML =
+      card('Periodo', view.period_label || '—') +
+      card('Etapas', String(view.stages.length)) +
+      card('Cultivo', view.crop_name || '—') +
+      card('Rendimiento', view.target_yield_t_ha == null ? '—' : fmt(view.target_yield_t_ha) + ' t/ha');
+    document.getElementById('head').innerHTML =
+      '<th>Periodo</th><th>Etapa</th>' + NUTS.map(function (n) { return '<th>' + n[1] + '</th>'; }).join('');
+    var label = view.period_label || 'Periodo';
+    document.getElementById('rows').innerHTML = view.stages.map(function (stage, i) {
+      return '<tr><td>' + label + ' ' + (i + 1) + '</td><td>' + stage + '</td>' +
+        NUTS.map(function (n) {
+          var arr = view.pct && view.pct[n[0]] ? view.pct[n[0]] : [];
+          return '<td>' + fmt(arr[i]) + '</td>';
+        }).join('') + '</tr>';
+    }).join('') +
+      '<tr><td></td><td>Suma</td>' + NUTS.map(function (n) {
+        var sum = view.pct_sums && view.pct_sums[n[0]];
+        return '<td>' + fmt(sum) + '</td>';
+      }).join('') + '</tr>';
+  }
+  function refresh() {
+    var api = openai();
+    render(viewFrom(api && api.toolOutput) || viewFrom(api && api.toolInput) || viewFrom(window.__NP_FERTI_DIST__));
+  }
+  window.addEventListener('message', refresh);
+  window.addEventListener('load', refresh);
+  refresh();
+})();
+  </script>
+</body>
+</html>

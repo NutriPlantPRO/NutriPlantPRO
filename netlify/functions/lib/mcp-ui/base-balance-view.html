@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>NutriPlant · Balance de Bases</title>
+  <style>
+    :root { --bg:#0b1220; --text:#e5e7eb; --muted:#94a3b8; --line:#1f2937; }
+    * { box-sizing: border-box; }
+    html, body { margin:0; background:var(--bg); color:var(--text); font-family: ui-sans-serif, system-ui, sans-serif; }
+    .wrap { padding: 12px; }
+    h1 { margin: 0 0 6px; font-size: 16px; }
+    h2 { margin: 14px 0 6px; font-size: 13px; color: #7dd3fc; }
+    .meta, .help, .empty { color: var(--muted); font-size: 12px; margin-bottom: 8px; }
+    .empty { color: #fbbf24; }
+    .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; }
+    .card { background: #111827; border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; }
+    .card span { display: block; color: var(--muted); font-size: 11px; }
+    .card strong { display: block; margin-top: 3px; font-size: 16px; }
+    .card small { display: block; margin-top: 3px; color: var(--muted); font-size: 11px; }
+    table { border-collapse: collapse; width: 100%; font-size: 12px; }
+    th, td { border-bottom: 1px solid var(--line); padding: 5px 6px; text-align: left; }
+    th { color: #cbd5e1; }
+    .falta { color: #fde68a; }
+    .sobra { color: #7dd3fc; }
+    .warn { color: #fca5a5; }
+    .scroll { overflow: auto; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>Balance de Bases</h1>
+    <div class="meta" id="meta"></div>
+    <div class="help">Positivo = falta. Negativo = sobra. La dosis ya incluye el % de superficie considerada.</div>
+    <div class="empty" id="empty" hidden></div>
+    <div id="body" hidden>
+      <div class="cards" id="props"></div>
+      <h2>Análisis inicial</h2>
+      <div class="scroll"><table><thead><tr><th>Catión</th><th>meq/100g</th><th>% CIC</th></tr></thead><tbody id="initial"></tbody></table></div>
+      <h2>Meq a ajustar</h2>
+      <div class="scroll"><table><thead><tr><th>Catión</th><th>meq</th><th>Lectura</th></tr></thead><tbody id="adj"></tbody></table></div>
+      <h2>Enmiendas</h2>
+      <div class="scroll"><table><thead><tr><th>Enmienda</th><th>Fórmula</th><th>%K</th><th>%Ca</th><th>%Mg</th><th></th></tr></thead><tbody id="catalog"></tbody></table></div>
+      <h2>Resultado del cálculo</h2>
+      <div id="totals" class="cards"></div>
+      <div class="scroll"><table><thead><tr><th>Enmienda</th><th>kg/ha</th><th>K</th><th>Ca</th><th>Mg</th><th>SO₄</th><th>Si</th></tr></thead><tbody id="doses"></tbody></table></div>
+      <div class="help" id="result-note"></div>
+    </div>
+  </div>
+  <script>
+(function () {
+  'use strict';
+  var NAMES = { k: 'K⁺', ca: 'Ca²⁺', mg: 'Mg²⁺', h: 'H⁺', na: 'Na⁺', al: 'Al³⁺' };
+  function openai() { return typeof window !== 'undefined' ? window.openai : undefined; }
+  function viewFrom(payload) {
+    if (!payload || typeof payload !== 'object') return null;
+    if (payload.view && payload.view.kind === 'base_balance') return payload.view;
+    if (payload.kind === 'base_balance') return payload;
+    if (payload.structuredContent) return viewFrom(payload.structuredContent);
+    return null;
+  }
+  function fmt(n, d) {
+    if (n == null || n === '' || !Number.isFinite(Number(n))) return '—';
+    return Number(n).toLocaleString('es-MX', { maximumFractionDigits: d == null ? 2 : d, minimumFractionDigits: d == null ? 2 : d });
+  }
+  function card(label, value, note) {
+    return '<div class="card"><span>' + label + '</span><strong>' + value + '</strong>' + (note ? '<small>' + note + '</small>' : '') + '</div>';
+  }
+  function render(view) {
+    var empty = document.getElementById('empty');
+    var body = document.getElementById('body');
+    if (!view) {
+      empty.hidden = false;
+      body.hidden = true;
+      empty.textContent = 'Todavía no hay un Balance de Bases para mostrar.';
+      return;
+    }
+    empty.hidden = true;
+    body.hidden = false;
+    document.getElementById('meta').textContent = (view.project ? view.project + ' · ' : '') + 'CIC ' + fmt(view.cic) + ' meq/100g';
+    document.getElementById('props').innerHTML =
+      card('Densidad aparente', fmt(view.density) + ' g/cm³') +
+      card('Profundidad', fmt(view.depth_cm, 0) + ' cm') +
+      card('pH del suelo', view.ph == null ? '—' : fmt(view.ph, 1), view.ph_label || '') +
+      card('Superficie considerada', fmt(view.soil_reach_pct, 0) + ' %');
+    document.getElementById('initial').innerHTML = (view.initial || []).map(function (row) {
+      return '<tr><td>' + (NAMES[row.id] || row.id) + '</td><td>' + fmt(row.meq) + '</td><td>' + (row.pct == null ? '—' : fmt(row.pct, 1) + ' %') + '</td></tr>';
+    }).join('');
+    document.getElementById('adj').innerHTML = (view.adjustments || []).map(function (row) {
+      var cls = row.sense === 'falta' ? 'falta' : row.sense === 'sobra' ? 'sobra' : '';
+      var signed = row.meq > 0 ? '+' + fmt(row.meq) : fmt(row.meq);
+      return '<tr><td>' + (NAMES[row.id] || row.id) + '</td><td class="' + cls + '">' + signed + '</td><td>' + row.sense + '</td></tr>';
+    }).join('');
+    document.getElementById('catalog').innerHTML = (view.catalog || []).map(function (row) {
+      return '<tr><td>' + row.name + (row.custom ? ' · nueva' : '') + '</td><td>' + (row.formula || '—') + '</td><td>' + fmt(row.k, 1) + '</td><td>' + fmt(row.ca, 1) + '</td><td>' + fmt(row.mg, 1) + '</td><td>' + (row.selected ? 'Seleccionada' : '') + '</td></tr>';
+    }).join('');
+    var totals = view.totals || {};
+    document.getElementById('totals').innerHTML = view.has_calculation
+      ? card('K aportado', fmt(totals.k) + ' kg/ha') + card('Ca aportado', fmt(totals.ca) + ' kg/ha') + card('Mg aportado', fmt(totals.mg) + ' kg/ha') + card('SO₄ aportado', fmt(totals.so4) + ' kg/ha')
+      : '';
+    document.getElementById('doses').innerHTML = (view.doses || []).map(function (row) {
+      return '<tr><td class="' + (row.warning ? 'warn' : '') + '">' + (row.warning ? '⚠️ ' : '') + row.name + '</td><td>' + fmt(row.amount_kg_ha) + '</td><td>' + (row.k_kg_ha > 0 ? fmt(row.k_kg_ha) : '—') + '</td><td>' + (row.ca_kg_ha > 0 ? fmt(row.ca_kg_ha) : '—') + '</td><td>' + (row.mg_kg_ha > 0 ? fmt(row.mg_kg_ha) : '—') + '</td><td>' + (row.so4_kg_ha > 0 ? fmt(row.so4_kg_ha) : '—') + '</td><td>' + (row.si_kg_ha > 0 ? fmt(row.si_kg_ha) : '—') + '</td></tr>';
+    }).join('');
+    document.getElementById('result-note').textContent = view.empty_result
+      ? 'Con las enmiendas seleccionadas no sale una dosis operativa.'
+      : view.has_calculation ? '' : 'Todavía no se pulsó Calcular Enmienda.';
+  }
+  function refresh() {
+    var api = openai();
+    render(viewFrom(api && api.toolOutput) || viewFrom(api && api.toolInput) || viewFrom(window.__NP_BASE_VIEW__));
+  }
+  window.addEventListener('message', refresh);
+  window.addEventListener('load', refresh);
+  refresh();
+})();
+  </script>
+</body>
+</html>

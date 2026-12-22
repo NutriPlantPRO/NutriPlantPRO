@@ -231,7 +231,9 @@ let savedGranularEfficiencies = null;
 let savedGranularExtractionOverrides = {}; // 🚀 CRÍTICO: Variable global para extractionOverrides (igual que Ajuste y Eficiencia)
 let savedGranularAdjustmentsAuto = true;
 let savedGranularSoilAnalysisId = '';
+let savedGranularFloorNuts = [];
 let isApplyingGranularSoilAdj = false;
+var GRANULAR_SOIL_ADJ_FLOOR_PCT_DEFAULT = 25;
 let lastGranularCalculatedCrop = null;
 let lastGranularCalculatedYield = null;
 let lastGranularProjectIdLoaded = null;
@@ -243,6 +245,7 @@ function resetGranularRuntimeState() {
   savedGranularExtractionOverrides = {};
   savedGranularAdjustmentsAuto = true;
   savedGranularSoilAnalysisId = '';
+  savedGranularFloorNuts = [];
   isApplyingGranularSoilAdj = false;
   lastGranularCalculatedCrop = null;
   lastGranularCalculatedYield = null;
@@ -575,8 +578,10 @@ function renderGranularNutrientTable(extraction, totalExtraction, adjustment, ef
             // Estos valores YA vienen de los datos guardados o calculados correctamente
             const adjValue = adjustment[n] ?? 0;
             const displayValue = getGranularConvertedValue(n, adjValue, 'dose_mass_area');
+            const floorOn = (savedGranularFloorNuts || []).indexOf(n) >= 0;
+            const floorTitle = floorOn ? ` title="${granularEscapeSelect(granularReqT('soil_maint_cell', '25 % de mantenimiento: el suelo cubría más que la extracción. Puedes cambiar solo esta casilla.'))}"` : '';
             console.log(`🎨 Renderizando ajuste ${n}: valor guardado=${adjValue}, valor mostrado=${displayValue}, modo elemental=${isGranularRequerimientoElementalMode}`);
-            return `<td><input type="number" class="fertirriego-input" id="granular-adj-${n}" value="${displayValue}" step="0.0001" onchange="updateGranularAdjustment('${n}', this.value)"></td>`;
+            return `<td><input type="number" class="fertirriego-input${floorOn ? ' is-soil-maint' : ''}" id="granular-adj-${n}" value="${displayValue}" step="0.0001"${floorTitle} onchange="updateGranularAdjustment('${n}', this.value)"></td>`;
           }).join('')}
         </tr>
         <tr class="ferti-req-row ferti-req-row--eff">
@@ -603,18 +608,20 @@ function renderGranularNutrientTable(extraction, totalExtraction, adjustment, ef
         </tr>
       </tbody>
     </table>
+    <p id="granularSoilMaintHint" class="ferti-soil-maint-hint"${granularSoilMaintHintText() ? '' : ' hidden'}>${granularEscapeSelect(granularSoilMaintHintText())}</p>
     <div class="req-steps-guide" aria-label="${granularReqT('req_steps_title', 'Cómo usar esta tabla')}">
       <p class="req-steps-guide__title">${granularReqT('req_steps_title', 'Cómo usar esta tabla')}</p>
       <ol class="req-steps-guide__list">
         <li><span class="req-steps-guide__n">1</span><span>${granularReqT('req_step_1', 'Selecciona tu cultivo y rendimiento objetivo')}</span></li>
         <li><span class="req-steps-guide__n">2</span><span>${granularReqT('req_step_2', 'Ajusta la extracción por tonelada')}</span></li>
-        <li><span class="req-steps-guide__n">3</span><span>${granularReqT('req_step_3', 'Resta el aporte del suelo a la extracción total e ingresa la diferencia.')}</span></li>
+        <li><span class="req-steps-guide__n">3</span><span>${granularReqT('req_step_3', 'Resta el aporte del suelo a la extracción total e ingresa la diferencia (si el suelo cubre de más, queda 25 % de mantenimiento).')}</span></li>
         <li><span class="req-steps-guide__n">4</span><span>${granularReqT('req_step_4', 'Ajusta por eficiencia del fertilizante y del sistema')}</span></li>
       </ol>
     </div>
   `;
   container.innerHTML = tableHTML;
   granularRefreshSoilAnalysisSelect();
+  granularRefreshSoilMaintHint();
   
   // 🚀 SIMPLIFICADO: Confiar en que el HTML inicial tiene los valores correctos
   // extraction ya viene fusionado (base + overrides) desde calculateGranularNutrientRequirements()
@@ -746,20 +753,70 @@ function granularSoilConsideredOxideKgHa(analysis) {
   return out;
 }
 
+function granularSoilAdjWithFloor(total, considered) {
+  var tot = parseFloat(total) || 0;
+  var raw = Math.max(0, tot - (parseFloat(considered) || 0));
+  var floorVal = tot * (GRANULAR_SOIL_ADJ_FLOOR_PCT_DEFAULT / 100);
+  var usedFloor = tot > 0 && floorVal > raw + 1e-9;
+  return { value: Math.max(floorVal, raw), usedFloor: usedFloor };
+}
+
+function granularSoilMaintHintText() {
+  var labels = (savedGranularFloorNuts || []).map(function (n) {
+    return typeof getGranularLabel === 'function' ? getGranularLabel(n) : n;
+  }).filter(Boolean);
+  if (!labels.length) return '';
+  var many = labels.length > 1;
+  var template = granularReqT(
+    many ? 'soil_maint_hint_many' : 'soil_maint_hint',
+    many
+      ? 'Aviso: en {nuts} el suelo cubre más que la extracción. En lugar de 0 se aplicó 25 % de mantenimiento. Si quieres otro valor, cámbialo solo en esas casillas.'
+      : 'Aviso: en {nuts} el suelo cubre más que la extracción. En lugar de 0 se aplicó 25 % de mantenimiento. Si quieres otro valor, cámbialo solo en esa casilla.'
+  );
+  return String(template).replace('{nuts}', labels.join(', '));
+}
+
+function granularRefreshSoilMaintHint() {
+  var el = document.getElementById('granularSoilMaintHint');
+  var text = granularSoilMaintHintText();
+  if (el) {
+    el.hidden = !text;
+    el.textContent = text || '';
+  }
+  var nutrients = Object.keys(GRANULAR_SOIL_ADJ_MAP || {});
+  nutrients.forEach(function (n) {
+    var inp = document.getElementById('granular-adj-' + n);
+    if (!inp) return;
+    var on = (savedGranularFloorNuts || []).indexOf(n) >= 0;
+    inp.classList.toggle('is-soil-maint', on);
+    var title = granularReqT('soil_maint_cell', '25 % de mantenimiento: el suelo cubría más que la extracción. Puedes cambiar solo esta casilla.');
+    if (on) inp.title = title;
+    else if (inp.getAttribute('title') === title) inp.removeAttribute('title');
+  });
+}
+
 function granularOverlaySoilAdjustments(totalExtraction, adjustment) {
-  if (!savedGranularSoilAnalysisId) return adjustment;
+  if (!savedGranularSoilAnalysisId) {
+    savedGranularFloorNuts = [];
+    return adjustment;
+  }
   var analysis = granularFindSoilAnalysis(savedGranularSoilAnalysisId);
   if (!analysis) {
     savedGranularSoilAnalysisId = '';
+    savedGranularFloorNuts = [];
     return adjustment;
   }
   var considered = granularSoilConsideredOxideKgHa(analysis);
   if (!considered) return adjustment;
+  var nextFloor = [];
   Object.keys(considered).forEach(function (n) {
     if (considered[n] == null || !isFinite(considered[n])) return;
     var total = parseFloat(totalExtraction && totalExtraction[n]) || 0;
-    adjustment[n] = Math.max(0, total - considered[n]);
+    var result = granularSoilAdjWithFloor(total, considered[n]);
+    adjustment[n] = result.value;
+    if (result.usedFloor) nextFloor.push(n);
   });
+  savedGranularFloorNuts = nextFloor;
   savedGranularAdjustmentsAuto = false;
   return adjustment;
 }
@@ -845,6 +902,7 @@ window.granularOnSoilAnalysisSelect = function granularOnSoilAnalysisSelect(anal
   try {
     if (!savedGranularSoilAnalysisId) {
       savedGranularAdjustmentsAuto = true;
+      savedGranularFloorNuts = [];
       nutrients.forEach(function (n) { granularWriteAdjOxide(n, totals[n] || 0); });
     } else {
       var adjustment = {};
@@ -856,6 +914,7 @@ window.granularOnSoilAnalysisSelect = function granularOnSoilAnalysisSelect(anal
     isApplyingGranularSoilAdj = false;
   }
   granularRefreshSoilAnalysisSelect();
+  granularRefreshSoilMaintHint();
   persistGranularRequirementChange(true);
 };
 
@@ -903,7 +962,9 @@ function updateGranularAdjustment(nutrient, value, options = {}) {
     console.log('🔄 updateGranularAdjustment llamado:', { nutrient, value });
     if (!isApplyingGranularSoilAdj) {
       savedGranularSoilAnalysisId = '';
+      savedGranularFloorNuts = [];
       granularRefreshSoilAnalysisSelect();
+      granularRefreshSoilMaintHint();
     }
     savedGranularAdjustmentsAuto = false;
     

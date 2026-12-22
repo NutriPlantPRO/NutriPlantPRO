@@ -9,7 +9,7 @@
   <script src="assets/np-i18n.js?v=20260730a"></script>
   <script src="assets/np-units-core.js?v=20260730a"></script>
   <script src="assets/np-agronomic-units.js?v=20260730a"></script>
-  <script src="assets/np-water-climate-ui.js?v=20260801p"></script>
+  <script src="assets/np-water-climate-ui.js?v=20261222soilOpen4"></script>
   <script src="assets/free-tools-embed.js"></script>
   <title>Lámina de riego y balance hídrico — NutriPlant PRO</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
@@ -287,7 +287,7 @@
         </div>
         <div class="field-box irr-soil-bridge-section" style="margin-bottom:12px;">
           <div class="irr-soil-bridge-head">
-            <label>🪨 Referencia almacén suelo (Agua en suelo y textura)</label>
+            <label>Referencia almacén suelo <button type="button" class="np-soil-open-tool" aria-label="Abrir Agua en suelo y textura" title="Abrir Agua en suelo y textura"><span class="np-soil-open-ico" aria-hidden="true"><svg viewBox="0 0 20 16" width="18" height="14" focusable="false"><circle cx="7.2" cy="9.2" r="5.1" fill="#7dd3fc" stroke="#0284c7" stroke-width="1.2"/><circle cx="13.4" cy="6.2" r="3.6" fill="#e0f2fe" stroke="#0284c7" stroke-width="1.1"/><circle cx="5.8" cy="7.4" r="1.15" fill="#fff"/><circle cx="12.4" cy="5.1" r="0.8" fill="#fff"/></svg></span> Agua en suelo y textura</button></label>
             <div id="irr-soil-bridge-btns"></div>
           </div>
           <div id="irr-soil-bridge-panel"></div>
@@ -324,8 +324,8 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
   <script src="climate-kc-fao-data.js"></script>
   <script src="assets/np-free-geolocation.js?v=202606201700"></script>
-  <script src="assets/np-irrigation-balance-core.js?v=20260801p"></script>
-  <script src="assets/np-soil-water-bridge.js?v=20260801p"></script>
+  <script src="assets/np-irrigation-balance-core.js?v=20261222soilOpen4"></script>
+  <script src="assets/np-soil-water-bridge.js?v=20261222soilOpen4"></script>
   <script src="assets/np-free-local-persist.js"></script>
   <script>
     window.NpWaterClimateUI.init({
@@ -790,8 +790,8 @@
             var msgEl = document.getElementById('irr-soil-suggest-msg');
             if (msgEl) {
               msgEl.innerHTML = (window.NpWaterClimateUI && window.NpWaterClimateUI.prefs().language === 'en')
-                ? '🪨 Soil data updated in another tab. Press <strong>Suggest to 60% AW</strong> or <strong>to FC</strong> if you want to prefills.'
-                : 'Datos de 🪨 suelo actualizados en otra pestaña. Pulsa <strong>Sugerir hasta 60% AU</strong> o <strong>hasta CC</strong> si quieres prellenar.';
+                ? '🫧 Soil data updated in another tab. Press <strong>Suggest to 60% AW</strong> or <strong>to FC</strong> if you want to prefills.'
+                : 'Datos de 🫧 suelo actualizados en otra pestaña. Pulsa <strong>Sugerir hasta 60% AU</strong> o <strong>hasta CC</strong> si quieres prellenar.';
             }
           }
         });

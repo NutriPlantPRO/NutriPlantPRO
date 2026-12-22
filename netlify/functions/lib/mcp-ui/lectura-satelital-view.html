@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>NutriPlant · Lectura Satelital</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    :root { --bg:#0b1220; --text:#e5e7eb; --muted:#94a3b8; --line:#1f2937; }
+    * { box-sizing: border-box; }
+    html, body { margin:0; background:var(--bg); color:var(--text); font-family: ui-sans-serif, system-ui, sans-serif; }
+    .wrap { padding: 12px; }
+    h1 { margin: 0 0 6px; font-size: 16px; }
+    .meta, .help { color: var(--muted); font-size: 12px; margin-bottom: 8px; }
+    .scroll { overflow-x: auto; margin-bottom: 12px; }
+    table { border-collapse: collapse; min-width: 1100px; width: 100%; font-size: 11px; }
+    th, td { border-bottom: 1px solid var(--line); padding: 5px 6px; text-align: right; white-space: nowrap; }
+    th:first-child, td:first-child, th:nth-child(3), td:nth-child(3) { text-align: left; }
+    th { color: #bbf7d0; font-weight: 700; }
+    canvas { width: 100%; max-height: 360px; background: #020617; border-radius: 10px; }
+    .empty { color: #fbbf24; font-size: 13px; }
+    .layer { margin-top: 14px; }
+    .layer h2 { margin: 0 0 6px; font-size: 13px; color: #bbf7d0; }
+    .shots { display: flex; gap: 8px; overflow-x: auto; }
+    .shot { flex: 0 0 140px; }
+    .shot img { width: 140px; height: 140px; object-fit: contain; background: #020617; border-radius: 8px; }
+    .shot span { display: block; margin-top: 4px; color: var(--muted); font-size: 11px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>Lectura Satelital</h1>
+    <div class="meta" id="meta"></div>
+    <div class="empty" id="empty" hidden></div>
+    <div class="scroll"><table id="tabla" hidden></table></div>
+    <div class="help">Líneas: NDVI, NDMI, NDRE, ET₀, ETc, lluvia, riego y lluvia+riego. Barras: horas VPD &lt;0.5, 0.5–1.5 y &gt;1.5.</div>
+    <canvas id="chart" height="180"></canvas>
+    <div id="galeria"></div>
+  </div>
+  <script>
+(function () {
+  'use strict';
+  var chart = null;
+
+  function openai() { return typeof window !== 'undefined' ? window.openai : undefined; }
+  function viewFrom(payload) {
+    if (!payload || typeof payload !== 'object') return null;
+    if (payload.view && payload.view.rows) return payload.view;
+    if (payload.lectura && payload.lectura.rows) return payload.lectura;
+    if (payload.structuredContent) return viewFrom(payload.structuredContent);
+    if (payload.rows) return payload;
+    return null;
+  }
+  function num(v) { return v == null || v === '' ? '—' : String(v); }
+
+  function render(view) {
+    var empty = document.getElementById('empty');
+    var table = document.getElementById('tabla');
+    var meta = document.getElementById('meta');
+    if (!view || !view.rows || !view.rows.length) {
+      empty.hidden = false;
+      empty.textContent = 'No hay Lectura Satelital para mostrar.';
+      table.hidden = true;
+      return;
+    }
+    empty.hidden = true;
+    table.hidden = false;
+    meta.textContent = [
+      view.frequency || '',
+      view.periods ? view.periods + ' periodos' : '',
+      view.end_date ? 'fin ' + view.end_date : '',
+      view.franja_pct != null ? 'franja ' + view.franja_pct + '%' : '',
+      view.franja_ha != null ? view.franja_ha + ' ha regadas' : '',
+      view.kc != null ? 'Kc ' + view.kc : ''
+    ].filter(Boolean).join(' · ');
+
+    var heads = ['ID','Días','Periodo','NDVI','NDMI','NDRE','VPD prom','VPD máx','VPD mín','Horas <0.5','Horas 0.5–1.5','Horas >1.5','ET₀','ETc','Lluvia','Lluvia+riego','Riego mm','Riego m³','Estado'];
+    var html = '<thead><tr>' + heads.map(function (h) { return '<th>' + h + '</th>'; }).join('') + '</tr></thead><tbody>';
+    view.rows.forEach(function (r) {
+      html += '<tr>' + [
+        r.id, r.days, r.label, r.ndvi_mean, r.ndmi_mean, r.ndre_mean, r.vpd_mean, r.vpd_max, r.vpd_min,
+        r.vpd_hours_low, r.vpd_hours_opt, r.vpd_hours_high, r.et0_mm, r.etc_mm, r.rain_mm, r.rain_riego_mm,
+        r.riego_mm, r.riego_m3, r.status
+      ].map(function (v) { return '<td>' + num(v) + '</td>'; }).join('') + '</tr>';
+    });
+    table.innerHTML = html + '</tbody>';
+
+    if (typeof Chart === 'undefined') return;
+    var labels = view.rows.map(function (r) { return r.label || r.id; });
+    var datasets = [
+      { type:'bar', label:'Horas VPD <0.5', data: view.rows.map(function (r) { return r.vpd_hours_low; }), backgroundColor:'rgba(29,78,216,0.35)', yAxisID:'yHours', stack:'vpd', order:3 },
+      { type:'bar', label:'Horas VPD 0.5–1.5', data: view.rows.map(function (r) { return r.vpd_hours_opt; }), backgroundColor:'rgba(22,163,74,0.35)', yAxisID:'yHours', stack:'vpd', order:3 },
+      { type:'bar', label:'Horas VPD >1.5', data: view.rows.map(function (r) { return r.vpd_hours_high; }), backgroundColor:'rgba(127,29,29,0.4)', yAxisID:'yHours', stack:'vpd', order:3 },
+      { type:'line', label:'NDVI', data: view.rows.map(function (r) { return r.ndvi_mean; }), borderColor:'#16a34a', yAxisID:'yIdx', tension:0.3, order:1 },
+      { type:'line', label:'NDMI', data: view.rows.map(function (r) { return r.ndmi_mean; }), borderColor:'#0369a1', yAxisID:'yIdx', tension:0.3, order:1 },
+      { type:'line', label:'NDRE', data: view.rows.map(function (r) { return r.ndre_mean; }), borderColor:'#0f766e', yAxisID:'yIdx', tension:0.3, order:1 },
+      { type:'line', label:'ET₀ mm', data: view.rows.map(function (r) { return r.et0_mm; }), borderColor:'#a16207', yAxisID:'yMm', tension:0.3, order:1 },
+      { type:'line', label: view.kc != null ? 'ETc (Kc=' + view.kc + ')' : 'ETc', data: view.rows.map(function (r) { return r.etc_mm; }), borderColor:'#94a3b8', yAxisID:'yMm', tension:0.3, order:1 },
+      { type:'line', label:'Lluvia mm', data: view.rows.map(function (r) { return r.rain_mm; }), borderColor:'#2563eb', yAxisID:'yMm', tension:0.3, order:1 },
+      { type:'line', label:'Riego mm', data: view.rows.map(function (r) { return r.riego_mm; }), borderColor:'#7c3aed', yAxisID:'yMm', tension:0.3, order:1 },
+      { type:'line', label:'Lluvia + riego mm', data: view.rows.map(function (r) { return r.rain_riego_mm; }), borderColor:'#0e7490', yAxisID:'yMm', tension:0.3, order:1 }
+    ];
+    var gallery = document.getElementById('galeria');
+    var layers = [
+      ['ndvi', 'NDVI — vigor'],
+      ['ndmi', 'NDMI — humedad del dosel'],
+      ['ndre', 'NDRE — clorofila'],
+      ['rgb', 'RGB — vista natural']
+    ];
+    gallery.innerHTML = layers.map(function (layer) {
+      var shots = view.rows.map(function (r) {
+        var url = r.images && r.images[layer[0]];
+        if (!url) return '<div class="shot"><span>' + (r.label || r.id || '') + ': sin imagen</span></div>';
+        return '<div class="shot"><img src="' + url + '" alt="' + layer[1] + '"><span>' + (r.label || r.id || '') + '</span></div>';
+      }).join('');
+      return '<div class="layer"><h2>' + layer[1] + '</h2><div class="shots">' + shots + '</div></div>';
+    }).join('');
+    if (chart) chart.destroy();
+    chart = new Chart(document.getElementById('chart'), {
+      data: { labels: labels, datasets: datasets },
+      options: {
+        responsive: true,
+        plugins: { legend: { labels: { color: '#e5e7eb', boxWidth: 10, font: { size: 10 } } } },
+        scales: {
+          x: { ticks: { color: '#94a3b8' }, grid: { color: '#1f2937' } },
+          yIdx: { position: 'left', ticks: { color: '#94a3b8' }, grid: { color: '#1f2937' }, title: { display: true, text: 'NDVI / NDMI / NDRE', color: '#94a3b8' } },
+          yMm: { position: 'right', ticks: { color: '#94a3b8' }, grid: { drawOnChartArea: false }, title: { display: true, text: 'mm', color: '#94a3b8' } },
+          yHours: { position: 'right', ticks: { color: '#94a3b8' }, grid: { drawOnChartArea: false }, title: { display: true, text: 'Horas VPD', color: '#94a3b8' } }
+        }
+      }
+    });
+  }
+
+  function refresh() {
+    var api = openai();
+    render(viewFrom(api && api.toolOutput) || viewFrom(api && api.toolInput));
+  }
+  window.addEventListener('message', refresh);
+  window.addEventListener('load', refresh);
+  refresh();
+})();
+  </script>
+</body>
+</html>

@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>NutriPlant · Laboratorio</title>
+  <style>
+    :root { --bg:#0b1220; --text:#e5e7eb; --muted:#94a3b8; --line:#1f2937; }
+    * { box-sizing: border-box; }
+    html, body { margin:0; background:var(--bg); color:var(--text); font-family: ui-sans-serif, system-ui, sans-serif; }
+    .wrap { padding: 12px; }
+    h1 { margin: 0 0 6px; font-size: 16px; }
+    h2 { margin: 16px 0 6px; font-size: 13px; color: #7dd3fc; }
+    .meta, .help, .empty { color: var(--muted); font-size: 12px; margin-bottom: 8px; }
+    .empty { color: #fbbf24; }
+    .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; }
+    .card { background: #111827; border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; }
+    .card span { display: block; color: var(--muted); font-size: 11px; }
+    .card strong { display: block; margin-top: 3px; font-size: 16px; }
+    .card small { display: block; margin-top: 3px; font-size: 11px; }
+    .ok { color: #86efac; }
+    .alto { color: #fde68a; }
+    .bajo { color: #7dd3fc; }
+    .toggles { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+    .toggles button { border: 1px solid #334155; background: #111827; color: #cbd5e1; border-radius: 999px; padding: 4px 8px; font-size: 11px; }
+    .toggles button.is-on { color: #fff; }
+    table { border-collapse: collapse; width: 100%; font-size: 12px; }
+    th, td { border-bottom: 1px solid var(--line); padding: 5px 6px; text-align: left; vertical-align: top; }
+    th { color: #cbd5e1; }
+    .scroll { overflow: auto; }
+    .chart { background: #111827; border: 1px solid var(--line); border-radius: 10px; padding: 8px; margin-top: 8px; }
+    svg { width: 100%; height: 220px; display: block; }
+    .legend { display: flex; flex-wrap: wrap; gap: 8px; font-size: 11px; color: var(--muted); margin-top: 4px; }
+    .legend i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 4px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1 id="title">Laboratorio</h1>
+    <div class="meta" id="meta"></div>
+    <div class="help" id="help"></div>
+    <div class="empty" id="empty" hidden></div>
+    <div id="body" hidden>
+      <h2>General</h2>
+      <div class="cards" id="general"></div>
+      <h2>Micros (ppm)</h2>
+      <div class="scroll"><table><thead><tr><th>Elemento</th><th>ppm</th><th>Ideal</th><th>Diferencia</th><th>Estado</th></tr></thead><tbody id="micros"></tbody></table></div>
+      <div id="ratios-wrap" hidden>
+        <h2>Relaciones de macros</h2>
+        <div class="cards" id="ratios"></div>
+      </div>
+      <div id="compare" hidden>
+        <h2>Comparar análisis del proyecto</h2>
+        <div class="toggles" id="toggles"></div>
+        <div id="tables"></div>
+        <div id="charts"></div>
+      </div>
+    </div>
+  </div>
+  <script>
+(function () {
+  'use strict';
+  var selected = {};
+  function openai() { return typeof window !== 'undefined' ? window.openai : undefined; }
+  function viewFrom(payload) {
+    if (!payload || typeof payload !== 'object') return null;
+    if (payload.view && payload.view.kind === 'fluid_analysis') return payload.view;
+    if (payload.kind === 'fluid_analysis') return payload;
+    if (payload.structuredContent) return viewFrom(payload.structuredContent);
+    return null;
+  }
+  function fmt(n, d) {
+    if (n == null || n === '' || !Number.isFinite(Number(n))) return '—';
+    return Number(n).toLocaleString('es-MX', { maximumFractionDigits: d == null ? 2 : d, minimumFractionDigits: 0 });
+  }
+  function statusText(status) {
+    if (status === 'ok') return 'En rango';
+    if (status === 'alto') return 'Alto';
+    if (status === 'bajo') return 'Bajo';
+    return '—';
+  }
+  function focusReport(view) {
+    var reports = view.reports || [];
+    return reports.find(function (row) { return row.id && row.id === view.focus_id; }) || reports[0] || null;
+  }
+  function renderFocus(view) {
+    var report = focusReport(view) || {};
+    var g = report.general || {};
+    document.getElementById('general').innerHTML = [
+      ['CE', g.ce, 'dS/m'],
+      ['pH', g.ph, ''],
+      ['RAS', g.ras, '']
+    ].map(function (row) {
+      return '<div class="card"><span>' + row[0] + (row[2] ? ' (' + row[2] + ')' : '') + '</span><strong>' + fmt(row[1]) + '</strong></div>';
+    }).join('');
+    var micros = report.micros || {};
+    document.getElementById('micros').innerHTML = ['b', 'fe', 'mn', 'zn', 'cu', 'mo'].map(function (key) {
+      var row = micros[key] || {};
+      var diff = row.diff_vs_ideal_ppm;
+      var diffText = diff == null ? '—' : ((diff >= 0 ? '+' : '') + fmt(diff));
+      return '<tr><td>' + key.toUpperCase() + '</td><td>' + fmt(row.ppm) + '</td><td>' + fmt(row.ideal_ppm) + '</td><td>' + diffText + '</td><td class="' + (row.status || '') + '">' + statusText(row.status) + '</td></tr>';
+    }).join('');
+    var wrap = document.getElementById('ratios-wrap');
+    var ratios = report.ratios;
+    if (!ratios) { wrap.hidden = true; return; }
+    wrap.hidden = false;
+    var labels = { no3_k: 'N-NO₃ / K', k_ca: 'K / Ca', k_mg: 'K / Mg', ca_mg: 'Ca / Mg', ca_na: 'Ca / Na' };
+    document.getElementById('ratios').innerHTML = Object.keys(labels).map(function (key) {
+      var row = ratios[key] || {};
+      return '<div class="card"><span>' + labels[key] + '</span><strong>' + fmt(row.value) + '</strong><small class="' + (row.status || '') + '">' + fmt(row.min) + ' – ' + fmt(row.max) + ' · ' + statusText(row.status) + '</small></div>';
+    }).join('');
+  }
+  function renderTables(view) {
+    var reports = view.reports || [];
+    var host = document.getElementById('tables');
+    if (view.vista === 'grafica') { host.innerHTML = ''; return; }
+    host.innerHTML = (view.blocks || []).map(function (block) {
+      var head = '<tr><th>Parámetro</th>' + reports.map(function (row) {
+        return '<th style="color:' + row.color + '">' + row.label + '</th>';
+      }).join('') + '</tr>';
+      var body = (block.rows || []).map(function (row) {
+        return '<tr><td>' + row.label + (row.unit ? ' (' + row.unit + ')' : '') + '</td>' +
+          reports.map(function (rep, idx) {
+            return '<td>' + fmt(row.values[idx]) + '</td>';
+          }).join('') + '</tr>';
+      }).join('');
+      return '<h2>' + block.title + '</h2><div class="scroll"><table><thead>' + head + '</thead><tbody>' + body + '</tbody></table></div>';
+    }).join('');
+  }
+  function svgChart(block, view) {
+    var reports = view.reports || [];
+    var active = reports.map(function (row, idx) { return { row: row, idx: idx }; }).filter(function (item) { return selected[item.row.id] !== false; });
+    var labels = (block.rows || []).map(function (row) { return row.label; });
+    var max = 0;
+    active.forEach(function (item) {
+      (block.rows || []).forEach(function (row) {
+        var v = row.values[item.idx];
+        if (v != null && v > max) max = v;
+      });
+    });
+    if (!(max > 0)) max = 1;
+    var w = 640, h = 220, left = 36, right = 12, top = 12, bottom = 36;
+    var plotW = w - left - right, plotH = h - top - bottom;
+    var n = Math.max(labels.length, 1);
+    function xAt(i) { return left + (n === 1 ? plotW / 2 : (plotW * i) / (n - 1)); }
+    function yAt(v) { return top + plotH - (Math.max(0, v) / max) * plotH; }
+    var svg = '<svg viewBox="0 0 ' + w + ' ' + h + '" role="img" aria-label="' + block.title + '">';
+    svg += '<line x1="' + left + '" y1="' + (top + plotH) + '" x2="' + (w - right) + '" y2="' + (top + plotH) + '" stroke="#334155"/>';
+    labels.forEach(function (label, i) {
+      svg += '<text x="' + xAt(i) + '" y="' + (h - 12) + '" fill="#94a3b8" font-size="10" text-anchor="middle">' + label + '</text>';
+    });
+    active.forEach(function (item) {
+      var pts = [];
+      (block.rows || []).forEach(function (row, i) {
+        var v = row.values[item.idx];
+        if (v == null) return;
+        pts.push(xAt(i) + ',' + yAt(v));
+      });
+      if (pts.length) svg += '<polyline fill="none" stroke="' + item.row.color + '" stroke-width="2" points="' + pts.join(' ') + '"></polyline>';
+      (block.rows || []).forEach(function (row, i) {
+        var v = row.values[item.idx];
+        if (v == null) return;
+        svg += '<circle cx="' + xAt(i) + '" cy="' + yAt(v) + '" r="3" fill="' + item.row.color + '"></circle>';
+      });
+    });
+    svg += '</svg>';
+    var legend = '<div class="legend">' + active.map(function (item) {
+      return '<span><i style="background:' + item.row.color + '"></i>' + item.row.label + '</span>';
+    }).join('') + '</div>';
+    return '<div class="chart"><h2>' + block.title + ' · línea</h2>' + svg + legend + '</div>';
+  }
+  function renderCharts(view) {
+    var host = document.getElementById('charts');
+    if (view.vista === 'tabla' || !view.compare) { host.innerHTML = ''; return; }
+    host.innerHTML = (view.blocks || []).filter(function (block) { return block.chart; }).map(function (block) {
+      return svgChart(block, view);
+    }).join('');
+  }
+  function renderToggles(view) {
+    var host = document.getElementById('toggles');
+    host.innerHTML = '';
+    (view.reports || []).forEach(function (row) {
+      if (selected[row.id] == null) selected[row.id] = true;
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.textContent = row.label;
+      btn.style.borderColor = row.color;
+      if (selected[row.id] !== false) {
+        btn.className = 'is-on';
+        btn.style.background = row.color;
+      }
+      btn.addEventListener('click', function () {
+        selected[row.id] = selected[row.id] === false;
+        renderCompare(view);
+      });
+      host.appendChild(btn);
+    });
+  }
+  function renderCompare(view) {
+    renderToggles(view);
+    renderTables(view);
+    renderCharts(view);
+  }
+  function render(view) {
+    var empty = document.getElementById('empty');
+    var body = document.getElementById('body');
+    if (!view) {
+      empty.hidden = false;
+      body.hidden = true;
+      empty.textContent = 'Todavía no hay un análisis de laboratorio para mostrar.';
+      return;
+    }
+    empty.hidden = true;
+    body.hidden = false;
+    document.getElementById('title').textContent = view.title || 'Laboratorio';
+    var focus = focusReport(view);
+    document.getElementById('meta').textContent = (view.project ? view.project + ' · ' : '') + (focus ? focus.label : '');
+    document.getElementById('help').textContent = view.note || '';
+    renderFocus(view);
+    var compare = document.getElementById('compare');
+    compare.hidden = !view.compare;
+    if (view.compare) renderCompare(view);
+  }
+  function refresh() {
+    var api = openai();
+    render(viewFrom(api && api.toolOutput) || viewFrom(api && api.toolInput) || viewFrom(window.__NP_FLUID_VIEW__));
+  }
+  window.addEventListener('message', refresh);
+  window.addEventListener('load', refresh);
+  refresh();
+})();
+  </script>
+</body>
+</html>

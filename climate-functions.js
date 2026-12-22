@@ -394,8 +394,8 @@
         if (msgEl) {
           msgEl.innerHTML =
             (window.NpWaterClimateUI && window.NpWaterClimateUI.prefs().language === 'en')
-              ? '🪨 Soil data updated in another tab. Press <strong>Suggest to 60% AW</strong> or <strong>to FC</strong> if you want to prefills.'
-              : 'Datos de 🪨 suelo actualizados en otra pestaña. Pulsa <strong>Sugerir hasta 60% AU</strong> o <strong>hasta CC</strong> si quieres prellenar.';
+              ? '🫧 Soil data updated in another tab. Press <strong>Suggest to 60% AW</strong> or <strong>to FC</strong> if you want to prefills.'
+              : 'Datos de 🫧 suelo actualizados en otra pestaña. Pulsa <strong>Sugerir hasta 60% AU</strong> o <strong>hasta CC</strong> si quieres prellenar.';
         }
       }
     });
@@ -1126,7 +1126,11 @@
         '</div>' +
         '<div style="margin-bottom:12px;">' +
         '<div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">' +
-        '<label style="font-size:13px;font-weight:600;color:#475569;margin:0;">🪨 Referencia almacén suelo (Agua en suelo y textura)</label>' +
+        '<label style="font-size:13px;font-weight:600;color:#475569;margin:0;display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap;">Referencia almacén suelo ' +
+        (window.NpSoilWaterBridge && typeof window.NpSoilWaterBridge.soilToolButtonHtml === 'function'
+          ? window.NpSoilWaterBridge.soilToolButtonHtml()
+          : '<button type="button" class="np-soil-open-tool" onclick="window.showSoilWaterTextureTool&&window.showSoilWaterTextureTool()"><span class="np-soil-open-ico" aria-hidden="true"><svg viewBox="0 0 20 16" width="18" height="14" focusable="false"><circle cx="7.2" cy="9.2" r="5.1" fill="#7dd3fc" stroke="#0284c7" stroke-width="1.2"/><circle cx="13.4" cy="6.2" r="3.6" fill="#e0f2fe" stroke="#0284c7" stroke-width="1.1"/><circle cx="5.8" cy="7.4" r="1.15" fill="#fff"/><circle cx="12.4" cy="5.1" r="0.8" fill="#fff"/></svg></span> Agua en suelo y textura</button>') +
+        '</label>' +
         (window.NpSoilWaterBridge && typeof window.NpSoilWaterBridge.buildSuggestButtonsHtml === 'function'
           ? window.NpSoilWaterBridge.buildSuggestButtonsHtml('climate')
           : '') +
@@ -1154,7 +1158,7 @@
         '<div id="climate-irr-summary" style="background:linear-gradient(135deg,#f0f9ff 0%,#ecfeff 100%);border:1px solid #7dd3fc;border-radius:10px;padding:16px;margin-bottom:16px;"></div>' +
         (window.NpIrrBalance && window.NpIrrBalance.getNoteHtml
           ? window.NpIrrBalance.getNoteHtml('margin-bottom:12px;')
-          : '<p style="margin:0 0 8px 0;padding:10px 12px;font-size:12px;line-height:1.5;color:#475569;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;"><strong>Nota:</strong> El balance hídrico es una <strong>estimación rápida</strong> basada en ETo, lluvia y riego (satélite o valores de campo). El <strong>riego sugerido</strong> es el resultado ETc − lluvia − riego aplicado (± ajuste 🪨 manual). No considera escurrimiento, drenaje profundo ni lixiviación. <strong>Validar siempre en campo.</strong></p>') +
+          : '<p style="margin:0 0 8px 0;padding:10px 12px;font-size:12px;line-height:1.5;color:#475569;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;"><strong>Nota:</strong> El balance hídrico es una <strong>estimación rápida</strong> basada en ETo, lluvia y riego (satélite o valores de campo). El <strong>riego sugerido</strong> es el resultado ETc − lluvia − riego aplicado (± ajuste 🫧 manual). No considera escurrimiento, drenaje profundo ni lixiviación. <strong>Validar siempre en campo.</strong></p>') +
         (window.NpIrrBalance && window.NpIrrBalance.getReferenceTablesHtml
           ? window.NpIrrBalance.getReferenceTablesHtml({ idPrefix: 'climate' })
           : window.NpIrrBalance && window.NpIrrBalance.getKcDetailsHtml

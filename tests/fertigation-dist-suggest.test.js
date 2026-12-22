@@ -99,6 +99,19 @@ module.exports = [
     }
   },
   {
+    name: 'sugerir %: muchos Llenado siguen pintando el alza de K hasta antes de cosecha',
+    run: function () {
+      var stages = ['Prefloración', 'Floración', 'Amarre', 'Llenado', 'Llenado', 'Llenado', 'Llenado', 'Llenado', 'Llenado', 'Llenado', 'Llenado', 'Cosecha'];
+      var pct = suggest.suggestPct(stages).pct;
+      sum100(pct.k);
+      assert.ok(pct.k[10] > pct.k[3] + 0.6, pct.k[3] + ' → ' + pct.k[10]);
+      assert.ok(pct.k[4] >= pct.k[3] - 0.05);
+      assert.ok(pct.k[11] < pct.k[10], pct.k[11] + ' vs ' + pct.k[10]);
+      var short = suggest.suggestPct(['Prefloración', 'Floración', 'Amarre', 'Llenado', 'Llenado', 'Llenado', 'Llenado', 'Llenado']).pct;
+      assert.ok(short.k[7] > short.k[3]);
+    }
+  },
+  {
     name: 'sugerir %: si el ciclo ya sale de zona, no inventa metas imposibles',
     run: function () {
       var stages = ['Vegetativo', 'Llenado'];

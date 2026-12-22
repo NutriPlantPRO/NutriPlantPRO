@@ -566,8 +566,8 @@
       '.</p>' +
       '<p style="margin:0;font-size:11px;color:#64748b;">' +
       irrT(
-        'El volumen sugerido es el <strong>resultado</strong> del balance (tabla arriba); <strong>no</strong> es lo que ya ingresaste en «Riego aplicado» ni se descuenta dos veces. El ajuste 🪨 almacén suelo solo entra si lo indicas manualmente arriba.',
-        'The suggested volume is the <strong>result</strong> of the balance (table above); it is <strong>not</strong> what you already entered under “Applied irrigation” and is not subtracted twice. The 🪨 soil-storage adjustment is included only if you enter it manually above.'
+        'El volumen sugerido es el <strong>resultado</strong> del balance (tabla arriba); <strong>no</strong> es lo que ya ingresaste en «Riego aplicado» ni se descuenta dos veces. El ajuste 🫧 almacén suelo solo entra si lo indicas manualmente arriba.',
+        'The suggested volume is the <strong>result</strong> of the balance (table above); it is <strong>not</strong> what you already entered under “Applied irrigation” and is not subtracted twice. The 🫧 soil-storage adjustment is included only if you enter it manually above.'
       ) +
       '</p>' +
       '</div>'
@@ -985,12 +985,18 @@
       '.np-irr-btn-soil{background:#fff;color:#166534;border:1px solid #86efac;}' +
       '.np-irr-btn-soil:hover{background:#f0fdf4;}' +
       '.np-soil-bridge-panel{background:#f0f9ff;border:1px solid #7dd3fc;border-radius:10px;padding:12px;}' +
-      '.np-soil-bridge-title{margin:0 0 8px;font-size:11px;font-weight:700;letter-spacing:0.03em;text-transform:uppercase;color:#0369a1;}' +
+      '.np-soil-bridge-title{margin:0 0 8px;font-size:11px;font-weight:700;letter-spacing:0.03em;text-transform:uppercase;color:#0369a1;display:flex;align-items:center;gap:6px;}' +
+      '.report-block-title .np-soil-open-ico{display:inline-flex;vertical-align:middle;margin-right:4px;}' +
       '.np-soil-bridge-row{display:flex;flex-wrap:nowrap;gap:8px;align-items:stretch;margin-bottom:8px;max-width:420px;}' +
       '.np-soil-bridge-row select.np-soil-bridge-mode{width:auto!important;flex:1 1 auto;min-width:0;max-width:none;padding:10px 12px;border:1px solid #7dd3fc;border-radius:8px;font-size:14px;font-weight:600;color:#0369a1;background:#fff;box-sizing:border-box;}' +
       '.np-soil-bridge-row .np-soil-bridge-m3{flex:0 0 132px;width:132px;max-width:132px;}' +
       '.np-soil-bridge-row .np-soil-bridge-m3 input{font-weight:700;color:#0f172a;background:#fff;}' +
       '.np-soil-bridge-help{margin:0 0 8px;font-size:12px;line-height:1.45;color:#334155;}' +
+      '.np-soil-open-tool{display:inline-flex;align-items:center;gap:5px;margin:0 2px;padding:4px 10px;border-radius:999px;border:2px solid #e5e7eb;background:#fff;color:#374151;font-size:12px;font-weight:600;cursor:pointer;vertical-align:middle;line-height:1.2;}' +
+      '.np-soil-open-ico{display:inline-flex;align-items:center;line-height:1;}' +
+      '.np-soil-open-ico svg{display:block;}' +
+      '.np-soil-open-tool:hover .np-soil-open-ico svg circle{stroke:#fff;}' +
+      '.np-soil-open-tool:hover{background:#10b981;color:#fff;border-color:#10b981;}' +
       '.np-soil-bridge-suggest{margin:0;font-size:12px;line-height:1.45;color:#64748b;}' +
       '.np-soil-bridge-suggest-btns{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;}' +
       '.np-soil-bridge-suggest-btn{flex:0 0 auto;padding:6px 10px;font-size:11px;font-weight:600;border-radius:8px;border:1px solid #7dd3fc;background:#fff;color:#0369a1;cursor:pointer;white-space:nowrap;line-height:1.25;}' +
@@ -1398,13 +1404,17 @@
         'The water balance is a <strong>quick estimate</strong> based on ETo, rainfall and irrigation (satellite or field values). '
       ) +
       irrT(
-        'El <strong>riego sugerido</strong> (volumen en recuadro azul) es el <strong>resultado</strong> ETc − lluvia − riego aplicado (± ajuste 🪨 si lo indicas); no es volumen ya regado. ',
-        'The <strong>suggested irrigation</strong> (volume in the blue box) is the <strong>result</strong> ETc − rain − applied irrigation (± 🪨 adjustment if entered); it is not volume already applied. '
+        'El <strong>riego sugerido</strong> (volumen en recuadro azul) es el <strong>resultado</strong> ETc − lluvia − riego aplicado (± ajuste 🫧 si lo indicas); no es volumen ya regado. ',
+        'The <strong>suggested irrigation</strong> (volume in the blue box) is the <strong>result</strong> ETc − rain − applied irrigation (± 🫧 adjustment if entered); it is not volume already applied. '
       ) +
       irrT(
-        'El ajuste opcional de <strong>almacén suelo</strong> (déficit/exceso en volumen) solo se suma o resta si tú lo indicas arriba; calcúlalo con tu criterio en 🪨 Agua en suelo y textura. ',
-        'The optional <strong>soil-storage</strong> adjustment (deficit/surplus volume) is added or subtracted only if you enter it above; estimate it with your judgment in 🪨 Soil water and texture. '
+        'El ajuste opcional de <strong>almacén suelo</strong> (déficit/exceso en volumen) solo se suma o resta si tú lo indicas arriba; calcúlalo con tu criterio en ',
+        'The optional <strong>soil-storage</strong> adjustment (deficit/surplus volume) is added or subtracted only if you enter it above; estimate it with your judgment in '
       ) +
+      (typeof window !== 'undefined' && window.NpSoilWaterBridge && typeof window.NpSoilWaterBridge.soilToolButtonHtml === 'function'
+        ? window.NpSoilWaterBridge.soilToolButtonHtml()
+        : '🫧 Agua en suelo y textura') +
+      '. ' +
       irrT(
         'No considera escurrimiento superficial, drenaje profundo ni lixiviación de nutrientes. ',
         'It does not account for surface runoff, deep drainage or nutrient leaching. '

@@ -22557,6 +22557,80 @@ function createExampleSoilAnalysis() {
 
 // ========== SOLUCIÓN NUTRITIVA (misma estructura que Análisis de Suelo) ==========
 var SN_EQ_WEIGHTS = { N_NO3: 14, NO3: 14, N_NH4: 14, P: 31, S: 16.03, K: 39.1, Ca: 20.04, Mg: 12.15, Na: 23, SO4: 16.03, HCO3: 61, Cl: 35.45, CO3: 30, PO4: 31 };
+var FLUID_MICRO_KEYS = ['b', 'fe', 'mn', 'zn', 'cu', 'mo'];
+var FLUID_IDEAL_KEYS = ['k', 'ca', 'mg', 'na', 'no3', 'po4', 'so4', 'cl', 'hco3', 'co3', 'b', 'fe', 'mn', 'zn', 'cu', 'mo'];
+
+function fluidLabNumber(v) {
+  if (v == null || v === '') return null;
+  if (typeof v === 'object') {
+    if (v.ppm != null && v.ppm !== '') return fluidLabNumber(v.ppm);
+    if (v.value != null && v.value !== '') return fluidLabNumber(v.value);
+    return null;
+  }
+  var n = parseFloat(String(v).replace(',', '.'));
+  return isNaN(n) ? null : n;
+}
+
+function fluidPick(bag, key) {
+  if (!bag || typeof bag !== 'object') return undefined;
+  if (bag[key] !== undefined && bag[key] !== '') return bag[key];
+  var up = String(key).toUpperCase();
+  if (bag[up] !== undefined && bag[up] !== '') return bag[up];
+  if (bag[key] !== undefined) return bag[key];
+  return bag[up];
+}
+
+/** Deja micros e ideal en minúsculas y número, para que la diferencia y el semáforo lean el mismo dato que la casilla. */
+function normalizeFluidLabReport(a, kind) {
+  if (!a || typeof a !== 'object') return a;
+  if (!a.general || typeof a.general !== 'object') a.general = {};
+  if (kind === 'pasta') {
+    if ((a.general.cee === undefined || a.general.cee === '') && a.general.ce != null && a.general.ce !== '') a.general.cee = a.general.ce;
+    if ((a.general.phe === undefined || a.general.phe === '') && a.general.ph != null && a.general.ph !== '') a.general.phe = a.general.ph;
+  }
+  if (!a.cations || typeof a.cations !== 'object') a.cations = {};
+  if (!a.anions || typeof a.anions !== 'object') a.anions = {};
+  if (!a.micros || typeof a.micros !== 'object') a.micros = {};
+  if (!a.ideal || typeof a.ideal !== 'object') a.ideal = {};
+  function syncBag(bag, keys) {
+    keys.forEach(function (key) {
+      var ppmKey = key + '_ppm';
+      var meqKey = key + '_meq';
+      var ppm = fluidLabNumber(bag[ppmKey]);
+      var meq = fluidLabNumber(bag[meqKey]);
+      var weightKey = key === 'no3' ? 'NO3' : key === 'po4' ? 'PO4' : key === 'so4' ? 'SO4' : key === 'hco3' ? 'HCO3' : key === 'co3' ? 'CO3' : key.toUpperCase();
+      var w = SN_EQ_WEIGHTS[weightKey];
+      if (ppm == null && meq != null && w) bag[ppmKey] = Math.round(meq * w * 100) / 100;
+      if (meq == null && ppm != null && w) bag[meqKey] = Math.round((ppm / w) * 100) / 100;
+    });
+  }
+  syncBag(a.cations, ['k', 'ca', 'mg', 'na']);
+  syncBag(a.anions, ['no3', 'po4', 'so4', 'cl', 'hco3', 'co3']);
+  FLUID_MICRO_KEYS.forEach(function (key) {
+    var n = fluidLabNumber(fluidPick(a.micros, key));
+    if (n != null) a.micros[key] = n;
+    else if (a.micros[key] === undefined) a.micros[key] = '';
+  });
+  FLUID_IDEAL_KEYS.forEach(function (key) {
+    var n = fluidLabNumber(fluidPick(a.ideal, key));
+    if (n != null) a.ideal[key] = n;
+  });
+  return a;
+}
+
+function fluidMicroShown(a, key, inputId) {
+  var stored = fluidLabNumber(a && a.micros ? a.micros[key] : null);
+  if (stored != null) return stored;
+  var el = document.getElementById(inputId);
+  return el ? fluidLabNumber(el.value) : null;
+}
+
+function fluidIdealShown(a, key, inputId) {
+  var stored = fluidLabNumber(a && a.ideal ? a.ideal[key] : null);
+  if (stored != null) return stored;
+  var el = document.getElementById(inputId);
+  return el ? fluidLabNumber(el.value) : null;
+}
 var FLUID_CATION_MEQ_KEYS = ['k', 'ca', 'mg', 'na'];
 var FLUID_ANION_MEQ_KEYS = ['no3', 'po4', 'so4', 'cl', 'hco3', 'co3'];
 
@@ -22688,9 +22762,9 @@ function createSolucionNutritivaTabHTML() {
                       <tr><td>N-NO₃⁻</td><td><input type="number" step="0.01" id="sn-no3-meq" class="fertirriego-input" data-sn-macro="NO3" data-sn-unit="meq" oninput="window.snSyncMeqPpm && window.snSyncMeqPpm('NO3','meq',this); window.snUpdateMacroRef && window.snUpdateMacroRef('anions','no3');"></td><td class="sn-ion-pct-cell"><span id="sn-pct-no3" class="sn-ion-pct">—</span></td><td><input type="number" step="0.1" id="sn-no3-ppm" class="fertirriego-input" data-sn-macro="NO3" data-sn-unit="ppm" oninput="window.snSyncMeqPpm && window.snSyncMeqPpm('NO3','ppm',this); window.snUpdateMacroRef && window.snUpdateMacroRef('anions','no3');"></td><td>140 – 200</td><td id="sn-ref-no3" class="sn-ref-badge">—</td><td><input type="number" step="0.1" id="sn-ideal-no3" class="fertirriego-input" style="width:70px;" onchange="window.saveSolucionNutritivaField && window.saveSolucionNutritivaField('ideal','no3',this.value); window.snUpdateMacroRef && window.snUpdateMacroRef('anions','no3');"></td><td id="sn-diff-no3">—</td></tr>
                       <tr><td>P-H₂PO₄⁻</td><td><input type="number" step="0.01" id="sn-po4-meq" class="fertirriego-input" data-sn-macro="PO4" data-sn-unit="meq" oninput="window.snSyncMeqPpm && window.snSyncMeqPpm('PO4','meq',this); window.snUpdateMacroRef && window.snUpdateMacroRef('anions','po4');"></td><td class="sn-ion-pct-cell"><span id="sn-pct-po4" class="sn-ion-pct">—</span></td><td><input type="number" step="0.1" id="sn-po4-ppm" class="fertirriego-input" data-sn-macro="PO4" data-sn-unit="ppm" oninput="window.snSyncMeqPpm && window.snSyncMeqPpm('PO4','ppm',this); window.snUpdateMacroRef && window.snUpdateMacroRef('anions','po4');"></td><td>30 – 60</td><td id="sn-ref-po4" class="sn-ref-badge">—</td><td><input type="number" step="0.1" id="sn-ideal-po4" class="fertirriego-input" style="width:70px;" onchange="window.saveSolucionNutritivaField && window.saveSolucionNutritivaField('ideal','po4',this.value); window.snUpdateMacroRef && window.snUpdateMacroRef('anions','po4');"></td><td id="sn-diff-po4">—</td></tr>
                       <tr><td>S-SO₄²⁻</td><td><input type="number" step="0.01" id="sn-so4-meq" class="fertirriego-input" data-sn-macro="SO4" data-sn-unit="meq" oninput="window.snSyncMeqPpm && window.snSyncMeqPpm('SO4','meq',this); window.snUpdateMacroRef && window.snUpdateMacroRef('anions','so4');"></td><td class="sn-ion-pct-cell"><span id="sn-pct-so4" class="sn-ion-pct">—</span></td><td><input type="number" step="0.1" id="sn-so4-ppm" class="fertirriego-input" data-sn-macro="SO4" data-sn-unit="ppm" oninput="window.snSyncMeqPpm && window.snSyncMeqPpm('SO4','ppm',this); window.snUpdateMacroRef && window.snUpdateMacroRef('anions','so4');"></td><td>60 – 110</td><td id="sn-ref-so4" class="sn-ref-badge">—</td><td><input type="number" step="0.1" id="sn-ideal-so4" class="fertirriego-input" style="width:70px;" onchange="window.saveSolucionNutritivaField && window.saveSolucionNutritivaField('ideal','so4',this.value); window.snUpdateMacroRef && window.snUpdateMacroRef('anions','so4');"></td><td id="sn-diff-so4">—</td></tr>
-                      <tr><td>Cl⁻</td><td><input type="number" step="0.01" id="sn-cl-meq" class="fertirriego-input" data-sn-macro="Cl" data-sn-unit="meq" oninput="window.snSyncMeqPpm && window.snSyncMeqPpm('Cl','meq',this);"></td><td class="sn-ion-pct-cell"><span id="sn-pct-cl" class="sn-ion-pct">—</span></td><td><input type="number" step="0.1" id="sn-cl-ppm" class="fertirriego-input" data-sn-macro="Cl" data-sn-unit="ppm" oninput="window.snSyncMeqPpm && window.snSyncMeqPpm('Cl','ppm',this);"></td><td>—</td><td id="sn-ref-cl" class="sn-ref-badge">—</td><td><input type="number" step="0.1" id="sn-ideal-cl" class="fertirriego-input" style="width:70px;" onchange="window.saveSolucionNutritivaField && window.saveSolucionNutritivaField('ideal','cl',this.value);"></td><td id="sn-diff-cl">—</td></tr>
-                      <tr><td>HCO₃⁻</td><td><input type="number" step="0.01" id="sn-hco3-meq" class="fertirriego-input" data-sn-macro="HCO3" data-sn-unit="meq" oninput="window.snSyncMeqPpm && window.snSyncMeqPpm('HCO3','meq',this);"></td><td class="sn-ion-pct-cell"><span id="sn-pct-hco3" class="sn-ion-pct">—</span></td><td><input type="number" step="0.1" id="sn-hco3-ppm" class="fertirriego-input" data-sn-macro="HCO3" data-sn-unit="ppm" oninput="window.snSyncMeqPpm && window.snSyncMeqPpm('HCO3','ppm',this);"></td><td>—</td><td id="sn-ref-hco3" class="sn-ref-badge">—</td><td><input type="number" step="0.1" id="sn-ideal-hco3" class="fertirriego-input" style="width:70px;" onchange="window.saveSolucionNutritivaField && window.saveSolucionNutritivaField('ideal','hco3',this.value);"></td><td id="sn-diff-hco3">—</td></tr>
-                      <tr><td>CO₃²⁻</td><td><input type="number" step="0.01" id="sn-co3-meq" class="fertirriego-input" data-sn-macro="CO3" data-sn-unit="meq" oninput="window.snSyncMeqPpm && window.snSyncMeqPpm('CO3','meq',this);"></td><td class="sn-ion-pct-cell"><span id="sn-pct-co3" class="sn-ion-pct">—</span></td><td><input type="number" step="0.1" id="sn-co3-ppm" class="fertirriego-input" data-sn-macro="CO3" data-sn-unit="ppm" oninput="window.snSyncMeqPpm && window.snSyncMeqPpm('CO3','ppm',this);"></td><td>—</td><td id="sn-ref-co3" class="sn-ref-badge">—</td><td><input type="number" step="0.1" id="sn-ideal-co3" class="fertirriego-input" style="width:70px;" onchange="window.saveSolucionNutritivaField && window.saveSolucionNutritivaField('ideal','co3',this.value);"></td><td id="sn-diff-co3">—</td></tr>
+                      <tr><td>Cl⁻</td><td><input type="number" step="0.01" id="sn-cl-meq" class="fertirriego-input" data-sn-macro="Cl" data-sn-unit="meq" oninput="window.snSyncMeqPpm && window.snSyncMeqPpm('Cl','meq',this); window.snUpdateMacroRef && window.snUpdateMacroRef('anions','cl');"></td><td class="sn-ion-pct-cell"><span id="sn-pct-cl" class="sn-ion-pct">—</span></td><td><input type="number" step="0.1" id="sn-cl-ppm" class="fertirriego-input" data-sn-macro="Cl" data-sn-unit="ppm" oninput="window.snSyncMeqPpm && window.snSyncMeqPpm('Cl','ppm',this); window.snUpdateMacroRef && window.snUpdateMacroRef('anions','cl');"></td><td>—</td><td id="sn-ref-cl" class="sn-ref-badge">—</td><td><input type="number" step="0.1" id="sn-ideal-cl" class="fertirriego-input" style="width:70px;" onchange="window.saveSolucionNutritivaField && window.saveSolucionNutritivaField('ideal','cl',this.value); window.snUpdateMacroRef && window.snUpdateMacroRef('anions','cl');"></td><td id="sn-diff-cl">—</td></tr>
+                      <tr><td>HCO₃⁻</td><td><input type="number" step="0.01" id="sn-hco3-meq" class="fertirriego-input" data-sn-macro="HCO3" data-sn-unit="meq" oninput="window.snSyncMeqPpm && window.snSyncMeqPpm('HCO3','meq',this); window.snUpdateMacroRef && window.snUpdateMacroRef('anions','hco3');"></td><td class="sn-ion-pct-cell"><span id="sn-pct-hco3" class="sn-ion-pct">—</span></td><td><input type="number" step="0.1" id="sn-hco3-ppm" class="fertirriego-input" data-sn-macro="HCO3" data-sn-unit="ppm" oninput="window.snSyncMeqPpm && window.snSyncMeqPpm('HCO3','ppm',this); window.snUpdateMacroRef && window.snUpdateMacroRef('anions','hco3');"></td><td>—</td><td id="sn-ref-hco3" class="sn-ref-badge">—</td><td><input type="number" step="0.1" id="sn-ideal-hco3" class="fertirriego-input" style="width:70px;" onchange="window.saveSolucionNutritivaField && window.saveSolucionNutritivaField('ideal','hco3',this.value); window.snUpdateMacroRef && window.snUpdateMacroRef('anions','hco3');"></td><td id="sn-diff-hco3">—</td></tr>
+                      <tr><td>CO₃²⁻</td><td><input type="number" step="0.01" id="sn-co3-meq" class="fertirriego-input" data-sn-macro="CO3" data-sn-unit="meq" oninput="window.snSyncMeqPpm && window.snSyncMeqPpm('CO3','meq',this); window.snUpdateMacroRef && window.snUpdateMacroRef('anions','co3');"></td><td class="sn-ion-pct-cell"><span id="sn-pct-co3" class="sn-ion-pct">—</span></td><td><input type="number" step="0.1" id="sn-co3-ppm" class="fertirriego-input" data-sn-macro="CO3" data-sn-unit="ppm" oninput="window.snSyncMeqPpm && window.snSyncMeqPpm('CO3','ppm',this); window.snUpdateMacroRef && window.snUpdateMacroRef('anions','co3');"></td><td>—</td><td id="sn-ref-co3" class="sn-ref-badge">—</td><td><input type="number" step="0.1" id="sn-ideal-co3" class="fertirriego-input" style="width:70px;" onchange="window.saveSolucionNutritivaField && window.saveSolucionNutritivaField('ideal','co3',this.value); window.snUpdateMacroRef && window.snUpdateMacroRef('anions','co3');"></td><td id="sn-diff-co3">—</td></tr>
                     </tbody>
                     <tfoot>
                       <tr class="sn-ion-total-row"><td>${dashboardT('analysis.fluid_total', 'Total')}</td><td class="sn-ion-total-meq"><span id="sn-sum-anions-meq">—</span></td><td class="sn-ion-pct-cell"><span id="sn-sum-anions-pct" class="sn-ion-pct">—</span></td><td></td><td></td><td></td><td></td><td></td></tr>
@@ -22727,6 +22801,7 @@ function createSolucionNutritivaTabHTML() {
 window.getSolucionNutritivaAnalyses = function getSolucionNutritivaAnalyses() {
   if (!currentProject.id) return [];
   if (!Array.isArray(currentProject.solucionNutritivaAnalyses)) currentProject.solucionNutritivaAnalyses = [];
+  currentProject.solucionNutritivaAnalyses.forEach(function (a) { normalizeFluidLabReport(a, 'sn'); });
   return currentProject.solucionNutritivaAnalyses;
 };
 
@@ -22785,7 +22860,7 @@ window.saveSolucionNutritivaField = function saveSolucionNutritivaField(group, f
   else if (group === 'general' && a.general) { a.general[field] = value; }
   else if (group === 'cations' && a.cations) { a.cations[field] = value; }
   else if (group === 'anions' && a.anions) { a.anions[field] = value; }
-  else if (group === 'micros' && a.micros) { a.micros[field] = value; }
+  else if (group === 'micros') { if (!a.micros || typeof a.micros !== 'object') a.micros = {}; a.micros[field] = value; }
   else if (group === 'ideal') { if (!a.ideal) a.ideal = {}; a.ideal[field] = value; }
   window.saveSolucionNutritivaAnalysesToProject();
   if (group === 'meta') window.renderSolucionNutritivaList && window.renderSolucionNutritivaList();
@@ -22827,10 +22902,12 @@ window.snUpdateMicroRef = function snUpdateMicroRef() {
   var micros = ['b','fe','mn','zn','cu','mo'];
   var ranges = { fe: [1.5,3], mn: [0.3,1], zn: [0.05,0.3], cu: [0.03,0.1], b: [0.3,0.6], mo: [0.03,0.08] };
   micros.forEach(function(key) {
-    var val = parseFloat(a.micros && a.micros[key]);
+    var shown = fluidMicroShown(a, key, 'sn-micro-' + key);
+    var val = shown == null ? NaN : shown;
     var refEl = document.getElementById('sn-ref-' + key);
     var diffEl = document.getElementById('sn-diff-' + key);
-    var idealVal = a.ideal && a.ideal[key] !== undefined && a.ideal[key] !== '' ? parseFloat(a.ideal[key]) : NaN;
+    var idealShown = fluidIdealShown(a, key, 'sn-ideal-' + key);
+    var idealVal = idealShown == null ? NaN : idealShown;
     setAnalysisFluidStatus(refEl, val, idealVal, function () {
       var r = ranges[key];
       if (!r) return 'none';
@@ -22884,11 +22961,9 @@ window.selectSolucionNutritivaAnalysis = function selectSolucionNutritivaAnalysi
   function snFmt2(v) { if (v === undefined || v === '' || v === null) return ''; var n = parseFloat(v); return isNaN(n) ? '' : n.toFixed(2); }
   ['Ca','Mg','K','Na'].forEach(function(m) { var k = m.toLowerCase(); var elMeq = document.getElementById('sn-' + k + '-meq'); var elPpm = document.getElementById('sn-' + k + '-ppm'); if (elMeq && a.cations) elMeq.value = snFmt2(a.cations[k + '_meq']); if (elPpm && a.cations) elPpm.value = snFmt2(a.cations[k + '_ppm']); });
   ['NO3','PO4','SO4','Cl','HCO3','CO3'].forEach(function(m) { var k = (m === 'NO3' ? 'no3' : m === 'PO4' ? 'po4' : m === 'SO4' ? 'so4' : m === 'HCO3' ? 'hco3' : m === 'CO3' ? 'co3' : m.toLowerCase()); var elMeq = document.getElementById('sn-' + k + '-meq'); var elPpm = document.getElementById('sn-' + k + '-ppm'); if (elMeq && a.anions) elMeq.value = snFmt2(a.anions[k + '_meq']); if (elPpm && a.anions) elPpm.value = snFmt2(a.anions[k + '_ppm']); });
-  if (a.micros) { ['b','fe','mn','zn','cu','mo'].forEach(function(f) { var el = document.getElementById('sn-micro-' + f); if (el) el.value = a.micros[f] !== undefined && a.micros[f] !== '' ? a.micros[f] : ''; }); }
-  if (a.ideal) {
-    ['b','fe','mn','zn','cu','mo'].forEach(function(f) { var el = document.getElementById('sn-ideal-' + f); if (el) el.value = a.ideal[f] !== undefined && a.ideal[f] !== '' ? a.ideal[f] : ''; });
-    ['ca','mg','k','na','no3','po4','so4','cl','hco3','co3'].forEach(function(f) { var el = document.getElementById('sn-ideal-' + f); if (el) el.value = a.ideal[f] !== undefined && a.ideal[f] !== '' ? a.ideal[f] : ''; });
-  }
+  normalizeFluidLabReport(a, 'sn');
+  ['b','fe','mn','zn','cu','mo'].forEach(function(f) { var el = document.getElementById('sn-micro-' + f); if (el) el.value = a.micros[f] !== undefined && a.micros[f] !== '' ? a.micros[f] : ''; });
+  ['b','fe','mn','zn','cu','mo','ca','mg','k','na','no3','po4','so4','cl','hco3','co3'].forEach(function(f) { var el = document.getElementById('sn-ideal-' + f); if (el) el.value = a.ideal[f] !== undefined && a.ideal[f] !== '' ? a.ideal[f] : ''; });
   document.querySelectorAll('#solucion-nutritiva-list .soil-analysis-card').forEach(function(c) { c.classList.toggle('active', c.getAttribute('data-id') === id); });
   window.snUpdateMicroRef && window.snUpdateMicroRef();
   ['ca','mg','k','na'].forEach(function(k) { window.snUpdateMacroRef && window.snUpdateMacroRef('cations', k); });
@@ -23133,6 +23208,7 @@ function createExtractoPastaTabHTML() {
 window.getExtractoPastaAnalyses = function getExtractoPastaAnalyses() {
   if (!currentProject.id) return [];
   if (!Array.isArray(currentProject.extractoPastaAnalyses)) currentProject.extractoPastaAnalyses = [];
+  currentProject.extractoPastaAnalyses.forEach(function (a) { normalizeFluidLabReport(a, 'pasta'); });
   return currentProject.extractoPastaAnalyses;
 };
 
@@ -23191,7 +23267,7 @@ window.saveExtractoPastaField = function saveExtractoPastaField(group, field, va
   else if (group === 'general' && a.general) { a.general[field] = value; }
   else if (group === 'cations' && a.cations) { a.cations[field] = value; }
   else if (group === 'anions' && a.anions) { a.anions[field] = value; }
-  else if (group === 'micros' && a.micros) { a.micros[field] = value; }
+  else if (group === 'micros') { if (!a.micros || typeof a.micros !== 'object') a.micros = {}; a.micros[field] = value; }
   else if (group === 'ideal') { if (!a.ideal) a.ideal = {}; a.ideal[field] = value; }
   window.saveExtractoPastaAnalysesToProject();
   if (group === 'meta') window.renderExtractoPastaList && window.renderExtractoPastaList();
@@ -23300,10 +23376,12 @@ window.epUpdateMicroRef = function epUpdateMicroRef() {
   var micros = ['b','fe','mn','zn','cu','mo'];
   var ranges = { fe: [1.5,3], mn: [0.3,1], zn: [0.05,0.3], cu: [0.03,0.1], b: [0.3,0.6], mo: [0.03,0.08] };
   micros.forEach(function(key) {
-    var val = parseFloat(a.micros && a.micros[key]);
+    var shown = fluidMicroShown(a, key, 'ep-micro-' + key);
+    var val = shown == null ? NaN : shown;
     var refEl = document.getElementById('ep-ref-' + key);
     var diffEl = document.getElementById('ep-diff-' + key);
-    var idealVal = a.ideal && a.ideal[key] !== undefined && a.ideal[key] !== '' ? parseFloat(a.ideal[key]) : NaN;
+    var idealShown = fluidIdealShown(a, key, 'ep-ideal-' + key);
+    var idealVal = idealShown == null ? NaN : idealShown;
     setAnalysisFluidStatus(refEl, val, idealVal, function () {
       var r = ranges[key];
       if (!r) return 'none';
@@ -23363,8 +23441,9 @@ window.selectExtractoPastaAnalysis = function selectExtractoPastaAnalysis(id) {
   function epFmt2(v) { if (v === undefined || v === '' || v === null) return ''; var n = parseFloat(v); return isNaN(n) ? '' : n.toFixed(2); }
   ['Ca','Mg','K','Na'].forEach(function(m) { var k = m.toLowerCase(); var elMeq = document.getElementById('ep-' + k + '-meq'); var elPpm = document.getElementById('ep-' + k + '-ppm'); if (elMeq && a.cations) elMeq.value = epFmt2(a.cations[k + '_meq']); if (elPpm && a.cations) elPpm.value = epFmt2(a.cations[k + '_ppm']); });
   ['NO3','PO4','SO4','Cl','HCO3','CO3'].forEach(function(m) { var k = (m === 'NO3' ? 'no3' : m === 'PO4' ? 'po4' : m === 'SO4' ? 'so4' : m === 'HCO3' ? 'hco3' : m === 'CO3' ? 'co3' : m.toLowerCase()); var elMeq = document.getElementById('ep-' + k + '-meq'); var elPpm = document.getElementById('ep-' + k + '-ppm'); if (elMeq && a.anions) elMeq.value = epFmt2(a.anions[k + '_meq']); if (elPpm && a.anions) elPpm.value = epFmt2(a.anions[k + '_ppm']); });
-  if (a.micros) { ['b','fe','mn','zn','cu','mo'].forEach(function(f) { var el = document.getElementById('ep-micro-' + f); if (el) el.value = a.micros[f] !== undefined && a.micros[f] !== '' ? a.micros[f] : ''; }); }
-  if (a.ideal) { ['ca','mg','na','k','so4','hco3','cl','co3','po4','no3','fe','mn','zn','cu','b','mo'].forEach(function(f) { var el = document.getElementById('ep-ideal-' + f); if (el) el.value = a.ideal[f] !== undefined && a.ideal[f] !== '' ? a.ideal[f] : ''; }); }
+  normalizeFluidLabReport(a, 'pasta');
+  ['b','fe','mn','zn','cu','mo'].forEach(function(f) { var el = document.getElementById('ep-micro-' + f); if (el) el.value = a.micros[f] !== undefined && a.micros[f] !== '' ? a.micros[f] : ''; });
+  ['ca','mg','na','k','so4','hco3','cl','co3','po4','no3','fe','mn','zn','cu','b','mo'].forEach(function(f) { var el = document.getElementById('ep-ideal-' + f); if (el) el.value = a.ideal[f] !== undefined && a.ideal[f] !== '' ? a.ideal[f] : ''; });
   document.querySelectorAll('#extracto-pasta-list .soil-analysis-card').forEach(function(c) { c.classList.toggle('active', c.getAttribute('data-id') === id); });
   window.epUpdateGeneralRef && window.epUpdateGeneralRef();
   window.epUpdateMicroRef && window.epUpdateMicroRef();
@@ -23678,9 +23757,33 @@ function createAguaTabHTML() {
   return analysisPresentHtml(html);
 }
 
+var AW_EQ_WEIGHTS = { K: 39.1, Ca: 20.04, Mg: 12.15, Na: 23, NO3: 14, PO4: 30.97, SO4: 16.03, Cl: 35.45, HCO3: 61, CO3: 30 };
+
+function normalizeAguaAnalysis(a) {
+  if (!a || typeof a !== 'object') return a;
+  if (!a.general || typeof a.general !== 'object') a.general = {};
+  if (!a.cations || typeof a.cations !== 'object') a.cations = {};
+  if (!a.anions || typeof a.anions !== 'object') a.anions = {};
+  if (!a.micros || typeof a.micros !== 'object') a.micros = {};
+  function syncBag(bag, keys) {
+    keys.forEach(function (macro) {
+      var key = macro === 'NO3' ? 'no3' : macro === 'PO4' ? 'po4' : macro === 'SO4' ? 'so4' : macro === 'HCO3' ? 'hco3' : macro === 'CO3' ? 'co3' : macro.toLowerCase();
+      var ppm = parseFloat(bag[key + '_ppm']);
+      var meq = parseFloat(bag[key + '_meq']);
+      var w = AW_EQ_WEIGHTS[macro];
+      if ((isNaN(ppm) || bag[key + '_ppm'] === '') && !isNaN(meq) && w) bag[key + '_ppm'] = (meq * w).toFixed(2);
+      if ((isNaN(meq) || bag[key + '_meq'] === '') && !isNaN(ppm) && w) bag[key + '_meq'] = (ppm / w).toFixed(2);
+    });
+  }
+  syncBag(a.cations, ['K', 'Ca', 'Mg', 'Na']);
+  syncBag(a.anions, ['NO3', 'PO4', 'SO4', 'Cl', 'HCO3', 'CO3']);
+  return a;
+}
+
 window.getAguaAnalyses = function getAguaAnalyses() {
   if (!currentProject.id) return [];
   if (!Array.isArray(currentProject.aguaAnalyses)) currentProject.aguaAnalyses = [];
+  currentProject.aguaAnalyses.forEach(normalizeAguaAnalysis);
   return currentProject.aguaAnalyses;
 };
 
@@ -23754,7 +23857,7 @@ window.saveAguaField = function saveAguaField(group, valueOrField, value) {
   else if (group === 'general' && a.general) { a.general[valueOrField] = value; }
   else if (group === 'acidId') { a.acidId = valueOrField; }
   else if (group === 'acidResidualMeq') { a.acidResidualMeq = valueOrField; }
-  else if (group === 'micros' && a.micros) { a.micros[valueOrField] = value; }
+  else if (group === 'micros') { if (!a.micros || typeof a.micros !== 'object') a.micros = {}; a.micros[valueOrField] = value; }
   window.saveAguaAnalysesToProject();
   if (group === 'meta') window.renderAguaList && window.renderAguaList();
   window.scheduleLabCompareRefresh && window.scheduleLabCompareRefresh('_awCompareState');

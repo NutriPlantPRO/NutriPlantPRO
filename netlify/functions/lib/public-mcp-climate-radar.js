@@ -141,6 +141,8 @@ function summarizeClimateLiveReading(r) {
   return {
     has_data: true,
     fetched_at: r.fetchedAt || null,
+    lat: asNum(r.lat),
+    lng: asNum(r.lng),
     temperature_c: asNum(r.temperature != null ? r.temperature : r.temperature_2m),
     humidity_pct: asNum(r.humidity != null ? r.humidity : r.relative_humidity_2m),
     shortwave_radiation_wm2: asNum(r.shortwaveRadiation),
@@ -295,7 +297,12 @@ function summarizeClimateAnalysis(ca) {
   if (live && live.has_data) {
     pushMetric('T', 'Temperatura', live.temperature_c, '°C', 'tiempo_actual');
     pushMetric('HR', 'Humedad relativa', live.humidity_pct, '%', 'tiempo_actual');
-    pushMetric('rain_today', 'Lluvia hoy', live.rain_today_mm, 'mm', 'tiempo_actual');
+    pushMetric('rad', 'Radiación solar', live.shortwave_radiation_wm2, 'W/m²', 'tiempo_actual');
+    pushMetric('uv', 'Índice UV', live.uv_index, null, 'tiempo_actual');
+    pushMetric('dew', 'Punto de rocío', live.dew_point_c, '°C', 'tiempo_actual');
+    pushMetric('wind', 'Viento', live.wind_speed_kmh, 'km/h', 'tiempo_actual');
+    pushMetric('cloud', 'Nubosidad', live.cloud_cover_pct, '%', 'tiempo_actual');
+    pushMetric('rain_today', 'Lluvia acumulada hoy', live.rain_today_mm, 'mm', 'tiempo_actual');
     pushMetric('et0_today', 'ET₀ hoy', live.et0_today_mm, 'mm', 'tiempo_actual');
   }
 
@@ -413,7 +420,7 @@ async function buildRadarImageSnapshot(supabase, row) {
       }
     },
     urls_expire_in_seconds: RADAR_SIGN_TTL_SEC,
-    note: 'URLs firmadas (~1 h). ChatGPT no analiza píxeles: pasa los enlaces y la fecha.'
+    note: 'URLs firmadas (~1 h). Para mostrar la imagen en el chat, usa show_my_radar_image. No analices píxeles.'
   };
 }
 
@@ -439,6 +446,25 @@ function radarHistoryMeta(row) {
  * Lista imágenes Radar del proyecto del usuario y firma URLs.
  * Por defecto firma cada imagen reciente (cap); request_id firma solo esa.
  */
+async function readReliefLinks(supabase, userId, projectId) {
+  const slope = await signedRadarUrl(supabase, String(userId) + '/' + String(projectId) + '/dem_slope.png');
+  const elev = await signedRadarUrl(supabase, String(userId) + '/' + String(projectId) + '/dem_elev.png');
+  return {
+    has_relief: !!slope,
+    slope_url: slope,
+    elev_url: elev
+  };
+}
+
+async function readPendingRadarImage(supabase, userId, projectId) {
+  try {
+    const jobs = require('./radar-pilot-job');
+    return await jobs.getPendingPilotJobForStatus(supabase, userId, projectId);
+  } catch (e) {
+    return null;
+  }
+}
+
 async function buildSubscriberRadar(supabase, userId, projectId, params) {
   if (!supabase || !userId || !projectId) {
     return { has_data: false, message: 'Sin contexto para Radar.' };
@@ -462,11 +488,17 @@ async function buildSubscriberRadar(supabase, userId, projectId, params) {
     return { has_data: false, error: 'radar_requests: ' + error.message };
   }
   const rows = data || [];
+  const pending = await readPendingRadarImage(supabase, userId, projectId);
+  const relief = await readReliefLinks(supabase, userId, projectId);
   if (!rows.length) {
     return {
-      has_data: false,
+      has_data: !!(relief && relief.has_relief),
       images_count: 0,
-      message: 'Sin imágenes Radar guardadas en este proyecto.',
+      pending_image: pending,
+      relief: relief,
+      message: pending
+        ? 'La imagen satelital se está generando. Vuelve a leer en unos minutos.'
+        : 'Sin imágenes Radar guardadas en este proyecto.',
       note: 'El usuario genera NDVI/NDMI/NDRE/RGB en Radar Satelital (créditos). Deep link: sección ubicación/radar del dashboard.'
     };
   }
@@ -528,12 +560,14 @@ async function buildSubscriberRadar(supabase, userId, projectId, params) {
     has_data: true,
     images_count: rows.length,
     signed_count: images.length,
+    pending_image: pending,
+    relief: relief,
     latest: images[0] || null,
     images,
     history: rows.map(radarHistoryMeta),
     chart_images,
     presentation_hint:
-      'Didáctico: 1) lista chart_images (fecha/periodo + capas con link), 2) ofrece abrir NDVI/NDMI/NDRE/RGB; si piden una fecha usa request_id. No analices píxeles. Clima completo va en detail.climate.',
+      'Didáctico: 1) lista chart_images (fecha/periodo + capas), 2) si piden ver NDVI, NDMI, NDRE, RGB, pendiente o altura, llama show_my_radar_image. No analices píxeles. Clima completo va en detail.climate.',
     note:
       'Cada imagen del proyecto trae links firmados NDVI/NDMI/NDRE/RGB (~1 h). Por defecto las más recientes (hasta ' +
       limit +
@@ -545,17 +579,359 @@ async function buildSubscriberRadar(supabase, userId, projectId, params) {
  * Radar Edáfico (SoilGrids) ya guardado en projects.data.radarEdafico.
  * Solo lectura; no consulta SoilGrids.
  */
+function periodDays(start, end) {
+  const a = Date.parse(String(start || '').slice(0, 10) + 'T12:00:00Z');
+  const b = Date.parse(String(end || '').slice(0, 10) + 'T12:00:00Z');
+  if (!Number.isFinite(a) || !Number.isFinite(b)) return null;
+  const days = Math.round((b - a) / 86400000) + 1;
+  return days > 0 ? days : null;
+}
+
+function summarizeLecturaSatelital(location, climateAnalysis) {
+  const loc = location && typeof location === 'object' ? location : {};
+  let state = loc.lecturaSatelital && typeof loc.lecturaSatelital === 'object' ? loc.lecturaSatelital : null;
+  if (state && Array.isArray(state.runs) && state.runs.length) {
+    const active =
+      state.runs.find(function (run) {
+        return run && run.id === state.activeRunId;
+      }) || state.runs[0];
+    if (active && Array.isArray(active.rows) && active.rows.length) {
+      state = Object.assign({}, state, {
+        frequency: active.frequency || state.frequency,
+        periods: active.periods != null ? active.periods : state.periods,
+        endDate: active.endDate || state.endDate,
+        rows: active.rows
+      });
+    }
+  }
+  const iqc =
+    climateAnalysis && climateAnalysis.irrigationQuickCalc && typeof climateAnalysis.irrigationQuickCalc === 'object'
+      ? climateAnalysis.irrigationQuickCalc
+      : null;
+  const kc = iqc ? asNum(iqc.kc) : null;
+  const kcCrop = iqc && iqc.cropName ? String(iqc.cropName) : null;
+  const kcStage = iqc && iqc.kcStage ? String(iqc.kcStage) : null;
+  const area = asNum(loc.areaHectares);
+  if (!state || !Array.isArray(state.rows) || !state.rows.length) {
+    return {
+      has_data: false,
+      message: 'Sin Lectura Satelital guardada.',
+      kc: kc,
+      kc_crop: kcCrop,
+      kc_stage: kcStage
+    };
+  }
+  const franjaRaw = asNum(state.franja_pct);
+  const franja =
+    franjaRaw != null && franjaRaw > 0 ? Math.min(100, Math.max(1, Math.round(franjaRaw))) : null;
+  const stripHa = area != null && franja != null ? Math.round(area * franja) / 100 : null;
+  const rows = state.rows
+    .slice()
+    .sort(function (a, b) {
+      return (Number(a && a.index) || 0) - (Number(b && b.index) || 0);
+    })
+    .map(function (r) {
+      const row = r && typeof r === 'object' ? r : {};
+      const et0 = asNum(row.et0_sum);
+      const riegoM3 = asNum(row.riego_m3);
+      let riegoMm = asNum(row.riego_mm);
+      if (riegoMm == null && riegoM3 != null && stripHa) riegoMm = round1(riegoM3 / (stripHa * 10));
+      const rain = asNum(row.rain_sum);
+      const hasRain = rain != null;
+      const hasRiego = riegoMm != null;
+      return {
+        index: row.index != null ? row.index : null,
+        id: row.index != null ? 'P' + (Number(row.index) + 1) : null,
+        request_id: row.request_id || null,
+        days: periodDays(row.date_start, row.date_end),
+        label: row.label || null,
+        date_start: row.date_start || null,
+        date_end: row.date_end || null,
+        ndvi_mean: asNum(row.ndvi_mean),
+        ndmi_mean: asNum(row.ndmi_mean),
+        ndre_mean: asNum(row.ndre_mean),
+        vpd_mean: asNum(row.vpd_mean),
+        vpd_min: asNum(row.vpd_min),
+        vpd_max: asNum(row.vpd_max),
+        vpd_hours_low: asNum(row.vpd_hours_low),
+        vpd_hours_opt: asNum(row.vpd_hours_opt),
+        vpd_hours_high: asNum(row.vpd_hours_high),
+        et0_mm: et0,
+        etc_mm: et0 != null && kc != null ? round1(et0 * kc) : null,
+        rain_mm: rain,
+        rain_riego_mm: !hasRain && !hasRiego ? null : round1((hasRain ? rain : 0) + (hasRiego ? riegoMm : 0)),
+        riego_m3: riegoM3,
+        riego_mm: riegoMm,
+        status: row.status || null,
+        lookback_expanded: !!row.lookback_expanded
+      };
+    });
+  return {
+    has_data: true,
+    frequency: state.frequency || null,
+    periods: state.periods != null ? state.periods : rows.length,
+    end_date: state.endDate || null,
+    franja_pct: franja,
+    predio_ha: area,
+    franja_ha: stripHa,
+    kc: kc,
+    kc_crop: kcCrop,
+    kc_stage: kcStage,
+    rows: rows,
+    chart: {
+      labels: rows.map(function (r) {
+        return r.label || r.id;
+      }),
+      lines: {
+        ndvi: rows.map(function (r) { return r.ndvi_mean; }),
+        ndmi: rows.map(function (r) { return r.ndmi_mean; }),
+        ndre: rows.map(function (r) { return r.ndre_mean; }),
+        et0_mm: rows.map(function (r) { return r.et0_mm; }),
+        etc_mm: rows.map(function (r) { return r.etc_mm; }),
+        rain_mm: rows.map(function (r) { return r.rain_mm; }),
+        riego_mm: rows.map(function (r) { return r.riego_mm; }),
+        rain_riego_mm: rows.map(function (r) { return r.rain_riego_mm; })
+      },
+      bars: {
+        vpd_hours_low: rows.map(function (r) { return r.vpd_hours_low; }),
+        vpd_hours_opt: rows.map(function (r) { return r.vpd_hours_opt; }),
+        vpd_hours_high: rows.map(function (r) { return r.vpd_hours_high; })
+      },
+      kc: kc
+    },
+    note:
+      'riego_mm es la lámina en la franja regada. riego_m3 es el mismo riego en volumen de esa franja. 1 mm en la franja = 10 m³ × ha de franja. ETc = ET₀ × Kc. El Kc es el mismo de Clima. Valores en mm y m³ internos.'
+  };
+}
+
 function buildSubscriberRadarEdafico(projectData, params) {
   const { formatRadarEdaficoForApi } = require('./soilgrids');
   const cache =
     projectData && projectData.radarEdafico && typeof projectData.radarEdafico === 'object'
       ? projectData.radarEdafico
       : null;
-  const depth =
-    params && (params.depth || params.profundidad || params.edafico_depth)
-      ? String(params.depth || params.profundidad || params.edafico_depth)
-      : null;
-  return formatRadarEdaficoForApi(cache, { depth: depth || undefined });
+  const rawDepth = params && (params.depth || params.profundidad || params.edafico_depth);
+  const depth = normalizeEdaficoDepth(rawDepth);
+  const formatted = formatRadarEdaficoForApi(cache, { depth: depth || undefined });
+  if (!formatted || !formatted.has_data) return formatted;
+  const cc = normalizeEdaficoCc(params && (params.cc_kpa || params.cc || params.fc_kpa));
+  const viewDepth = depth || '0-5cm';
+  formatted.depth = viewDepth;
+  formatted.cc_kpa = Number(cc);
+  formatted.stratum = buildEdaficoStratum(cache, viewDepth, cc);
+  formatted.prefs = readStoredEdaficoPrefs(projectData);
+  formatted.root_zone = buildEdaficoRootZone(cache, formatted.prefs, cc, projectData);
+  return formatted;
+}
+
+function readStoredEdaficoPrefs(projectData) {
+  const raw = projectData && projectData.radarEdaficoPrefs;
+  const prefs = raw && typeof raw === 'object' ? raw : {};
+  const root = Math.round(Number(prefs.root_cm));
+  const wet = Math.round(Number(prefs.wet_pct));
+  const deplete = Math.round(Number(prefs.deplete_pct));
+  return {
+    root_cm: Number.isFinite(root) ? Math.max(5, Math.min(200, Math.round(root / 5) * 5)) : 60,
+    wet_pct: Number.isFinite(wet) ? Math.max(1, Math.min(100, wet)) : 100,
+    deplete_pct: Number.isFinite(deplete) ? Math.max(5, Math.min(95, deplete)) : 50
+  };
+}
+
+function buildEdaficoProfile(cache) {
+  const viz = loadEdaficoViz();
+  const depths = ['0-5cm', '5-15cm', '15-30cm', '30-60cm', '60-100cm', '100-200cm'];
+  if (!cache || !cache.by_depth) return [];
+  return depths
+    .filter(function (depth) {
+      return cache.by_depth[depth] && cache.by_depth[depth].properties;
+    })
+    .map(function (depth) {
+      const props = cache.by_depth[depth].properties || {};
+      const soc = propQ50(props, 'soc');
+      const nitrogen = propQ50(props, 'nitrogen');
+      return {
+        depth: depth,
+        ph: propQ50(props, 'phh2o'),
+        cec: propQ50(props, 'cec'),
+        soc: soc,
+        om: viz ? viz.omFromSoc(soc) : null,
+        cn: viz ? viz.cnRatio(soc, nitrogen) : null,
+        clay: propQ50(props, 'clay'),
+        silt: propQ50(props, 'silt'),
+        sand: propQ50(props, 'sand'),
+        bdod: propQ50(props, 'bdod')
+      };
+    });
+}
+
+function buildEdaficoRootZone(cache, prefs, ccRef, projectData) {
+  const viz = loadEdaficoViz();
+  if (!cache || !cache.by_depth || !viz) {
+    return { ready: false, message: 'La zona radicular todavía no se puede calcular.' };
+  }
+  const loc = projectData && projectData.location ? projectData.location : {};
+  const areaHa = Number(cache.area_ha) || Number(loc.areaHectares) || 0;
+  const root = viz.rootZoneStorage(cache, {
+    rootCm: prefs.root_cm,
+    areaHa: areaHa,
+    wetPct: prefs.wet_pct,
+    depletePct: prefs.deplete_pct,
+    ccRef: ccRef === '10' ? '10' : '33'
+  });
+  if (!root || !root.layers || !root.layers.length) {
+    return {
+      ready: false,
+      root_cm: prefs.root_cm,
+      wet_pct: prefs.wet_pct,
+      deplete_pct: prefs.deplete_pct,
+      area_ha: areaHa,
+      message: 'El agua de la zona radicular todavía se está completando.'
+    };
+  }
+  const thickMm = prefs.root_cm * 10;
+  return {
+    ready: true,
+    root_cm: prefs.root_cm,
+    wet_pct: prefs.wet_pct,
+    deplete_pct: prefs.deplete_pct,
+    area_ha: areaHa,
+    cc_kpa: ccRef === '10' ? 10 : 33,
+    layers: root.layers,
+    lamina_cc_mm: root.lamina_cc_mm,
+    lamina_pmp_mm: root.lamina_pmp_mm,
+    lamina_au_mm: root.lamina_au_mm,
+    lamina_easy_mm: root.lamina_easy_mm,
+    m3_ha_cc: root.m3_ha_cc,
+    m3_ha_pmp: root.m3_ha_pmp,
+    m3_ha_au: root.m3_ha_au,
+    m3_ha_easy: root.m3_ha_easy,
+    m3_project_au: root.m3_project_au,
+    m3_project_easy: root.m3_project_easy,
+    cc_vol_pct: thickMm > 0 ? Math.round((root.lamina_cc_mm / thickMm) * 1000) / 10 : null,
+    pmp_vol_pct: thickMm > 0 ? Math.round((root.lamina_pmp_mm / thickMm) * 1000) / 10 : null
+  };
+}
+
+const EDAFICO_DEPTHS = ['0-5cm', '5-15cm', '15-30cm', '30-60cm', '60-100cm', '100-200cm'];
+
+function normalizeEdaficoDepth(raw) {
+  const text = String(raw || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/centimetros|centimetro|cm/g, '')
+    .replace(/\s+/g, '');
+  if (!text) return '';
+  const range = text.match(/(\d+)(?:a|al|-|–|—)(\d+)/);
+  const key = range ? range[1] + '-' + range[2] + 'cm' : '';
+  if (EDAFICO_DEPTHS.indexOf(key) >= 0) return key;
+  const compact = String(raw || '').replace(/\s+/g, '').toLowerCase();
+  if (EDAFICO_DEPTHS.indexOf(compact) >= 0) return compact;
+  return '';
+}
+
+function normalizeEdaficoCc(raw) {
+  const n = Number(String(raw == null ? '' : raw).replace(/[^\d.]/g, ''));
+  return n === 10 ? '10' : '33';
+}
+
+function loadEdaficoViz() {
+  if (global.NpEdaficoViz) return global.NpEdaficoViz;
+  try {
+    require('../../../assets/np-edafico-viz.js');
+  } catch (e) {
+    return null;
+  }
+  return global.NpEdaficoViz || null;
+}
+
+function propQ50(props, key) {
+  const p = props && props[key];
+  const n = p && p.q50 != null ? Number(p.q50) : NaN;
+  return Number.isFinite(n) ? n : null;
+}
+
+function buildEdaficoStratum(cache, depth, ccRef) {
+  const block = cache && cache.by_depth && cache.by_depth[depth];
+  const props = block && block.properties ? block.properties : null;
+  if (!props) {
+    return {
+      depth: depth,
+      ready: false,
+      message: 'Ese estrato todavía no está en la consulta guardada.'
+    };
+  }
+  const viz = loadEdaficoViz();
+  const sand = propQ50(props, 'sand');
+  const silt = propQ50(props, 'silt');
+  const clay = propQ50(props, 'clay');
+  const derived = block.derived && block.derived.texture ? block.derived.texture : null;
+  const classUsda =
+    (derived && derived.class_usda) ||
+    (viz && sand != null && silt != null && clay != null ? viz.classifyUSDA(sand, silt, clay) : null);
+  const cards = [];
+  const order = [
+    ['phh2o', 'pH'],
+    ['cec', 'CIC'],
+    ['soc', 'Carbono orgánico'],
+    ['om', 'Materia orgánica est.'],
+    ['nitrogen', 'Nitrógeno total'],
+    ['cn', 'Relación C/N'],
+    ['bdod', 'Densidad aparente'],
+    ['cfvo', 'Fragmentos gruesos'],
+    ['sand', 'Arena'],
+    ['silt', 'Limo'],
+    ['clay', 'Arcilla']
+  ];
+  order.forEach(function (item) {
+    const key = item[0];
+    if (key === 'om') {
+      const om = viz ? viz.omFromSoc(propQ50(props, 'soc')) : null;
+      if (om == null) return;
+      cards.push({ key: key, label: item[1], value: om, unit: '%', note: 'SOC × 1.724' });
+      return;
+    }
+    if (key === 'cn') {
+      const cn = viz ? viz.cnRatio(propQ50(props, 'soc'), propQ50(props, 'nitrogen')) : null;
+      if (cn == null) return;
+      cards.push({ key: key, label: item[1], value: cn, unit: '', note: 'SOC / N total' });
+      return;
+    }
+    const prop = props[key];
+    if (!prop || prop.q50 == null) return;
+    cards.push({
+      key: key,
+      label: prop.label || item[1],
+      value: prop.q50,
+      unit: prop.unit || '',
+      q05: prop.q05 != null ? prop.q05 : null,
+      q95: prop.q95 != null ? prop.q95 : null
+    });
+  });
+  const hyd = viz ? viz.layerHydraulics(props, depth, ccRef === '10' ? '10' : '33') : null;
+  return {
+    depth: depth,
+    ready: true,
+    cards: cards,
+    texture: {
+      sand: sand,
+      silt: silt,
+      clay: clay,
+      class_usda: classUsda,
+      fractions_normalized: !!(derived && derived.fractions_normalized)
+    },
+    water: {
+      cc_kpa: ccRef === '10' ? 10 : 33,
+      pmp_kpa: 1500,
+      retention: {
+        wv0010: propQ50(props, 'wv0010'),
+        wv0033: propQ50(props, 'wv0033'),
+        wv1500: propQ50(props, 'wv1500')
+      },
+      hydraulics: hyd,
+      pending: !hyd
+    }
+  };
 }
 
 module.exports = {
@@ -565,7 +941,15 @@ module.exports = {
   summarizeIrrigationQuickCalc,
   summarizeClimateLiveReading,
   buildSubscriberRadar,
+  summarizeLecturaSatelital,
   buildSubscriberRadarEdafico,
+  buildEdaficoStratum,
+  buildEdaficoRootZone,
+  buildEdaficoProfile,
+  readStoredEdaficoPrefs,
+  normalizeEdaficoDepth,
+  normalizeEdaficoCc,
+  loadEdaficoViz,
   buildRadarImageSnapshot,
   RADAR_DEFAULT_LIMIT,
   RADAR_SIGN_TTL_SEC

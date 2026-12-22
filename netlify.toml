@@ -81,7 +81,7 @@
 
 [functions."nutriplant-public-mcp"]
   timeout = 26
-  included_files = ["netlify/functions/lib/mcp-ui/**", "netlify/functions/lib/nutriplant-placement-map.md"]
+  included_files = ["netlify/functions/lib/mcp-ui/**", "netlify/functions/lib/nutriplant-placement-map.md", "assets/np-edafico-viz.js", "assets/np-fertigation-dist-suggest.js", "assets/np-fertigation-program-generator.js", "assets/hydro-acid-legend.js", "assets/np-foliar-ratios-core.js"]
 
 [functions."nutriplant-admin-mcp"]
   timeout = 26

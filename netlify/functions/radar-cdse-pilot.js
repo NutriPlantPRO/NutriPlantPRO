@@ -93,11 +93,11 @@ exports.handler = async (event) => {
     return jsonResponse(401, { error: 'Falta access_token o Authorization Bearer' });
   }
 
-  const { data: userData, error: userErr } = await supabase.auth.getUser(accessToken);
-  if (userErr || !userData?.user?.id) {
+  const { resolveRadarUserId } = require('./lib/radar-user-auth');
+  const userId = await resolveRadarUserId(supabase, accessToken);
+  if (!userId) {
     return jsonResponse(401, { error: 'Token inválido o expirado' });
   }
-  const userId = userData.user.id;
 
   const polygon = normalizePolygon(body.polygon);
   if (!polygon) {

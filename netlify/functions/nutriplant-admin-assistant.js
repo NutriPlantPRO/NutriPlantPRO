@@ -6825,6 +6825,10 @@ async function handleRadarProject(supabase, params) {
     location: summarizeLocation(data.location),
     has_polygon: hasPoly,
     can_generate_radar: hasPoly,
+    lectura_satelital: require('./lib/public-mcp-climate-radar').summarizeLecturaSatelital(
+      data.location,
+      data.climateAnalysis
+    ),
     latest_radar: displayRadar,
     radar_view: {
       request_id: viewRow ? viewRow.id : null,
@@ -7933,7 +7937,7 @@ function handlePlacementMap(params) {
     'Guardar fertirriego: action my_program_project_update, section fertirriego, y program_data con requirements y program juntos. Sin merge, esa sección se reemplaza entera.',
     'Guardar granular: la misma action, section granular, con requirements y program juntos.',
     'La curva del tablero vive en calculators.extraccionEtapa. section calculators de esta API escribe calculations, no calculators. No digas que la curva quedó en la distribución del proyecto si solo se mandó section calculators.',
-    'Esta API no guarda labs, hidroponía, ubicación ni proyectos de clientes. Si la hoja pide esas carpetas, dilo. No finjas el guardado.',
+    'Esta API no guarda labs, hidroponía, ubicación ni proyectos de clientes. Tampoco genera imagen satelital, relieve ni Lectura Satelital. Si la hoja pide esas carpetas, dilo. No finjas el guardado.',
     'Los proyectos de clientes son solo lectura.',
     'Después de guardar, vuelve a leer con my_program_project_get. Recién si el dato está ahí, di que quedó.'
   ].join('\n');

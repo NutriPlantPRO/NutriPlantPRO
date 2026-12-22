@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>NutriPlant · Serie VPD</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    :root { --bg:#0b1220; --text:#e5e7eb; --muted:#94a3b8; --line:#1f2937; }
+    * { box-sizing: border-box; }
+    html, body { margin:0; background:var(--bg); color:var(--text); font-family: ui-sans-serif, system-ui, sans-serif; }
+    .wrap { padding: 12px; }
+    h1 { margin: 0 0 6px; font-size: 16px; }
+    h2 { margin: 14px 0 6px; font-size: 13px; color: #fdba74; }
+    .meta, .help, .empty { color: var(--muted); font-size: 12px; margin-bottom: 8px; }
+    .empty { color: #fbbf24; }
+    .scroll { overflow: auto; max-height: 280px; margin-bottom: 10px; }
+    table { border-collapse: collapse; width: 100%; min-width: 920px; font-size: 11px; }
+    th, td { border-bottom: 1px solid var(--line); padding: 5px 6px; text-align: center; white-space: nowrap; }
+    th { color: #fdba74; }
+    td.low, .vpd.low { color: #93c5fd; }
+    td.high, .vpd.high { color: #fca5a5; }
+    td.optimal, .vpd.optimal { color: #86efac; }
+    canvas { display: block; width: 100%; height: 300px; background: #020617; border-radius: 10px; }
+    .chartbox { overflow-x: auto; height: 320px; }
+    .chartinner { height: 300px; min-width: 100%; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>Serie VPD por Rango</h1>
+    <div class="meta" id="meta"></div>
+    <div class="help" id="help"></div>
+    <div class="empty" id="empty" hidden></div>
+    <h2>Serie por periodo</h2>
+    <div class="scroll"><table id="summary" hidden></table></div>
+    <h2 id="chartTitle">Gráfica</h2>
+    <div class="chartbox"><div class="chartinner" id="chartinner"><canvas id="chart"></canvas></div></div>
+    <h2 id="hoursTitle">Detalle de horas</h2>
+    <div class="scroll"><table id="hours" hidden></table></div>
+  </div>
+  <script>
+(function () {
+  'use strict';
+  var chart = null;
+  function openai() { return typeof window !== 'undefined' ? window.openai : undefined; }
+  function viewFrom(payload) {
+    if (!payload || typeof payload !== 'object') return null;
+    if (payload.view && payload.view.summary_rows) return payload.view;
+    if (payload.summary_rows) return payload;
+    if (payload.structuredContent) return viewFrom(payload.structuredContent);
+    return null;
+  }
+  function fmt(n, d) {
+    if (n == null || n === '' || !Number.isFinite(Number(n))) return '—';
+    return Number(n).toLocaleString('es-MX', { maximumFractionDigits: d == null ? 2 : d });
+  }
+  function bandPlugin() {
+    return {
+      id: 'vpdBand',
+      beforeDraw: function (c) {
+        var scale = c.scales.yVpd || c.scales.y;
+        if (!scale || !c.chartArea) return;
+        var top = scale.getPixelForValue(1.5);
+        var bot = scale.getPixelForValue(0.5);
+        var ctx = c.ctx;
+        ctx.save();
+        ctx.fillStyle = 'rgba(34, 197, 94, 0.16)';
+        ctx.fillRect(c.chartArea.left, top, c.chartArea.right - c.chartArea.left, bot - top);
+        ctx.restore();
+      }
+    };
+  }
+  function hoursMax(rows, keys) {
+    var max = 0;
+    (rows || []).forEach(function (r) {
+      var t = keys.reduce(function (s, k) { return s + (Number(r[k]) || 0); }, 0);
+      if (t > max) max = t;
+    });
+    if (max <= 24) return 24;
+    var step = max <= 120 ? 20 : max <= 400 ? 50 : 100;
+    return Math.ceil(max / step) * step;
+  }
+  function draw(view) {
+    var canvas = document.getElementById('chart');
+    if (chart) { chart.destroy(); chart = null; }
+    if (!window.Chart || !view) return;
+    var kind = view.chart_kind;
+    if (kind === 'hourly_curve') {
+      var pts = view.hourly_curve || [];
+      document.getElementById('chartinner').style.width = Math.max(640, pts.length * 16) + 'px';
+      chart = new Chart(canvas, {
+        type: 'line',
+        data: {
+          labels: pts.map(function (p) { return p.label; }),
+          datasets: [{
+            label: 'VPD (kPa)',
+            data: pts.map(function (p) { return p.vpd; }),
+            borderColor: '#fb923c',
+            pointRadius: 2,
+            tension: 0.2,
+            yAxisID: 'yVpd'
+          }]
+        },
+        plugins: [bandPlugin()],
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { position: 'bottom', labels: { color: '#e5e7eb' } }, title: { display: true, text: 'VPD hora a hora · banda verde 0.5–1.5 kPa', color: '#e5e7eb' } },
+          scales: {
+            x: { ticks: { color: '#94a3b8', maxRotation: 45, autoSkip: true, maxTicksLimit: 16 }, grid: { color: '#1f2937' } },
+            yVpd: { position: 'left', ticks: { color: '#94a3b8' }, grid: { color: '#1f2937' }, title: { display: true, text: 'kPa', color: '#94a3b8' } }
+          }
+        }
+      });
+      return;
+    }
+    document.getElementById('chartinner').style.width = '100%';
+    var rows = kind === 'period_bars' ? (view.summary_rows || []) : (view.daily_rows || []);
+    var labels = rows.map(function (r) { return kind === 'period_bars' ? r.period : String(r.date || r.period || '').slice(5); });
+    var datasets = [
+      { type: 'bar', label: 'Horas VPD bajo', data: rows.map(function (r) { return r.hoursLow; }), backgroundColor: 'rgba(29,78,216,0.45)', stack: 'h', yAxisID: 'y' },
+      { type: 'bar', label: 'Horas VPD óptimo', data: rows.map(function (r) { return r.hoursOptimal; }), backgroundColor: 'rgba(22,163,74,0.40)', stack: 'h', yAxisID: 'y' },
+      { type: 'bar', label: 'Horas VPD alto', data: rows.map(function (r) { return r.hoursHigh; }), backgroundColor: 'rgba(127,29,29,0.50)', stack: 'h', yAxisID: 'y' }
+    ];
+    if (kind === 'period_bars' || kind === 'daily_hours') {
+      datasets.push({ type: 'line', label: 'VPD máx', data: rows.map(function (r) { return r.maxVpd; }), borderColor: '#f87171', yAxisID: 'yVpd', tension: 0.2 });
+      datasets.push({ type: 'line', label: 'VPD mín', data: rows.map(function (r) { return r.minVpd; }), borderColor: '#60a5fa', yAxisID: 'yVpd', tension: 0.2 });
+    }
+    chart = new Chart(canvas, {
+      data: { labels: labels, datasets: datasets },
+      plugins: [bandPlugin()],
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { labels: { color: '#e5e7eb', boxWidth: 10, font: { size: 10 } } },
+          title: {
+            display: true,
+            color: '#e5e7eb',
+            text: kind === 'period_bars' ? 'Una barra por periodo, con el mismo resumen de la tabla' : 'Horas de los primeros 30 días desde el inicio'
+          }
+        },
+        scales: {
+          x: { stacked: true, ticks: { color: '#94a3b8', maxRotation: 45 }, grid: { color: '#1f2937' } },
+          y: { stacked: true, min: 0, max: hoursMax(rows, ['hoursLow', 'hoursOptimal', 'hoursHigh']), ticks: { color: '#94a3b8' }, title: { display: true, text: 'Horas', color: '#94a3b8' } },
+          yVpd: { position: 'right', ticks: { color: '#94a3b8' }, grid: { drawOnChartArea: false }, title: { display: true, text: 'VPD kPa', color: '#94a3b8' } }
+        }
+      }
+    });
+  }
+  function render(view) {
+    var empty = document.getElementById('empty');
+    if (!view || !view.summary_rows || !view.summary_rows.length) {
+      empty.hidden = false;
+      empty.textContent = 'Todavía no hay una serie de VPD para mostrar.';
+      return;
+    }
+    empty.hidden = true;
+    document.getElementById('meta').textContent = [
+      view.project_name || '',
+      view.granularity_label || '',
+      (view.start_date || '') + ' a ' + (view.end_date || ''),
+      (view.summary_rows.length || 0) + ' periodos'
+    ].filter(Boolean).join(' · ');
+    document.getElementById('help').textContent = (view.limits_note || '') + ' Rango óptimo 0.5–1.5 kPa.';
+    var heads = ['Periodo', 'VPD máx', 'Hora máx', 'VPD mín', 'Hora mín', 'Horas > 1.5', 'Horas < 0.5', 'Horas óptimas', '% estrés', 'UV máx'];
+    var html = '<thead><tr>' + heads.map(function (h) { return '<th>' + h + '</th>'; }).join('') + '</tr></thead><tbody>';
+    view.summary_rows.forEach(function (r) {
+      html += '<tr>' +
+        '<td>' + (r.period || '—') + '</td>' +
+        '<td class="' + (r.maxVpd > 1.5 ? 'high' : r.maxVpd < 0.5 ? 'low' : 'optimal') + '">' + fmt(r.maxVpd) + '</td>' +
+        '<td>' + (r.maxAt || '—') + '</td>' +
+        '<td class="' + (r.minVpd > 1.5 ? 'high' : r.minVpd < 0.5 ? 'low' : 'optimal') + '">' + fmt(r.minVpd) + '</td>' +
+        '<td>' + (r.minAt || '—') + '</td>' +
+        '<td>' + fmt(r.hoursHigh, 0) + '</td>' +
+        '<td>' + fmt(r.hoursLow, 0) + '</td>' +
+        '<td>' + fmt(r.hoursOptimal, 0) + '</td>' +
+        '<td>' + fmt(r.stressPct, 1) + '% · ' + (r.stress_label || '') + '</td>' +
+        '<td>' + fmt(r.maxUv, 1) + '</td>' +
+        '</tr>';
+    });
+    var summary = document.getElementById('summary');
+    summary.hidden = false;
+    summary.innerHTML = html + '</tbody>';
+    var win = view.hours_window || {};
+    document.getElementById('hoursTitle').textContent =
+      'Detalle de horas · ' + (win.windowStart || '') + ' a ' + (win.windowEnd || '') +
+      ' · ' + (view.hours_listed || 0) + ' horas · críticas ' + (view.critical_hours || 0);
+    var hourHeads = ['Fecha/Hora', 'VPD', 'Temp °C', 'HR %', 'Radiación', 'Tipo', 'Índice UV'];
+    var hourHtml = '<thead><tr>' + hourHeads.map(function (h) { return '<th>' + h + '</th>'; }).join('') + '</tr></thead><tbody>';
+    (view.hour_rows || []).forEach(function (r) {
+      var type = r.type === 'high' ? 'Alto' : r.type === 'low' ? 'Bajo' : 'Óptimo';
+      hourHtml += '<tr>' +
+        '<td>' + (r.at || '—') + '</td>' +
+        '<td class="vpd ' + (r.type || '') + '">' + fmt(r.vpd) + '</td>' +
+        '<td>' + fmt(r.temperature, 1) + '</td>' +
+        '<td>' + fmt(r.humidity, 1) + '</td>' +
+        '<td>' + (r.shortwaveRadiationWm2 == null ? '—' : fmt(r.shortwaveRadiationWm2, 0) + ' W/m²') + '</td>' +
+        '<td class="' + (r.type || '') + '">' + type + '</td>' +
+        '<td>' + fmt(r.uvIndex, 1) + '</td>' +
+        '</tr>';
+    });
+    var hours = document.getElementById('hours');
+    hours.hidden = false;
+    hours.innerHTML = hourHtml + '</tbody>';
+    draw(view);
+  }
+  function refresh() {
+    var api = openai();
+    render(viewFrom(api && api.toolOutput) || viewFrom(api && api.toolInput));
+  }
+  window.addEventListener('message', refresh);
+  window.addEventListener('load', refresh);
+  refresh();
+})();
+  </script>
+</body>
+</html>

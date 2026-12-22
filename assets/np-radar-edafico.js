@@ -502,12 +502,50 @@
     return Math.round(n * 100) / 100;
   }
 
+  function rootDepthChoices(currentCm) {
+    var choices = [];
+    for (var cm = 5; cm <= 200; cm += 5) choices.push(cm);
+    var cur = Math.round(Number(currentCm));
+    if (Number.isFinite(cur) && cur >= 5 && cur <= 200 && choices.indexOf(cur) < 0) {
+      choices.push(cur);
+      choices.sort(function (a, b) {
+        return a - b;
+      });
+    }
+    return choices;
+  }
+
+  function rootDepthSelectHtml(currentCm) {
+    var cur = Math.round(Number(currentCm));
+    if (!Number.isFinite(cur)) cur = 60;
+    return (
+      '<select id="edaficoRootCm" aria-label="' +
+      t('radar.edafico_root_depth', 'Prof. radicular ({unit})', { unit: unitLabel('depth') }) +
+      '" style="min-width:110px;border:1px solid #d6c7b0;border-radius:8px;padding:6px;background:#fff;color:#5c4030;font-weight:600;">' +
+      rootDepthChoices(cur)
+        .map(function (cm) {
+          var label = isUs() ? fmt(convertQty(cm, 'cm', 'in'), 1) + ' in' : cm + ' cm';
+          return (
+            '<option value="' +
+            cm +
+            '"' +
+            (cm === cur ? ' selected' : '') +
+            '>' +
+            label +
+            '</option>'
+          );
+        })
+        .join('') +
+      '</select>'
+    );
+  }
+
   function rootControls() {
     var rootEl = document.getElementById('edaficoRootCm');
     var raw = rootEl ? Number(rootEl.value) : NaN;
     var rootCm;
     if (Number.isFinite(raw)) {
-      rootCm = isUs() ? convertQty(raw, 'in', 'cm') : raw;
+      rootCm = raw;
     } else if (Number.isFinite(window.__edaficoRootCmCanon)) {
       rootCm = window.__edaficoRootCmCanon;
     } else {
@@ -515,12 +553,35 @@
     }
     rootCm = Math.max(5, Math.min(200, rootCm));
     window.__edaficoRootCmCanon = rootCm;
+    var wetRaw = Number((document.getElementById('edaficoWetPct') || {}).value);
+    var depleteRaw = Number((document.getElementById('edaficoDepletePct') || {}).value);
     return {
       rootCm: rootCm,
-      wetPct: Number((document.getElementById('edaficoWetPct') || {}).value) || 100,
-      depletePct: Number((document.getElementById('edaficoDepletePct') || {}).value) || 50,
+      wetPct: Number.isFinite(wetRaw) ? wetRaw : Number(window.__edaficoWetPct) || 100,
+      depletePct: Number.isFinite(depleteRaw) ? depleteRaw : Number(window.__edaficoDepletePct) || 50,
       ccRef: waterCcRef()
     };
+  }
+
+  function applyEdaficoPrefs(prefs) {
+    if (!prefs || typeof prefs !== 'object') return;
+    var root = Math.round(Number(prefs.root_cm));
+    var wet = Math.round(Number(prefs.wet_pct));
+    var deplete = Math.round(Number(prefs.deplete_pct));
+    if (Number.isFinite(root)) window.__edaficoRootCmCanon = Math.max(5, Math.min(200, root));
+    if (Number.isFinite(wet)) window.__edaficoWetPct = Math.max(1, Math.min(100, wet));
+    if (Number.isFinite(deplete)) window.__edaficoDepletePct = Math.max(5, Math.min(95, deplete));
+  }
+
+  function saveEdaficoPrefs() {
+    var ctrl = rootControls();
+    window.__edaficoWetPct = ctrl.wetPct;
+    window.__edaficoDepletePct = ctrl.depletePct;
+    callApi('save_prefs', false, {
+      root_cm: ctrl.rootCm,
+      wet_pct: ctrl.wetPct,
+      deplete_pct: ctrl.depletePct
+    }).catch(function () {});
   }
 
   function refreshDepthOptions() {
@@ -574,8 +635,6 @@
       .join('');
     var easyLo = root.lamina_au_mm * 0.4;
     var easyHi = root.lamina_au_mm * 0.6;
-    var rootDisplay = isUs() ? convertQty(ctrl.rootCm, 'cm', 'in') : ctrl.rootCm;
-    var rootStep = isUs() ? 1 : 5;
     var depthDisp = q(ctrl.rootCm, 'depth', 1);
     wrap.innerHTML =
       '<div style="background:#fff;border:1px solid #e7ddd0;border-radius:12px;padding:12px 14px;">' +
@@ -594,11 +653,9 @@
       '<div style="display:flex;flex-wrap:wrap;gap:10px;margin-bottom:10px;font-size:12px;color:#5c4030;">' +
       '<label>' +
       t('radar.edafico_root_depth', 'Prof. radicular ({unit})', { unit: unitLabel('depth') }) +
-      '<br><input id="edaficoRootCm" type="number" min="2" max="400" step="' +
-      rootStep +
-      '" value="' +
-      fmt(rootDisplay, isUs() ? 1 : 0) +
-      '" style="width:90px;border:1px solid #d6c7b0;border-radius:8px;padding:6px;"></label>' +
+      '<br>' +
+      rootDepthSelectHtml(ctrl.rootCm) +
+      '</label>' +
       '<label>' +
       t('radar.edafico_area', 'Superficie ({unit})', { unit: unitLabel('area') }) +
       '<br><input id="edaficoAreaHa" type="number" step="0.01" value="' +
@@ -684,6 +741,7 @@
       if (el && !el._edaficoBound) {
         el._edaficoBound = true;
         el.addEventListener('change', function () {
+          saveEdaficoPrefs();
           renderAll(window.__nutriplantRadarEdaficoCache || null);
         });
         el.addEventListener('input', function () {
@@ -735,6 +793,7 @@
       { key: 'om', label: 'MO est.' },
       { key: 'cn', label: 'C/N' },
       { key: 'clay', label: 'Arcilla' },
+      { key: 'silt', label: 'Limo' },
       { key: 'sand', label: 'Arena' },
       { key: 'bdod', label: 'Densidad aparente' }
     ];
@@ -989,7 +1048,7 @@
     renderNotes(cache);
   }
 
-  async function callApi(action, force) {
+  async function callApi(action, force, extra) {
     var projectId = currentProjectId();
     if (!projectId) {
       setHint(t('radar.edafico_no_project', 'Abre un proyecto sincronizado en la nube.'), true);
@@ -1003,11 +1062,16 @@
     var res = await fetch(apiUrl('/api/radar-edafico'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
-      body: JSON.stringify({
-        action: action,
-        project_id: projectId,
-        force: !!force
-      })
+      body: JSON.stringify(
+        Object.assign(
+          {
+            action: action,
+            project_id: projectId,
+            force: !!force
+          },
+          extra || {}
+        )
+      )
     });
     var data = await res.json().catch(function () {
       return {};
@@ -1133,6 +1197,7 @@
     try {
       var data = await callApi('status', false);
       if (!data) return;
+      applyEdaficoPrefs(data.prefs);
       if (!data.has_polygon) {
         setHint(
           t('radar.edafico_need_polygon', 'Guarda el polígono en «Radar del cultivo» para poder consultar el suelo.'),

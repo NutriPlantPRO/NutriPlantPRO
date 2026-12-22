@@ -1417,11 +1417,11 @@ exports.handler = async (event) => {
     return jsonResponse(401, { error: 'Falta access_token o cabecera Authorization' });
   }
 
-  const { data: userData, error: userErr } = await supabase.auth.getUser(accessToken);
-  if (userErr || !userData?.user?.id) {
+  const { resolveRadarUserId } = require('./lib/radar-user-auth');
+  const userId = await resolveRadarUserId(supabase, accessToken);
+  if (!userId) {
     return jsonResponse(401, { error: 'Token inválido o expirado' });
   }
-  const userId = userData.user.id;
 
   const projectId = body.project_id != null ? String(body.project_id).trim() : '';
   if (!projectId) {

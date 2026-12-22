@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>NutriPlant · Radar Edáfico</title>
+  <style>
+    :root { --bg:#0b1220; --text:#e5e7eb; --muted:#94a3b8; --line:#1f2937; }
+    * { box-sizing: border-box; }
+    html, body { margin:0; background:var(--bg); color:var(--text); font-family: ui-sans-serif, system-ui, sans-serif; }
+    .wrap { padding: 12px; }
+    h1 { margin: 0 0 6px; font-size: 16px; }
+    h2 { margin: 14px 0 8px; font-size: 14px; color: #fde68a; }
+    .meta, .help, .empty { color: var(--muted); font-size: 12px; margin-bottom: 8px; }
+    .empty { color: #fbbf24; }
+    .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
+    .card { background: #111827; border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; }
+    .card span { display: block; color: var(--muted); font-size: 11px; }
+    .card strong { display: block; margin-top: 3px; font-size: 16px; }
+    .panel { background: #f8fafc; color: #44403c; border-radius: 12px; padding: 10px; margin-top: 8px; }
+    .bars { display: flex; height: 12px; border-radius: 999px; overflow: hidden; background: #e7e5e4; margin: 8px 0; }
+    .metrics { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
+    .scroll { overflow-x: auto; }
+    table { border-collapse: collapse; min-width: 760px; width: 100%; font-size: 12px; }
+    th, td { border-bottom: 1px solid var(--line); padding: 5px 6px; text-align: right; white-space: nowrap; }
+    th:first-child, td:first-child { text-align: left; }
+    th { color: #fde68a; }
+    svg { max-width: 100%; height: auto; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>Radar Edáfico</h1>
+    <div class="meta" id="meta"></div>
+    <div class="empty" id="empty" hidden></div>
+    <div class="cards" id="cards"></div>
+    <h2>Caracterización textural</h2>
+    <div class="panel" id="textura"></div>
+    <h2>Caracterización y almacenamiento hídrico</h2>
+    <div class="help" id="aguaNota"></div>
+    <div class="metrics" id="agua"></div>
+    <div class="panel" id="barra"></div>
+    <h2>Almacenamiento hídrico en zona radicular</h2>
+    <div class="help" id="raizNota"></div>
+    <div class="metrics" id="raiz"></div>
+    <div class="panel" id="barraRaiz"></div>
+    <h2>Perfil vertical del suelo</h2>
+    <div class="scroll"><table id="perfil"></table></div>
+  </div>
+  <script>
+/*EDAFICO_VIZ*/
+  </script>
+  <script>
+(function () {
+  'use strict';
+  function openai() { return typeof window !== 'undefined' ? window.openai : undefined; }
+  function viewFrom(payload) {
+    if (!payload || typeof payload !== 'object') return null;
+    if (payload.view && payload.view.stratum) return payload.view;
+    if (payload.stratum) return payload;
+    if (payload.structuredContent) return viewFrom(payload.structuredContent);
+    return null;
+  }
+  function fmt(n, d) {
+    if (n == null || !Number.isFinite(Number(n))) return '—';
+    return Number(n).toLocaleString('es-MX', { maximumFractionDigits: d == null ? 2 : d });
+  }
+  function render(view) {
+    var empty = document.getElementById('empty');
+    if (!view || !view.stratum || !view.stratum.ready) {
+      empty.hidden = false;
+      empty.textContent = 'Todavía no hay Radar Edáfico para mostrar.';
+      return;
+    }
+    empty.hidden = true;
+    var s = view.stratum;
+    document.getElementById('meta').textContent =
+      (view.project_name ? view.project_name + ' · ' : '') +
+      'Estrato ' + (view.depth || s.depth || '') +
+      ' · CC de referencia ' + (view.cc_kpa || 33) + ' kPa';
+    document.getElementById('cards').innerHTML = (s.cards || []).map(function (c) {
+      return '<div class="card"><span>' + c.label + '</span><strong>' + fmt(c.value) + (c.unit ? ' ' + c.unit : '') + '</strong></div>';
+    }).join('');
+    var tex = s.texture || {};
+    var V = window.NpEdaficoViz;
+    var triangle = V && tex.sand != null ? V.renderUsdaTriangleSvg(tex.sand, tex.silt, tex.clay, { depth: view.depth }) : '';
+    document.getElementById('textura').innerHTML =
+      '<div>Arena ' + fmt(tex.sand) + '% · Limo ' + fmt(tex.silt) + '% · Arcilla ' + fmt(tex.clay) + '% · USDA ' + (tex.class_usda || '—') + '</div>' +
+      '<div class="bars"><span style="width:' + (tex.sand || 0) + '%;background:#2563eb"></span><span style="width:' + (tex.silt || 0) + '%;background:#16a34a"></span><span style="width:' + (tex.clay || 0) + '%;background:#ca8a04"></span></div>' +
+      triangle;
+    var hyd = s.water && s.water.hydraulics;
+    document.getElementById('aguaNota').textContent = hyd
+      ? 'PMP fijo a 1500 kPa. Agua útil = CC − PMP. Capacidad potencial, no humedad actual.'
+      : 'Las propiedades hídricas de este estrato todavía se están completando.';
+    document.getElementById('agua').innerHTML = hyd ? [
+      ['PMP', fmt(hyd.pmp_vol_pct) + ' % vol.'],
+      ['CC', fmt(hyd.cc_vol_pct) + ' % vol.'],
+      ['Agua útil', fmt(hyd.au_vol_pct) + ' % vol.'],
+      ['CC lámina', fmt(hyd.lamina_cc_mm, 1) + ' mm'],
+      ['PMP lámina', fmt(hyd.lamina_pmp_mm, 1) + ' mm'],
+      ['AU lámina', fmt(hyd.lamina_au_mm, 1) + ' mm'],
+      ['CC / ha', fmt(hyd.m3_ha_cc, 1) + ' m³/ha'],
+      ['AU / ha', fmt(hyd.m3_ha_au, 1) + ' m³/ha']
+    ].map(function (row) {
+      return '<div class="card"><span>' + row[0] + '</span><strong>' + row[1] + '</strong></div>';
+    }).join('') : '';
+    var depthCm = V && V.DEPTH_MM && V.DEPTH_MM[view.depth] ? V.DEPTH_MM[view.depth] / 10 : 0;
+    document.getElementById('barra').innerHTML = hyd && V
+      ? V.renderWaterCapacityBarSvg(hyd.cc_vol_pct, hyd.pmp_vol_pct, { depthCm: depthCm, title: 'Barra hídrica del estrato ' + view.depth })
+      : '';
+    var root = view.root_zone || {};
+    document.getElementById('raizNota').textContent = root.ready
+      ? 'Prof. radicular ' + root.root_cm + ' cm · superficie ' + fmt(root.area_ha, 2) + ' ha · suelo considerado ' + root.wet_pct + '% · agotamiento ' + root.deplete_pct + '% del agua útil.'
+      : (root.message || 'La zona radicular todavía se está completando.');
+    document.getElementById('raiz').innerHTML = root.ready ? [
+      ['Agua a CC', fmt(root.lamina_cc_mm, 1) + ' mm · ' + fmt(root.m3_ha_cc, 1) + ' m³/ha'],
+      ['Agua a PMP', fmt(root.lamina_pmp_mm, 1) + ' mm · ' + fmt(root.m3_ha_pmp, 1) + ' m³/ha'],
+      ['Agua útil total', fmt(root.lamina_au_mm, 1) + ' mm · ' + fmt(root.m3_ha_au, 1) + ' m³/ha'],
+      ['Fácilmente aprovechable', fmt(root.lamina_easy_mm, 1) + ' mm · ' + fmt(root.m3_ha_easy, 1) + ' m³/ha'],
+      ['Útil en proyecto', fmt(root.m3_project_au, 1) + ' m³'],
+      ['Fácil en proyecto', fmt(root.m3_project_easy, 1) + ' m³']
+    ].map(function (row) {
+      return '<div class="card"><span>' + row[0] + '</span><strong>' + row[1] + '</strong></div>';
+    }).join('') : '';
+    document.getElementById('barraRaiz').innerHTML = root.ready && V
+      ? V.renderWaterCapacityBarSvg(root.cc_vol_pct, root.pmp_vol_pct, { depthCm: root.root_cm, title: 'Barra hídrica · zona radicular 0–' + root.root_cm + ' cm' })
+      : '';
+    var profile = view.profile || [];
+    var head = ['Prof.', 'pH', 'CIC', 'Carbono orgánico', 'MO est.', 'C/N', 'Arcilla', 'Limo', 'Arena', 'Densidad aparente'];
+    document.getElementById('perfil').innerHTML = profile.length
+      ? '<thead><tr>' + head.map(function (h) { return '<th>' + h + '</th>'; }).join('') + '</tr></thead><tbody>' +
+        profile.map(function (row) {
+          return '<tr><td>' + row.depth + '</td><td>' + fmt(row.ph) + '</td><td>' + fmt(row.cec) + '</td><td>' + fmt(row.soc) + '</td><td>' + fmt(row.om) + '</td><td>' + fmt(row.cn, 1) + '</td><td>' + fmt(row.clay) + '</td><td>' + fmt(row.silt) + '</td><td>' + fmt(row.sand) + '</td><td>' + fmt(row.bdod) + '</td></tr>';
+        }).join('') + '</tbody>'
+      : '';
+  }
+  function refresh() {
+    var api = openai();
+    render(viewFrom(api && api.toolOutput) || viewFrom(api && api.toolInput));
+  }
+  window.addEventListener('message', refresh);
+  window.addEventListener('load', refresh);
+  refresh();
+})();
+  </script>
+</body>
+</html>

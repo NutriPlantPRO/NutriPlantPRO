@@ -151,9 +151,9 @@
       <li>Si pide clima o radar: polígono de 3 puntos o más.</li>
       <li>Si hay suelo: reporte en <strong>Análisis: Suelo</strong>, con título y fecha. Si llega foto o PDF, se muestra lo leído y el usuario corrige antes de guardar.</li>
       <li>Requerimiento: cultivo, Rendimiento Objetivo de este módulo, extracción, traer suelo si hay reporte, y eficiencia confirmada.</li>
-      <li>Curva: semana o mes, etapas confirmadas, y % que sumen 100 en cada nutriente. Las etapas de arranque de la pantalla no son el ciclo del usuario hasta que las confirme.</li>
+      <li>Curva: semana o mes, etapas confirmadas, y % que sumen 100 en cada nutriente. Se pregunta la etapa de cada semana o de cada mes. Sugerir % usa esas etapas. Las etapas de arranque de la pantalla no son el ciclo del usuario hasta que las confirme.</li>
       <li>Si hay agua: reporte en <strong>Análisis: Agua</strong>. El volumen de fertirriego es el del ciclo. El ácido del lab queda en dosis por m³.</li>
-      <li>Programa: lámina de cada etapa, traer agua, traer base solo si se pidió, fertilizantes y dosis. El ácido usa la lámina de cada etapa, no el volumen del lab.</li>
+      <li>Programa: lámina de cada etapa, traer agua, traer base solo si se pidió, fertilizantes y dosis. El ácido usa la lámina de cada etapa, no el volumen del lab. La propuesta automática usa el catálogo soluble. Si el usuario no nombra un fertilizante, sale la recomendación del botón. Si nombra uno, ese entra primero y el botón completa el resto. Un soluble nuevo, o el precio, se guarda en ese catálogo. Después, el programa se puede editar a mano: etapa, semana o mes, otra fuente, dosis, quitar o cambiar un fertilizante. Si el calendario estaba mal, primero se corrige la curva.</li>
       <li>Dinámica: revisar. Si se cambian kilos, el ajuste vuelve al programa.</li>
     </ol>
     <p>Sin cultivo y sin Rendimiento Objetivo de ese módulo, el requerimiento no está cerrado.</p>
@@ -169,7 +169,7 @@
       <li>En la fila <strong>Req. ajustado por suelo</strong> se usa <strong>Traer de análisis</strong> y se elige el reporte.</li>
       <li>La plataforma no pega el kg/ha completo del laboratorio. Toma una parte, la diferencia considerada del ciclo.</li>
       <li>Esa casilla recibe lo que falta fertilizar: extracción total menos la diferencia considerada.</li>
-      <li>En granular, si la cuenta baja de 0, la casilla queda en 0. En fertirriego, si baja del 25 % de la extracción, la pantalla puede dejar ese 25 % y lo avisa.</li>
+      <li>En granular y en fertirriego, si la cuenta baja del 25 % de la extracción, la pantalla deja ese 25 % de mantenimiento y lo avisa. Esa casilla se puede cambiar. Si se escribe otro valor, incluso 0, queda ese valor.</li>
     </ol>
     <p>Traer suelo en granular no llena fertirriego, y al revés tampoco. El detalle del kg/ha está en <a href="analisis-suelo-fertilidad-kgha.html">Análisis de suelo</a>.</p>
     <p>Hay un reporte de ejemplo, <strong>Rancho Agrícola Junio 2025</strong>. No es el análisis del usuario, salvo que él lo confirme.</p>
@@ -374,9 +374,9 @@
       <li>If climate or radar is requested: a polygon of 3 or more points.</li>
       <li>If there is soil: a report in Soil analysis, with title and date. If a photo or PDF arrives, show what was read and let the user correct it before saving.</li>
       <li>Requirement: crop, this module’s target yield, extraction, bring soil if a report exists, and confirmed efficiency.</li>
-      <li>Curve: week or month, confirmed stages, and percents that add to 100 for each nutrient. Startup stages on the screen are not the user’s cycle until confirmed.</li>
+      <li>Curve: week or month, confirmed stages, and percents that add to 100 for each nutrient. Ask which stage belongs to each week or month. Suggest % uses those stages. Startup stages on the screen are not the user’s cycle until confirmed.</li>
       <li>If there is water: a report in Water analysis. For fertigation, the volume is the cycle volume. The lab acid stays as a dose per m³.</li>
-      <li>Program: water depth of each stage, bring water, bring base only if asked, fertilizers and doses. Acid uses each stage depth, not the lab volume.</li>
+      <li>Program: water depth of each stage, bring water, bring base only if asked, fertilizers and doses. Acid uses each stage depth, not the lab volume. After that, the program can be edited by hand: stage, week or month, another source, dose, remove or replace a fertilizer. If the calendar was wrong, correct the curve first.</li>
       <li>Dynamics: review. If kilograms change, the adjustment returns to the program.</li>
     </ol>
     <p>Without the crop and this module’s target yield, the requirement is not closed.</p>
@@ -389,7 +389,7 @@
       <li>On <strong>Req. ajustado por suelo</strong>, use <strong>Traer de análisis</strong> and choose the report.</li>
       <li>The platform does not paste the full lab kg/ha. It takes the considered cycle difference.</li>
       <li>That cell receives what still must be fertilized: total extraction minus the considered difference.</li>
-      <li>Granular does not go below 0. Fertigation may keep 25% of extraction and shows that notice.</li>
+      <li>In granular and fertigation, if the result falls below 25% of extraction, the screen keeps that 25% maintenance dose and shows that notice. That cell can be changed. If another value is entered, including 0, that value stays.</li>
     </ol>
     <p>Bringing soil in granular does not fill fertigation, and the reverse is also true. See <a href="analisis-suelo-fertilidad-kgha.html">soil analysis</a>.</p>
     <p>There is an example report, <strong>Rancho Agrícola Junio 2025</strong>. It is not the user’s analysis unless the user confirms it.</p>

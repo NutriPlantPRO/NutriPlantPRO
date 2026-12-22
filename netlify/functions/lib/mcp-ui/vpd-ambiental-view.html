@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>NutriPlant · VPD</title>
+  <style>
+    :root { --bg:#0b1220; --text:#e5e7eb; --muted:#94a3b8; --line:#1f2937; }
+    * { box-sizing: border-box; }
+    html, body { margin:0; background:var(--bg); color:var(--text); font-family: ui-sans-serif, system-ui, sans-serif; }
+    .wrap { padding: 12px; }
+    h1 { margin: 0 0 6px; font-size: 16px; }
+    .meta, .help, .empty { color: var(--muted); font-size: 12px; margin-bottom: 8px; }
+    .empty { color: #fbbf24; }
+    .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; margin-bottom: 18px; }
+    .card { background: #111827; border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; }
+    .card span { display: block; color: var(--muted); font-size: 11px; }
+    .card strong { display: block; margin-top: 3px; font-size: 18px; }
+    .card small { display: block; margin-top: 4px; color: var(--muted); font-size: 12px; }
+    .barwrap { margin-top: 10px; }
+    .bar { position: relative; height: 28px; margin-top: 36px; border-radius: 8px; background: linear-gradient(to right, #3b82f6 0%, #3b82f6 16.67%, #10b981 16.67%, #10b981 50%, #fbbf24 62%, #ef4444 100%); }
+    .opt { position: absolute; top: 0; width: 2px; height: 100%; background: rgba(255,255,255,0.9); }
+    .mark { position: absolute; top: -8px; width: 3px; height: 44px; background: #fff; transform: translateX(-50%); }
+    .label { position: absolute; top: -28px; transform: translateX(-50%); background: #111827; padding: 2px 6px; border-radius: 6px; font-size: 12px; font-weight: 700; white-space: nowrap; }
+    .scale { position: relative; height: 18px; margin-top: 6px; color: var(--muted); font-size: 11px; }
+    .scale span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1 id="title">Estimador ambiental simple</h1>
+    <div class="meta" id="meta"></div>
+    <div class="empty" id="empty" hidden></div>
+    <div class="cards" id="cards"></div>
+    <div class="barwrap" id="barwrap" hidden>
+      <div class="help">Rango óptimo 0.5–1.5 kPa. La marca es el VPD de ahora.</div>
+      <div class="bar" id="bar">
+        <div class="opt" style="left:16.67%"></div>
+        <div class="opt" style="left:50%"></div>
+        <div class="mark" id="mark"></div>
+        <div class="label" id="vpdLabel"></div>
+      </div>
+      <div class="scale">
+        <span style="left:0;transform:none">0</span>
+        <span style="left:16.67%">0.5</span>
+        <span style="left:33.33%">1.0</span>
+        <span style="left:50%">1.5</span>
+        <span style="left:66.67%">2.0</span>
+        <span style="left:83.33%">2.5</span>
+        <span style="left:100%;transform:translateX(-100%)">3.0 kPa</span>
+      </div>
+    </div>
+  </div>
+  <script>
+(function () {
+  'use strict';
+  function openai() { return typeof window !== 'undefined' ? window.openai : undefined; }
+  function viewFrom(payload) {
+    if (!payload || typeof payload !== 'object') return null;
+    if (payload.view && payload.view.vpd_kpa != null) return payload.view;
+    if (payload.vpd_kpa != null) return payload;
+    if (payload.structuredContent) return viewFrom(payload.structuredContent);
+    return null;
+  }
+  function fmt(n, d) {
+    if (n == null || !Number.isFinite(Number(n))) return '—';
+    return Number(n).toLocaleString('es-MX', { maximumFractionDigits: d == null ? 2 : d });
+  }
+  function render(view) {
+    var empty = document.getElementById('empty');
+    if (!view || view.vpd_kpa == null) {
+      empty.hidden = false;
+      empty.textContent = 'Todavía no hay VPD ambiental para mostrar.';
+      return;
+    }
+    empty.hidden = true;
+    var advanced = view.kind === 'advanced';
+    document.getElementById('title').textContent = view.title || (advanced ? 'Estimador avanzado' : 'Estimador ambiental simple');
+    document.getElementById('meta').textContent =
+      (view.project_name ? view.project_name + ' · ' : '') +
+      (advanced
+        ? (view.mode === 'radiation' ? 'VPD con radiación solar' : 'VPD con temperatura de hoja')
+        : (view.uses_solar ? 'VPD con radiación solar' : 'VPD simple con aire y humedad')) +
+      ' · ' + (view.vpd_status || '');
+    var rows = [
+      ['Temperatura del aire', fmt(view.temperature_c, 1) + ' °C'],
+      ['Humedad relativa', fmt(view.humidity_pct, 1) + ' %'],
+      ['Déficit de presión de vapor', fmt(view.vpd_kpa) + ' kPa'],
+      ['Déficit de humedad', fmt(view.hd_gm3) + ' g/m³', view.hd_status || '']
+    ];
+    if (advanced) {
+      rows.push([view.calculated_leaf ? 'Temperatura de hoja calculada' : 'Temperatura de hoja', fmt(view.leaf_temperature_c, 1) + ' °C']);
+      if (view.mode === 'radiation') rows.push(['Radiación solar', fmt(view.shortwave_radiation_wm2, 0) + ' W/m²']);
+    } else if (view.uses_solar) {
+      rows.push(['Temperatura de hoja', fmt(view.leaf_temperature_c, 1) + ' °C']);
+      rows.push(['Radiación solar', fmt(view.shortwave_radiation_wm2, 0) + ' W/m²']);
+    }
+    if (view.uv_index != null) rows.push(['Índice UV', fmt(view.uv_index, 1)]);
+    document.getElementById('cards').innerHTML = rows.map(function (row) {
+      return '<div class="card"><span>' + row[0] + '</span><strong>' + row[1] + '</strong>' +
+        (row[2] ? '<small>' + row[2] + '</small>' : '') + '</div>';
+    }).join('');
+    var pos = view.bar && view.bar.position_pct != null ? view.bar.position_pct : 0;
+    document.getElementById('barwrap').hidden = false;
+    document.getElementById('mark').style.left = pos + '%';
+    document.getElementById('vpdLabel').style.left = pos + '%';
+    document.getElementById('vpdLabel').textContent = fmt(view.vpd_kpa) + ' kPa';
+  }
+  function refresh() {
+    var api = openai();
+    render(viewFrom(api && api.toolOutput) || viewFrom(api && api.toolInput));
+  }
+  window.addEventListener('message', refresh);
+  window.addEventListener('load', refresh);
+  refresh();
+})();
+  </script>
+</body>
+</html>

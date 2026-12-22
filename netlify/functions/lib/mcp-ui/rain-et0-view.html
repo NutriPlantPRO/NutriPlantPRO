@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>NutriPlant · Lluvia y ET₀</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    :root { --bg:#0b1220; --text:#e5e7eb; --muted:#94a3b8; --line:#1f2937; }
+    * { box-sizing: border-box; }
+    html, body { margin:0; background:var(--bg); color:var(--text); font-family: ui-sans-serif, system-ui, sans-serif; }
+    .wrap { padding: 12px; }
+    h1 { margin: 0 0 6px; font-size: 16px; }
+    h2 { margin: 14px 0 6px; font-size: 13px; }
+    h2.rain { color: #7dd3fc; }
+    h2.et0 { color: #fdba74; }
+    .meta, .help, .empty { color: var(--muted); font-size: 12px; margin-bottom: 8px; }
+    .empty { color: #fbbf24; }
+    .scroll { overflow: auto; margin-bottom: 10px; }
+    table { border-collapse: collapse; width: 100%; min-width: 760px; font-size: 11px; }
+    th, td { border-bottom: 1px solid var(--line); padding: 5px 6px; text-align: center; white-space: nowrap; }
+    th { color: #cbd5e1; }
+    td.year, th.year { text-align: left; font-weight: 700; }
+    td.total { font-weight: 700; }
+    .views { display: flex; gap: 8px; margin: 8px 0 10px; }
+    .views button, .years button { border-radius: 999px; border: 1px solid #38bdf8; background: transparent; color: #e5e7eb; padding: 5px 10px; font-size: 12px; cursor: pointer; }
+    .views button.on { background: #0284c7; border-color: #0284c7; }
+    .years { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 8px; }
+    .chartbox { height: 340px; }
+    .chartinner { height: 320px; }
+    canvas { display: block; width: 100%; height: 320px; background: #020617; border-radius: 10px; }
+    .kc { margin-top: 8px; font-size: 12px; color: #cbd5e1; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>Lluvia acumulada y ET₀</h1>
+    <div class="meta" id="meta"></div>
+    <div class="help" id="help"></div>
+    <div class="empty" id="empty" hidden></div>
+    <div class="views" id="views" hidden>
+      <button type="button" id="btnTabla">Tabla</button>
+      <button type="button" id="btnGrafica">Gráfica</button>
+    </div>
+    <div id="tables">
+      <h2 class="rain">Precipitación acumulada (mm/mes)</h2>
+      <div class="scroll"><table id="rainTable"></table></div>
+      <h2 class="et0">ET₀ — Evapotranspiración de referencia (mm/mes)</h2>
+      <div class="scroll"><table id="et0Table"></table></div>
+    </div>
+    <div id="chartPane" hidden>
+      <h2>Lluvia vs ET₀ (mm/mes)</h2>
+      <div class="help">Líneas continuas = lluvia. Discontinuas = ET₀. Punteada = ETc del año en curso, si hay Kc.</div>
+      <div class="years" id="rainYears"></div>
+      <div class="years" id="et0Years"></div>
+      <div class="chartbox"><div class="chartinner"><canvas id="chart"></canvas></div></div>
+      <div class="kc" id="kc"></div>
+    </div>
+  </div>
+  <script>
+(function () {
+  'use strict';
+  var chart = null;
+  var current = null;
+  var hidden = {};
+  function openai() { return typeof window !== 'undefined' ? window.openai : undefined; }
+  function viewFrom(payload) {
+    if (!payload || typeof payload !== 'object') return null;
+    if (payload.view && payload.view.kind === 'rain_et0') return payload.view;
+    if (payload.kind === 'rain_et0') return payload;
+    if (payload.structuredContent) return viewFrom(payload.structuredContent);
+    return null;
+  }
+  function fmt(n) {
+    if (n == null || n === '' || !Number.isFinite(Number(n))) return '—';
+    return Number(n).toLocaleString('es-MX', { maximumFractionDigits: 1, minimumFractionDigits: 1 });
+  }
+  function tableHtml(view, rows) {
+    var heads = ['Año', 'Acum. anual (mm)'].concat(view.month_labels || []);
+    var html = '<thead><tr>' + heads.map(function (h, i) {
+      return '<th class="' + (i === 0 ? 'year' : '') + '">' + h + '</th>';
+    }).join('') + '</tr></thead><tbody>';
+    (rows || []).forEach(function (r) {
+      html += '<tr><td class="year">' + (r.label || '—') + '</td><td class="total">' + fmt(r.total_mm) + '</td>';
+      (r.months_mm || []).forEach(function (v) { html += '<td>' + fmt(v) + '</td>'; });
+      html += '</tr>';
+    });
+    return html + '</tbody>';
+  }
+  function yearButtons(view, metric) {
+    var series = ((view.chart && view.chart.series) || []).filter(function (s) { return s.metric === metric; });
+    return series.map(function (s) {
+      var on = hidden[s.id] !== true;
+      return '<button type="button" data-id="' + s.id + '" style="border-color:' + s.color + ';background:' + (on ? s.color : 'transparent') + ';color:#fff;">' + s.label.replace(/^Lluvia |^ET₀ /, '') + '</button>';
+    }).join('');
+  }
+  function draw(view) {
+    var canvas = document.getElementById('chart');
+    if (chart) { chart.destroy(); chart = null; }
+    if (!window.Chart || !view || !view.chart) return;
+    var hiddenEt0Years = {};
+    (view.chart.series || []).forEach(function (s) {
+      if (s.metric === 'et0' && hidden[s.id] === true) hiddenEt0Years[String(s.year)] = true;
+    });
+    var datasets = (view.chart.series || []).filter(function (s) {
+      if (hidden[s.id] === true) return false;
+      if (s.metric === 'etc' && hiddenEt0Years[String(s.year)]) return false;
+      return true;
+    }).map(function (s) {
+      return {
+        label: s.label,
+        data: s.values || [],
+        borderColor: s.color,
+        backgroundColor: 'transparent',
+        tension: 0.3,
+        borderWidth: s.dotted ? 1.75 : 2.2,
+        borderDash: s.dotted ? [3, 5] : s.dashed ? [7, 5] : [],
+        pointRadius: s.dotted ? 1.5 : 2,
+        spanGaps: false
+      };
+    });
+    chart = new Chart(canvas, {
+      type: 'line',
+      data: { labels: view.chart.labels || [], datasets: datasets },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { labels: { color: '#e5e7eb', boxWidth: 10, font: { size: 10 } } } },
+        scales: {
+          x: { ticks: { color: '#94a3b8' }, grid: { color: '#1f2937' } },
+          y: { beginAtZero: true, ticks: { color: '#94a3b8' }, grid: { color: '#1f2937' }, title: { display: true, text: 'mm/mes', color: '#94a3b8' } }
+        }
+      }
+    });
+  }
+  function showMode(mode) {
+    var tabla = mode !== 'grafica';
+    document.getElementById('tables').hidden = !tabla;
+    document.getElementById('chartPane').hidden = tabla;
+    document.getElementById('btnTabla').className = tabla ? 'on' : '';
+    document.getElementById('btnGrafica').className = tabla ? '' : 'on';
+    if (!tabla && current) draw(current);
+  }
+  function render(view) {
+    var empty = document.getElementById('empty');
+    if (!view || !view.rain_rows || !view.rain_rows.length) {
+      empty.hidden = false;
+      empty.textContent = 'Todavía no hay lluvia y ET₀ para mostrar.';
+      document.getElementById('views').hidden = true;
+      return;
+    }
+    current = view;
+    hidden = {};
+    empty.hidden = true;
+    document.getElementById('views').hidden = false;
+    document.getElementById('meta').textContent = [
+      view.project_name || '',
+      view.lat != null && view.lng != null ? Number(view.lat).toFixed(5) + ', ' + Number(view.lng).toFixed(5) : '',
+      'hasta ' + (view.years || 4) + ' años'
+    ].filter(Boolean).join(' · ');
+    document.getElementById('help').textContent = view.note || '';
+    document.getElementById('rainTable').innerHTML = tableHtml(view, view.rain_rows);
+    document.getElementById('et0Table').innerHTML = tableHtml(view, view.et0_rows);
+    document.getElementById('rainYears').innerHTML = yearButtons(view, 'rain');
+    document.getElementById('et0Years').innerHTML = yearButtons(view, 'et0');
+    document.getElementById('kc').textContent = (view.kc == null ? 'Kc: sin valor. ' : 'Kc: ' + view.kc + '. ') + (view.etc_hint || '');
+    showMode(view.vista === 'grafica' ? 'grafica' : 'tabla');
+  }
+  document.getElementById('btnTabla').addEventListener('click', function () { showMode('tabla'); });
+  document.getElementById('btnGrafica').addEventListener('click', function () { showMode('grafica'); });
+  document.getElementById('chartPane').addEventListener('click', function (e) {
+    var btn = e.target.closest('button[data-id]');
+    if (!btn || !current) return;
+    var id = btn.getAttribute('data-id');
+    hidden[id] = hidden[id] !== true;
+    document.getElementById('rainYears').innerHTML = yearButtons(current, 'rain');
+    document.getElementById('et0Years').innerHTML = yearButtons(current, 'et0');
+    draw(current);
+  });
+  function refresh() {
+    var api = openai();
+    render(viewFrom(api && api.toolOutput) || viewFrom(api && api.toolInput));
+  }
+  window.addEventListener('message', refresh);
+  window.addEventListener('load', refresh);
+  refresh();
+})();
+  </script>
+</body>
+</html>

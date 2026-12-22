@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>NutriPlant · Balance hídrico</title>
+  <style>
+    :root { --bg:#0b1220; --text:#e5e7eb; --muted:#94a3b8; --line:#1f2937; }
+    * { box-sizing: border-box; }
+    html, body { margin:0; background:var(--bg); color:var(--text); font-family: ui-sans-serif, system-ui, sans-serif; }
+    .wrap { padding: 12px; }
+    h1 { margin: 0 0 6px; font-size: 16px; }
+    h2 { margin: 14px 0 6px; font-size: 13px; color: #7dd3fc; }
+    .meta, .help, .empty { color: var(--muted); font-size: 12px; margin-bottom: 8px; }
+    .empty { color: #fbbf24; }
+    .periods { display: flex; gap: 8px; margin: 8px 0 10px; }
+    .periods span { border: 1px solid #334155; border-radius: 8px; padding: 6px 10px; font-size: 12px; color: #94a3b8; }
+    .periods span.on { background: #0284c7; border-color: #0284c7; color: #fff; font-weight: 700; }
+    .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+    .card { background: #111827; border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; }
+    .card span { display: block; color: var(--muted); font-size: 11px; }
+    .card strong { display: block; margin-top: 3px; font-size: 18px; }
+    .card small { display: block; margin-top: 4px; color: var(--muted); font-size: 12px; }
+    .estimate { margin: 10px 0 12px; border: 1px solid #334155; border-radius: 10px; overflow: hidden; }
+    .estimate h2 { margin: 0; padding: 8px 10px; background: #0f2744; }
+    .eline { display: flex; justify-content: space-between; gap: 10px; padding: 7px 10px; border-top: 1px solid var(--line); font-size: 12px; }
+    .eline span { color: var(--muted); }
+    .eline strong { text-align: right; font-weight: 700; }
+    .eline.surplus strong { color: #5eead4; }
+    .eline.deficit strong { color: #fde68a; }
+    .suggest { margin: 0; padding: 8px 10px; border-top: 1px solid var(--line); font-size: 12px; color: #e5e7eb; }
+    .scroll { overflow: auto; max-height: 240px; }
+    table { border-collapse: collapse; width: 100%; font-size: 12px; }
+    th, td { border-bottom: 1px solid var(--line); padding: 5px 6px; text-align: left; }
+    th { color: #cbd5e1; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>Calculadora de balance hídrico</h1>
+    <div class="meta" id="meta"></div>
+    <div class="help" id="help"></div>
+    <div class="empty" id="empty" hidden></div>
+    <div class="periods" id="periods"></div>
+    <div class="estimate" id="estimate" hidden></div>
+    <div class="cards" id="cards"></div>
+    <h2 id="faoTitle" hidden>Tabla de referencia Kc (FAO-56)</h2>
+    <div class="scroll"><table id="fao" hidden></table></div>
+  </div>
+  <script>
+(function () {
+  'use strict';
+  function openai() { return typeof window !== 'undefined' ? window.openai : undefined; }
+  function viewFrom(payload) {
+    if (!payload || typeof payload !== 'object') return null;
+    if (payload.view && payload.view.kind === 'water_balance') return payload.view;
+    if (payload.kind === 'water_balance') return payload;
+    if (payload.structuredContent) return viewFrom(payload.structuredContent);
+    return null;
+  }
+  function fmt(n) {
+    if (n == null || n === '' || !Number.isFinite(Number(n))) return '—';
+    return Number(n).toLocaleString('es-MX', { maximumFractionDigits: 1, minimumFractionDigits: 1 });
+  }
+  function render(view) {
+    var empty = document.getElementById('empty');
+    if (!view || view.kind !== 'water_balance') {
+      empty.hidden = false;
+      empty.textContent = 'Todavía no hay calculadora de balance hídrico para mostrar.';
+      return;
+    }
+    empty.hidden = true;
+    document.getElementById('meta').textContent = (view.project_name ? view.project_name + ' · ' : '') + 'Periodo ' + (view.period_label || '');
+    document.getElementById('help').textContent = [view.note || '', view.soil_note || ''].filter(Boolean).join(' ');
+    document.getElementById('periods').innerHTML = [1, 7, 30].map(function (d) {
+      var label = d === 1 ? '1 día' : d + ' días';
+      return '<span class="' + (view.period_days === d ? 'on' : '') + '">' + label + '</span>';
+    }).join('');
+    var estimateBox = document.getElementById('estimate');
+    var estimate = view.estimate || null;
+    if (!estimate || !estimate.rows || !estimate.rows.length) {
+      estimateBox.hidden = true;
+      estimateBox.innerHTML = '';
+    } else {
+      estimateBox.hidden = false;
+      var head = '<h2>Estimación rápida (' + (estimate.period_label || view.period_label || '') + ')</h2>';
+      if (estimate.crop_ha != null) {
+        head += '<div class="eline"><span>Referencia cultivo</span><strong>' + fmt(estimate.crop_ha) + ' ha' + (estimate.has_split ? ' · franja ' + fmt(estimate.irrigated_ha) + ' ha' : '') + '</strong></div>';
+      }
+      head += estimate.rows.map(function (row) {
+        var value = '—';
+        if (row.mm != null) {
+          var abs = Math.abs(Number(row.mm));
+          value = fmt(abs) + ' mm' + (row.kind === 'surplus' ? ' superávit' : '');
+          if (row.per_ha_m3 != null) value += ' → ' + fmt(Math.abs(row.per_ha_m3)) + ' m³/ha';
+          if (row.total_m3 != null) value += ' (' + fmt(Math.abs(row.total_m3)) + ' m³)';
+        } else if (row.total_m3 != null) {
+          value = (Number(row.total_m3) > 0 ? '+' : '−') + fmt(Math.abs(row.total_m3)) + ' m³';
+        }
+        var extra = row.source ? ' · ' + row.source : '';
+        if (row.wetted_mm != null && estimate.has_split) extra += ' · ' + fmt(Math.abs(row.wetted_mm)) + ' mm en franja';
+        return '<div class="eline ' + (row.kind || '') + '"><span>' + row.label + extra + '</span><strong>' + value + '</strong></div>';
+      }).join('');
+      if (estimate.suggested_m3 != null) {
+        var sug = Number(estimate.suggested_m3);
+        head += '<p class="suggest">' + (sug > 0
+          ? 'Riego sugerido: ' + fmt(sug) + ' m³' + (estimate.has_split ? ' en la franja, ' + fmt(Math.abs(estimate.suggested_strip_mm)) + ' mm' : '')
+          : 'Superávit: ' + fmt(Math.abs(sug)) + ' m³. No requiere riego de reposición.') + '</p>';
+      }
+      estimateBox.innerHTML = head;
+    }
+    var rows = [
+      ['ETo activa (' + view.period_label + ')', fmt(view.et0_mm) + ' mm', view.et0_source || ''],
+      ['Lluvia activa (' + view.period_label + ')', fmt(view.rain_mm) + ' mm', view.rain_source || ''],
+      ['Usar mi ETo', view.use_manual_et0 ? fmt(view.manual_et0_mm) + ' mm' : 'No'],
+      ['Usar mi lluvia', view.macrotunel ? 'Macrotúnel · 0 mm' : view.use_manual_rain ? fmt(view.manual_rain_mm) + ' mm' : 'No'],
+      ['Cultivo', view.crop_name || '—'],
+      ['Kc', view.kc == null ? '—' : String(view.kc), view.kc_stage || '']
+    ];
+    if (view.etc_mm != null) rows.push(['ETc del periodo', fmt(view.etc_mm) + ' mm', 'ETo × Kc']);
+    rows.push(['Riego en franja', view.irrigation_m3 == null ? '—' : fmt(view.irrigation_m3) + ' m³', view.irrigation_mm == null ? '' : fmt(view.irrigation_mm) + ' mm en la franja']);
+    rows.push(['Superficie del cultivo', view.crop_area_ha == null ? '—' : fmt(view.crop_area_ha) + ' ha', view.crop_area_source === 'predio' ? 'ha del predio' : '']);
+    rows.push(['Superficie regada', view.irrigated_area_ha == null ? '—' : fmt(view.irrigated_area_ha) + ' ha', view.irrigated_area_source === 'cultivo' ? 'misma que el cultivo' : 'franja regada']);
+    rows.push(['Raíces en superficie', view.root_reach_pct == null ? '—' : String(view.root_reach_pct) + ' %', 'área del cultivo, no profundidad']);
+    if (view.soil_lab_reach_pct != null) rows.push(['% del análisis de suelo', String(view.soil_lab_reach_pct) + ' %', 'Superficie de suelo considerada']);
+    if (view.suggested_irrigated_ha != null) rows.push(['Franja sugerida', fmt(view.suggested_irrigated_ha) + ' ha', 'cultivo × raíces']);
+    rows.push(['Textura', view.soil_texture || '—', view.soil_source === 'analisis' || view.soil_source === 'analisis_textura' ? 'análisis de suelo' : view.soil_source === 'textura' ? 'tabla de textura' : '']);
+    rows.push(['Capacidad de campo', view.soil_cc_pct == null ? '—' : fmt(view.soil_cc_pct) + ' % vol.', 'CC']);
+    rows.push(['Punto de marchitez', view.soil_pmp_pct == null ? '—' : fmt(view.soil_pmp_pct) + ' % vol.', 'PMP']);
+    rows.push(['Agua útil', view.soil_au_pct == null ? '—' : fmt(view.soil_au_pct) + ' % vol.', 'CC − PMP']);
+    rows.push(['Zona objetivo', view.soil_zone_low_pct == null ? '—' : fmt(view.soil_zone_low_pct) + ' – ' + fmt(view.soil_zone_high_pct) + ' % vol.', '40–60% del agua útil']);
+    rows.push(['Humedad actual', view.soil_theta_pct == null ? '—' : fmt(view.soil_theta_pct) + ' % vol.', view.soil_au_current_pct == null ? '' : fmt(view.soil_au_current_pct) + ' % de agua útil']);
+    rows.push(['Hasta 60% AU', view.soil_suggest_60_m3 == null ? '—' : String(view.soil_suggest_60_m3) + ' m³', 'franja']);
+    rows.push(['Hasta CC', view.soil_suggest_cc_m3 == null ? '—' : String(view.soil_suggest_cc_m3) + ' m³', 'franja']);
+    rows.push(['Almacén suelo', view.soil_storage_m3 == null ? 'Sin ajuste' : fmt(view.soil_storage_m3) + ' m³', view.soil_storage_label || '']);
+    document.getElementById('cards').innerHTML = rows.map(function (row) {
+      return '<div class="card"><span>' + row[0] + '</span><strong>' + row[1] + '</strong>' + (row[2] ? '<small>' + row[2] + '</small>' : '') + '</div>';
+    }).join('');
+    var fao = document.getElementById('fao');
+    var title = document.getElementById('faoTitle');
+    var list = view.fao_rows && view.fao_rows.length ? view.fao_rows : [];
+    if (!list.length && view.fao_crops && view.fao_crops.length) {
+      title.hidden = false;
+      fao.hidden = false;
+      fao.innerHTML = '<thead><tr><th>Cultivo</th></tr></thead><tbody>' + view.fao_crops.map(function (c) {
+        return '<tr><td>' + c + '</td></tr>';
+      }).join('') + '</tbody>';
+      return;
+    }
+    if (!list.length) {
+      title.hidden = true;
+      fao.hidden = true;
+      return;
+    }
+    title.hidden = false;
+    fao.hidden = false;
+    fao.innerHTML = '<thead><tr><th>Cultivo</th><th>Etapa</th><th>Kc (rango FAO)</th></tr></thead><tbody>' + list.map(function (r) {
+      return '<tr><td>' + (r.crop || '') + '</td><td>' + (r.stage || '') + '</td><td>' + Number(r.kcMin).toFixed(2) + ' – ' + Number(r.kcMax).toFixed(2) + ' · medio ' + Number(r.kcMid).toFixed(2) + '</td></tr>';
+    }).join('') + '</tbody>';
+  }
+  function refresh() {
+    var api = openai();
+    render(viewFrom(api && api.toolOutput) || viewFrom(api && api.toolInput));
+  }
+  window.addEventListener('message', refresh);
+  window.addEventListener('load', refresh);
+  refresh();
+})();
+  </script>
+</body>
+</html>

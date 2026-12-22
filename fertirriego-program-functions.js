@@ -1272,6 +1272,11 @@ function addFertiColumn(insertIndex) {
 }
 
 function removeFertiColumn(colId) {
+  const col = (fertiColumns || []).find(c => c && c.id === colId);
+  if (fertiIsWaterAcidColumn(col)) {
+    alert(fertProgT('acid_locked_change', 'Este ácido sale del análisis de agua. Para cambiarlo, ve a Análisis de Agua y elige el ácido. Aquí la dosis se reparte con la lámina de cada etapa.'));
+    return;
+  }
   fertiColumns = fertiColumns.filter(c => c.id !== colId);
   fertiChartLockedColumnIds = fertiChartLockedColumnIds.filter(id => id !== colId);
   fertiWeeks.forEach(w => { if (w.kgByCol) delete w.kgByCol[colId]; });
@@ -1282,6 +1287,11 @@ function removeFertiColumn(colId) {
 
 function onFertiColumnMaterialChange(colId, materialId) {
   const col = fertiColumns.find(c => c.id === colId); if (!col) return;
+  if (fertiIsWaterAcidColumn(col) && materialId !== col.materialId) {
+    alert(fertProgT('acid_locked_change', 'Este ácido sale del análisis de agua. Para cambiarlo, ve a Análisis de Agua y elige el ácido. Aquí la dosis se reparte con la lámina de cada etapa.'));
+    renderFertiWeeks();
+    return;
+  }
   col.materialId = materialId;
   try {
     const selected = getAllFertiMaterials().find(m => m && m.id === materialId);
@@ -1363,6 +1373,11 @@ function fertiOnDoseCellFocus(weekId, colId) {
 }
 
 function fertiOnDoseCellBlur(weekId, colId, el) {
+  const acidCol = (fertiColumns || []).find(c => c && c.id === colId);
+  if (fertiIsWaterAcidColumn(acidCol)) {
+    fertiDoseEditing = null;
+    return;
+  }
   try {
     const week = fertiWeeks.find(w => w.id === weekId);
     if (week && el) {
@@ -1379,6 +1394,8 @@ function fertiOnDoseCellBlur(weekId, colId, el) {
 }
 
 function onWeekKgInput(weekId, colId, kg) {
+  const acidCol = (fertiColumns || []).find(c => c && c.id === colId);
+  if (fertiIsWaterAcidColumn(acidCol)) return;
   const week = fertiWeeks.find(w => w.id === weekId); if (!week) return;
   if (!week.kgByCol) week.kgByCol = {};
   week.kgByCol[colId] = fertProgToSI(parseFloat(kg) || 0, 'dose_mass_area');
@@ -1390,6 +1407,8 @@ function onWeekKgInput(weekId, colId, kg) {
 }
 
 function onWeekKgChange(weekId, colId, kg) {
+  const acidCol = (fertiColumns || []).find(c => c && c.id === colId);
+  if (fertiIsWaterAcidColumn(acidCol)) return;
   const week = fertiWeeks.find(w => w.id === weekId); if (!week) return;
   if (!week.kgByCol) week.kgByCol = {};
   week.kgByCol[colId] = fertProgToSI(parseFloat(kg) || 0, 'dose_mass_area');
@@ -2065,6 +2084,7 @@ function renderFertiWeeks() {
   if (!container) return;
   /* Antes de destruir inputs: el DOM gana (evita pintar kg viejos si el estado se desfasó). */
   try { syncFertiProgramFromDOM(); } catch (eSyncDom) {}
+  try { fertiSyncProgramAcidFromLamina(); } catch (eAcidRender) {}
   updateFertiProgramTimeTitle();
   const materials = getAllFertiMaterials();
   // Mantener nombre legible persistido en columnas para reporte/admin aunque el catálogo cambie.
@@ -2088,8 +2108,11 @@ function renderFertiWeeks() {
       const currentName = fertProgMaterial((m?.name) || fertProgT('select', 'Selecciona…'));
       const displayNamePlain = currentName + (m && m.unit === 'L' ? ' (L/ha)' : '');
       const displayNameHtml = currentName + (m && m.unit === 'L' ? ' <span class="unit-lha">(L/ha)</span>' : '');
+      const acidNote = isWaterAcid
+        ? fertProgT('acid_locked_change', 'Este ácido sale del análisis de agua. Para cambiarlo, ve a Análisis de Agua y elige el ácido. Aquí la dosis se reparte con la lámina de cada etapa.')
+        : '';
       const lockTitle = isWaterAcid
-        ? fertProgT('chart_acid_locked', 'Bloqueado: la dosis de ácido sale de los meq del agua × la lámina de cada etapa. No se ajusta desde la gráfica.')
+        ? acidNote
         : (isChartLocked
           ? fertProgT('chart_unlock_fertilizer', 'Bloqueado: haz clic para permitir ajustes desde la gráfica')
           : fertProgT('chart_lock_fertilizer', 'Abierto: la gráfica puede ajustar este fertilizante'));
@@ -2099,12 +2122,12 @@ function renderFertiWeeks() {
       return `
           <th class="ferti-fert-col-head">
             <button type="button" title="${fertiEscapeAttr(lockTitle)}" aria-label="${fertiEscapeAttr(lockTitle)}" aria-pressed="${isChartLocked ? 'true' : 'false'}" class="ferti-col-lock-btn ${isChartLocked ? 'is-locked' : 'is-unlocked'}${isWaterAcid ? ' is-acid-locked' : ''}" onclick="toggleFertiChartColumnLock('${c.id}')">${lockIcon}</button>
-            <button title="Eliminar columna" class="ferti-col-remove-btn" onclick="removeFertiColumn('${c.id}')">✕</button>
+            ${isWaterAcid ? '' : `<button title="Eliminar columna" class="ferti-col-remove-btn" onclick="removeFertiColumn('${c.id}')">✕</button>`}
             <div class="fert-col-title" title="${displayNamePlain}">${displayNameHtml}</div>
-            <select class="ferti-col-select" data-col-id="${c.id}" onchange="onFertiColumnMaterialChange('${c.id}', this.value)">
+            ${isWaterAcid ? `<div class="ferti-acid-note">${fertiEscapeAttr(acidNote)}</div>` : `<select class="ferti-col-select" data-col-id="${c.id}" onchange="onFertiColumnMaterialChange('${c.id}', this.value)">
               <option value="">${fertProgT('select', 'Selecciona…')}</option>
               ${buildOptions(c.materialId)}
-            </select>
+            </select>`}
           </th>`;
     }
   );
@@ -2137,7 +2160,7 @@ function renderFertiWeeks() {
             ${fertiJoinFertCols(
               () => '<td class="ferti-insert-slot" aria-hidden="true"></td>',
               (c) => `
-              <td><input type="number" step="0.01" value="${fertProgInputFromSI(week.kgByCol?.[c.id]||0, 'dose_mass_area', 2)}" class="material-input" style="width:88px;" data-week-id="${week.id}" data-col-id="${c.id}" onfocus="window.fertiOnDoseCellFocus && window.fertiOnDoseCellFocus('${week.id}','${c.id}')" onblur="window.fertiOnDoseCellBlur && window.fertiOnDoseCellBlur('${week.id}','${c.id}',this)" oninput="onWeekKgInput('${week.id}','${c.id}',this.value)" onchange="onWeekKgChange('${week.id}','${c.id}',this.value)"/></td>`
+              <td><input type="number" step="0.01" value="${fertProgInputFromSI(week.kgByCol?.[c.id]||0, 'dose_mass_area', 2)}" class="material-input" style="width:88px;" data-week-id="${week.id}" data-col-id="${c.id}" ${fertiIsWaterAcidColumn(c) ? 'readonly' : ''} onfocus="window.fertiOnDoseCellFocus && window.fertiOnDoseCellFocus('${week.id}','${c.id}')" onblur="window.fertiOnDoseCellBlur && window.fertiOnDoseCellBlur('${week.id}','${c.id}',this)" oninput="onWeekKgInput('${week.id}','${c.id}',this.value)" onchange="onWeekKgChange('${week.id}','${c.id}',this.value)"/></td>`
             )}
             ${cols.map((n,i)=>`<td class="nut-col-cell ${i===0?'nut-start':''}" style="width:60px;text-align:right;">${fertiProgNutrientDisplay(week.totals?.[n]||0, n, n === 'SO4' ? (week.totals?.S || 0) : undefined)}</td>`).join('')}
           </tr>
@@ -3126,6 +3149,26 @@ function fertiIsWaterAcidMaterialId(materialId) {
   return !!(acid && acid.materialId && String(materialId || '') === String(acid.materialId));
 }
 
+function fertiIsCycleAcidMaterialId(materialId) {
+  return /^acido_(sulfurico|fosforico|nitrico|citrico)/i.test(String(materialId || ''));
+}
+
+function fertiRestoreWaterAcidColumn() {
+  const acid = fertiGeneratorAcidInput();
+  if (!acid || !acid.materialId || !Array.isArray(fertiColumns)) return false;
+  if (fertiColumns.some(c => c && c.materialId === acid.materialId)) return false;
+  const stray = fertiColumns.find(c => c && fertiIsCycleAcidMaterialId(c.materialId));
+  if (!stray) return false;
+  stray.materialId = acid.materialId;
+  try {
+    const mat = getAllFertiMaterials().find(m => m && m.id === acid.materialId);
+    stray.name = mat ? (mat.name || mat.id) : acid.materialId;
+  } catch (e) {
+    stray.name = acid.materialId;
+  }
+  return true;
+}
+
 function fertiIsWaterAcidColumn(col) {
   return !!(col && fertiIsWaterAcidMaterialId(col.materialId));
 }
@@ -3158,6 +3201,7 @@ function fertiAcidLitersHaFromDepth(mlPerM3, depthM3ha) {
 }
 
 function fertiSyncProgramAcidFromLamina() {
+  try { fertiRestoreWaterAcidColumn(); } catch (eRestore) {}
   fertiEnsureWaterAcidColumnsLocked();
   const acid = fertiGeneratorAcidInput();
   const cols = (fertiColumns || []).filter(c => acid && c.materialId === acid.materialId);

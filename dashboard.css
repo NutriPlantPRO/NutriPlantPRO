@@ -5824,6 +5824,18 @@ html.embed-login body {
   cursor: default;
   transform: none;
 }
+.ferti-acid-note {
+  margin-top: 4px;
+  max-width: 118px;
+  color: #475569;
+  font-size: 10px;
+  font-weight: 500;
+  line-height: 1.25;
+  white-space: normal;
+}
+#fertiWeeksContainer input.material-input[readonly] {
+  background: #f8fafc;
+}
 
 /* Marca de agua sobre las gráficas de Fertirriego */
 .fertirriego-graphs-watermark {
@@ -10363,7 +10375,7 @@ html.embed-login body {
 }
 
 /* ===== Análisis de Suelo (pestaña Suelo) ===== */
-.soil-analysis-tab-container { max-width: 100%; }
+.soil-analysis-tab-container { max-width: 100%; min-width: 0; }
 
 .soil-analysis-watermark-wrap {
   position: relative;
@@ -10383,12 +10395,19 @@ html.embed-login body {
 
 .soil-analysis-layout {
   display: grid;
-  grid-template-columns: 280px 1fr;
+  grid-template-columns: minmax(0, 280px) minmax(0, 1fr);
   gap: 24px;
   min-height: 400px;
+  min-width: 0;
+}
+.soil-analysis-list-panel,
+.soil-analysis-form-panel,
+.soil-analysis-form-wrap {
+  min-width: 0;
+  max-width: 100%;
 }
 @media (max-width: 900px) {
-  .soil-analysis-layout { grid-template-columns: 1fr; }
+  .soil-analysis-layout { grid-template-columns: minmax(0, 1fr); }
 }
 .soil-analysis-list-panel {
   background: #f8fafc;
@@ -11107,7 +11126,12 @@ html.embed-login body {
   cursor: default;
 }
 
-.soil-fertility-table-wrap { margin-top: 8px; }
+.soil-fertility-table-wrap {
+  margin-top: 8px;
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
 .soil-fertility-table .fertirriego-input { width: 100%; min-width: 52px; box-sizing: border-box; }
 .soil-fertility-table thead .soil-fertility-method-row th {
   padding: 8px 4px 2px;
@@ -11171,7 +11195,11 @@ html.embed-login body {
 }
 .soil-cycle-adjustment-head strong { font-size: 14px; }
 .soil-cycle-adjustment-head span { font-size: 12px; line-height: 1.4; color: #475569; }
-.soil-cycle-adjustment-table-wrap { overflow-x: auto; }
+.soil-cycle-adjustment-table-wrap {
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
 .soil-cycle-adjustment-table .soil-cycle-factor-input {
   width: 100%;
   min-width: 52px;
@@ -12585,7 +12613,7 @@ html.embed-login body {
     grid-template-columns: 1fr 1fr;
   }
   .soil-analysis-layout {
-    grid-template-columns: 280px 1fr;
+    grid-template-columns: minmax(0, 280px) minmax(0, 1fr);
   }
   .np-analysis-compare__tables,
   .np-analysis-compare__charts {
@@ -12753,7 +12781,7 @@ html.embed-login body {
     grid-template-columns: 1fr 1fr;
   }
   .soil-analysis-layout {
-    grid-template-columns: 280px 1fr;
+    grid-template-columns: minmax(0, 280px) minmax(0, 1fr);
   }
   .np-analysis-compare__tables,
   .np-analysis-compare__charts {
@@ -12919,7 +12947,7 @@ body.np-desk-canvas .ferti-macro-dual-grid {
   grid-template-columns: 1fr 1fr;
 }
 body.np-desk-canvas .soil-analysis-layout {
-  grid-template-columns: 280px 1fr;
+  grid-template-columns: minmax(0, 280px) minmax(0, 1fr);
 }
 body.np-desk-canvas .np-analysis-compare__tables,
 body.np-desk-canvas .np-analysis-compare__charts {

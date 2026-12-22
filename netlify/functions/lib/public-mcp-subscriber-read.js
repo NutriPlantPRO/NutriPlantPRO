@@ -5,6 +5,10 @@
  * Misma forma de datos que dashboard / admin; sin escritura ni roster.
  */
 
+const soilLab = require('./public-mcp-soil-lab');
+const fluidLab = require('./public-mcp-fluid-lab');
+const waterLab = require('./public-mcp-water-lab');
+
 function numOrNull(v) {
   if (v == null || v === '') return null;
   const n = parseFloat(String(v).replace(',', '.'));
@@ -34,33 +38,7 @@ function latestOf(list) {
 }
 
 function soilKgHaFromReport(a) {
-  const fert = (a && a.fertility) || {};
-  const ideal = fert.ideal || {};
-  const bulk = numOrNull(a.physical && a.physical.bulkDensity) || 1;
-  const depth = numOrNull(fert.depthCm) || 20;
-  const reach = numOrNull(fert.reachPct) || 100;
-  const factor = 0.1 * depth * bulk * (reach / 100);
-  const keys = ['mo', 'nNo3', 'p', 'k', 'ca', 'mg', 'na', 's', 'fe', 'mn', 'b', 'zn', 'cu', 'moly', 'al'];
-  const nutrients = {};
-  keys.forEach((key) => {
-    const lab = numOrNull(fert[key]);
-    const idealVal = numOrNull(ideal[key]);
-    if (lab == null) return;
-    nutrients[key] = {
-      lab_ppm: lab,
-      ideal_ppm: idealVal,
-      diff_ppm: idealVal == null ? null : round2(lab - idealVal),
-      kg_ha_adjustment: round2((idealVal == null ? lab : lab - idealVal) * factor)
-    };
-  });
-  return {
-    depth_cm: depth,
-    bulk_density_g_cm3: bulk,
-    root_reach_pct: reach,
-    factor: round2(factor),
-    nutrients,
-    note: 'kg/ha = (lab−ideal)×0.1×prof×DA×(alcance/100). Criterio Análisis suelo (≠ enmiendas CIC).'
-  };
+  return soilLab.kgHaPack(a);
 }
 
 function diffPct(v, o) {
@@ -155,6 +133,7 @@ function summarizeSoilReport(a) {
   });
   if (ideal.nNo3 != null && idealPpm.n_no3 == null) idealPpm.n_no3 = numOrNull(ideal.nNo3);
   const kgHa = soilKgHaFromReport(a);
+  const ratioPack = soilLab.ratiosReadout(a);
   const chartPairs = Object.keys(labPpm).map((k) => ({
     id: k,
     label: k === 'n_no3' ? 'N-NO₃' : k === 'moly' ? 'Mo' : k.toUpperCase(),
@@ -185,6 +164,8 @@ function summarizeSoilReport(a) {
       root_reach_pct: numOrNull(fert.reachPct),
       lab_ppm: labPpm,
       ideal_ppm: idealPpm,
+      cycle_factor_pct: fert.cycleFactorPct && typeof fert.cycleFactorPct === 'object' ? fert.cycleFactorPct : {},
+      cycle_factor_manual: fert.cycleFactorManual && typeof fert.cycleFactorManual === 'object' ? fert.cycleFactorManual : {},
       kg_ha: kgHa
     },
     fertility_lab_ppm: labPpm,
@@ -206,15 +187,16 @@ function summarizeSoilReport(a) {
       h: numOrNull(cat.pctH)
     },
     ratios: {
-      ca_mg: numOrNull(ratios.caMg),
-      mg_k: numOrNull(ratios.mgK),
-      ca_mg_k: numOrNull(ratios.caMgK),
-      ca_k: numOrNull(ratios.caK)
+      ca_mg: ratioPack.ca_mg.value,
+      mg_k: ratioPack.mg_k.value,
+      ca_mg_k: ratioPack.ca_mg_k.value,
+      ca_k: ratioPack.ca_k.value
     },
+    ratios_vs_ideal: ratioPack,
     kg_ha: kgHa,
     chart_elements: chartElementsFromPairs(chartPairs),
     presentation_hint:
-      'Tabla completa lab vs ideal (ppm) + kg/ha. Luego “selector” chart_elements (ordenado por |diff|). Cationes % CIC aparte. ≠ enmiendas CIC.',
+      'Tabla completa lab vs ideal (ppm) + kg/ha. Relaciones de cationes contra ideal: Ca/Mg 6, Mg/K 3.5, (Ca+Mg)/K 18, Ca/K 14. Para ver y comparar los análisis de suelo del proyecto, con líneas de macros y micros y barras de % CIC, llama show_my_soil_analysis. ≠ enmiendas CIC.',
     note: 'Análisis de suelo completo. kg/ha ≠ enmiendas CIC.'
   };
 }
@@ -268,7 +250,7 @@ function summarizeFoliarReport(a) {
     micros,
     chart_elements: chartElementsFromPairs(chartPairs),
     presentation_hint:
-      'Tabla macros/micros con DOP %. Presenta chart_elements como “selector” (más desviado primero). ≠ VPD.',
+      'Tabla macros/micros con DOP %. Presenta chart_elements como “selector” (más desviado primero). Para ver el DOP, las relaciones y las velas de los reportes del proyecto, llama show_my_foliar_analysis. ≠ VPD. ≠ fruta ICC.',
     note: 'DOP % vs óptimo. ≠ VPD.'
   };
 }
@@ -332,15 +314,17 @@ function summarizeAguaReport(a) {
     micros_ppm: microOut,
     acid_residual_meq_L: numOrNull(a.acidResidualMeq),
     acid_id: a.acidId || null,
+    aporte: waterLab.waterReadout(a),
     chart_elements: chartElementsFromPairs(chartPairs),
     presentation_hint:
-      'Tabla iones (ppm/meq/% grupo) + micros + ácido residual. chart_elements como selector. ≠ dureza free tool.',
+      'Volumen de referencia en m³. Fertirriego: lámina total del ciclo. Hidroponía: m³ de solución. aporte trae kg de elemento, kg de óxido y la dosis de ácido por m³. Para verlo, llama show_my_water_analysis. ≠ dureza free tool.',
     note: 'Análisis agua del proyecto completo. ≠ dureza free tool genérica.'
   };
 }
 
 function summarizeSolucionReport(a) {
   if (!a) return null;
+  a = fluidLab.prepareFluidReport(a, {}, 'solucion_nutritiva');
   const cat = a.cations || {};
   const an = a.anions || {};
   const g = a.general || {};
@@ -350,10 +334,13 @@ function summarizeSolucionReport(a) {
   const anions = fluidIonBag(an, ['no3', 'so4', 'po4', 'cl', 'hco3', 'co3'], ideal);
   const microOut = {};
   ['b', 'fe', 'mn', 'cu', 'zn', 'mo', 'n_nh4'].forEach((k) => {
+    const ppm = numOrNull(micros[k]);
+    const idealPpm = numOrNull(ideal[k]);
     microOut[k] = {
-      ppm: numOrNull(micros[k]),
-      ideal_ppm: numOrNull(ideal[k]),
-      status: statusVsIdeal(numOrNull(micros[k]), numOrNull(ideal[k]), 10)
+      ppm: ppm,
+      ideal_ppm: idealPpm,
+      diff_vs_ideal_ppm: ppm != null && idealPpm != null ? round2(ppm - idealPpm) : null,
+      status: statusVsIdeal(ppm, idealPpm, 10)
     };
   });
   const chartPairs = [];
@@ -413,7 +400,7 @@ function summarizeSolucionReport(a) {
     micros: microOut,
     chart_elements: chartElementsFromPairs(chartPairs),
     presentation_hint:
-      'Tabla iones ppm/meq/% + micros vs ideal. chart_elements como selector. ≠ diseño hidroponia / programa del ciclo.',
+      'Tabla iones ppm/meq/% + micros en ppm vs ideal. Diferencia = ppm − ideal. Para comparar solo los reportes de solución nutritiva del proyecto, llama show_my_fluid_analysis con lab_type solucion_nutritiva. ≠ extracto de pasta ≠ diseño hidroponia.',
     note: 'Lab solución nutritiva completo. ≠ diseño hidroponia / programa del ciclo.'
   };
 }
@@ -427,7 +414,7 @@ function summarizePastaReport(a) {
   const ideal = a.ideal || {};
   const micros = a.micros || {};
   const vals = a.values || a.nutrients || a.elements || {};
-  const hasFluid = !!(cat.ca_ppm != null || cat.k_ppm != null || an.no3_ppm != null || g.cee != null || g.phe != null);
+  const hasFluid = !!(cat.ca_ppm != null || cat.k_ppm != null || an.no3_ppm != null || g.cee != null || g.phe != null || g.ce != null || g.ph != null || (micros && (micros.b != null || micros.B != null)));
   if (!hasFluid && vals && typeof vals === 'object') {
     const pick = {};
     Object.keys(vals).forEach((k) => {
@@ -448,14 +435,22 @@ function summarizePastaReport(a) {
       note: 'Extracto de pasta (formato legado values).'
     };
   }
-  const cations = fluidIonBag(cat, ['k', 'ca', 'mg', 'na'], ideal);
-  const anions = fluidIonBag(an, ['no3', 'so4', 'po4', 'cl', 'hco3', 'co3'], ideal);
+  a = fluidLab.prepareFluidReport(a, {}, 'extracto_pasta');
+  const catN = a.cations || {};
+  const anN = a.anions || {};
+  const idealN = a.ideal || {};
+  const microsN = a.micros || {};
+  const cations = fluidIonBag(catN, ['k', 'ca', 'mg', 'na'], idealN);
+  const anions = fluidIonBag(anN, ['no3', 'so4', 'po4', 'cl', 'hco3', 'co3'], idealN);
   const microOut = {};
   ['b', 'fe', 'mn', 'cu', 'zn', 'mo'].forEach((k) => {
+    const ppm = numOrNull(microsN[k]);
+    const idealPpm = numOrNull(idealN[k]);
     microOut[k] = {
-      ppm: numOrNull(micros[k]),
-      ideal_ppm: numOrNull(ideal[k]),
-      status: statusVsIdeal(numOrNull(micros[k]), numOrNull(ideal[k]), 10)
+      ppm: ppm,
+      ideal_ppm: idealPpm,
+      diff_vs_ideal_ppm: ppm != null && idealPpm != null ? round2(ppm - idealPpm) : null,
+      status: statusVsIdeal(ppm, idealPpm, 10)
     };
   });
   const chartPairs = [];
@@ -492,16 +487,17 @@ function summarizePastaReport(a) {
   return {
     ...reportMeta(a),
     general: {
-      ce: numOrNull(g.cee != null ? g.cee : g.ce),
-      ph: numOrNull(g.phe != null ? g.phe : g.ph),
-      ras: numOrNull(g.ras)
+      ce: numOrNull(a.general && (a.general.cee != null ? a.general.cee : a.general.ce)),
+      ph: numOrNull(a.general && (a.general.phe != null ? a.general.phe : a.general.ph)),
+      ras: numOrNull(a.general && a.general.ras)
     },
     cations,
     anions,
     micros: microOut,
+    ratios: fluidLab.pastaRatios(a),
     chart_elements: chartElementsFromPairs(chartPairs),
     presentation_hint:
-      'Tabla iones/micros vs ideal + chart_elements (selector). Semáforo ±10 % si hay Ideal.',
+      'Tabla iones/micros vs ideal. Diferencia = ppm − ideal. Relaciones de macros desde meq/L. Para comparar solo los extractos de pasta del proyecto, llama show_my_fluid_analysis con lab_type extracto_pasta. ≠ solución nutritiva.',
     note: 'Extracto de pasta completo.'
   };
 }
@@ -579,7 +575,7 @@ function summarizeFrutaReport(a) {
     calcio: calcioOut,
     chart_elements: chartElementsFromPairs(chartPairs),
     presentation_hint:
-      'Tabla macros/micros/calidad/Ca fraccionado con ICC %. chart_elements como selector (más desviado primero).',
+      'Tabla macros/micros/calidad/Ca fraccionado con ICC %. chart_elements como selector (más desviado primero). Para ver el ICC y comparar los reportes de fruta del proyecto, llama show_my_fruta_analysis. ≠ foliar DOP.',
     note: 'Análisis de fruta completo (ICC % vs óptimo).'
   };
 }
@@ -646,13 +642,13 @@ function amendmentsDeep(data) {
     Al: amendPct(al, cic)
   };
 
-  // Ideal NutriPlant sobre CIC: K 5 %, Ca 75 %, Mg 15 %, H/Na/Al → 0
+  // Ideal NutriPlant sobre CIC: K 5 %, Ca 70 %, Mg 13 %, H/Na/Al → 0
   const ideal_meq =
     cic > 0
       ? {
           K: round2(cic * 0.05),
-          Ca: round2(cic * 0.75),
-          Mg: round2(cic * 0.15),
+          Ca: round2(cic * 0.7),
+          Mg: round2(cic * 0.13),
           H: 0,
           Na: 0,
           Al: 0
@@ -819,7 +815,7 @@ function amendmentsDeep(data) {
     presentation_hint:
       'Didáctico: 1) tabla meq / % CIC / Δ, 2) chart_elements (cationes vs ideal), 3) chart_doses (enmiendas kg/ha). Filtra si piden un solo catión o una enmienda.',
     note:
-      'Enmiendas / Balance de Bases completo: meq iniciales, % saturación CIC, ideal K5/Ca75/Mg15, Δ meq, % alcance, enmiendas seleccionadas y dosis kg/ha del último cálculo (incl. personalizadas). ≠ kg/ha Análisis suelo ≠ % meq solución.'
+      'Enmiendas / Balance de Bases completo: meq iniciales, % saturación CIC, ideal K5/Ca70/Mg13, Δ meq, % alcance, enmiendas seleccionadas y dosis kg/ha del último cálculo (incl. personalizadas). ≠ kg/ha Análisis suelo ≠ % meq solución.'
   };
 }
 
@@ -1098,10 +1094,69 @@ function fertiObjectiveDistribution(data, program) {
   };
 }
 
+function fertiCurveWaterDepths(data) {
+  const raw =
+    (data && data.calculators && data.calculators.extraccionEtapa) ||
+    (data && data.extraccionEtapa) ||
+    null;
+  if (!raw || !Array.isArray(raw.waterDepthByStageM3ha)) return [];
+  return raw.waterDepthByStageM3ha.map((v) => Math.max(0, numOrNull(v) || 0));
+}
+
+function fertiReadLaminaByStage(data, program, count) {
+  const chart = program && Array.isArray(program.chartWaterByStageM3ha) ? program.chartWaterByStageM3ha : [];
+  const curve = fertiCurveWaterDepths(data);
+  const n = Math.max(count || 0, chart.length, curve.length);
+  const out = [];
+  for (let i = 0; i < n; i += 1) {
+    const c = Math.max(0, numOrNull(chart[i]) || 0);
+    const d = Math.max(0, numOrNull(curve[i]) || 0);
+    out.push(Math.max(c, d));
+  }
+  return out;
+}
+
+function fertiWaterRead(data, program) {
+  const prog = program && typeof program === 'object' ? program : {};
+  const id = prog.waterAnalysisId ? String(prog.waterAnalysisId) : '';
+  const list = Array.isArray(data && data.aguaAnalyses) ? data.aguaAnalyses : [];
+  const analysis = id ? list.find((row) => row && String(row.id) === id) : null;
+  const weeks = Array.isArray(prog.weeks) ? prog.weeks.length : 0;
+  const lamina = fertiReadLaminaByStage(data, prog, weeks);
+  const cycle = lamina.reduce((sum, v) => sum + (Number(v) || 0), 0);
+  const analysisLamina = analysis ? numOrNull(analysis.m3Riego) : null;
+  const title = analysis ? analysis.title || analysis.name || null : null;
+  const date = analysis ? analysis.date || null : null;
+  let match = null;
+  if (analysisLamina != null && analysisLamina > 0 && cycle > 0) {
+    match = Math.abs(cycle - analysisLamina) <= 0.05;
+  }
+  return {
+    water_analysis_id: analysis ? id : '',
+    water_analysis: analysis ? [title, date].filter(Boolean).join(' · ') || id : null,
+    analysis_cycle_lamina_m3ha: analysisLamina,
+    water_contribution: prog.waterContribution && typeof prog.waterContribution === 'object' ? prog.waterContribution : null,
+    chart_lamina_m3ha_by_stage: lamina,
+    lamina_cycle_m3ha: fertiRound(cycle, 3),
+    lamina_matches_analysis: match,
+    water_note:
+      'Los kg/ha del agua usan la suma de la lámina de cada etapa. Si todavía no hay lámina, usan el volumen de referencia del análisis. La suma de las etapas debe corresponder a la lámina total del análisis.'
+  };
+}
+
 function fertigationDeep(data, stageIndexParam, pageParams) {
   const program = getFertirriegoProgram(data);
+  const water = fertiWaterRead(data, program);
   if (!program || !Array.isArray(program.weeks) || !program.weeks.length) {
-    return { has_program: false, message: 'No hay programa de fertirriego guardado.' };
+    return Object.assign(
+      {
+        has_program: false,
+        message: 'No hay dosis de programa de fertirriego guardadas. El aporte de agua, la lámina por etapa y la base granular sí se pueden leer.',
+        base_granular_contribution: program && program.baseContribution ? program.baseContribution : null,
+        granular_program_linked: !!(program && program.granularProgramLinked === true)
+      },
+      water
+    );
   }
   const weeks = program.weeks;
   const page = pageParams && typeof pageParams === 'object' ? pageParams : {};
@@ -1117,7 +1172,7 @@ function fertigationDeep(data, stageIndexParam, pageParams) {
   }
   stagesLimit = Math.min(Math.max(stagesLimit, 1), weeks.length);
   const timeUnit = program.timeUnit || 'semana';
-  const waterArr = Array.isArray(program.chartWaterByStageM3ha) ? program.chartWaterByStageM3ha : [];
+  const waterArr = water.chart_lamina_m3ha_by_stage;
   const columns = Array.isArray(program.columns) ? program.columns : [];
   const customMap = fertiCustomMaterialsMap(data);
   const fertilizers_catalog = columns.map((c) => {
@@ -1250,7 +1305,13 @@ function fertigationDeep(data, stageIndexParam, pageParams) {
     stages: stagesWindow,
     selected_stage: selectedStage,
     // Charts always cover the full cycle so totals/curves stay coherent even when stages[] is a window.
-    chart_lamina_m3ha_by_stage,
+    chart_lamina_m3ha_by_stage: water.chart_lamina_m3ha_by_stage,
+    lamina_cycle_m3ha: water.lamina_cycle_m3ha,
+    lamina_matches_analysis: water.lamina_matches_analysis,
+    analysis_cycle_lamina_m3ha: water.analysis_cycle_lamina_m3ha,
+    water_analysis_id: water.water_analysis_id,
+    water_analysis: water.water_analysis,
+    water_note: water.water_note,
     chart_nutrient_kg_ha_by_stage,
     chart_percent_meq_anions_by_stage: chart_percent_anions_by_stage,
     chart_percent_meq_cations_by_stage: chart_percent_cations_by_stage,
@@ -1258,7 +1319,7 @@ function fertigationDeep(data, stageIndexParam, pageParams) {
     stages_list_is_window: windowedCharts,
     objective_distribution_pct: objective,
     program_contribution_kg_ha_cycle: contrib,
-    water_contribution: program.waterContribution || null,
+    water_contribution: water.water_contribution,
     base_granular_contribution: program.baseContribution || null,
     granular_program_linked: program.granularProgramLinked === true,
     has_requirements: !!req,
@@ -1737,13 +1798,30 @@ function locationDeep(data) {
   if (!point && loc.lat != null && loc.lng != null) {
     point = { lat: numOrNull(loc.lat), lng: numOrNull(loc.lng) };
   }
+  const polygon = [];
+  if (Array.isArray(loc.polygon)) {
+    loc.polygon.forEach(function (pt) {
+      let lat = null;
+      let lng = null;
+      if (Array.isArray(pt) && pt.length >= 2) {
+        lat = numOrNull(pt[0]);
+        lng = numOrNull(pt[1]);
+      } else if (pt && typeof pt === 'object') {
+        lat = numOrNull(pt.lat != null ? pt.lat : pt.latitude);
+        lng = numOrNull(pt.lng != null ? pt.lng : pt.lon != null ? pt.lon : pt.longitude);
+      }
+      if (lat != null && lng != null) polygon.push([lat, lng]);
+    });
+  }
   return {
-    has_polygon: !!(loc.polygon && loc.polygon.length >= 3),
+    has_polygon: polygon.length >= 3,
     has_point: !!point,
     center: point,
     area_hectares: loc.areaHectares != null ? loc.areaHectares : null,
+    perimeter_m: numOrNull(loc.perimeter),
     elevation_m: numOrNull(loc.elevationM),
-    vertices_count: Array.isArray(loc.polygon) ? loc.polygon.length : 0
+    vertices_count: polygon.length,
+    polygon: polygon.length >= 3 ? polygon : []
   };
 }
 

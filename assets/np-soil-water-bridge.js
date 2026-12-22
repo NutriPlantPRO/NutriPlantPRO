@@ -108,7 +108,7 @@
 
     if (!hasTheta) {
       result.message =
-        'Abre 🪨 Agua en suelo y textura e indica <strong>humedad actual (% vol.)</strong> para calcular m³ hasta CC.';
+        'Abre 🫧 Agua en suelo y textura e indica <strong>humedad actual (% vol.)</strong> para calcular m³ hasta CC.';
       return result;
     }
 
@@ -231,8 +231,8 @@
         m3: null,
         clearFields: true,
         message: bridgeLangT(
-          'Sin datos de 🪨 Agua en suelo. Calcula CC, PMP y humedad actual allí; luego pulsa <strong>Sugerir</strong>.',
-          'No 🪨 Soil water data. Calculate FC, PWP and current moisture there; then press <strong>Suggest</strong>.'
+          'Sin datos de 🫧 Agua en suelo. Calcula CC, PMP y humedad actual allí; luego pulsa <strong>Sugerir</strong>.',
+          'No 🫧 Soil water data. Calculate FC, PWP and current moisture there; then press <strong>Suggest</strong>.'
         )
       };
     }
@@ -242,8 +242,8 @@
         m3: null,
         clearFields: true,
         message: data.message || bridgeLangT(
-          'Indica <strong>humedad actual (% vol.)</strong> en 🪨 Agua en suelo y textura.',
-          'Enter <strong>current moisture (% vol.)</strong> in 🪨 Soil water and texture.'
+          'Indica <strong>humedad actual (% vol.)</strong> en 🫧 Agua en suelo y textura.',
+          'Enter <strong>current moisture (% vol.)</strong> in 🫧 Soil water and texture.'
         )
       };
     }
@@ -281,8 +281,8 @@
           bridgeLangT('Humedad <strong>por encima de CC</strong>', 'Moisture <strong>above FC</strong>') +
           pctLabel +
           bridgeLangT(
-            '. Exceso muy bajo — revisa θ en 🪨 Agua en suelo o ingresa el volumen manualmente.',
-            '. Surplus too small — check θ in 🪨 Soil water or enter volume manually.'
+            '. Exceso muy bajo — revisa θ en 🫧 Agua en suelo o ingresa el volumen manualmente.',
+            '. Surplus too small — check θ in 🫧 Soil water or enter volume manually.'
           )
       };
     }
@@ -317,8 +317,8 @@
           bridgeLangT('objetivo', 'target') +
           '). ' +
           bridgeLangT(
-            'No hace falta reponer almacén desde 🪨 — deja vacío o escribe el volumen manualmente si aun así quieres sumar al total.',
-            'No need to refill storage from 🪨 — leave empty or enter volume manually if you still want to add to the total.'
+            'No hace falta reponer almacén desde 🫧 — deja vacío o escribe el volumen manualmente si aun así quieres sumar al total.',
+            'No need to refill storage from 🫧 — leave empty or enter volume manually if you still want to add to the total.'
           )
       };
     }
@@ -383,8 +383,8 @@
       message:
         data.message ||
         bridgeLangT(
-          'Sin déficit claro. Ajusta humedad en 🪨 Agua en suelo o ingresa el volumen manualmente.',
-          'No clear deficit. Adjust moisture in 🪨 Soil water or enter volume manually.'
+          'Sin déficit claro. Ajusta humedad en 🫧 Agua en suelo o ingresa el volumen manualmente.',
+          'No clear deficit. Adjust moisture in 🫧 Soil water or enter volume manually.'
         )
     };
   }
@@ -476,6 +476,59 @@
     return bridgeIsEn() ? (en || es) : es;
   }
 
+  function soilToolIconHtml() {
+    return (
+      '<span class="np-soil-open-ico" aria-hidden="true"><svg viewBox="0 0 20 16" width="18" height="14" focusable="false">' +
+      '<circle cx="7.2" cy="9.2" r="5.1" fill="#7dd3fc" stroke="#0284c7" stroke-width="1.2"/>' +
+      '<circle cx="13.4" cy="6.2" r="3.6" fill="#e0f2fe" stroke="#0284c7" stroke-width="1.1"/>' +
+      '<circle cx="5.8" cy="7.4" r="1.15" fill="#fff"/>' +
+      '<circle cx="12.4" cy="5.1" r="0.8" fill="#fff"/>' +
+      '</svg></span>'
+    );
+  }
+
+  function soilToolButtonHtml() {
+    var label = bridgeLangT('Agua en suelo y textura', 'Soil water and texture');
+    var title = bridgeLangT('Abrir Agua en suelo y textura', 'Open Soil water and texture');
+    return (
+      '<button type="button" class="np-soil-open-tool" aria-label="' +
+      title.replace(/"/g, '&quot;') +
+      '" title="' +
+      title.replace(/"/g, '&quot;') +
+      '">' +
+      soilToolIconHtml() +
+      ' ' +
+      label +
+      '</button>'
+    );
+  }
+
+  function openSoilWaterTextureTool() {
+    if (typeof w.showSoilWaterTextureTool === 'function') {
+      w.showSoilWaterTextureTool();
+      return;
+    }
+    try {
+      if (w.parent && w.parent !== w && typeof w.parent.showSoilWaterTextureTool === 'function') {
+        w.parent.showSoilWaterTextureTool();
+        return;
+      }
+    } catch (eParent) {}
+    try {
+      w.open('agua-disponible-textura-suelo-free.html', '_blank', 'noopener');
+    } catch (eOpen) {}
+  }
+
+  if (typeof document !== 'undefined' && !w.__npSoilOpenToolBound) {
+    w.__npSoilOpenToolBound = true;
+    document.addEventListener('click', function (e) {
+      var btn = e.target && e.target.closest ? e.target.closest('.np-soil-open-tool') : null;
+      if (!btn) return;
+      e.preventDefault();
+      openSoilWaterTextureTool();
+    });
+  }
+
   function bridgeVolLabel() {
     return w.NpWaterClimateUI ? w.NpWaterClimateUI.unit('volume') : 'm³';
   }
@@ -554,7 +607,7 @@
 
     return (
       '<div class="np-soil-bridge-panel">' +
-      '<p class="np-soil-bridge-title">🪨 ' +
+      '<p class="np-soil-bridge-title">' + soilToolIconHtml() + ' ' +
       bridgeLangT('Almacén suelo → ajuste manual', 'Soil storage → manual adjustment') +
       ' (' +
       vu +
@@ -599,14 +652,15 @@
       bridgeLangT(
         'Indica con <strong>tu criterio</strong> si el almacén está en déficit o exceso y cuántos <strong>' +
           vu +
-          '</strong> (franja regada). Puedes estimarlo en 🪨 <strong>Agua en suelo y textura</strong> según tu nivel objetivo (' +
-          fc +
-          ', depleción %, etc.). Si dejas vacío, <strong>no se considera</strong> en el riego sugerido.',
+          '</strong> (franja regada). Puedes estimarlo en ',
         'Enter with <strong>your judgment</strong> whether storage is in deficit or surplus and how many <strong>' +
           vu +
-          '</strong> (irrigated strip). You can estimate it in 🪨 <strong>Soil water and texture</strong> by your target level (' +
-          fc +
-          ', depletion %, etc.). If left empty, it is <strong>not included</strong> in suggested irrigation.'
+          '</strong> (irrigated strip). You can estimate it in '
+      ) +
+      soilToolButtonHtml() +
+      bridgeLangT(
+        ' según tu nivel objetivo (' + fc + ', depleción %, etc.). Si dejas vacío, <strong>no se considera</strong> en el riego sugerido.',
+        ' by your target level (' + fc + ', depletion %, etc.). If left empty, it is <strong>not included</strong> in suggested irrigation.'
       ) +
       '</p>' +
       '<p id="' +
@@ -670,7 +724,7 @@
     }
     return (
       '<div class="report-block" style="border-color:#c4b5fd;background:#faf5ff;">' +
-      '<div class="report-block-title">🪨 ' +
+      '<div class="report-block-title">' + soilToolIconHtml() + ' ' +
       swT(
         'Agua en suelo — referencia almacén (sesión navegador)',
         'Soil water — store reference (browser session)'
@@ -713,8 +767,8 @@
         : '') +
       '<p style="margin:8px 0 0;font-size:11px;color:#64748b;">' +
       swT(
-        'Calculado en 🪨 Agua en suelo y textura. Complementa el balance climático; validar en campo.',
-        'Calculated in 🪨 Soil water and texture. Complements the climate balance; validate in the field.'
+        'Calculado en 🫧 Agua en suelo y textura. Complementa el balance climático; validar en campo.',
+        'Calculated in 🫧 Soil water and texture. Complements the climate balance; validate in the field.'
       ) +
       '</p>' +
       '</div></div>'
@@ -732,6 +786,9 @@
     suggestFromBridge: suggestFromBridge,
     applySuggestionToDom: applySuggestionToDom,
     buildSuggestButtonsHtml: buildSuggestButtonsHtml,
+    soilToolButtonHtml: soilToolButtonHtml,
+    soilToolIconHtml: soilToolIconHtml,
+    openSoilWaterTextureTool: openSoilWaterTextureTool,
     buildPanelHtml: buildPanelHtml,
     buildPanelHtmlLegacy: buildPanelHtmlLegacy,
     buildReportHtml: buildReportHtml,

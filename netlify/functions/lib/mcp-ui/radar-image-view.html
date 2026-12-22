@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>NutriPlant · Imagen Radar</title>
+  <style>
+    :root {
+      --bg: #0b1220;
+      --panel: #111827;
+      --text: #e5e7eb;
+      --muted: #94a3b8;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    }
+    .wrap { padding: 12px; }
+    h1 { margin: 0 0 6px; font-size: 16px; }
+    .meta { color: var(--muted); font-size: 12px; margin-bottom: 10px; }
+    img {
+      display: block;
+      width: 100%;
+      max-height: 520px;
+      object-fit: contain;
+      background: #020617;
+      border-radius: 10px;
+    }
+    .legend { margin-top: 8px; color: var(--muted); font-size: 12px; }
+    .empty { color: #fbbf24; font-size: 13px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1 id="title">Imagen Radar</h1>
+    <div class="meta" id="meta"></div>
+    <img id="pic" alt="Imagen Radar" hidden />
+    <div class="empty" id="empty" hidden></div>
+    <div class="legend" id="legend"></div>
+  </div>
+  <script>
+(function () {
+  'use strict';
+
+  function openai() {
+    return typeof window !== 'undefined' ? window.openai : undefined;
+  }
+
+  function viewFrom(payload) {
+    if (!payload || typeof payload !== 'object') return null;
+    if (payload.view && typeof payload.view === 'object') return payload.view;
+    if (payload.structuredContent && payload.structuredContent.view) return payload.structuredContent.view;
+    if (payload.image_url) return payload;
+    return null;
+  }
+
+  function render(view) {
+    var title = document.getElementById('title');
+    var meta = document.getElementById('meta');
+    var pic = document.getElementById('pic');
+    var empty = document.getElementById('empty');
+    var legend = document.getElementById('legend');
+    if (!view || !view.image_url) {
+      pic.hidden = true;
+      empty.hidden = false;
+      empty.textContent = (view && view.message) || 'No hay imagen para mostrar.';
+      return;
+    }
+    title.textContent = view.label || 'Imagen Radar';
+    meta.textContent = [view.period, view.project_name].filter(Boolean).join(' · ');
+    pic.hidden = false;
+    empty.hidden = true;
+    pic.src = view.image_url;
+    pic.alt = view.label || 'Imagen Radar';
+    legend.textContent = view.legend || '';
+  }
+
+  function currentView() {
+    var api = openai();
+    return viewFrom(api && api.toolOutput) || viewFrom(api && api.toolInput);
+  }
+
+  function refresh() {
+    render(currentView());
+  }
+
+  window.addEventListener('message', refresh);
+  refresh();
+})();
+  </script>
+</body>
+</html>

@@ -3128,8 +3128,10 @@ function hydroAutoCalculateSolution() {
   // 5) SOP completa solamente el potasio que todavía falta (también aporta S).
   addTargetRow('sop', 'K', remaining('K'), 'B', 41);
 
-  // 5b) Nitrato restante: nitrato de calcio (después del ácido / NKS / nitrato Mg).
-  addTargetRow('nitrato_calcio_granular', 'N_NO3', remaining('N_NO3'), 'A', 42);
+  // 5b) Nitrato restante: nitrato de amonio, sin pasar el amonio que todavía falte.
+  const anNo3PerNh4 = ratio('sulfonit_33_00_00_2s', 'N_NO3', 'N_NH4');
+  const anNo3Target = Math.min(remaining('N_NO3'), remaining('N_NH4') * anNo3PerNh4);
+  addTargetRow('sulfonit_33_00_00_2s', 'N_NO3', anNo3Target, 'B', 42);
 
   // 6) El amonio restante se completa con sulfato de amonio (también aporta S).
   addTargetRow('sulfato_amonio_soluble', 'N_NH4', remaining('N_NH4'), 'B', 50);

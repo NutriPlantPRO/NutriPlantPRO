@@ -95,6 +95,7 @@ module.exports = [
       assert.equal(ferti.t('dist_water_title', 'Lámina objetivo'), '2. Target irrigation depth by stage');
       assert.equal(ferti.t('charts_water_title', 'Lámina de riego por etapa'), 'Irrigation depth by stage');
       assert.equal(ferti.t('chart_acid_locked', 'Bloqueado: la dosis de ácido'), 'Locked: acid dose comes from water meq × each stage’s irrigation depth. The chart cannot change it.');
+      assert.match(ferti.t('acid_locked_change', 'Este ácido sale del análisis de agua.'), /Water analysis/);
       assert.equal(ferti.t('analysis_cycle_lamina', 'Lámina total (análisis)'), 'Total depth (analysis)');
       assert.equal(ferti.t('dist_pct_nudge', 'La barrita ajusta el %'), 'The bar sets the %. You can also type the number.');
       assert.equal(ferti.t('auto_pending_detail', 'Falta {list}'), 'Short: {list}');

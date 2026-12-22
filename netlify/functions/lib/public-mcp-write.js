@@ -8,6 +8,11 @@
 const crypto = require('crypto');
 const { createClient } = require('@supabase/supabase-js');
 const guard = require('./public-mcp-guard');
+const soilLab = require('./public-mcp-soil-lab');
+const fluidLab = require('./public-mcp-fluid-lab');
+const waterLab = require('./public-mcp-water-lab');
+const foliarLab = require('./public-mcp-foliar-lab');
+const frutaLab = require('./public-mcp-fruta-lab');
 
 const SITE = 'https://nutriplantpro.com';
 const DASHBOARD = SITE + '/dashboard.html';
@@ -210,7 +215,7 @@ function summarizeCard(row) {
     campoOsector: data.campoOsector || null,
     rendimientoEsperado: data.rendimientoEsperado != null ? data.rendimientoEsperado : null,
     updated_at: row.updated_at || data.updated_at || null,
-    deep_link: DASHBOARD + '?project=' + encodeURIComponent(row.id)
+    deep_link: DASHBOARD
   };
 }
 
@@ -415,29 +420,68 @@ async function updateMyProjectCard(user, params) {
   };
 }
 
-function polygonCenter(polygon) {
+function normalizePolygonPoints(polygon) {
   if (!Array.isArray(polygon) || polygon.length < 3) return null;
-  let lat = 0;
-  let lng = 0;
-  let n = 0;
+  const out = [];
   for (let i = 0; i < polygon.length; i++) {
     const p = polygon[i];
-    let a;
-    let b;
+    let lat;
+    let lng;
     if (Array.isArray(p) && p.length >= 2) {
-      a = Number(p[0]);
-      b = Number(p[1]);
+      lat = Number(p[0]);
+      lng = Number(p[1]);
     } else if (p && typeof p === 'object') {
-      a = Number(p.lat != null ? p.lat : p.latitude);
-      b = Number(p.lng != null ? p.lng : p.lon != null ? p.lon : p.longitude);
-    } else continue;
-    if (isNaN(a) || isNaN(b)) continue;
-    lat += a;
-    lng += b;
-    n++;
+      lat = Number(p.lat != null ? p.lat : p.latitude);
+      lng = Number(p.lng != null ? p.lng : p.lon != null ? p.lon : p.longitude);
+    } else {
+      continue;
+    }
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) continue;
+    out.push([lat, lng]);
   }
-  if (n < 3) return null;
-  return { lat: lat / n, lng: lng / n };
+  return out.length >= 3 ? out : null;
+}
+
+function polygonCenter(polygon) {
+  const points = normalizePolygonPoints(polygon);
+  if (!points) return null;
+  let lat = 0;
+  let lng = 0;
+  points.forEach(function (p) {
+    lat += p[0];
+    lng += p[1];
+  });
+  return { lat: lat / points.length, lng: lng / points.length };
+}
+
+function polygonMetrics(polygon) {
+  const points = normalizePolygonPoints(polygon);
+  if (!points) return null;
+  const radius = 6371000;
+  const rad = Math.PI / 180;
+  let sum = 0;
+  let perimeter = 0;
+  for (let i = 0; i < points.length; i++) {
+    const j = (i + 1) % points.length;
+    const lat1 = points[i][0] * rad;
+    const lat2 = points[j][0] * rad;
+    const dLng = (points[j][1] - points[i][1]) * rad;
+    sum += dLng * (2 + Math.sin(lat1) + Math.sin(lat2));
+    const dLat = lat2 - lat1;
+    const h =
+      Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+      Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLng / 2) * Math.sin(dLng / 2);
+    perimeter += 2 * radius * Math.asin(Math.min(1, Math.sqrt(h)));
+  }
+  const areaM2 = Math.abs((sum * radius * radius) / 2);
+  const areaHectares = Math.round((areaM2 / 10000) * 1000) / 1000;
+  return {
+    polygon: points,
+    area: areaM2,
+    areaHectares: areaHectares,
+    areaAcres: Math.round(areaHectares * 2.47105 * 1000) / 1000,
+    perimeter: Math.round(perimeter * 100) / 100
+  };
 }
 
 async function setMyProjectLocation(user, params) {
@@ -446,15 +490,16 @@ async function setMyProjectLocation(user, params) {
   const loaded = await loadOwnProject(gate.userId, params && params.project_id);
   if (!loaded.ok) return loaded;
 
-  const polygon = params && params.polygon;
-  if (!Array.isArray(polygon) || polygon.length < 3) {
+  const metrics = polygonMetrics(params && params.polygon);
+  if (!metrics) {
     return {
       ok: false,
       error:
         'Se requiere polygon con ≥3 vértices [[lat,lng],…]. Clima PRO usa el centro del polígono; no hay atajo de punto suelto.'
     };
   }
-  const center = (params && params.center) || polygonCenter(polygon);
+  const polygon = metrics.polygon;
+  const center = polygonCenter(polygon);
   if (!center || center.lat == null || center.lng == null) {
     return { ok: false, error: 'No se pudo calcular el centro del polígono.' };
   }
@@ -462,17 +507,17 @@ async function setMyProjectLocation(user, params) {
   const current = loaded.row.data && typeof loaded.row.data === 'object' ? loaded.row.data : {};
   const prevLoc = current.location && typeof current.location === 'object' ? current.location : {};
   const now = new Date().toISOString();
-  const areaHa = params.area_hectares != null ? Number(params.area_hectares) : params.areaHectares != null ? Number(params.areaHectares) : prevLoc.areaHectares;
+  const areaHa = metrics.areaHectares;
   const location = Object.assign({}, prevLoc, {
     projectId: loaded.row.id,
     polygon: polygon,
     center: { lat: Number(center.lat), lng: Number(center.lng) },
-    areaHectares: isNaN(areaHa) ? prevLoc.areaHectares || null : areaHa,
-    area: params.area != null ? params.area : prevLoc.area,
-    areaAcres: params.areaAcres != null ? params.areaAcres : prevLoc.areaAcres,
-    perimeter: params.perimeter != null ? params.perimeter : prevLoc.perimeter,
+    areaHectares: areaHa,
+    area: metrics.area,
+    areaAcres: metrics.areaAcres,
+    perimeter: metrics.perimeter,
     coordinates: Number(center.lat).toFixed(5) + ', ' + Number(center.lng).toFixed(5),
-    surface: areaHa && !isNaN(areaHa) ? String(areaHa) + ' ha' : prevLoc.surface || '',
+    surface: String(areaHa) + ' ha',
     lastUpdated: now
   });
 
@@ -494,7 +539,9 @@ async function setMyProjectLocation(user, params) {
     location: {
       center: location.center,
       areaHectares: location.areaHectares,
-      vertices: polygon.length
+      perimeter_m: location.perimeter,
+      vertices: polygon.length,
+      polygon: polygon
     },
     project: summarizeCard(saved.row)
   };
@@ -637,12 +684,28 @@ async function upsertMyLabAnalysis(user, params) {
   let savedReport;
   let created = false;
 
+  const isSoil = labType === 'suelo' || labType === 'soil';
+  const fluidType = key === 'extractoPastaAnalyses' ? 'extracto_pasta' : key === 'solucionNutritivaAnalyses' ? 'solucion_nutritiva' : '';
+  const isWater = key === 'aguaAnalyses';
+  const isFoliar = key === 'foliarAnalyses';
+  const isFruta = key === 'frutaAnalyses';
   if (analysisId) {
     const idx = list.findIndex(function (r) {
       return r && String(r.id) === analysisId;
     });
     if (idx < 0) return { ok: false, error: 'analysis_id no encontrado en este proyecto.' };
-    savedReport = Object.assign({}, list[idx], report, {
+    const merged = isSoil
+      ? soilLab.prepareSoilReport(list[idx], report, params)
+      : fluidType
+        ? fluidLab.prepareFluidReport(list[idx], report, fluidType)
+        : isWater
+          ? waterLab.prepareWaterReport(list[idx], report)
+          : isFoliar
+            ? foliarLab.prepareFoliarReport(list[idx], report)
+            : isFruta
+              ? frutaLab.prepareFrutaReport(list[idx], report)
+              : Object.assign({}, list[idx], report);
+    savedReport = Object.assign({}, merged, {
       id: analysisId,
       title: title,
       name: title,
@@ -670,7 +733,18 @@ async function upsertMyLabAnalysis(user, params) {
         };
       }
     }
-    savedReport = Object.assign({}, report, {
+    const createdReport = isSoil
+      ? soilLab.prepareSoilReport(null, report, params)
+      : fluidType
+        ? fluidLab.prepareFluidReport(null, report, fluidType)
+        : isWater
+          ? waterLab.prepareWaterReport(null, report)
+          : isFoliar
+            ? foliarLab.prepareFoliarReport(null, report)
+            : isFruta
+              ? frutaLab.prepareFrutaReport(null, report)
+              : report;
+    savedReport = Object.assign({}, createdReport, {
       id: id,
       title: title,
       name: title,
@@ -710,6 +784,16 @@ async function upsertMyLabAnalysis(user, params) {
       ') en «' +
       (saved.row.name || saved.row.title) +
       '».',
+    suelo: isSoil ? soilLab.soilReadout(savedReport) : undefined,
+    analisis: fluidType
+      ? fluidLab.fluidReadout(savedReport, fluidType)
+      : isWater
+        ? waterLab.waterReadout(savedReport)
+        : isFoliar
+          ? foliarLab.foliarReadout(savedReport)
+          : isFruta
+            ? frutaLab.frutaReadout(savedReport)
+            : undefined,
     project: summarizeCard(saved.row)
   };
 }
@@ -789,9 +873,12 @@ async function deleteMyProject(user, params) {
 module.exports = {
   requireUser,
   assertConfirmPhrase,
+  loadOwnProject,
+  persistProjectRow,
   deepMerge,
   createMyProject,
   updateMyProjectCard,
+  polygonMetrics,
   setMyProjectLocation,
   upsertMyProjectSection,
   upsertMyLabAnalysis,

@@ -153,7 +153,6 @@
       var n = j - i;
       var pr = cloneProfile(profileFor(list[i]));
       var prevPr = i > 0 ? cloneProfile(profileFor(list[i - 1])) : pr;
-      var nextPr = j < list.length ? cloneProfile(profileFor(list[j])) : pr;
       var k;
       for (k = 0; k < n; k++) {
         if (n === 1) {
@@ -162,7 +161,9 @@
         }
         var t = k / (n - 1);
         var start = lerpProfile(prevPr, pr, 0.35);
-        var end = lerpProfile(pr, nextPr, 0.45);
+        // La etapa repetida termina en su propio perfil. Si se adelanta la siguiente,
+        // con muchos meses la intensidad baja antes y el % se aplana.
+        var end = pr;
         out.push(finishProfile(lerpProfile(start, end, t)));
       }
       i = j;

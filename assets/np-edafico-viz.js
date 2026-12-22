@@ -2018,6 +2018,9 @@
       '">Arcilla</th>' +
       '<th style="' +
       thC +
+      '">Limo</th>' +
+      '<th style="' +
+      thC +
       '">Arena</th>' +
       '<th style="' +
       thC +
@@ -2067,6 +2070,11 @@
           tdC +
           '">' +
           fmtN(pr.clay && pr.clay.q50) +
+          '</td>' +
+          '<td style="' +
+          tdC +
+          '">' +
+          fmtN(pr.silt && pr.silt.q50) +
           '</td>' +
           '<td style="' +
           tdC +

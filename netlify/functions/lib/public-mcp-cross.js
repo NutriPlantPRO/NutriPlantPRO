@@ -47,14 +47,11 @@ function num(v) {
 
 function buildDashboardDeepLink(projectId, sectionKey) {
   const sec = SECTION_DEEP[String(sectionKey || '').toLowerCase()] || null;
-  const params = new URLSearchParams();
-  if (projectId) params.set('np_project', String(projectId));
-  if (sec) params.set('np_section', sec.key);
-  const qs = params.toString();
   return {
-    url: DASHBOARD_URL + (qs ? '?' + qs : ''),
+    url: DASHBOARD_URL,
     section_key: sec ? sec.key : null,
-    section_label: sec ? sec.label : null
+    section_label: sec ? sec.label : null,
+    project_id: projectId ? String(projectId) : null
   };
 }
 
@@ -75,6 +72,7 @@ function projectDeepLinks(projectId, projectName) {
     project_id: projectId || null,
     project_name: projectName || null,
     dashboard_home: DASHBOARD_URL,
+    open_note: 'El link abre solo el dashboard. El usuario inicia sesión y abre el proyecto. No agregues id de proyecto ni sección a la URL. El nombre del proyecto y el módulo van en el texto.',
     links: keys.map((k) => {
       const built = buildDashboardDeepLink(projectId, k);
       return {

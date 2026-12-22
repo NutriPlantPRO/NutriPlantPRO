@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>NutriPlant · Cálculo de fertilizantes</title>
+  <style>
+    :root { --bg:#0b1220; --text:#e5e7eb; --muted:#94a3b8; --line:#1f2937; }
+    * { box-sizing: border-box; }
+    html, body { margin:0; background:var(--bg); color:var(--text); font-family: ui-sans-serif, system-ui, sans-serif; }
+    .wrap { padding: 12px; }
+    h1 { margin: 0 0 6px; font-size: 16px; }
+    h2 { margin: 14px 0 6px; font-size: 13px; color: #cbd5e1; }
+    .meta, .help, .empty { color: var(--muted); font-size: 12px; margin-bottom: 8px; }
+    .empty { color: #fbbf24; }
+    table { border-collapse: collapse; width: 100%; font-size: 12px; }
+    th, td { border-bottom: 1px solid var(--line); padding: 5px 6px; text-align: right; }
+    th:first-child, td:first-child, td.left, th.left { text-align: left; }
+    .scroll { overflow: auto; }
+    .card { border: 1px solid var(--line); border-radius: 8px; padding: 10px; margin-top: 8px; }
+    .tank { margin-top: 8px; }
+    .tank strong { display: block; margin-bottom: 4px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>Cálculo de fertilizantes</h1>
+    <div class="meta" id="meta"></div>
+    <div class="help" id="note"></div>
+    <div class="empty" id="empty" hidden></div>
+    <div id="body" hidden>
+      <h2>Objetivo, agua y requerimiento (ppm)</h2>
+      <div class="scroll"><table><thead><tr id="balHead"></tr></thead><tbody id="balRows"></tbody></table></div>
+      <h2>Cálculo por volumen de agua</h2>
+      <div class="card" id="volume"></div>
+      <h2>Dosis por tanque</h2>
+      <div class="scroll"><table><thead><tr><th class="left">Tanque</th><th class="left">Fertilizante</th><th>Cantidad</th><th>Por recarga</th></tr></thead><tbody id="tankRows"></tbody></table></div>
+      <h2>Fertilizantes</h2>
+      <div class="scroll"><table><thead><tr id="fertHead"></tr></thead><tbody id="fertRows"></tbody><tfoot id="fertFoot"></tfoot></table></div>
+      <p class="help" id="acid"></p>
+      <h2>Aporte total estimado</h2>
+      <div class="scroll"><table><thead><tr id="totHead"></tr></thead><tbody id="totRows"></tbody></table></div>
+      <h2>Relaciones en meq/L</h2>
+      <p class="help" id="relations"></p>
+      <h2>Diferencia contra el objetivo</h2>
+      <div class="scroll"><table><thead><tr id="diffHead"></tr></thead><tbody id="diffRows"></tbody></table></div>
+      <h2>Extracto de pasta</h2>
+      <p class="help" id="pasteNote"></p>
+      <div class="scroll"><table><thead><tr id="pasteHead"></tr></thead><tbody id="pasteRows"></tbody></table></div>
+    </div>
+  </div>
+  <script>
+(function () {
+  'use strict';
+  var KEYS = ['N_NH4', 'N_NO3', 'P', 'S', 'K', 'Ca', 'Mg', 'Fe', 'Mn', 'B', 'Zn', 'Cu', 'Mo', 'Cl'];
+  var LABELS = { N_NH4: 'NH₄', N_NO3: 'NO₃', P: 'P', S: 'S', K: 'K', Ca: 'Ca', Mg: 'Mg', Fe: 'Fe', Mn: 'Mn', B: 'B', Zn: 'Zn', Cu: 'Cu', Mo: 'Mo', Cl: 'Cl' };
+  function viewFrom(payload) {
+    if (!payload || typeof payload !== 'object') return null;
+    if (payload.view && payload.view.kind === 'hydro_fertilizer_calc') return payload.view;
+    if (payload.kind === 'hydro_fertilizer_calc') return payload;
+    if (payload.structuredContent) return viewFrom(payload.structuredContent);
+    return null;
+  }
+  function fmt(n) {
+    if (n == null || !Number.isFinite(Number(n))) return '—';
+    return String(Math.round(Number(n) * 100) / 100);
+  }
+  function render(view) {
+    var empty = document.getElementById('empty');
+    var body = document.getElementById('body');
+    if (!view) {
+      empty.hidden = false;
+      empty.textContent = 'Sin cálculo de fertilizantes para mostrar.';
+      body.hidden = true;
+      return;
+    }
+    document.getElementById('meta').textContent = (view.project || '') + ' · ' + (view.solution || '');
+    document.getElementById('note').textContent = view.note || '';
+    empty.hidden = true;
+    body.hidden = false;
+    document.getElementById('balHead').innerHTML = '<th></th>' + KEYS.map(function (k) { return '<th>' + LABELS[k] + '</th>'; }).join('');
+    function line(label, obj) {
+      return '<tr><td>' + label + '</td>' + KEYS.map(function (k) { return '<td>' + fmt(obj && obj[k]) + '</td>'; }).join('') + '</tr>';
+    }
+    document.getElementById('balRows').innerHTML = line('Objetivo', view.objective_ppm) + line('Agua', view.water_ppm) + line('Requerimiento', view.requirement_ppm);
+    var fills = view.tank_fills || 0;
+    document.getElementById('volume').innerHTML =
+      '<div>Volumen de agua: <strong>' + fmt(view.volume_m3) + ' m³</strong></div>' +
+      '<div>Volumen del tanque: <strong>' + fmt(view.tank_l) + ' L</strong></div>' +
+      '<div>Tasa de inyección: <strong>' + fmt(view.injection_l_m3) + ' L/m³</strong> · Relación ' + String(view.injection_ratio || '—').replace(/</g, '') + '</div>' +
+      '<div>Concentrado necesario: <strong>' + fmt(view.concentrate_l) + ' L</strong> · ' + (fills <= 1 ? '1 recarga' : fills + ' recargas') + '</div>';
+    var tankHtml = '';
+    (view.tanks || []).forEach(function (tank) {
+      (tank.items || []).forEach(function (item, index) {
+        tankHtml += '<tr><td class="left">' + (index === 0 ? 'Tanque ' + String(tank.tank || '').replace(/</g, '') : '') + '</td><td class="left">' + String(item.name || '').replace(/</g, '') + '</td><td>' + fmt(item.value) + ' ' + String(item.unit || '').replace(/</g, '') + '</td><td>' + (item.per_fill != null ? fmt(item.per_fill) + ' ' + item.unit : '—') + '</td></tr>';
+      });
+    });
+    document.getElementById('tankRows').innerHTML = tankHtml || '<tr><td colspan="4">Todavía no hay producto en los tanques.</td></tr>';
+    document.getElementById('fertHead').innerHTML = '<th>#</th><th class="left">Fertilizante</th><th>Dosis ppm</th>' +
+      KEYS.map(function (k) { return '<th>' + LABELS[k] + '</th>'; }).join('') +
+      '<th>Tanque</th><th>Total</th><th>Costo USD</th>';
+    document.getElementById('fertRows').innerHTML = (view.fertilizers || []).map(function (row) {
+      var cells = KEYS.map(function (k) {
+        var v = row.contributions_ppm && row.contributions_ppm[k];
+        return '<td>' + (v > 0 ? fmt(v) : '—') + '</td>';
+      }).join('');
+      return '<tr><td>' + row.numero + '</td><td class="left">' + String(row.name || '').replace(/</g, '') + '</td><td>' + fmt(row.dose_g_m3) + '</td>' +
+        cells + '<td>' + String(row.tank || '—').replace(/</g, '') + '</td><td>' + fmt(row.product) + ' ' + String(row.product_unit || '').replace(/</g, '') + '</td><td>' + (row.cost_usd != null ? fmt(row.cost_usd) : '—') + '</td></tr>';
+    }).join('') || '<tr><td colspan="19">Sin fertilizantes.</td></tr>';
+    document.getElementById('fertFoot').innerHTML = '<tr><td></td><td class="left">Total</td><td></td>' +
+      KEYS.map(function (k) { return '<td>' + fmt(view.totals_ppm && view.totals_ppm[k]) + '</td>'; }).join('') +
+      '<td></td><td></td><td>' + (view.batch_cost_usd != null ? fmt(view.batch_cost_usd) : '—') + '</td></tr>';
+    var acid = view.acid;
+    document.getElementById('acid').textContent = acid
+      ? ('Ácido del análisis: ' + (acid.citric ? fmt(acid.massKg) + ' kg' : fmt(acid.liters) + ' L') + ' · ' + fmt(acid.mlPerM3) + ' mL/m³. La fila de ácido se corrige en litros, o en kg si es cítrico.')
+      : 'Sin dosis de ácido del análisis.';
+    document.getElementById('totHead').innerHTML = '<th></th>' + KEYS.map(function (k) { return '<th>' + LABELS[k] + '</th>'; }).join('');
+    document.getElementById('totRows').innerHTML =
+      line('Aporte ppm', view.totals_ppm) +
+      line('Aporte meq/L', view.totals_meq) +
+      line('% meq', view.pct_meq) +
+      line('Solución final ppm', view.final_ppm) +
+      line('Solución final meq/L', view.final_meq);
+    var relF = (view.relations_meq && view.relations_meq.fertilizers) || {};
+    var relS = (view.relations_meq && view.relations_meq.final_solution) || {};
+    document.getElementById('relations').textContent =
+      'Solo fertilizantes: N-NO₃⁻ ' + fmt(relF.n_no3_pct) + '% · N-NH₄⁺ ' + fmt(relF.n_nh4_pct) + '% · Cl⁻ ' + fmt(relF.cl_of_no3_cl_pct) + '% del par N-NO₃⁻ + Cl⁻. ' +
+      'Solución final, con el agua: N-NO₃⁻ ' + fmt(relS.n_no3_pct) + '% · N-NH₄⁺ ' + fmt(relS.n_nh4_pct) + '% · Cl⁻ ' + fmt(relS.cl_of_no3_cl_pct) + '%.';
+    document.getElementById('diffHead').innerHTML = '<th></th>' + KEYS.map(function (k) { return '<th>' + LABELS[k] + '</th>'; }).join('');
+    document.getElementById('diffRows').innerHTML = line('Final − objetivo', view.difference_ppm);
+    var diffNote = document.getElementById('diffNote');
+    if (!diffNote) {
+      diffNote = document.createElement('p');
+      diffNote.id = 'diffNote';
+      diffNote.className = 'help';
+      document.getElementById('diffRows').parentNode.parentNode.appendChild(diffNote);
+    }
+    diffNote.textContent = 'Positivo: se pasó del objetivo. Negativo: faltó.';
+    var paste = view.paste;
+    document.getElementById('pasteHead').innerHTML = '<th></th>' + KEYS.map(function (k) { return '<th>' + LABELS[k] + '</th>'; }).join('');
+    var pasteList = (view.paste_analyses || []).map(function (row) { return row.label; }).join(' · ');
+    if (!paste) {
+      document.getElementById('pasteNote').textContent = 'Sin extracto de pasta traído. La pasta no se resta como el agua.' + (pasteList ? ' En el proyecto: ' + pasteList + '.' : '');
+      document.getElementById('pasteRows').innerHTML = '';
+    } else {
+      document.getElementById('pasteNote').textContent = 'Fracción del exceso ' + fmt(paste.factor) + ' (25 %, 30 % o 50 %). Si pasta > objetivo, la baja es exceso × fracción. ' + (paste.applied ? 'Sugerencia ya aplicada a este análisis. Se puede permitir aplicar otra vez.' : 'Todavía no se aplica.') + ' La pasta no se resta como el agua.';
+      document.getElementById('pasteRows').innerHTML =
+        line('Pasta', paste.paste_ppm) +
+        line('Pasta − objetivo', paste.difference_ppm) +
+        line('Bajaría', paste.cut_ppm) +
+        line('Objetivo si se aplica', paste.objective_after_ppm);
+    }
+  }
+  function refresh() {
+    var api = window.openai || null;
+    render(viewFrom(api && api.toolOutput) || viewFrom(api && api.toolInput) || viewFrom(window.__NP_HYDRO_FERT__));
+  }
+  window.addEventListener('message', refresh);
+  window.addEventListener('load', refresh);
+  refresh();
+})();
+  </script>
+</body>
+</html>

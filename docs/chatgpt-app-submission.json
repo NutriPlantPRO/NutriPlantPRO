@@ -662,7 +662,7 @@
       "description": "Cruce foliar VPD programa",
       "user_prompt": "Cruza foliar y VPD del proyecto Producción y dame deep link al clima",
       "tools_triggered": "interpret_project_cross",
-      "expected_output": "Señales de cruce con datos disponibles, declara huecos, y URL deep link np_project/np_section."
+      "expected_output": "Señales de cruce con datos disponibles, declara huecos, y link solo al dashboard https://nutriplantpro.com/dashboard.html."
     },
     {
       "description": "Crear proyecto nutrición",

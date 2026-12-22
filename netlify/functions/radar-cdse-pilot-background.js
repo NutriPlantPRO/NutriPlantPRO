@@ -52,13 +52,14 @@ exports.handler = async (event) => {
     return { statusCode: 401, body: 'Falta token' };
   }
 
-  const { data: userData, error: userErr } = await supabase.auth.getUser(accessToken);
-  if (userErr || !userData?.user?.id) {
+  const { resolveRadarUserId } = require('./lib/radar-user-auth');
+  const userId = await resolveRadarUserId(supabase, accessToken);
+  if (!userId) {
     return { statusCode: 401, body: 'Token inválido' };
   }
 
   try {
-    const result = await processPilotJob(supabase, requestId, userData.user.id);
+    const result = await processPilotJob(supabase, requestId, userId);
     console.log('pilot background ok:', requestId, result.already_done ? 'already_done' : 'done');
   } catch (e) {
     console.error('radar-cdse-pilot-background:', requestId, e);

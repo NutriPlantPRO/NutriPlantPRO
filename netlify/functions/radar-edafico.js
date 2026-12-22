@@ -11,6 +11,7 @@
 'use strict';
 
 const { assertProSubscription, getServiceSupabase } = require('./lib/chat-credits');
+const { resolveRadarUserId } = require('./lib/radar-user-auth');
 const {
   queryPolygonSoilGridsFast,
   polygonHash,
@@ -68,6 +69,55 @@ function cachedPayload(proj) {
   return data.radarEdafico || null;
 }
 
+function readEdaficoPrefs(proj) {
+  const raw = proj && proj.data && proj.data.radarEdaficoPrefs;
+  const prefs = raw && typeof raw === 'object' ? raw : {};
+  return {
+    root_cm: clampRootCm(prefs.root_cm, 60),
+    wet_pct: clampPct(prefs.wet_pct, 100, 1, 100),
+    deplete_pct: clampPct(prefs.deplete_pct, 50, 5, 95)
+  };
+}
+
+function clampRootCm(value, fallback) {
+  const n = Math.round(Number(value));
+  if (!Number.isFinite(n)) return fallback;
+  const stepped = Math.round(n / 5) * 5;
+  return Math.max(5, Math.min(200, stepped));
+}
+
+function clampPct(value, fallback, min, max) {
+  const n = Math.round(Number(value));
+  if (!Number.isFinite(n)) return fallback;
+  return Math.max(min, Math.min(max, n));
+}
+
+function normalizeEdaficoPrefs(body, current) {
+  const next = Object.assign({}, current);
+  if (body.root_cm != null && body.root_cm !== '') {
+    const n = Number(body.root_cm);
+    if (!Number.isFinite(n) || n < 5 || n > 200 || Math.round(n) % 5 !== 0) {
+      return { ok: false, error: 'La profundidad radicular va de 5 a 200 cm, de 5 en 5.' };
+    }
+    next.root_cm = Math.round(n);
+  }
+  if (body.wet_pct != null && body.wet_pct !== '') {
+    const n = Number(body.wet_pct);
+    if (!Number.isFinite(n) || n < 1 || n > 100) {
+      return { ok: false, error: 'La superficie de suelo considerada va de 1 a 100%.' };
+    }
+    next.wet_pct = Math.round(n);
+  }
+  if (body.deplete_pct != null && body.deplete_pct !== '') {
+    const n = Number(body.deplete_pct);
+    if (!Number.isFinite(n) || n < 5 || n > 95 || Math.round(n) % 5 !== 0) {
+      return { ok: false, error: 'El agotamiento permisible va de 5 a 95%, de 5 en 5.' };
+    }
+    next.deplete_pct = Math.round(n);
+  }
+  return { ok: true, value: next };
+}
+
 function cacheMatchesPolygon(cache, ring) {
   if (!cache || !ring) return false;
   const h = polygonHash(ring);
@@ -101,11 +151,10 @@ exports.handler = async function handler(event) {
     return jsonResponse(500, { error: 'Supabase no configurado' });
   }
 
-  const { data: userData, error: userErr } = await service.auth.getUser(accessToken);
-  if (userErr || !userData || !userData.user || !userData.user.id) {
+  const userId = await resolveRadarUserId(service, accessToken);
+  if (!userId) {
     return jsonResponse(401, { error: 'Token inválido o expirado' });
   }
-  const userId = userData.user.id;
 
   const pro = await assertProSubscription(userId);
   if (!pro.ok) {
@@ -145,13 +194,29 @@ exports.handler = async function handler(event) {
       has_polygon: !!ring,
       polygon_vertices: ring ? ring.length : 0,
       cache: cache || null,
+      prefs: readEdaficoPrefs(proj),
       cache_stale: stale,
       depths: DEPTHS
     });
   }
 
+  if (action === 'save_prefs') {
+    const prefs = normalizeEdaficoPrefs(body, readEdaficoPrefs(proj));
+    if (!prefs.ok) return jsonResponse(400, { ok: false, error: prefs.error });
+    const nextData = Object.assign({}, proj.data || {}, { radarEdaficoPrefs: prefs.value });
+    const { error: prefErr } = await service
+      .from('projects')
+      .update({ data: nextData })
+      .eq('id', projectId)
+      .eq('user_id', userId);
+    if (prefErr) {
+      return jsonResponse(500, { ok: false, error: 'No se pudo guardar la zona radicular: ' + prefErr.message });
+    }
+    return jsonResponse(200, { ok: true, prefs: prefs.value });
+  }
+
   if (action !== 'generate' && action !== 'refresh') {
-    return jsonResponse(400, { error: 'action inválida (status|generate|refresh)' });
+    return jsonResponse(400, { error: 'action inválida (status|generate|refresh|save_prefs)' });
   }
 
   if (!ring) {
