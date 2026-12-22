@@ -51,9 +51,9 @@
   <link rel="apple-touch-icon" href="assets/pwa-icon-512.png?v=20260815r">
   <link rel="manifest" href="/site.webmanifest">
   
-  <link rel="stylesheet" href="dashboard.css?v=20261221landTabletDesk" />
-  <link rel="stylesheet" href="chat.css?v=20261221landTabletDesk" />
-  <link rel="stylesheet" href="assets/np-community-pro.css?v=20261221landTabletDesk" />
+  <link rel="stylesheet" href="dashboard.css?v=20261221tabletDesk2" />
+  <link rel="stylesheet" href="chat.css?v=20261221tabletDesk2" />
+  <link rel="stylesheet" href="assets/np-community-pro.css?v=20261221tabletDesk2" />
   <script src="app-config.js"></script>
   <script src="config-no-traducir-terminos.js"></script>
   <!-- Google Analytics 4: se activa si en app-config.js pones googleAnalyticsMeasurementId (ej. G-XXXXXXXXXX) -->
@@ -475,7 +475,7 @@
   <script src="analysis-report-render.js?v=20261201dopMeter2"></script>
   <script src="assets/np-vpd-range-charts.js?v=20261221stickyY2"></script>
   <script src="assets/np-thermal-risk.js?v=20261221stickyY2"></script>
-  <script src="dashboard.js?v=20261221thermalRisk"></script>
+  <script src="dashboard.js?v=20261221tabletDesk2"></script>
   <script src="assets/np-fertigation-program-generator.js?v=20260817h"></script>
   <script src="fertirriego-program-functions.js?v=20261218timeUnitSurgical"></script>
   <script src="ai-knowledge-expansion.js"></script>
@@ -920,7 +920,7 @@
     }
 
     /* Diseño de solución nutritiva: en celular usa el ancho, sin huecos laterales */
-    @media (max-width: 768px), (orientation: landscape) and (max-height: 540px) and (pointer: coarse) {
+    @media (max-width: 768px), (orientation: landscape) and (max-height: 540px) and (any-pointer: coarse) {
       #hydroSolutionCalculatorModal.modal-overlay.show {
         padding: max(4px, env(safe-area-inset-top)) max(4px, env(safe-area-inset-right)) max(4px, env(safe-area-inset-bottom)) max(4px, env(safe-area-inset-left));
         align-items: stretch !important;

@@ -555,6 +555,33 @@ function isCompactTouchViewport() {
   return 'ontouchstart' in window;
 }
 
+function deskCanvasScreenWidth() {
+  const sw = window.screen && window.screen.width ? window.screen.width : 0;
+  const cw = document.documentElement && document.documentElement.clientWidth ? document.documentElement.clientWidth : 0;
+  if (sw && cw) return Math.min(sw, cw);
+  return cw || sw || window.innerWidth || 0;
+}
+
+function isSmallTouchDashboard() {
+  if (!document.body || !document.body.classList.contains('np-dashboard')) return false;
+  const width = deskCanvasScreenWidth();
+  if (!width || width >= 1280) return false;
+  if (isIOSLikeTouchDevice()) return true;
+  if (/iPad|Android/i.test(navigator.userAgent || '') || /iPad/.test(navigator.platform || '')) return true;
+  if ((/Mac/.test(navigator.platform || '') || /Mac OS X/.test(navigator.userAgent || '')) && (navigator.maxTouchPoints || 0) > 1) return true;
+  try {
+    if (window.matchMedia('(any-pointer: coarse)').matches) return true;
+  } catch (e) {}
+  return (navigator.maxTouchPoints || 0) > 1 && Math.min(screen.width || 0, screen.height || 0) <= 1100;
+}
+
+function syncDeskCanvasClass() {
+  if (!document.body) return;
+  document.body.classList.toggle('np-desk-canvas', isSmallTouchDashboard());
+}
+
+if (document.body) syncDeskCanvasClass();
+
 function isIOSLikeTouchDevice() {
   const ua = navigator.userAgent || '';
   const platform = navigator.platform || '';
@@ -9676,6 +9703,9 @@ async function initializeDashboard() {
   if (window.NpI18n) window.NpI18n.apply(document);
   if (typeof npSyncManualLinksLang === 'function') npSyncManualLinksLang();
   console.log('🚀 INICIALIZANDO DASHBOARD COMPLETO');
+  syncDeskCanvasClass();
+  window.addEventListener('resize', syncDeskCanvasClass, { passive: true });
+  window.addEventListener('orientationchange', syncDeskCanvasClass, { passive: true });
   initMobileViewportHeightSync();
   initNpDashTooltips();
   

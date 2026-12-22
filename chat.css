@@ -507,7 +507,7 @@
 }
 
 /* ===== RESPONSIVE: mismo aspecto que en laptop, panel a la derecha sobre el botón ===== */
-@media (max-width: 768px), (orientation: landscape) and (max-height: 540px) and (pointer: coarse) {
+@media (max-width: 768px), (orientation: landscape) and (max-height: 540px) and (any-pointer: coarse) {
   .chat-panel {
     width: min(340px, calc(100vw - 40px));
     right: 20px;
