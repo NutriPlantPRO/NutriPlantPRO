@@ -94,7 +94,11 @@ function summarizeProject(row) {
       radar: false,
       radar_edafico: !!(data.radarEdafico && data.radarEdafico.by_depth),
       enmiendas: hasAmendments(data),
-      extraccion: !!(data.extraccionEtapa || data.extraccion)
+      extraccion: !!(
+        data.extraccionEtapa ||
+        data.extraccion ||
+        (data.calculators && data.calculators.extraccionEtapa)
+      )
     },
     analyses
   };

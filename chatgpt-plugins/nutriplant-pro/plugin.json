@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "app-6aaafc2de7088191aaaf5a806490c801",
-  "version": "1.4.3",
+  "version": "1.4.4",
   "description": "Manual + free tools sin login; con cuenta NutriPlant: leer y guardar proyectos, Farm e ionómetro.",
   "author": {
     "name": "NutriPlant PRO",

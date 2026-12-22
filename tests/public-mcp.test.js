@@ -337,6 +337,28 @@ module.exports = [
     }
   },
   {
+    name: 'Público: resumen marca la curva guardada en calculators.extraccionEtapa',
+    run: function () {
+      var sub = require('../netlify/functions/lib/public-mcp-subscriber.js');
+      var summary = sub.summarizeProject({
+        id: 'p1',
+        name: 'Prueba',
+        data: {
+          calculators: {
+            extraccionEtapa: {
+              stages: ['S1', 'S2'],
+              nutrients: [{ id: 'N', label: 'N', total: 100 }],
+              pct: { N: [40, 60] }
+            }
+          }
+        }
+      });
+      assert.equal(summary.modules.extraccion, true);
+      var empty = sub.summarizeProject({ id: 'p2', name: 'Vacío', data: {} });
+      assert.equal(empty.modules.extraccion, false);
+    }
+  },
+  {
     name: 'Público: oleada 4 labs suelo kg/ha',
     run: function () {
       var read = require('../netlify/functions/lib/public-mcp-subscriber-read.js');

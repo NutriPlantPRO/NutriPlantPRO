@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "nutriplant-socio-admin",
-  "version": "1.0.4",
+  "version": "1.1.1",
   "description": "Socio privado de Jesús Avila. Admin, pagos, proyectos, FieldKYA Farm (cobranza + monitoreo), Plan/Nutri/Invest PRO, AirCI.",
   "author": {
     "name": "Jesús Avila Mendoza",
