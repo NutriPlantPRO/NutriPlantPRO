@@ -2753,6 +2753,59 @@ body.np-dashboard.np-ios-touch .sidebar-overlay.show {
   }
 }
 
+/* Teléfono: Inicio con el mismo ancho y la misma rejilla que la computadora.
+   La página queda ancha para verla con zoom. La computadora no usa esta regla. */
+@media (max-width: 768px) {
+  body:has(.content.inicio-page) .layout {
+    overflow-x: auto;
+    width: 1280px;
+    max-width: none;
+  }
+  .content.inicio-page {
+    flex: 0 0 1208px;
+    width: 1208px;
+    min-width: 1208px;
+    max-width: none;
+    overflow-x: visible;
+  }
+  .content.inicio-page .header-buttons,
+  .content.inicio-page .header-buttons-row {
+    max-width: none;
+  }
+  .content.inicio-page .header-buttons {
+    gap: 8px;
+  }
+  .content.inicio-page .header-buttons-row {
+    gap: 10px;
+  }
+  .content.inicio-page .header-buttons .np-farm-enter--header .np-farm-enter__label {
+    font-size: 12px;
+  }
+  .content.inicio-page .np-inicio-new-wrap {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  .content.inicio-page .np-inicio-new-wrap #btn-new-nutriplant {
+    width: auto;
+  }
+  .content.inicio-page #np-projects-list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .content.inicio-page #np-projects-list .np-project-card {
+    padding: 11px 12px 10px;
+    border-radius: 12px;
+  }
+  .content.inicio-page #np-projects-list .np-project-card__title {
+    font-size: 14px;
+  }
+  .content.inicio-page #np-projects-list .np-project-card .btn {
+    font-size: 11px;
+    padding: 5px 6px;
+  }
+}
+
 /* Media query para acciones - ELIMINADO */
 
 /* ===== SIDEBAR: SUBTABS SIEMPRE EN LISTA ===== */
