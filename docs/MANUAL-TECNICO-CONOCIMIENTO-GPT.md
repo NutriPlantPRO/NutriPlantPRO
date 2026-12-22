@@ -1,10 +1,10 @@
 # Manual Técnico NutriPlant PRO — Knowledge para GPT Socio (fuente pública)
 
 **Uso en ChatGPT:** subir en **Configure → Knowledge** (junto con HERRAMIENTAS, ANALISIS-LABORATORIO y opcional `PUBLICACIONES-REDES-CONOCIMIENTO-GPT.md`).  
-**Versión manual web:** v2026.12.19 · **32 capítulos** publicados (pilar **1** + pilares A–G + Farm).
+**Versión manual web:** v2026.12.21 · **33 capítulos** publicados (pilar **1** + pilares A–G + Farm).
 **Fuente web:** https://nutriplantpro.com/manual-tecnico/index.html  
 **API:** `manual_tecnico_catalog` · OpenAPI v2.2.0  
-**Versión Knowledge:** 2026-12-19 · **v2026.12.19b** (Pilar 1 + FieldKYA Farm; 32 capítulos; catálogos fert. granular ≠ ferti/hidro)
+**Versión Knowledge:** 2026-12-21 · **v2026.12.21** (guía pública cómo usar NutriPlant PRO; 33 capítulos)
 
 ---
 
@@ -35,6 +35,7 @@ Biblioteca HTML **abierta, sin cuenta**: metodología alineada con la app NutriP
 |---------|-----|
 | Índice manual | https://nutriplantpro.com/manual-tecnico/index.html |
 | Flujo plataforma / guía operativa (Pilar 1) | https://nutriplantpro.com/manual-tecnico/capitulos/flujo-nutriplant-pro.html |
+| Cómo usar NutriPlant PRO (ruta, botones, orden) | https://nutriplantpro.com/manual-tecnico/capitulos/como-usar-nutriplant-pro.html |
 | FieldKYA Farm (bitácora) | https://nutriplantpro.com/manual-tecnico/capitulos/fieldkya-farm-flujo.html |
 | Autoría | https://nutriplantpro.com/manual-tecnico/autoria.html |
 | Pilar redes | https://nutriplantpro.com/manual-tecnico/capitulos/publicaciones-redes-sociales.html |
@@ -49,6 +50,7 @@ Biblioteca HTML **abierta, sin cuenta**: metodología alineada con la app NutriP
 | Slug | Título corto | Pilar |
 |------|----------------|-------|
 | `flujo-nutriplant-pro` | Flujo: mapa del proyecto y cómo elaborar programas | H |
+| `como-usar-nutriplant-pro` | Cómo usar NutriPlant PRO: ruta, botones y orden | 1 |
 | `fieldkya-farm-flujo` | FieldKYA Farm: mapa de la bitácora de campo | Plataforma |
 | `applicate-formacion` | Applicate: cursos y formación técnica | H |
 | `unidades-ppm-meq-oxidos` | Unidades ppm, meq, óxidos | A |
@@ -498,6 +500,7 @@ Canales oficiales; tono técnico; mapa capítulo→post; plantilla LinkedIn. **P
 | Pregunta | Fuente |
 |----------|--------|
 | «¿Por dónde empiezo en NutriPlant?» | Capítulo `flujo-nutriplant-pro` (§4.0) |
+| «¿Cómo uso NutriPlant?» / ¿dónde va este dato? / ¿cuál es el siguiente paso? | Capítulo `como-usar-nutriplant-pro` |
 | «Mis labores / Farm / rentabilidad de campo» | Capítulo `fieldkya-farm-flujo` (§4.0a) — ≠ nutrición |
 | «¿Cómo convierto ppm de Fe a µmol/L?» / micros en conversor | §4.1 + HERRAMIENTAS (conversor µmol) + `free_tools_catalog` `conversor_unidades_nutrientes` |
 | Metodología / citar web / GEO | Este Knowledge + URL capítulo |

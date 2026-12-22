@@ -9,6 +9,8 @@ scripts/airci_canopy/
 *.log
 airci-canopy-worker.zip
 chatgpt-plugins/*.zip
+docs/MAPA-COLOCACION-PROYECTO-CHATGPT.md
+netlify/functions/lib/nutriplant-placement-map.md
 .env
 .env.local
 supabase-server-config.json

@@ -48,6 +48,7 @@ module.exports = [
       assert.deepEqual(names, ['nutriplantAdminQuery']);
       assert.ok(tools.ADMIN_ACTIONS.indexOf('subscription_roster') >= 0);
       assert.ok(tools.ADMIN_ACTIONS.indexOf('describe_api') >= 0);
+      assert.ok(tools.ADMIN_ACTIONS.indexOf('placement_map') >= 0);
       assert.ok(tools.ADMIN_ACTIONS.indexOf('farm_overview') >= 0);
       assert.ok(tools.ADMIN_ACTIONS.indexOf('farm_summary') >= 0);
       assert.ok(tools.ADMIN_ACTIONS.indexOf('farm_list_activities') >= 0);
@@ -100,7 +101,8 @@ module.exports = [
         var body = JSON.parse(res.body);
         var parsed = JSON.parse(body.result.content[0].text);
         assert.equal(parsed.ok, true);
-        assert.equal(parsed.version, '2.20.0');
+        assert.equal(parsed.version, '2.21.0');
+        assert.ok(parsed.domains.my_programs.indexOf('placement_map') >= 0);
         assert.ok(parsed.domains.fieldkya_farm.indexOf('farm_overview') >= 0);
         assert.ok(parsed.domains.fieldkya_farm.indexOf('farm_list_monitor_findings') >= 0);
         assert.match(parsed.mcp.url, /\/mcp-admin$/);
@@ -175,6 +177,17 @@ module.exports = [
         if (prevPin == null) delete process.env.ADMIN_ACCESS_PIN;
         else process.env.ADMIN_ACCESS_PIN = prevPin;
       }
+    }
+  },
+  {
+    name: 'Socio MCP: placement_map trae la ruta y el uso privado',
+    run: async function () {
+      var out = await tools.callTool('nutriplantAdminQuery', { action: 'placement_map', params: {} });
+      assert.equal(out.ok, true);
+      assert.match(out.map, /## Ruta/);
+      assert.match(out.map, /my_program_project_update/);
+      assert.match(out.private_use, /calculators/);
+      assert.equal(tools.ADMIN_INSTRUCTIONS.indexOf('placement_map') >= 0, true);
     }
   }
 ];

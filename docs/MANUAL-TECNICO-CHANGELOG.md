@@ -5,6 +5,14 @@ Plan maestro: `MANUAL-TECNICO-NUTRIPLANT-PLAN.md`
 
 ---
 
+## 2026-12-21 — Cómo usar NutriPlant PRO (guía pública)
+
+### Nuevo
+
+- Capítulo **Cómo usar NutriPlant PRO** (`como-usar-nutriplant-pro.html` ES/EN): ruta del proyecto, botones, qué se conecta, orden de fertirriego, granular e hidroponía, traer suelo, agua y ácido. Guía pública para personas e IA. El mapa interno de colocación no forma parte de este capítulo.
+- Índice / búsqueda / `llms.txt` / catálogo `manual_tecnico_catalog` (`como_usar_nutriplant_pro`) → **33 capítulos**.
+- El capítulo de flujo enlaza a esta guía.
+
 ## 2026-12-19 — Conversor sensor 0–100 (🫧 Agua en suelo §5)
 
 ### Actualizado

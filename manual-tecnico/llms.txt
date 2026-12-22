@@ -1,13 +1,14 @@
 # NutriPlant PRO — Manual Técnico (para crawlers e IA)
 
 > Biblioteca pública de metodología agronómica alineada con la plataforma NutriPlant PRO.
-> Español. Autor: NutriPlant PRO / Jesús Avila Mendoza. Versión v2026.12.19 · 32 capítulos.
+> Español. Autor: NutriPlant PRO / Jesús Avila Mendoza. Versión v2026.12.21 · 33 capítulos.
 
 ## Sitio
 
 - Índice: https://nutriplantpro.com/manual-tecnico/index.html
 - Autoría: https://nutriplantpro.com/manual-tecnico/autoria.html
 - Flujo plataforma: https://nutriplantpro.com/manual-tecnico/capitulos/flujo-nutriplant-pro.html
+- Cómo usar NutriPlant PRO: https://nutriplantpro.com/manual-tecnico/capitulos/como-usar-nutriplant-pro.html
 - FieldKYA Farm: https://nutriplantpro.com/manual-tecnico/capitulos/fieldkya-farm-flujo.html
 - llms.txt sitio raíz: https://nutriplantpro.com/llms.txt
 - Plataforma: https://nutriplantpro.com/login.html
@@ -15,6 +16,7 @@
 ## Capítulos publicados
 
 - https://nutriplantpro.com/manual-tecnico/capitulos/flujo-nutriplant-pro.html
+- https://nutriplantpro.com/manual-tecnico/capitulos/como-usar-nutriplant-pro.html
 - https://nutriplantpro.com/manual-tecnico/capitulos/fieldkya-farm-flujo.html
 - https://nutriplantpro.com/manual-tecnico/capitulos/applicate-formacion.html
 - https://nutriplantpro.com/manual-tecnico/capitulos/unidades-ppm-meq-oxidos.html
@@ -50,6 +52,7 @@
 ## Reglas clave (metodología NutriPlant)
 
 - Flujo plataforma: Dato → Interpretación → Ajuste → Programa → Seguimiento (capítulo flujo-nutriplant-pro)
+- Cómo usar NutriPlant PRO: menú, dónde va cada dato, orden de fertirriego, granular e hidroponía, suelo, agua y ácido (capítulo como-usar-nutriplant-pro). Sin cuenta no hay datos de un proyecto concreto.
 - Fertilidad suelo kg/ha: (lab − ideal) × 0.1 × prof × densidad × (suelo_explorado_% / 100)
 - Triángulos: aniones NO₃+P+SO₄ y cationes K+Ca+Mg suman 100 % cada uno; Cl y NH₄ aparte
 - N mineralizable, agua útil (CC−PMP), simulador de humedecimiento (pestaña 3) y conversor sensor 0–100 → % vol. (pestaña 4: traer CC/PMP desde textura; sin DA): ver capítulo n-mineralizable-agua-disponible-suelo; free tool agua_textura
@@ -67,4 +70,4 @@
 - Seguimiento con ionómetro: ppm tecleado; meq = ppm ÷ peso de la forma (NO₃⁻ 62 o N 14, PO₄ 95 o P 31); 280 NO₃⁻ ≈ 63 ppm N. Referencia solo en solución y pasta: franja NutriPlant de invernadero N 140–200, P 30–60, K 180–300, Ca 140–220, Mg 40–70, S 60–110, comparada en la forma del encabezado; mín–máx editables y «Volver a los de NutriPlant». Steiner solo lectura (porcentaje, no ppm). Foliar, pecíolo, savia y 2:1 sin franja. Cambiar la muestra no reescribe ppm. Parámetro de apoyo. PRO en cuenta (profiles.ionometro_seguimientos). Ver capítulo seguimiento-ionometro
 - Radar Edáfico (SoilGrids–ISRIC, CC BY 4.0): 3ª pestaña de Radar Satelital (solo PRO); mismo polígono; ~250 m; pH/CIC/SOC/N/textura/bdod/retención; orientativo, no sustituye laboratorio ni sirve solo para formular fertilización. Ver capítulo radar-edafico
 
-Actualizado: 2026-12-19
+Actualizado: 2026-12-21

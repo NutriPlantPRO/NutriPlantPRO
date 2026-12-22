@@ -77,17 +77,32 @@
 
 [functions."nutriplant-admin-assistant"]
   timeout = 26
+  included_files = ["netlify/functions/lib/nutriplant-placement-map.md"]
 
 [functions."nutriplant-public-mcp"]
   timeout = 26
-  included_files = ["netlify/functions/lib/mcp-ui/**"]
+  included_files = ["netlify/functions/lib/mcp-ui/**", "netlify/functions/lib/nutriplant-placement-map.md"]
 
 [functions."nutriplant-admin-mcp"]
   timeout = 26
+  included_files = ["netlify/functions/lib/nutriplant-placement-map.md"]
 
 [functions."agroclimate-weekly"]
   schedule = "0 * * * *"
   timeout = 60
+
+# Mapa interno de colocación: no es página pública.
+[[redirects]]
+  from = "/docs/MAPA-COLOCACION-PROYECTO-CHATGPT.md"
+  to = "/login.html"
+  status = 404
+  force = true
+
+[[redirects]]
+  from = "/netlify/functions/lib/nutriplant-placement-map.md"
+  to = "/login.html"
+  status = 404
+  force = true
 
 # Inicio = login, URL limpia: https://nutriplantpro.com/  (sin login.html en la barra)
 [[redirects]]

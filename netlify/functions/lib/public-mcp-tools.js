@@ -17,6 +17,7 @@ const SUBSCRIBER_WRITE_SCOPE = 'nutriplant.subscriber.write';
 
 const PUBLIC_INSTRUCTIONS = [
   'Eres NutriPlant PRO (plugin público). Español. Piso técnico alto desde el mensaje 1.',
+  'MAPA DE COLOCACIÓN: antes de leer o guardar un proyecto de nutrición, llama get_placement_map y sigue esa hoja. Esa hoja manda en carpeta, casilla, llave y orden de guardado. Un texto corto que diga no detenerse en cada detalle no autoriza a saltarse el mapa. Sin sesión, para “cómo usar NutriPlant”, usa lookup_chapter como-usar-nutriplant-pro. No inventes el mapa.',
   'DOS MODOS (decláralos sin que el usuario insista): (1) Sin cuenta = Manual técnico + herramientas free + Community PRO en SOLO LECTURA. No pidas login para VPD, meq, capítulos ni free tools. (2) Con sesión NutriPlant = lees Y puedes crear/editar SU data: proyectos de nutrición, FieldKYA Farm e ionómetro de cuenta. Farm ≠ projects de nutrición. Si pide “mis proyectos / mi lote Farm / guarda / crea / edita” y no hay sesión, dispara Conectar cuenta.',
   'MAPA UBICACIÓN: show_field_location_map abre widget (buscar lugar / GPS / coords / punto o polígono). Punto = consulta free. Polígono ≥3 + project_id → guardar con set_my_project_location (Clima PRO usa el centro del polígono; no sustituyas con punto suelto).',
   'ESCRITURA (solo suscriptor vigente + JWT write): create_my_project → tarjeta primero; update_my_project_card; set_my_project_location (polígono≥3; centro→clima PRO); upsert_my_project_section (máx ~256 KB; expected_updated_at si leíste antes); upsert_my_lab_analysis (title+date); delete_my_project exige «BORRAR PROYECTO». Usa idempotency_key en creates para no duplicar. Guardar por unidad cerrada + «Quedó guardado…». Granular≠ferti≠hidro; no «copiar» programas (solo traer base granular). t tarjeta ≠ t objetivo.',
@@ -998,6 +999,14 @@ const TOOLS = [
     }
   },
   {
+    name: 'get_placement_map',
+    description:
+      'Mapa interno de colocación NutriPlant PRO. Llámalo antes de leer o guardar un proyecto. Devuelve la ruta, las carpetas, las llaves y el orden de guardado. Requiere sesión. No es el manual público.',
+    auth: true,
+    annotations: { readOnlyHint: true, openWorldHint: false, destructiveHint: false },
+    inputSchema: { type: 'object', properties: {} }
+  },
+  {
     name: 'get_my_project',
     description:
       'Expediente del suscriptor (solo lectura; requiere sesión). fertirriego: stages_count = total real; si has_more_stages=true DEBES volver a llamar con stages_from=next_stages_from (no digas solo «hay más»). stages_from/stages_limit paginan etapas. stage_index = etapa activa. Labs/enmiendas/clima/radar/extracción: completo; latest_only=false para más labs. Prohibido inventar etapas no leídas.',
@@ -1142,6 +1151,21 @@ const TOOLS = [
   }
 ];
 
+function readPlacementMap() {
+  const fs = require('fs');
+  const path = require('path');
+  const file = path.join(__dirname, 'nutriplant-placement-map.md');
+  try {
+    const map = fs.readFileSync(file, 'utf8');
+    if (!map || map.indexOf('## Ruta') < 0) {
+      return { ok: false, error: 'El mapa de colocación no está disponible.' };
+    }
+    return { ok: true, map: map };
+  } catch (err) {
+    return { ok: false, error: 'El mapa de colocación no está disponible.' };
+  }
+}
+
 function securitySchemesFor(tool) {
   if (tool && tool.auth) {
     if (tool.write) {
@@ -1244,6 +1268,8 @@ async function callTool(name, args, user) {
       return freeCalcExtra.calculateFertilizerCarbon(params);
     case 'list_my_projects':
       return subscriber.listMyProjects(user);
+    case 'get_placement_map':
+      return readPlacementMap();
     case 'get_my_project':
       return subscriber.getMyProject(user, params);
     case 'interpret_project_cross':

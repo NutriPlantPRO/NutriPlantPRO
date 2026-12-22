@@ -5,9 +5,9 @@
 const BASE = 'https://nutriplantpro.com/manual-tecnico';
 
 module.exports = {
-  version: '2026-12-19',
+  version: '2026-12-21',
   scope:
-    'Biblioteca HTML pública, sin cuenta. 32 capítulos (pilar 1 + pilares A–G). Indexable (SEO/GEO). Metodología alineada con la app NutriPlant PRO (incluye Radar Satelital / Lectura Satelital / Radar Edáfico SoilGrids + ISH + ventanas de aplicación foliar + uniformidad de riego + seguimiento con ionómetro + FieldKYA Farm + Applicate).',
+    'Biblioteca HTML pública, sin cuenta. 33 capítulos (pilar 1 + pilares A–G). Indexable (SEO/GEO). Metodología alineada con la app NutriPlant PRO (incluye Radar Satelital / Lectura Satelital / Radar Edáfico SoilGrids + ISH + ventanas de aplicación foliar + uniformidad de riego + seguimiento con ionómetro + FieldKYA Farm + Applicate).',
   publicUrls: {
     index: `${BASE}/`,
     llms: `${BASE}/llms.txt`,
@@ -30,6 +30,16 @@ module.exports = {
       pillar: '1 — Flujo de la plataforma',
       summary:
         'Guía operativa Pilar 1 (2026-12): proyecto=árbol no embudo; radar/clima; enmiendas≠suelo; granular≠ferti≠hidro; curvas+base granular+agua; labs; complemento ChatGPT (@NutriPlant PRO, invitado vs sesión, no Socio); errores comunes.',
+      status: 'published'
+    },
+    {
+      id: 'como_usar_nutriplant_pro',
+      slug: 'como-usar-nutriplant-pro',
+      title: 'Cómo usar NutriPlant PRO: ruta del proyecto, botones y orden de un programa',
+      url: `${BASE}/capitulos/como-usar-nutriplant-pro.html`,
+      pillar: '1 — Flujo de la plataforma',
+      summary:
+        'Guía pública de uso (2026-12): menú del proyecto, dos botones Solución Nutritiva, qué se conecta, orden de fertirriego granular e hidroponía, traer suelo, agua y ácido por lámina. Para personas e IA. Sin datos de un proyecto concreto.',
       status: 'published'
     },
     {

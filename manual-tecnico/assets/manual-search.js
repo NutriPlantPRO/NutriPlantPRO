@@ -20,6 +20,13 @@
       keywords: 'flujo plataforma mapa árbol embudo login proyecto dashboard radar satelital clima VPD polígono diagnóstico enmiendas suelo agua granular fertirriego curvas base hidroponía labs ChatGPT complemento @NutriPlant correlación módulo objetivo errores comunes dato decisión'
     },
     {
+      href: 'capitulos/como-usar-nutriplant-pro.html',
+      icon: '🧭',
+      pillar: '1 · Flujo de la plataforma',
+      title: 'Cómo usar NutriPlant PRO: ruta del proyecto, botones y orden de un programa',
+      keywords: 'cómo usar usar nutriplant ruta botones menú tarjeta requerimiento curva programa ácido lámina ciclo hidroponía granular fertirriego suelo agua solución nutritiva siguiente paso orden'
+    },
+    {
       href: 'capitulos/fieldkya-farm-flujo.html',
       icon: '📒',
       pillar: 'Plataforma · FieldKYA Farm',

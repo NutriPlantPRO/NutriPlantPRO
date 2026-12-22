@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cómo usar NutriPlant PRO: ruta del proyecto, botones y orden de un programa — Manual NutriPlant PRO</title>
+  <meta name="description" content="Guía pública para usar NutriPlant PRO: menú del proyecto, dónde va cada dato, qué se conecta, orden de fertirriego, granular e hidroponía, suelo, agua y ácido. Para personas e IA.">
+  <link rel="canonical" href="https://nutriplantpro.com/manual-tecnico/capitulos/como-usar-nutriplant-pro.html">
+  <link rel="icon" type="image/png" href="../../assets/N_Hoja_Azul.png">
+  <link rel="stylesheet" href="../assets/manual.css?v=20260802a">
+  <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "Article",
+  "headline": "Cómo usar NutriPlant PRO: ruta del proyecto, botones y orden de un programa",
+  "description": "Guía pública de uso: menú, carpetas de pantalla, conexiones y orden para armar un programa en NutriPlant PRO.",
+  "url": "https://nutriplantpro.com/manual-tecnico/capitulos/como-usar-nutriplant-pro.html",
+  "inLanguage": "es",
+  "datePublished": "2026-12-21",
+  "dateModified": "2026-12-21",
+  "author": {
+    "@type": "Person",
+    "name": "Jesús Avila Mendoza",
+    "url": "https://nutriplantpro.com/manual-tecnico/autoria.html"
+  },
+  "publisher": {
+    "@type": "Organization",
+    "name": "NutriPlant PRO",
+    "url": "https://nutriplantpro.com",
+    "logo": "https://nutriplantpro.com/assets/NutriPlant_PRO_blue.png"
+  },
+  "isPartOf": {
+    "@type": "WebSite",
+    "name": "Manual Técnico NutriPlant PRO",
+    "url": "https://nutriplantpro.com/manual-tecnico/index.html"
+  }
+}
+  </script>
+</head>
+<body>
+  <header class="mt-header"><div class="mt-header-inner">
+    <a class="mt-brand" href="../index.html"><img src="../../assets/NutriPlant_PRO_blue.png" alt="NutriPlant PRO"><span>Manual técnico</span></a>
+    <div class="mt-header-right">
+      <a href="../autoria.html" class="mt-autoria-btn"><span class="mt-autoria-btn__icon" aria-hidden="true">✍️</span><span class="mt-autoria-btn__text">Autoría</span></a>
+      <nav class="mt-nav" aria-label="Enlaces"><a href="../../login.html">Plataforma</a></nav>
+    </div>
+  </div></header>
+  <main class="mt-wrap">
+    <p class="mt-breadcrumb"><a href="../index.html">Manual técnico</a> · Pilar 1 · Flujo de la plataforma</p>
+    <p class="mt-toolbar"><button type="button" class="mt-back-btn" data-mt-back data-mt-back-fallback="../index.html" aria-label="Volver a la página anterior">← Volver</button></p>
+
+    <div data-mt-lang="es">
+<span class="mt-badge">Uso de la plataforma · 2026-12</span>
+    <h1>Cómo usar NutriPlant PRO: ruta del proyecto, botones y orden de un programa</h1>
+    <p>
+      Esta página dice <strong>dónde se hace cada cosa</strong> en NutriPlant PRO y <strong>cuál es el siguiente paso</strong>.
+      Sirve a quien usa la plataforma y a una IA que alguien consulta en internet.
+      El mapa general está en <a href="flujo-nutriplant-pro.html">Flujo de plataforma</a>. El cálculo de cada módulo está en su capítulo.
+    </p>
+    <p>
+      Si falta un número, una unidad, una fecha o una confirmación, se pregunta. No se inventa.
+      Un valor de arranque de la pantalla se dice como arranque y se confirma. No se presenta como dato del usuario.
+      La decisión final es del agrónomo.
+    </p>
+
+    <h2>1. Primero la tarjeta</h2>
+    <p>
+      Sin proyecto no hay dónde guardar. Se crea con <strong>Nuevo Nutriplant</strong>.
+      La tarjeta pide título, campo o finca, cultivo, variedad y rendimiento esperado en t/ha.
+      Esa t/ha es identidad del proyecto. El <strong>Rendimiento Objetivo</strong> de granular o de fertirriego es otra casilla, dentro de ese módulo.
+    </p>
+    <p>Se puede abrir el proyecto y usar solo una rama: clima, un análisis, enmiendas o un programa. No hace falta recorrer todo.</p>
+
+    <h2>2. El menú, después de abrir el proyecto</h2>
+    <h3>Bloque Proyecto</h3>
+    <table class="mt-table">
+      <thead><tr><th>Botón</th><th>Qué se hace ahí</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Radar Satelital</strong></td><td>Polígono del predio, imagen y lectura. El clima del proyecto usa el centro de ese polígono. Un punto solo no sustituye el polígono.</td></tr>
+        <tr><td><strong>Clima</strong></td><td>VPD, lluvia, ISH, riesgo térmico y tiempo actual. El clima no es la lámina del programa de fertirriego.</td></tr>
+        <tr><td><strong>Balance de Bases</strong></td><td>Yeso, cal y meq del suelo. Es enmienda. No es el análisis de laboratorio.</td></tr>
+        <tr><td><strong>Nutrición Granular</strong></td><td>Requerimiento y programa granular.</td></tr>
+        <tr><td><strong>Fertirriego</strong></td><td>Requerimiento, distribución por etapa, programa y dinámica nutricional.</td></tr>
+        <tr><td><strong>Solución Nutritiva</strong></td><td>Diseño de hidroponía, programa del ciclo y cálculo de fertilizantes.</td></tr>
+      </tbody>
+    </table>
+    <h3>Bloque Análisis</h3>
+    <table class="mt-table">
+      <thead><tr><th>Botón</th><th>Qué se captura</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Suelo</strong></td><td>Reporte de laboratorio de suelo. Título y fecha.</td></tr>
+        <tr><td><strong>Solución Nutritiva</strong></td><td>Reporte de laboratorio de la solución. No es el diseño de hidroponía.</td></tr>
+        <tr><td><strong>Extracto de Pasta</strong></td><td>Reporte de pasta. En hidroponía puede sugerir un ajuste. No se resta como el agua.</td></tr>
+        <tr><td><strong>Agua</strong></td><td>Reporte de agua, volumen de referencia y ácido.</td></tr>
+        <tr><td><strong>Foliar</strong></td><td>Reporte foliar. No se copia a fruta.</td></tr>
+        <tr><td><strong>Fruta</strong></td><td>Reporte de fruta. No se copia a foliar.</td></tr>
+      </tbody>
+    </table>
+    <p><strong>Reporte</strong> solo lee lo ya capturado y arma el PDF. No es una pantalla de captura.</p>
+
+    <h3>Dos botones dicen Solución Nutritiva</h3>
+    <ul>
+      <li>En el bloque <strong>Proyecto</strong>: diseño de hidroponía, ciclo y cálculo de fertilizantes.</li>
+      <li>En el bloque <strong>Análisis</strong>: laboratorio de la solución.</li>
+    </ul>
+    <p>Si alguien dice “solución nutritiva” y no queda claro, se pregunta: ¿el diseño de hidroponía, o el análisis de laboratorio?</p>
+
+    <h2>3. Qué se conecta, y qué se queda en su pantalla</h2>
+    <div class="mt-flow-map" role="img" aria-label="Orden de un programa de fertirriego">
+      <span class="mt-flow-map__step">Tarjeta</span>
+      <span class="mt-flow-map__arrow" aria-hidden="true">→</span>
+      <span class="mt-flow-map__step">Lab, si hay</span>
+      <span class="mt-flow-map__arrow" aria-hidden="true">→</span>
+      <span class="mt-flow-map__step">Requerimiento</span>
+      <span class="mt-flow-map__arrow" aria-hidden="true">→</span>
+      <span class="mt-flow-map__step">Curva</span>
+      <span class="mt-flow-map__arrow" aria-hidden="true">→</span>
+      <span class="mt-flow-map__step">Programa</span>
+      <span class="mt-flow-map__arrow" aria-hidden="true">→</span>
+      <span class="mt-flow-map__step">Dinámica</span>
+    </div>
+    <table class="mt-table">
+      <thead><tr><th>Dato</th><th>Dónde nace</th><th>Quién lo usa</th></tr></thead>
+      <tbody>
+        <tr><td>Polígono</td><td>Radar Satelital</td><td>El centro alimenta el clima del proyecto</td></tr>
+        <tr><td>Lab de suelo</td><td>Análisis: Suelo</td><td>Traer suelo, en granular o en fertirriego, cada uno por su lado</td></tr>
+        <tr><td>Lab de agua</td><td>Análisis: Agua</td><td>Programa de fertirriego y cálculo de hidroponía. El volumen no significa lo mismo en los dos</td></tr>
+        <tr><td>Extracto de pasta</td><td>Análisis: Extracto de Pasta</td><td>Hidroponía, solo como sugerencia de ajuste</td></tr>
+        <tr><td>Requerimiento granular</td><td>Nutrición Granular</td><td>El programa granular de ese proyecto</td></tr>
+        <tr><td>Programa granular</td><td>Nutrición Granular</td><td>Base de fertirriego, solo si el usuario pide traerla</td></tr>
+        <tr><td>Requerimiento de fertirriego</td><td>Fertirriego</td><td>La curva y el programa de fertirriego</td></tr>
+        <tr><td>Curva de %</td><td>Distribución objetivo, en la pestaña de requerimiento</td><td>Reparte el requerimiento por etapa. No son kilos</td></tr>
+        <tr><td>Programa de fertirriego</td><td>Programa de Nutrición</td><td>La dinámica nutricional ajusta ese mismo programa</td></tr>
+        <tr><td>Diseño de la solución</td><td>Solución Nutritiva del bloque Proyecto</td><td>El cálculo de fertilizantes toma el objetivo de la solución activa</td></tr>
+        <tr><td>Programa del ciclo</td><td>Botón Programa del ciclo</td><td>Etapas de meq de ese proyecto. El cálculo de fertilizantes no espera al ciclo</td></tr>
+      </tbody>
+    </table>
+    <p>Estas pantallas no se llenan entre sí:</p>
+    <ul>
+      <li>Balance de Bases no alimenta granular, fertirriego ni hidroponía.</li>
+      <li>El lab de suelo no llena Balance de Bases.</li>
+      <li>Granular, fertirriego e hidroponía son hermanas. No se copian el programa, la eficiencia ni el rendimiento.</li>
+      <li>El único puente es traer la fertilización de base del programa granular hacia fertirriego, y solo si se pide.</li>
+      <li>La curva de % de fertirriego no es el programa del ciclo de hidroponía.</li>
+      <li>El lab de solución nutritiva no es el diseño de hidroponía.</li>
+    </ul>
+
+    <h2>4. Orden si se pide un programa de fertirriego</h2>
+    <ol>
+      <li>Crear o abrir la tarjeta.</li>
+      <li>Si pide clima o radar: polígono de 3 puntos o más.</li>
+      <li>Si hay suelo: reporte en <strong>Análisis: Suelo</strong>, con título y fecha. Si llega foto o PDF, se muestra lo leído y el usuario corrige antes de guardar.</li>
+      <li>Requerimiento: cultivo, Rendimiento Objetivo de este módulo, extracción, traer suelo si hay reporte, y eficiencia confirmada.</li>
+      <li>Curva: semana o mes, etapas confirmadas, y % que sumen 100 en cada nutriente. Las etapas de arranque de la pantalla no son el ciclo del usuario hasta que las confirme.</li>
+      <li>Si hay agua: reporte en <strong>Análisis: Agua</strong>. El volumen de fertirriego es el del ciclo. El ácido del lab queda en dosis por m³.</li>
+      <li>Programa: lámina de cada etapa, traer agua, traer base solo si se pidió, fertilizantes y dosis. El ácido usa la lámina de cada etapa, no el volumen del lab.</li>
+      <li>Dinámica: revisar. Si se cambian kilos, el ajuste vuelve al programa.</li>
+    </ol>
+    <p>Sin cultivo y sin Rendimiento Objetivo de ese módulo, el requerimiento no está cerrado.</p>
+
+    <h3>Requerimiento</h3>
+    <p>Pestañas de Fertirriego: <strong>Requerimiento Nutricional</strong>, <strong>Programa de Nutrición</strong>, <strong>Dinámica Nutricional</strong>.</p>
+    <p>La tabla va en este orden: extracción por tonelada, extracción total, requerimiento ajustado por suelo, eficiencia y requerimiento real. El requerimiento real lo calcula la plataforma: valor ajustado dividido entre la eficiencia.</p>
+    <p>La eficiencia de arranque se confirma. No se copia desde granular, aunque los números se parezcan.</p>
+
+    <h3>Traer suelo</h3>
+    <ol>
+      <li>El reporte ya está en Análisis: Suelo.</li>
+      <li>En la fila <strong>Req. ajustado por suelo</strong> se usa <strong>Traer de análisis</strong> y se elige el reporte.</li>
+      <li>La plataforma no pega el kg/ha completo del laboratorio. Toma una parte, la diferencia considerada del ciclo.</li>
+      <li>Esa casilla recibe lo que falta fertilizar: extracción total menos la diferencia considerada.</li>
+      <li>En granular, si la cuenta baja de 0, la casilla queda en 0. En fertirriego, si baja del 25 % de la extracción, la pantalla puede dejar ese 25 % y lo avisa.</li>
+    </ol>
+    <p>Traer suelo en granular no llena fertirriego, y al revés tampoco. El detalle del kg/ha está en <a href="analisis-suelo-fertilidad-kgha.html">Análisis de suelo</a>.</p>
+    <p>Hay un reporte de ejemplo, <strong>Rancho Agrícola Junio 2025</strong>. No es el análisis del usuario, salvo que él lo confirme.</p>
+
+    <h3>Programa</h3>
+    <ol>
+      <li>Elegir <strong>Semana</strong> o <strong>Mes</strong>, el mismo periodo de la curva.</li>
+      <li>Capturar la lámina de cada etapa, en m³/ha. Si no la dieron, se pregunta.</li>
+      <li>Aporte por agua: <strong>Traer de análisis</strong>. Los kg/ha del agua usan la suma de las láminas del ciclo.</li>
+      <li>Base granular: <strong>Traer de programa granular</strong>, solo si se pide.</li>
+      <li><strong>Agregar fertilizante</strong> crea la columna. El producto se elige en esa columna.</li>
+      <li>Cada etapa tiene una celda de dosis por fertilizante.</li>
+    </ol>
+    <p><strong>Agregar fertilizante</strong> no da de alta el producto. El alta y el precio están en <strong>Gestionar catálogo de fertilizantes y precios</strong>.</p>
+    <p>El catálogo granular es uno. El catálogo soluble de fertirriego e hidroponía es otro. Un producto granular no se pasa a fertirriego.</p>
+    <p>El precio del catálogo va en dólares por tonelada. Si el dato viene por saco, hacen falta los kilos del saco. El costo por hectárea lo calcula la plataforma.</p>
+    <p>Faltante = requerimiento ya repartido − agua − base − programa.</p>
+
+    <h2>5. Agua y ácido</h2>
+    <p>
+      En el análisis de agua, el <strong>Volumen de referencia (m³)</strong> sirve para el total de ese reporte.
+      En fertirriego, ese volumen se entiende como el del ciclo. En hidroponía, el cálculo usa el <strong>Volumen de agua</strong> de esa pantalla.
+      Antes de usar el volumen, se pregunta para cuál de los dos usos es.
+    </p>
+    <p>La plataforma calcula la dosis de ácido. No es una dosis libre.</p>
+    <ol>
+      <li>Meq de ácido = (HCO₃⁻ + CO₃²⁻) − residual. El residual de arranque es 1 meq/L y se confirma. Si la cuenta da 0 o menos, no hace falta ácido.</li>
+      <li>mL/m³ = meq de ácido × 1000 ÷ meq por mL de ese ácido.</li>
+      <li>En fertirriego, L/ha de una etapa = mL/m³ × lámina de esa etapa ÷ 1000.</li>
+      <li>En hidroponía, los litros = mL/m³ × volumen de agua ÷ 1000.</li>
+    </ol>
+    <table class="mt-table">
+      <thead><tr><th>Ácido</th><th>meq/mL</th></tr></thead>
+      <tbody>
+        <tr><td>Ácido Nítrico 55 %</td><td>11.6</td></tr>
+        <tr><td>Ácido Sulfúrico 98 %</td><td>36.7</td></tr>
+        <tr><td>Ácido Fosfórico 75 %</td><td>12.0</td></tr>
+        <tr><td>Ácido Fosfórico 85 %</td><td>14.6</td></tr>
+        <tr><td>Ácido Cítrico Anhidro 99.5 %</td><td>25.9</td></tr>
+      </tbody>
+    </table>
+    <p>El cítrico es polvo. En el análisis se muestra por masa, no como litros.</p>
+    <p>
+      El programa de fertirriego no copia los litros totales del análisis.
+      Toma la misma dosis por m³ y la multiplica por la lámina de cada etapa.
+      Si el volumen del análisis y la suma de láminas no coinciden, mandan las láminas del programa.
+    </p>
+    <p>
+      Traer el análisis carga los kg/ha del agua. La columna del ácido se agrega con <strong>Agregar fertilizante</strong>, eligiendo el ácido del análisis.
+      En ácido líquido, la celda de cada etapa va en L/ha. Esa dosis queda ligada a la lámina.
+      El ácido entra primero. Nítrico aporta N-NO₃, sulfúrico aporta SO₄ y fosfórico aporta P₂O₅. El cítrico solo acidifica.
+      El ácido bórico es un fertilizante de boro. No es el ácido del agua.
+    </p>
+    <p>Más criterio de agua: <a href="analisis-agua-ras-sar.html">análisis de agua</a> y <a href="agua-dureza-acidificacion-solubilidad.html">dureza y acidificación</a>.</p>
+
+    <h2>6. Orden si se pide granular</h2>
+    <ol>
+      <li>Crear o abrir la tarjeta.</li>
+      <li>Si hay suelo: reporte en Análisis: Suelo.</li>
+      <li>Requerimiento granular: cultivo, Rendimiento Objetivo de este módulo, traer suelo si hay reporte, eficiencia confirmada.</li>
+      <li>Programa: <strong>Agregar Nueva Aplicación Granular</strong>, fertilizante, % por TM y dosis en kg/ha.</li>
+    </ol>
+    <p>Una sola fuente va al 100 %. En mezcla, los % suman 100 %. Si la base se completa después en fertirriego, granular puede quedar parcial y se informa el faltante.</p>
+    <p>Calcular granular no escribe fertirriego. Detalle: <a href="granular-mezclas.html">Granular</a>.</p>
+
+    <h2>7. Orden si se pide hidroponía</h2>
+    <ol>
+      <li>Crear o abrir la tarjeta. Se puede entrar directo, sin clima ni fertirriego.</li>
+      <li>Diseño de la solución activa, en la pestaña <strong>Solución nutritiva</strong>.</li>
+      <li>Cálculo de fertilizantes. El objetivo sale de esa solución activa. No se inventa.</li>
+      <li>Agua, solo si se trae el análisis. El ácido usa el volumen de agua de este cálculo.</li>
+      <li>Extracto de pasta, solo si se pide el ajuste.</li>
+    </ol>
+    <p>
+      El programa por etapas se crea aparte: botón <strong>Programa del ciclo</strong>, luego <strong>+ Agregar etapa</strong>.
+      Cada etapa lleva nombre, macros en meq/L y micros en ppm.
+      Ese ciclo no es la curva de % de fertirriego, no es el diseño de una sola solución y no es el laboratorio.
+      El cálculo no espera al ciclo. El ciclo se arma solo si se pide.
+    </p>
+    <p>Detalle: <a href="hidroponia-solucion-por-etapa.html">Hidroponía</a>.</p>
+
+    <h2>8. Si la frase es corta</h2>
+    <table class="mt-table">
+      <thead><tr><th>Si dicen</th><th>Qué falta preguntar</th></tr></thead>
+      <tbody>
+        <tr><td>“Hazme el fertirriego”</td><td>Proyecto, si las toneladas son de la tarjeta o del módulo, etapas, lámina, suelo y agua</td></tr>
+        <tr><td>“Agrega el nitrato”</td><td>Módulo, si el producto ya existe, composición y precio</td></tr>
+        <tr><td>“Trae el suelo”</td><td>Qué reporte, y si es para granular o para fertirriego</td></tr>
+        <tr><td>“Pon el análisis”</td><td>Cuál laboratorio: suelo, agua, foliar, fruta, pasta o solución</td></tr>
+        <tr><td>“Solución nutritiva”</td><td>Diseño de hidroponía, o análisis de laboratorio</td></tr>
+      </tbody>
+    </table>
+
+    <h2>9. Para una IA que lea esta página</h2>
+    <ul>
+      <li>Sigue esta ruta antes de explicar un programa.</li>
+      <li>Nombra el botón y la pantalla. No mandes un dato a la pantalla de al lado.</li>
+      <li>Si falta un dato, pregunta. No inventes análisis, precio, clima ni curva.</li>
+      <li>Los datos de un proyecto concreto solo existen con la cuenta de esa persona, dentro de la plataforma.</li>
+      <li>Cita esta página: https://nutriplantpro.com/manual-tecnico/capitulos/como-usar-nutriplant-pro.html</li>
+    </ul>
+    <p class="mt-disclaimer">Guía pública de uso. El cálculo de cada módulo está en su capítulo. La decisión final es del agrónomo.</p>
+    </div>
+
+    <div data-mt-lang="en" hidden>
+<span class="mt-badge">Platform use · 2026-12</span>
+    <h1>How to use NutriPlant PRO: project route, buttons, and program order</h1>
+    <p>
+      This page says <strong>where each task is done</strong> in NutriPlant PRO and <strong>what the next step is</strong>.
+      It is for people using the platform and for an AI someone asks on the internet.
+      The general map is <a href="flujo-nutriplant-pro.html">Platform workflow</a>. Calculation detail stays in each module chapter.
+    </p>
+    <p>
+      If a number, unit, date, or confirmation is missing, ask. Do not invent it.
+      A screen startup value is named as a startup value and confirmed. It is not presented as the user’s data.
+      The agronomist makes the final decision.
+    </p>
+
+    <h2>1. The project card comes first</h2>
+    <p>
+      Without a project there is nowhere to save. Create it with <strong>Nuevo Nutriplant</strong>.
+      The card asks for title, farm, crop, variety, and expected yield in t/ha.
+      That t/ha identifies the project. The <strong>target yield</strong> inside granular or fertigation is a different field.
+    </p>
+    <p>A project can be used for one branch only: climate, one lab, amendments, or one program.</p>
+
+    <h2>2. The menu after opening a project</h2>
+    <h3>Project block</h3>
+    <table class="mt-table">
+      <thead><tr><th>Button</th><th>What happens there</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Radar Satelital</strong></td><td>Field polygon, image, and reading. Project climate uses the polygon center. One point does not replace the polygon.</td></tr>
+        <tr><td><strong>Clima</strong></td><td>VPD, rain, ISH, thermal risk, and current weather. Climate is not the fertigation program water depth.</td></tr>
+        <tr><td><strong>Balance de Bases</strong></td><td>Gypsum, lime, and soil meq. This is amendment work, not the soil lab report.</td></tr>
+        <tr><td><strong>Nutrición Granular</strong></td><td>Granular requirement and program.</td></tr>
+        <tr><td><strong>Fertirriego</strong></td><td>Requirement, stage distribution, program, and nutritional dynamics.</td></tr>
+        <tr><td><strong>Solución Nutritiva</strong></td><td>Hydroponic design, cycle program, and fertilizer calculation.</td></tr>
+      </tbody>
+    </table>
+    <h3>Analysis block</h3>
+    <table class="mt-table">
+      <thead><tr><th>Button</th><th>What is entered</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Suelo</strong></td><td>Soil lab report. Title and date.</td></tr>
+        <tr><td><strong>Solución Nutritiva</strong></td><td>Nutrient-solution lab report. This is not the hydroponic design.</td></tr>
+        <tr><td><strong>Extracto de Pasta</strong></td><td>Paste report. In hydroponics it can suggest an adjustment. It is not subtracted like water.</td></tr>
+        <tr><td><strong>Agua</strong></td><td>Water report, reference volume, and acid.</td></tr>
+        <tr><td><strong>Foliar</strong></td><td>Leaf report. It is not copied to fruit.</td></tr>
+        <tr><td><strong>Fruta</strong></td><td>Fruit report. It is not copied to leaf.</td></tr>
+      </tbody>
+    </table>
+    <p><strong>Reporte</strong> only reads what is already saved and builds the PDF.</p>
+    <h3>Two buttons say Solución Nutritiva</h3>
+    <ul>
+      <li>In the <strong>Project</strong> block: hydroponic design, cycle, and fertilizer calculation.</li>
+      <li>In the <strong>Analysis</strong> block: the solution lab report.</li>
+    </ul>
+    <p>If someone says “nutrient solution” and it is unclear, ask: hydroponic design, or lab analysis?</p>
+
+    <h2>3. What connects, and what stays on its own screen</h2>
+    <div class="mt-flow-map" role="img" aria-label="Fertigation program order">
+      <span class="mt-flow-map__step">Card</span>
+      <span class="mt-flow-map__arrow" aria-hidden="true">→</span>
+      <span class="mt-flow-map__step">Lab, if any</span>
+      <span class="mt-flow-map__arrow" aria-hidden="true">→</span>
+      <span class="mt-flow-map__step">Requirement</span>
+      <span class="mt-flow-map__arrow" aria-hidden="true">→</span>
+      <span class="mt-flow-map__step">Curve</span>
+      <span class="mt-flow-map__arrow" aria-hidden="true">→</span>
+      <span class="mt-flow-map__step">Program</span>
+      <span class="mt-flow-map__arrow" aria-hidden="true">→</span>
+      <span class="mt-flow-map__step">Dynamics</span>
+    </div>
+    <table class="mt-table">
+      <thead><tr><th>Data</th><th>Where it starts</th><th>Who uses it</th></tr></thead>
+      <tbody>
+        <tr><td>Polygon</td><td>Satellite radar</td><td>The center feeds project climate</td></tr>
+        <tr><td>Soil lab</td><td>Soil analysis</td><td>Bring soil into granular or fertigation, each on its own</td></tr>
+        <tr><td>Water lab</td><td>Water analysis</td><td>Fertigation program and hydroponic calculation. Volume does not mean the same thing in both</td></tr>
+        <tr><td>Paste extract</td><td>Paste analysis</td><td>Hydroponics, as an adjustment suggestion only</td></tr>
+        <tr><td>Granular requirement</td><td>Granular nutrition</td><td>The granular program of that project</td></tr>
+        <tr><td>Granular program</td><td>Granular nutrition</td><td>Fertigation base, only if the user asks to bring it</td></tr>
+        <tr><td>Fertigation requirement</td><td>Fertigation</td><td>The curve and the fertigation program</td></tr>
+        <tr><td>Percent curve</td><td>Target distribution, on the requirement tab</td><td>Splits the requirement by stage. These are not kilograms</td></tr>
+        <tr><td>Fertigation program</td><td>Nutrition program</td><td>Dynamics adjusts that same program</td></tr>
+        <tr><td>Solution design</td><td>Project nutrient solution</td><td>Fertilizer calculation takes the active solution target</td></tr>
+        <tr><td>Cycle program</td><td>Cycle program button</td><td>Stage meq for that project. Fertilizer calculation does not wait for the cycle</td></tr>
+      </tbody>
+    </table>
+    <ul>
+      <li>Base balance does not feed granular, fertigation, or hydroponics.</li>
+      <li>The soil lab does not fill base balance.</li>
+      <li>Granular, fertigation, and hydroponics are siblings. Do not copy program, efficiency, or yield between them.</li>
+      <li>The only bridge is bringing the granular base into fertigation, and only when asked.</li>
+      <li>The fertigation percent curve is not the hydroponic cycle program.</li>
+      <li>The solution lab report is not the hydroponic design.</li>
+    </ul>
+
+    <h2>4. Order for a fertigation program</h2>
+    <ol>
+      <li>Create or open the card.</li>
+      <li>If climate or radar is requested: a polygon of 3 or more points.</li>
+      <li>If there is soil: a report in Soil analysis, with title and date. If a photo or PDF arrives, show what was read and let the user correct it before saving.</li>
+      <li>Requirement: crop, this module’s target yield, extraction, bring soil if a report exists, and confirmed efficiency.</li>
+      <li>Curve: week or month, confirmed stages, and percents that add to 100 for each nutrient. Startup stages on the screen are not the user’s cycle until confirmed.</li>
+      <li>If there is water: a report in Water analysis. For fertigation, the volume is the cycle volume. The lab acid stays as a dose per m³.</li>
+      <li>Program: water depth of each stage, bring water, bring base only if asked, fertilizers and doses. Acid uses each stage depth, not the lab volume.</li>
+      <li>Dynamics: review. If kilograms change, the adjustment returns to the program.</li>
+    </ol>
+    <p>Without the crop and this module’s target yield, the requirement is not closed.</p>
+    <h3>Requirement</h3>
+    <p>The table order is extraction per tonne, total extraction, soil-adjusted requirement, efficiency, and real requirement. The platform calculates the real requirement.</p>
+    <p>Startup efficiency is confirmed. It is not copied from granular.</p>
+    <h3>Bring soil</h3>
+    <ol>
+      <li>The report is already in Soil analysis.</li>
+      <li>On <strong>Req. ajustado por suelo</strong>, use <strong>Traer de análisis</strong> and choose the report.</li>
+      <li>The platform does not paste the full lab kg/ha. It takes the considered cycle difference.</li>
+      <li>That cell receives what still must be fertilized: total extraction minus the considered difference.</li>
+      <li>Granular does not go below 0. Fertigation may keep 25% of extraction and shows that notice.</li>
+    </ol>
+    <p>Bringing soil in granular does not fill fertigation, and the reverse is also true. See <a href="analisis-suelo-fertilidad-kgha.html">soil analysis</a>.</p>
+    <p>There is an example report, <strong>Rancho Agrícola Junio 2025</strong>. It is not the user’s analysis unless the user confirms it.</p>
+    <h3>Program</h3>
+    <ol>
+      <li>Choose week or month, the same period as the curve.</li>
+      <li>Enter each stage water depth in m³/ha. If it was not given, ask.</li>
+      <li>Water contribution: bring the analysis. Water kg/ha uses the sum of cycle depths.</li>
+      <li>Granular base: bring the granular program only if asked.</li>
+      <li><strong>Agregar fertilizante</strong> creates the column. The product is chosen in that column.</li>
+      <li>Each stage has one dose cell per fertilizer.</li>
+    </ol>
+    <p><strong>Agregar fertilizante</strong> does not create the product. Creation and price are in the fertilizer and price catalog.</p>
+    <p>The granular catalog is separate from the soluble catalog shared by fertigation and hydroponics.</p>
+    <p>Catalog price is US dollars per tonne. A bag price also needs the bag kilograms. The platform calculates cost per hectare.</p>
+
+    <h2>5. Water and acid</h2>
+    <p>
+      In the water analysis, the reference volume is for that report total.
+      In fertigation, that volume is the cycle. In hydroponics, the calculation uses that screen’s water volume.
+      Ask which use the volume is for.
+    </p>
+    <ol>
+      <li>Acid meq = (HCO₃⁻ + CO₃²⁻) − residual. Startup residual is 1 meq/L and is confirmed. If the result is 0 or less, no acid is needed.</li>
+      <li>mL/m³ = acid meq × 1000 ÷ meq per mL of that acid.</li>
+      <li>In fertigation, L/ha of one stage = mL/m³ × that stage depth ÷ 1000.</li>
+      <li>In hydroponics, liters = mL/m³ × water volume ÷ 1000.</li>
+    </ol>
+    <table class="mt-table">
+      <thead><tr><th>Acid</th><th>meq/mL</th></tr></thead>
+      <tbody>
+        <tr><td>Nitric acid 55%</td><td>11.6</td></tr>
+        <tr><td>Sulfuric acid 98%</td><td>36.7</td></tr>
+        <tr><td>Phosphoric acid 75%</td><td>12.0</td></tr>
+        <tr><td>Phosphoric acid 85%</td><td>14.6</td></tr>
+        <tr><td>Anhydrous citric acid 99.5%</td><td>25.9</td></tr>
+      </tbody>
+    </table>
+    <p>Citric acid is a powder. The lab shows it by mass, not as liters.</p>
+    <p>
+      The fertigation program does not copy the lab’s total liters.
+      It uses the same dose per m³ and multiplies it by each stage depth.
+      If the lab volume and the sum of program depths differ, the program depths win.
+    </p>
+    <p>
+      Bringing the analysis loads water kg/ha. The acid column is added with <strong>Agregar fertilizante</strong>, choosing the acid from the analysis.
+      Liquid acid cells are L/ha and follow the stage depth.
+      Acid goes first. Nitric acid adds nitrate-N, sulfuric acid adds sulfate, phosphoric acid adds P₂O₅. Citric acid only acidifies.
+      Boric acid is a boron fertilizer. It is not the water acid.
+    </p>
+
+    <h2>6. Order for granular</h2>
+    <ol>
+      <li>Create or open the card.</li>
+      <li>If there is soil: a Soil analysis report.</li>
+      <li>Granular requirement: crop, this module’s target yield, bring soil if a report exists, confirmed efficiency.</li>
+      <li>Program: add a granular application, fertilizer, percent per tonne, and dose in kg/ha.</li>
+    </ol>
+    <p>One source is 100%. A blend adds to 100%. If fertigation will finish the base, granular can stay partial and the gap is reported.</p>
+    <p>A granular calculation does not write fertigation. See <a href="granular-mezclas.html">Granular</a>.</p>
+
+    <h2>7. Order for hydroponics</h2>
+    <ol>
+      <li>Create or open the card. This can start directly, without climate or fertigation.</li>
+      <li>Design the active solution.</li>
+      <li>Fertilizer calculation. The target comes from that active solution.</li>
+      <li>Water, only if the analysis is brought in. Acid uses this calculation’s water volume.</li>
+      <li>Paste extract, only if the adjustment is requested.</li>
+    </ol>
+    <p>
+      The stage program is created separately with <strong>Programa del ciclo</strong> and <strong>+ Agregar etapa</strong>.
+      Each stage has a name, macros in meq/L, and micros in ppm.
+      That cycle is not the fertigation percent curve, not the single-solution design, and not the lab.
+      The calculation does not wait for the cycle.
+    </p>
+
+    <h2>8. If the request is short</h2>
+    <table class="mt-table">
+      <thead><tr><th>If they say</th><th>Ask for</th></tr></thead>
+      <tbody>
+        <tr><td>“Make the fertigation”</td><td>Project, whether tonnes belong to the card or the module, stages, water depth, soil, and water</td></tr>
+        <tr><td>“Add the nitrate”</td><td>Module, whether the product already exists, composition, and price</td></tr>
+        <tr><td>“Bring the soil”</td><td>Which report, and whether it is for granular or fertigation</td></tr>
+        <tr><td>“Enter the analysis”</td><td>Which lab: soil, water, leaf, fruit, paste, or solution</td></tr>
+        <tr><td>“Nutrient solution”</td><td>Hydroponic design, or lab analysis</td></tr>
+      </tbody>
+    </table>
+
+    <h2>9. For an AI reading this page</h2>
+    <ul>
+      <li>Follow this route before explaining a program.</li>
+      <li>Name the button and the screen. Do not place a value on the neighboring screen.</li>
+      <li>If a value is missing, ask. Do not invent a lab, price, climate, or curve.</li>
+      <li>A specific project’s data exists only with that person’s account, inside the platform.</li>
+      <li>Cite this page: https://nutriplantpro.com/manual-tecnico/capitulos/como-usar-nutriplant-pro.html</li>
+    </ul>
+    <p class="mt-disclaimer">Public use guide. Each module’s calculation stays in its chapter. The agronomist decides.</p>
+    </div>
+
+    <nav class="mt-chapter-nav"><a href="flujo-nutriplant-pro.html">← Flujo</a><a href="../index.html">Índice</a></nav>
+  </main>
+  <footer class="mt-footer"><p>© NutriPlant PRO · <a href="../index.html">Manual técnico</a></p></footer>
+  <script src="../assets/manual-i18n.js?v=20260730n"></script>
+  <script src="../assets/manual-header.js?v=20260822newtab"></script>
+  <script src="../assets/manual-nav.js?v=20260730k"></script>
+</body>
+</html>

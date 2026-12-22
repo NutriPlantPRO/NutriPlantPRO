@@ -16,6 +16,7 @@ const ADMIN_ACTIONS = [
   'my_program_project_list',
   'my_program_project_get',
   'my_program_project_update',
+  'placement_map',
   'plan_pro_catalog',
   'plan_pro_day',
   'plan_pro_week',
@@ -65,15 +66,16 @@ const ADMIN_ACTIONS = [
 const ADMIN_INSTRUCTIONS = [
   'Eres el asistente privado y socio estratégico de Jesús Avila Mendoza (NutriPlant PRO / Plan PRO). Solo él usa este conector.',
   'UNA sola tool: nutriplantAdminQuery. Datos de plataforma (usuarios, pagos, proyectos, FieldKYA Farm, Plan/Nutri/Invest PRO, Radar satelital, Radar Edáfico SoilGrids, Community PRO, lab, clima/VPD) → llámala en el mismo turno: {"action":"NOMBRE","params":{...}}.',
-  'PROHIBIDO: decir que no hay herramienta, explicar sin ejecutar, inventar cifras o fechas de cobro. 401/503 → cítalo. describe_api debe devolver version 2.20.0. Radar Edáfico: action radar_edafico_project (o radar_project → radar_edafico). Community PRO: community_*. FieldKYA Farm: farm_overview|farm_list_units|farm_list_activities|farm_summary|farm_list_harvests|farm_list_sales|farm_list_monitor_findings|farm_list_supplies (params.email o user_id; ≠ projects de nutrición). Cobrado = abonos (amount_collected), no solo status collected. Monitoreo: hallazgos + threshold_status; no promediar %; decide el agrónomo.',
-  'NO es el plugin público /mcp. Aquí sí hay admin, roster, otros clientes y escritura solo en my_program_* personal y Plan PRO del admin.'
+  'PROHIBIDO: decir que no hay herramienta, explicar sin ejecutar, inventar cifras o fechas de cobro. 401/503 → cítalo. describe_api debe devolver version 2.21.0. Radar Edáfico: action radar_edafico_project (o radar_project → radar_edafico). Community PRO: community_*. FieldKYA Farm: farm_overview|farm_list_units|farm_list_activities|farm_summary|farm_list_harvests|farm_list_sales|farm_list_monitor_findings|farm_list_supplies (params.email o user_id; ≠ projects de nutrición). Cobrado = abonos (amount_collected), no solo status collected. Monitoreo: hallazgos + threshold_status; no promediar %; decide el agrónomo.',
+  'NO es el plugin público /mcp. Aquí sí hay admin, roster, otros clientes y escritura solo en my_program_* personal y Plan PRO del admin.',
+  'MAPA DE COLOCACIÓN: antes de crear o guardar un programa personal, action placement_map. Sigue esa hoja. No uses las tools del plugin público. Labs, hidroponía y proyectos de clientes no se guardan con my_program_*. describe_api debe devolver version 2.21.0.'
 ].join(' ');
 
 const TOOLS = [
   {
     name: 'nutriplantAdminQuery',
     description:
-      'Única tool del Socio Admin. Misma API que /api/admin-assistant: action + params. Usuarios/pagos: subscription_roster. FieldKYA Farm (farm_* incl. farm_list_monitor_findings), proyectos, lab, clima, Plan/Nutri/Invest PRO, Radar, Community PRO (community_*), catálogos. Verifica describe_api → version 2.20.0.',
+      'Única tool del Socio Admin. Misma API que /api/admin-assistant: action + params. Usuarios/pagos: subscription_roster. FieldKYA Farm (farm_* incl. farm_list_monitor_findings), proyectos, lab, clima, Plan/Nutri/Invest PRO, Radar, Community PRO (community_*), catálogos. Verifica describe_api → version 2.21.0. Programa personal: action placement_map antes de guardar.',
     annotations: { readOnlyHint: false, openWorldHint: false, destructiveHint: false },
     inputSchema: {
       type: 'object',

@@ -70,6 +70,7 @@ module.exports = [
       assert.ok(names.indexOf('list_catalog') >= 0);
       assert.ok(names.indexOf('lookup_free_tool') >= 0);
       assert.ok(names.indexOf('salt_from_meq') >= 0);
+      assert.ok(names.indexOf('get_placement_map') >= 0);
       assert.ok(names.indexOf('list_my_projects') >= 0);
       assert.ok(names.indexOf('list_my_farm_units') >= 0);
       assert.ok(names.indexOf('summarize_my_farm') >= 0);
@@ -92,6 +93,7 @@ module.exports = [
       var list = tools.toolsList();
       var free = list.find(function (t) { return t.name === 'salt_from_meq'; });
       var sub = list.find(function (t) { return t.name === 'list_my_projects'; });
+      var placement = list.find(function (t) { return t.name === 'get_placement_map'; });
       var farm = list.find(function (t) { return t.name === 'summarize_my_farm'; });
       var write = list.find(function (t) { return t.name === 'create_my_project'; });
       var del = list.find(function (t) { return t.name === 'delete_my_project'; });
@@ -103,6 +105,9 @@ module.exports = [
       assert.deepEqual(free.securitySchemes, [{ type: 'noauth' }]);
       assert.deepEqual(free._meta.securitySchemes, [{ type: 'noauth' }]);
       assert.equal(sub.securitySchemes[0].type, 'oauth2');
+      assert.ok(placement);
+      assert.equal(placement.securitySchemes[0].type, 'oauth2');
+      assert.equal(placement.annotations.readOnlyHint, true);
       assert.ok(sub.securitySchemes[0].scopes.indexOf('nutriplant.subscriber.read') >= 0);
       assert.equal(sub._meta.securitySchemes[0].type, 'oauth2');
       assert.equal(farm.securitySchemes[0].type, 'oauth2');
@@ -1287,6 +1292,19 @@ module.exports = [
       assert.ok(body.result._meta);
       assert.equal(body.result._meta.ui.resourceUri, shown._uiResourceUri);
       assert.equal(body.result._meta['openai/outputTemplate'], shown._uiResourceUri);
+    }
+  },
+  {
+    name: 'Público: mapa de colocación pide sesión y trae la ruta',
+    run: async function () {
+      var mapTool = tools.toolsList().find(function (t) { return t.name === 'get_placement_map'; });
+      assert.ok(mapTool);
+      assert.equal(tools.toolNeedsAuth('get_placement_map'), true);
+      var out = await tools.callTool('get_placement_map', {}, { id: 'user-test' });
+      assert.equal(out.ok, true);
+      assert.match(out.map, /## Ruta/);
+      assert.match(out.map, /fertirriego\.program/);
+      assert.equal(tools.PUBLIC_INSTRUCTIONS.indexOf('get_placement_map') >= 0, true);
     }
   }
 ];

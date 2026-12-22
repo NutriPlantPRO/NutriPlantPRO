@@ -7912,11 +7912,47 @@ async function handleCommunityStats(sb, params) {
   };
 }
 
+function handlePlacementMap() {
+  const fs = require('fs');
+  const path = require('path');
+  const file = path.join(__dirname, 'lib', 'nutriplant-placement-map.md');
+  let map = '';
+  try {
+    map = fs.readFileSync(file, 'utf8');
+  } catch (err) {
+    return { ok: false, error: 'El mapa de colocación no está disponible.' };
+  }
+  if (!map || map.indexOf('## Ruta') < 0) {
+    return { ok: false, error: 'El mapa de colocación no está disponible.' };
+  }
+  const privateUse = [
+    'Uso en el complemento privado.',
+    'Esta hoja manda en la ruta, la carpeta y la casilla.',
+    'Las herramientas del plugin público no existen aquí. La única tool es nutriplantAdminQuery.',
+    'Antes de crear o guardar un programa personal, lee esta hoja.',
+    'Crear la tarjeta: action my_program_project_create.',
+    'Leer el programa personal: action my_program_project_get.',
+    'Leer cualquier proyecto: action project_detail o project_analyses. Eso es lectura.',
+    'Guardar fertirriego: action my_program_project_update, section fertirriego, y program_data con requirements y program juntos. Sin merge, esa sección se reemplaza entera.',
+    'Guardar granular: la misma action, section granular, con requirements y program juntos.',
+    'La curva del tablero vive en calculators.extraccionEtapa. section calculators de esta API escribe calculations, no calculators. No digas que la curva quedó en la distribución del proyecto si solo se mandó section calculators.',
+    'Esta API no guarda labs, hidroponía, ubicación ni proyectos de clientes. Si la hoja pide esas carpetas, dilo. No finjas el guardado.',
+    'Los proyectos de clientes son solo lectura.',
+    'Después de guardar, vuelve a leer con my_program_project_get. Recién si el dato está ahí, di que quedó.'
+  ].join('\n');
+  return {
+    ok: true,
+    domain: 'my_programs',
+    private_use: privateUse,
+    map: privateUse + '\n\n' + map
+  };
+}
+
 async function handleDescribeApi() {
   return {
     ok: true,
-    version: '2.20.0',
-    openapi_version: '2.20.0',
+    version: '2.21.0',
+    openapi_version: '2.21.0',
     chatgpt_tool: {
       operationId: 'nutriplantAdminQuery',
       note:
@@ -7968,7 +8004,7 @@ async function handleDescribeApi() {
         action: 'farm_list_activities',
         params: { email: 'cliente@correo.com', month: '2026-12', status: 'scheduled' }
       },
-      verify: 'Si describe_api devuelve version 2.20.0, el GPT tiene schema y token correctos.'
+      verify: 'Si describe_api devuelve version 2.21.0, el GPT tiene schema y token correctos.'
     },
     mcp: {
       url: nutriProPublicBaseUrl() + '/mcp-admin',
@@ -7987,7 +8023,8 @@ async function handleDescribeApi() {
         'my_program_project_create',
         'my_program_project_list',
         'my_program_project_get',
-        'my_program_project_update'
+        'my_program_project_update',
+        'placement_map'
       ],
       plan_pro: [
         'plan_pro_catalog',
@@ -8050,7 +8087,7 @@ async function handleDescribeApi() {
     fieldkya_farm_gpt:
       'Bitácora de campo FieldKYA Farm (misma cuenta NutriPlant, tablas fieldkya_farm_*). No son projects de nutrición. Acciones: farm_overview (lotes+resumen), farm_list_units, farm_list_activities (month/status/unit_id/q; monitor.* en labores de monitoreo), farm_summary (vendido/cobrado vía amount_collected/por cobrar/utilidad/costo_kg), farm_list_harvests, farm_list_sales (amount_collected + amount_pending), farm_list_monitor_findings (hallazgos + threshold_status; no promediar %), farm_list_supplies. Siempre params.email o user_id del cliente. Solo lectura. Paso 9 = abonos; Paso 10 = hallazgos/umbrales.',
     my_programs_gpt:
-      'Escritura limitada y segura para laboratorio personal de Jesús: my_program_project_create/list/get/update. Solo opera proyectos del email admin configurado (default admin@nutriplantpro.com) marcados gptPersonalProgram=true y created_by_gpt=true. Nunca edita proyectos de suscriptores.',
+      'Escritura limitada y segura para laboratorio personal de Jesús: my_program_project_create/list/get/update. Antes de crear o guardar un programa, action placement_map. Solo opera proyectos del email admin configurado (default admin@nutriplantpro.com) marcados gptPersonalProgram=true y created_by_gpt=true. Nunca edita proyectos de suscriptores. placement_map no guarda: solo entrega la hoja de colocación y cómo guardarla con my_program_*.',
     climate_gpt:
       'project_climate NO altera al suscriptor. mode=saved → climate_saved (snapshot con lluvia/ET₀ mensual hasta 4 años en rainfall.years y et0.years; tiempo actual con rain_today_mm y et0_today_mm; rolling 1/7/30 d; calculadora balance). mode=live → tiempo_actual_ahora + lluvia/ET₀ del día. mode=rainfall_refresh → lluvia_et0_ahora (4 años en vivo). mode=rolling o all → rolling_windows_ahora + irrigation_quick_calc_live. Si preguntan por histórico mensual o gráficas, usa climate_saved.rainfall.years / et0.years. Si piden «actualizado», usa mode=all.',
     nutri_pro_gpt:
@@ -8078,6 +8115,7 @@ const HANDLERS = {
   my_program_project_list: (sb, p) => handleMyProgramProjectList(sb, p || {}),
   my_program_project_get: (sb, p) => handleMyProgramProjectGet(sb, p || {}),
   my_program_project_update: (sb, p) => handleMyProgramProjectUpdate(sb, p || {}),
+  placement_map: () => handlePlacementMap(),
   plan_pro_catalog: (sb) => handlePlanProCatalog(sb),
   plan_pro_day: (sb, p) => handlePlanProDay(sb, p),
   plan_pro_week: (sb, p) => handlePlanProWeek(sb, p),
@@ -8135,9 +8173,9 @@ function getOpenApiSpec() {
     openapi: '3.1.0',
     info: {
       title: 'NutriPlant Admin Assistant',
-      version: '2.20.0',
+      version: '2.21.0',
       description:
-        'v2.20.0 — FieldKYA Farm: + farm_list_monitor_findings; cobrado=abonos. v2.19.0 — Farm base. v2.18.0 — Community PRO. v2.17.0 — Radar Edáfico. v2.16.0 — AirCI.'
+        'v2.21.0 — placement_map: hoja de colocación para programas personales. v2.20.0 — FieldKYA Farm: + farm_list_monitor_findings; cobrado=abonos. v2.19.0 — Farm base. v2.18.0 — Community PRO. v2.17.0 — Radar Edáfico. v2.16.0 — AirCI.'
     },
     servers: [{ url: 'https://nutriplantpro.com' }],
     paths: {
@@ -8146,7 +8184,7 @@ function getOpenApiSpec() {
           operationId: 'nutriplantAdminQuery',
           summary: 'Única Action ChatGPT — consulta NutriPlant, Plan PRO y Nutri PRO',
           description:
-            'Única Action ChatGPT. Body: action + params. Suscriptores/pagos: subscription_roster. FieldKYA Farm: farm_* (+ farm_list_monitor_findings). Radar satelital: radar_project. Radar Edáfico: radar_edafico_project. Community PRO: community_*. AirCI: airci_*. Invest PRO: invest_pro_*. nutri_pro_ask → si falta contexto: nutri_pro_file_inspect. describe_api → version 2.20.0.',
+            'Única Action ChatGPT. Body: action + params. Suscriptores/pagos: subscription_roster. FieldKYA Farm: farm_* (+ farm_list_monitor_findings). Radar satelital: radar_project. Radar Edáfico: radar_edafico_project. Community PRO: community_*. AirCI: airci_*. Invest PRO: invest_pro_*. nutri_pro_ask → si falta contexto: nutri_pro_file_inspect. describe_api → version 2.21.0. Programa personal: placement_map antes de guardar.',
           requestBody: {
             required: true,
             content: {
@@ -8267,7 +8305,7 @@ module.exports.runAdminAction = async function runAdminAction(action, params) {
   if (!fn) {
     return { ok: false, error: 'Acción desconocida: ' + action };
   }
-  if (action === 'describe_api') {
+  if (action === 'describe_api' || action === 'placement_map') {
     return fn(null, params || {});
   }
   const supabase = await getSupabase();
