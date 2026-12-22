@@ -1658,6 +1658,33 @@ body.np-dashboard.np-ios-touch .sidebar-overlay.show {
   .top {
     gap: 10px;
   }
+  /* Farm chip en utilidades: no desbordar a la izquierda sobre el riel */
+  .header-buttons-row--utils {
+    justify-content: flex-start;
+    align-items: center;
+    gap: 8px;
+    overflow: hidden;
+    min-width: 0;
+    max-width: 100%;
+  }
+  .header-buttons-row--utils h1 {
+    flex: 0 0 auto;
+    max-width: 42%;
+  }
+  .header-buttons-utils {
+    flex: 1 1 auto;
+    min-width: 0;
+    max-width: 100%;
+    overflow-x: auto;
+    overflow-y: hidden;
+    justify-content: flex-start;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    padding-bottom: 2px;
+  }
+  .header-buttons-utils::-webkit-scrollbar {
+    display: none;
+  }
 }
 
 /* ===== TÍTULO ESPECIAL PARA INICIO ===== */
