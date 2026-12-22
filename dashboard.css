@@ -1658,21 +1658,23 @@ body.np-dashboard.np-ios-touch .sidebar-overlay.show {
   .top {
     gap: 10px;
   }
-  /* Farm chip en utilidades: no desbordar a la izquierda sobre el riel */
+  /* Teléfono: misma estructura que computadora (título, fila utils, fila tools).
+     Las filas hacen scroll horizontal; no se parten en dos columnas. */
   .header-buttons-row--utils {
+    flex-wrap: wrap;
     justify-content: flex-start;
     align-items: center;
     gap: 8px;
-    overflow: hidden;
+    overflow: visible;
     min-width: 0;
     max-width: 100%;
   }
   .header-buttons-row--utils h1 {
-    flex: 0 0 auto;
-    max-width: 42%;
+    flex: 1 0 100%;
+    max-width: 100%;
   }
   .header-buttons-utils {
-    flex: 1 1 auto;
+    flex: 1 1 100%;
     min-width: 0;
     max-width: 100%;
     overflow-x: auto;
@@ -1684,6 +1686,12 @@ body.np-dashboard.np-ios-touch .sidebar-overlay.show {
   }
   .header-buttons-utils::-webkit-scrollbar {
     display: none;
+  }
+  .header-buttons-row--tools {
+    overflow-x: auto;
+  }
+  .footer-content {
+    flex-wrap: wrap;
   }
 }
 
@@ -2752,6 +2760,14 @@ body.np-dashboard.np-ios-touch .sidebar-overlay.show {
   .view .card .actions:not(.np-project-card__actions) {
     flex-wrap: wrap;
     white-space: normal;
+  }
+}
+
+/* Teléfono: tarjetas de proyecto a ancho completo, como la ficha de computadora */
+@media (max-width: 768px) {
+  #np-projects-list {
+    grid-template-columns: 1fr;
+    gap: 10px;
   }
 }
 
