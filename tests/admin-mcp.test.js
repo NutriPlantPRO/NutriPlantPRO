@@ -197,6 +197,36 @@ module.exports = [
       assert.equal(tools.ADMIN_INSTRUCTIONS.indexOf('params.section') >= 0, true);
       assert.match(out.map, /Cómo elegir la parte/);
       assert.match(out.private_use, /Curva: curva/);
+      assert.match(out.private_use, /sections\.curva/);
+    }
+  },
+  {
+    name: 'Socio: project_detail lee la curva guardada en calculators.extraccionEtapa',
+    run: function () {
+      var admin = require('../netlify/functions/nutriplant-admin-assistant.js');
+      var curve = admin.projectCurveSection({
+        calculators: {
+          extraccionEtapa: {
+            stages: ['Brotación', 'Vegetativo', 'Floración', 'Llenado', 'Maduración'],
+            nutrients: [
+              { id: 'N', label: 'N', total: 100 },
+              { id: 'P2O5', label: 'P2O5', total: 50 },
+              { id: 'K2O', label: 'K2O', total: 80 }
+            ],
+            pct: {
+              N: [10, 30, 20, 30, 10],
+              P2O5: [15, 25, 25, 20, 15],
+              K2O: [5, 20, 25, 35, 15]
+            }
+          }
+        }
+      });
+      assert.equal(curve.has_data, true);
+      assert.deepEqual(curve.pct_by_nutrient.N, [10, 30, 20, 30, 10]);
+      assert.deepEqual(curve.pct_by_nutrient.P2O5, [15, 25, 25, 20, 15]);
+      assert.deepEqual(curve.pct_by_nutrient.K2O, [5, 20, 25, 35, 15]);
+      var empty = admin.projectCurveSection({});
+      assert.equal(empty.has_data, false);
     }
   }
 ];

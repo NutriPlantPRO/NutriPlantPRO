@@ -29,6 +29,7 @@ const {
   readNutriProUploadTicketState
 } = require('./nutri-pro-upload');
 const farmMcp = require('./lib/public-mcp-farm');
+const projectRead = require('./lib/public-mcp-subscriber-read');
 
 function nutriProPublicBaseUrl() {
   return (process.env.NUTRIPLANT_PUBLIC_URL || 'https://nutriplantpro.com').replace(/\/$/, '');
@@ -2393,6 +2394,10 @@ function buildMyProgramProjectData(projectId, owner, params) {
   };
 }
 
+function projectCurveSection(data) {
+  return projectRead.extractionDeep(data || {});
+}
+
 function summarizeMyProgramProject(row) {
   const data = row.data || {};
   return {
@@ -2497,7 +2502,8 @@ async function handleMyProgramProjectGet(supabase, params) {
     data: row.data || {},
     sections: {
       fertirriego: summarizeFertirriego(getFertirriegoProgram(row.data || {}), params.fertirriego_stage_index ?? params.stage_index, row.data || {}),
-      granular: summarizeGranular(row.data || {})
+      granular: summarizeGranular(row.data || {}),
+      curva: projectCurveSection(row.data || {})
     }
   };
 }
@@ -2631,6 +2637,7 @@ async function handleProjectDetail(supabase, params) {
       analyses: summarizeAllProjectAnalyses(data),
       fertirriego: summarizeFertirriego(program, stageIdx, data),
       granular: summarizeGranular(data),
+      curva: projectCurveSection(data),
       vpd_saved: summarizeVpdSaved(data.vpdAnalysis),
       climate: summarizeClimateAnalysis(data.climateAnalysis)
     }
@@ -7922,7 +7929,7 @@ function handlePlacementMap(params) {
     'Antes de consultar o guardar una carpeta de nutrición, pide placement_map sin section, lee la ruta completa y luego pide section de la carpeta. Curva: curva. Fertirriego: fertirriego. Granular: granular. Lab: labs. Hidroponía: hidro. Clima o VPD: clima. Radar: radar. Balance de Bases: bases. Lee cada parte completa. No la recortes.',
     'Crear la tarjeta: action my_program_project_create.',
     'Leer el programa personal: action my_program_project_get.',
-    'Leer cualquier proyecto: action project_detail o project_analyses. Eso es lectura.',
+    'Leer cualquier proyecto: action project_detail o project_analyses. Eso es lectura. project_detail devuelve la curva en sections.curva, con los % de calculators.extraccionEtapa.pct.',
     'Guardar fertirriego: action my_program_project_update, section fertirriego, y program_data con requirements y program juntos. Sin merge, esa sección se reemplaza entera.',
     'Guardar granular: la misma action, section granular, con requirements y program juntos.',
     'La curva del tablero vive en calculators.extraccionEtapa. section calculators de esta API escribe calculations, no calculators. No digas que la curva quedó en la distribución del proyecto si solo se mandó section calculators.',
@@ -8293,6 +8300,8 @@ function getOpenApiSpec() {
     }
   };
 }
+
+module.exports.projectCurveSection = projectCurveSection;
 
 module.exports.runAdminAction = async function runAdminAction(action, params) {
   const fn = HANDLERS[action];
