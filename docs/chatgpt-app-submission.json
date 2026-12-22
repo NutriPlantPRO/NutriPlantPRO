@@ -380,7 +380,7 @@
         "destructive_justification": "No elimina, sobrescribe ni realiza acciones irreversibles."
       }
     },
-    "project_deep_links": {
+    "dashboard_link": {
       "annotations": {
         "readOnlyHint": true,
         "openWorldHint": false,

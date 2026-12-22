@@ -254,16 +254,14 @@ function frutaAnalysisViewHtml() {
 }
 
 function radarImageResourceDomains() {
-  const domains = ['https://*.supabase.co'];
+  const fallback = 'https://grbxhxydgaxhpoedbltd.supabase.co';
   const raw = String(process.env.SUPABASE_URL || '').trim();
-  if (raw) {
-    try {
-      domains.unshift(new URL(raw).origin);
-    } catch (e) {
-      /* ignore bad env */
-    }
+  if (!raw) return [fallback];
+  try {
+    return [new URL(raw).origin];
+  } catch (e) {
+    return [fallback];
   }
-  return domains;
 }
 
 function resourcesList() {

@@ -1708,7 +1708,7 @@ const TOOLS = [
     auth: true,
     write: true,
     uiResourceUri: mcpUi.FERTIRRIEGO_PROGRAM_VIEW_URI,
-    annotations: { readOnlyHint: false, openWorldHint: false, destructiveHint: false },
+    annotations: { readOnlyHint: false, openWorldHint: false, destructiveHint: true },
     inputSchema: {
       type: 'object',
       properties: {
@@ -1769,7 +1769,7 @@ const TOOLS = [
     auth: true,
     write: true,
     uiResourceUri: mcpUi.HYDRO_CYCLE_VIEW_URI,
-    annotations: { readOnlyHint: false, openWorldHint: false, destructiveHint: false },
+    annotations: { readOnlyHint: false, openWorldHint: false, destructiveHint: true },
     inputSchema: {
       type: 'object',
       properties: {
@@ -1812,10 +1812,10 @@ const TOOLS = [
   {
     name: 'upsert_my_hydro_cycle_catalog',
     description:
-      'Guardar programa. Pide título y deja la tabla del ciclo del proyecto en el catálogo de la cuenta. Mismo título actualiza ese programa. Título nuevo agrega otro. No sustituye el guardado del proyecto.',
+      'Guardar programa. Pide título y deja la tabla del ciclo del proyecto en el catálogo de la cuenta. Mismo título reemplaza ese programa guardado. Título nuevo agrega otro. No sustituye el guardado del proyecto. Pide confirmación.',
     auth: true,
     write: true,
-    annotations: { readOnlyHint: false, openWorldHint: false, destructiveHint: false },
+    annotations: { readOnlyHint: false, openWorldHint: false, destructiveHint: true },
     inputSchema: {
       type: 'object',
       properties: {
@@ -1870,7 +1870,7 @@ const TOOLS = [
     auth: true,
     write: true,
     uiResourceUri: mcpUi.HYDRO_FERTILIZER_VIEW_URI,
-    annotations: { readOnlyHint: false, openWorldHint: false, destructiveHint: false },
+    annotations: { readOnlyHint: false, openWorldHint: false, destructiveHint: true },
     inputSchema: {
       type: 'object',
       properties: {
@@ -1914,10 +1914,10 @@ const TOOLS = [
   {
     name: 'update_my_hydro_cycle_catalog',
     description:
-      'Edita un programa ya guardado en el catálogo de la cuenta: meq, micros o nombre de una etapa, o quitar una etapa. programa es el título. No cambia el proyecto hasta que se cargue ese programa.',
+      'Edita un programa ya guardado en el catálogo de la cuenta: meq, micros o nombre de una etapa, o quitar una etapa. Quitar una etapa reemplaza esa parte del programa guardado. programa es el título. No cambia el proyecto hasta que se cargue ese programa. Pide confirmación.',
     auth: true,
     write: true,
-    annotations: { readOnlyHint: false, openWorldHint: false, destructiveHint: false },
+    annotations: { readOnlyHint: false, openWorldHint: false, destructiveHint: true },
     inputSchema: {
       type: 'object',
       properties: {
@@ -2433,7 +2433,7 @@ const TOOLS = [
     }
   },
   {
-    name: 'project_deep_links',
+    name: 'dashboard_link',
     description:
       'Link al dashboard del suscriptor (requiere sesión). La URL es solo https://nutriplantpro.com/dashboard.html, sin id de proyecto ni sección. El usuario inicia sesión y abre el proyecto. El nombre del proyecto y el módulo van en el texto.',
     auth: true,
@@ -2643,6 +2643,7 @@ async function callTool(name, args, user) {
       return subscriber.getMyProject(user, params);
     case 'interpret_project_cross':
       return subscriber.interpretProjectCross(user, params);
+    case 'dashboard_link':
     case 'project_deep_links':
       return subscriber.projectDeepLinks(user, params);
     case 'list_my_farm_units':

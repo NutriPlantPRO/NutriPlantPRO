@@ -37,7 +37,7 @@ Solo **su** data (JWT). Lectura **y escritura**.
 
 Antes de leer o guardar un proyecto, llama `get_placement_map` y sigue esa hoja. Esa hoja manda en carpeta, casilla y orden. Sin cuenta, “cómo usar NutriPlant” se responde con `lookup_chapter` `como-usar-nutriplant-pro`.
 
-**Nutrición — lectura:** `list_my_projects` / `get_my_project` / `interpret_project_cross` / `project_deep_links`.
+**Nutrición — lectura:** `list_my_projects` / `get_my_project` / `interpret_project_cross` / `dashboard_link`.
 
 **Nutrición — escritura:** `create_my_project` (tarjeta primero; title fallback ChatGPT+fecha); `update_my_project_card`; `set_my_project_location` (polígono ≥3 → centro clima PRO); `upsert_my_project_section` (amendments|soilAnalysis|granular|fertirriego|hidroponia|vpdAnalysis|climateAnalysis); `upsert_my_lab_analysis` (title+date); `delete_my_project` con `confirm_phrase` = `BORRAR PROYECTO`. Guardar por unidad cerrada y avisar «Quedó guardado…»; no «¿guardo?» en cada dato. **Granular ≠ ferti ≠ hidro.** Catálogo fert. granular aparte; ferti+hidro compartido. No «copiar» programas (solo traer base granular). t tarjeta ≠ t objetivo.
 
@@ -86,7 +86,7 @@ Ej.: “VPD de 2, jitomate” → 2 kPa vs rango plataforma **0,5–1,5 kPa**; r
 Públicas (cálculo = catálogo free casi completo):  
 `lookup_chapter`, `lookup_free_tool`, `list_catalog`, `convert_nutrient_units`, `convert_oxide_elemental`, `convert_physical_units`, `calculate_vpd`, `calculate_vpd_at_point`, `interpret_context`, `salt_from_meq`, `meq_triangle_balance`, `calculate_irrigation_uniformity`, `classify_foliar_window`, `calculate_ish`, `soil_cic_balance`, `water_hardness`, `calculate_irrigation_balance`, `granular_mix_blend`, `calculate_n_mineralizable`, `calculate_hydro_pulse`, `lookup_solubility_is`, `mulder_interactions`, `distribute_extraction_by_stage`, `soil_available_water`, `fertilizer_compatibility`, `fertilizer_composition_from_formula`, `agroclimate_forecast_at_point`, `calculate_fertilizer_carbon`, `cross_manual_signals`.  
 
-Suscriptor lectura (nutrición): `get_placement_map`, `list_my_projects`, `get_my_project`, `interpret_project_cross`, `project_deep_links`.  
+Suscriptor lectura (nutrición): `get_placement_map`, `list_my_projects`, `get_my_project`, `interpret_project_cross`, `dashboard_link`.  
 Suscriptor escritura (nutrición): `create_my_project`, `update_my_project_card`, `set_my_project_location`, `upsert_my_project_section`, `upsert_my_lab_analysis`, `delete_my_project`.  
 Suscriptor Farm: lectura `list_my_farm_*` (+ `list_my_farm_categories`, `list_my_farm_cycles`) · escritura `create_farm_unit`, `create_farm_activity`, `update_farm_activity`, `create_farm_supply`, `create_farm_harvest`, `create_farm_sale`, `soft_delete_farm_activity`.  
 Ionómetro cuenta: `list_my_ionometro_tables`, `create_ionometro_table`, `add_ionometro_reading`, `update_ionometro_table_meta`.  

@@ -1174,6 +1174,9 @@ module.exports = [
       var lecturaView = tools.resourceRead(require('../netlify/functions/lib/public-mcp-ui.js').LECTURA_VIEW_URI);
       assert.ok(lecturaView && lecturaView.contents[0].text.indexOf('id="chart"') >= 0);
       assert.ok(lecturaView.contents[0].text.indexOf('id="galeria"') >= 0);
+      var lecturaCsp = lecturaView.contents[0]._meta.ui.csp.resourceDomains;
+      assert.ok(lecturaCsp.indexOf('https://cdn.jsdelivr.net') >= 0);
+      assert.ok(lecturaCsp.every(function (d) { return d.indexOf('*') < 0; }));
       assert.match(radarPart.map, /imágenes NDVI, NDMI, NDRE y RGB de cada periodo/);
       assert.match(radarPart.map, /Consultar \/ actualizar suelo/);
       assert.match(radarPart.map, /show_my_radar_edafico/);
@@ -1242,6 +1245,9 @@ module.exports = [
       assert.equal(radarWriteEarly.normalizeRadarLayer('altura'), 'altura');
       var radarView = tools.resourceRead(require('../netlify/functions/lib/public-mcp-ui.js').RADAR_IMAGE_VIEW_URI);
       assert.ok(radarView && radarView.contents[0].text.indexOf('id="pic"') >= 0);
+      var radarCsp = radarView.contents[0]._meta.ui.csp.resourceDomains;
+      assert.ok(radarCsp.length >= 1);
+      assert.ok(radarCsp.every(function (d) { return /^https:\/\/[^*/]+$/.test(d); }));
       assert.match(radarPart.map, /detail\.location\.polygon/);
       assert.match(radarPart.map, /1 crédito hasta 30 ha/);
       var locRead = require('../netlify/functions/lib/public-mcp-subscriber-read.js');
@@ -1381,8 +1387,15 @@ module.exports = [
     name: 'Público: tools oleada 5 registradas',
     run: function () {
       var names = tools.toolsList().map(function (t) { return t.name; });
-      ['interpret_project_cross', 'project_deep_links', 'cross_manual_signals'].forEach(function (n) {
+      ['interpret_project_cross', 'dashboard_link', 'cross_manual_signals'].forEach(function (n) {
         assert.ok(names.indexOf(n) >= 0, n);
+      });
+      assert.equal(names.indexOf('project_deep_links'), -1);
+      var listed = tools.toolsList();
+      ['update_my_fertirriego_program', 'update_my_hydro_cycle_program', 'upsert_my_hydro_cycle_catalog', 'update_my_hydro_fertilizer_calc', 'update_my_hydro_cycle_catalog'].forEach(function (n) {
+        var tool = listed.find(function (t) { return t.name === n; });
+        assert.ok(tool, n);
+        assert.equal(tool.annotations.destructiveHint, true, n);
       });
     }
   },
