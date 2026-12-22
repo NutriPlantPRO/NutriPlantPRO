@@ -587,7 +587,7 @@
   }
 }
 
-@media (max-width: 768px) {
+@media (max-width: 768px), (orientation: landscape) and (max-height: 540px) and (pointer: coarse) {
   :root {
     --np-fab-bottom: calc(8px + env(safe-area-inset-bottom, 0px));
   }

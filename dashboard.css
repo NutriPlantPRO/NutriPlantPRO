@@ -113,7 +113,7 @@ body {
   height: 20px;
 }
 
-@media (max-width: 768px) {
+@media (max-width: 768px), (orientation: landscape) and (max-height: 540px) and (pointer: coarse) {
   /* Franja superior: logo + manual + redes en flujo (antes solo body.np-ios-touch) */
   .site-header .brandline {
     justify-content: flex-start;
@@ -336,7 +336,7 @@ body.np-dashboard.np-ios-touch .sidebar-overlay.show {
 }
 
 /* Solo celular: sidebar overlay, cerrado por defecto, expandido/minimizado */
-@media (max-width: 768px) {
+@media (max-width: 768px), (orientation: landscape) and (max-height: 540px) and (pointer: coarse) {
   .layout {
     min-height: calc(100svh - 48px);
     min-height: calc(var(--app-vh, 100dvh) - 48px);
@@ -1641,7 +1641,7 @@ body.np-dashboard.np-ios-touch .sidebar-overlay.show {
 }
 
 /* Ventana chica: botones calculadora más angostos */
-@media (max-width: 768px) {
+@media (max-width: 768px), (orientation: landscape) and (max-height: 540px) and (pointer: coarse) {
   .header-buttons .btn-calculator {
     min-width: 0;
   }
@@ -2729,7 +2729,7 @@ body.np-dashboard.np-ios-touch .sidebar-overlay.show {
 }
 
 /* Solo el select de ordenar en Inicio: 16px evita auto-zoom de Safari al tocarlo */
-@media (max-width: 768px) {
+@media (max-width: 768px), (orientation: landscape) and (max-height: 540px) and (pointer: coarse) {
   #np-project-sort,
   .np-project-sort {
     font-size: 16px !important;
@@ -2755,7 +2755,7 @@ body.np-dashboard.np-ios-touch .sidebar-overlay.show {
 
 /* Teléfono: el panel usa el mismo ancho que la computadora.
    La página queda ancha para verla con zoom. La computadora no usa esta regla. */
-@media (max-width: 768px) {
+@media (max-width: 768px), (orientation: landscape) and (max-height: 540px) and (pointer: coarse) {
   body.np-dashboard .layout {
     overflow-x: auto;
     width: 1280px;
@@ -5679,7 +5679,7 @@ html.embed-login body {
 }
 
 /* Celular Dinámica Nutricional: una columna, legible, sin forzar 920px */
-@media (max-width: 768px) {
+@media (max-width: 768px), (orientation: landscape) and (max-height: 540px) and (pointer: coarse) {
   .charts-container {
     overflow-x: visible;
   }
@@ -7495,7 +7495,7 @@ html.embed-login body {
 }
 
 /* Responsive para móviles */
-@media (max-width: 768px) {
+@media (max-width: 768px), (orientation: landscape) and (max-height: 540px) and (pointer: coarse) {
   .modal-wide {
     max-width: 95vw;
     width: 95vw;
@@ -8159,7 +8159,7 @@ html.embed-login body {
   box-shadow: 0 0 0 3px rgba(14, 165, 233, 0.2);
 }
 
-@media (max-width: 768px) {
+@media (max-width: 768px), (orientation: landscape) and (max-height: 540px) and (pointer: coarse) {
   .ferti-col-select {
     width: 36px;
     min-width: 36px;
@@ -8626,7 +8626,7 @@ html.embed-login body {
 }
 
 /* Responsive */
-@media (max-width: 768px) {
+@media (max-width: 768px), (orientation: landscape) and (max-height: 540px) and (pointer: coarse) {
   .summary-grid {
     grid-template-columns: 1fr;
   }
@@ -12500,7 +12500,175 @@ html.embed-login body {
 
 /* Teléfono: las demás vistas conservan la rejilla de la computadora.
    El viewport sigue siendo angosto, así que hay que devolver el layout de escritorio. */
-@media (max-width: 768px) {
+@media (max-width: 768px), (orientation: landscape) and (max-height: 540px) and (pointer: coarse) {
+  .grid-3:not(#np-projects-list) {
+    grid-template-columns: 1fr 1fr 1fr;
+  }
+  .view .card .actions:not(.np-project-card__actions) {
+    flex-wrap: nowrap;
+    white-space: nowrap;
+  }
+  .report-lab-subtypes {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .location-stats {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 24px;
+  }
+  .location-stats .stat-item {
+    padding: 12px 8px;
+  }
+  .location-stats .stat-label {
+    font-size: 11px;
+  }
+  .location-header {
+    flex-direction: row;
+    align-items: flex-start;
+  }
+  .header-left {
+    width: auto;
+  }
+  .location-controls {
+    width: auto;
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+  }
+  .location-controls .btn {
+    flex: 0 0 auto;
+  }
+  .analysis-grid,
+  .target-grid {
+    grid-template-columns: repeat(6, 1fr);
+    gap: 15px;
+    max-width: 1000px;
+  }
+  .ranges-grid {
+    grid-template-columns: repeat(6, 1fr);
+    gap: 8px;
+  }
+  .range-item {
+    min-width: auto;
+    width: auto;
+    font-size: 0.875rem;
+    padding: 6px 12px;
+    text-align: center;
+  }
+  .properties-grid {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 15px;
+    max-width: 800px;
+  }
+  .analysis-item,
+  .target-item,
+  .property-item {
+    padding: 12px;
+  }
+  .charts-container {
+    overflow-x: auto;
+  }
+  .charts-grid {
+    min-width: 920px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 30px;
+  }
+  .chart-container {
+    min-width: 430px;
+    min-height: 470px;
+    padding: 20px;
+  }
+  .chart-container canvas {
+    min-height: 390px;
+    height: 390px !important;
+    max-height: 420px;
+  }
+  .ferti-macro-dual-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+  .soil-analysis-layout {
+    grid-template-columns: 280px 1fr;
+  }
+  .np-analysis-compare__tables,
+  .np-analysis-compare__charts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  #agua-form-wrap .agua-fields-ce {
+    grid-template-columns: repeat(3, minmax(10rem, 1fr));
+  }
+  #agua-form-wrap .agua-fields-acid {
+    grid-template-columns: minmax(12rem, 1fr) minmax(18rem, 1.25fr);
+  }
+  #agua-form-wrap .agua-field-lbl,
+  .soil-fields .soil-field-lbl {
+    white-space: nowrap;
+  }
+  .summary-grid {
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  }
+  .application-header {
+    flex-direction: row;
+    align-items: center;
+  }
+  .dose-input-group {
+    flex-direction: row;
+    align-items: center;
+  }
+  .results-grid {
+    grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
+  }
+  .ferti-col-select {
+    width: 30px;
+    min-width: 30px;
+    height: 28px;
+  }
+  .nutrient-item {
+    width: 82px;
+    min-width: 82px;
+    padding: 6px 8px;
+    font-size: 0.9em;
+    min-height: 0;
+  }
+  .radar-view-bar__layer,
+  .radar-view-bar__layer select {
+    max-width: none;
+    min-width: auto;
+    flex: 0 1 auto;
+  }
+}
+
+/* Tablet e iPad: misma vista ancha y misma rejilla que la computadora.
+   La computadora con mouse no usa esta regla. */
+@media (hover: none) and (pointer: coarse) and (max-width: 1279px) {
+  body.np-dashboard .layout {
+    overflow-x: auto;
+    width: 1280px;
+    max-width: none;
+  }
+  body.np-dashboard .content {
+    flex: 0 0 1208px;
+    width: 1208px;
+    min-width: 1208px;
+    max-width: none;
+  }
+  .content.inicio-page {
+    overflow-x: visible;
+  }
+  body.np-dashboard .header-buttons,
+  body.np-dashboard .header-buttons-row {
+    max-width: none;
+  }
+  .content.inicio-page .np-inicio-new-wrap {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  .content.inicio-page .np-inicio-new-wrap #btn-new-nutriplant {
+    width: auto;
+  }
+  .content.inicio-page #np-projects-list,
+  #np-projects-list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+  }
   .grid-3:not(#np-projects-list) {
     grid-template-columns: 1fr 1fr 1fr;
   }
