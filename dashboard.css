@@ -5824,14 +5824,16 @@ html.embed-login body {
   cursor: default;
   transform: none;
 }
-.ferti-acid-note {
-  margin-top: 4px;
-  max-width: 118px;
-  color: #475569;
-  font-size: 10px;
+.ferti-acid-footnote {
+  margin: 0 0 10px;
+  color: #334155;
+  font-size: 0.88rem;
   font-weight: 500;
-  line-height: 1.25;
-  white-space: normal;
+  line-height: 1.4;
+}
+.ferti-acid-star {
+  color: #dc2626;
+  font-weight: 800;
 }
 #fertiWeeksContainer input.material-input[readonly] {
   background: #f8fafc;

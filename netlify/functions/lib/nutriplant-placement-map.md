@@ -2165,7 +2165,7 @@ Dónde queda en el programa:
 - El `materialId` es el de la sección 3.2.
 - En ácido líquido, la celda de cada etapa va en L/ha. Se guarda en `weeks[].kgByCol`, con el `id` de esa columna.
 - Esa columna queda bloqueada. No se cambia el ácido ni se quita la columna desde el programa. La dosis sale de los meq del agua y de la lámina. No se ajusta desde la gráfica.
-- Arriba de esa columna dice que el ácido sale del análisis de agua. Para cambiar el ácido, se va a Análisis de Agua y se elige ahí. El cálculo de equivalentes se hace en ese análisis. En el programa, cada etapa recibe L/ha = mL/m³ × lámina de esa etapa ÷ 1000. Si la lámina de cada etapa es igual, la dosis de ácido queda igual. No se divide entre el número de periodos.
+- Arriba de la tabla, con un asterisco, se nombra el ácido y dice que sale del análisis de agua. Para cambiar el ácido, se va a Análisis de Agua y se elige ahí. El cálculo de equivalentes se hace en ese análisis. En el programa, cada etapa recibe L/ha = mL/m³ × lámina de esa etapa ÷ 1000. Si la lámina de cada etapa es igual, la dosis de ácido queda igual. No se divide entre el número de periodos.
 - El ácido entra primero. Su N, P o S resta del faltante. El cítrico solo acidifica. No aporta N, P ni K.
 - Nítrico aporta N-NO₃. Sulfúrico aporta SO₄. Fosfórico aporta P₂O₅.
 

@@ -2070,6 +2070,21 @@ function renderFertiAutomaticProgramStatus() {
     ${ionic ? `<details><summary>${fertiEscapeAttr(fertProgT('auto_ionic_summary', 'Balance iónico por periodo'))}</summary><ul>${ionic}</ul></details>` : ''}`;
 }
 
+function fertiWaterAcidFootnoteHtml(materials) {
+  const acids = (fertiColumns || []).filter(fertiIsWaterAcidColumn);
+  if (!acids.length) return '';
+  const names = acids.map(c => {
+    const mat = (materials || []).find(m => m && m.id === c.materialId);
+    return fertProgMaterial((mat && (mat.name || mat.id)) || c.name || c.materialId || '');
+  }).filter(Boolean);
+  if (!names.length) return '';
+  const note = fertProgT(
+    'acid_locked_note',
+    '{acid}. Este ácido sale del análisis de agua y no se puede modificar en esta tabla. Para cambiarlo, ve a Análisis de Agua y elige el ácido. Aquí la dosis se reparte con la lámina de cada etapa.'
+  ).replace('{acid}', names.join(', '));
+  return `<p class="ferti-acid-footnote" role="note"><span class="ferti-acid-star" aria-hidden="true">*</span> ${fertiEscapeAttr(note)}</p>`;
+}
+
 // Render semanas
 function renderFertiWeeks() {
   /* Mientras se edita una dosis, no rematar la tabla (pierde el foco y puede devolver el valor viejo). */
@@ -2107,7 +2122,7 @@ function renderFertiWeeks() {
       const isChartLocked = isWaterAcid || fertiChartLockedColumnIds.indexOf(c.id) !== -1;
       const currentName = fertProgMaterial((m?.name) || fertProgT('select', 'Selecciona…'));
       const displayNamePlain = currentName + (m && m.unit === 'L' ? ' (L/ha)' : '');
-      const displayNameHtml = currentName + (m && m.unit === 'L' ? ' <span class="unit-lha">(L/ha)</span>' : '');
+      const displayNameHtml = (isWaterAcid ? '<span class="ferti-acid-star" aria-hidden="true">*</span> ' : '') + currentName + (m && m.unit === 'L' ? ' <span class="unit-lha">(L/ha)</span>' : '');
       const acidNote = isWaterAcid
         ? fertProgT('acid_locked_change', 'Este ácido sale del análisis de agua. Para cambiarlo, ve a Análisis de Agua y elige el ácido. Aquí la dosis se reparte con la lámina de cada etapa.')
         : '';
@@ -2124,7 +2139,7 @@ function renderFertiWeeks() {
             <button type="button" title="${fertiEscapeAttr(lockTitle)}" aria-label="${fertiEscapeAttr(lockTitle)}" aria-pressed="${isChartLocked ? 'true' : 'false'}" class="ferti-col-lock-btn ${isChartLocked ? 'is-locked' : 'is-unlocked'}${isWaterAcid ? ' is-acid-locked' : ''}" onclick="toggleFertiChartColumnLock('${c.id}')">${lockIcon}</button>
             ${isWaterAcid ? '' : `<button title="Eliminar columna" class="ferti-col-remove-btn" onclick="removeFertiColumn('${c.id}')">✕</button>`}
             <div class="fert-col-title" title="${displayNamePlain}">${displayNameHtml}</div>
-            ${isWaterAcid ? `<div class="ferti-acid-note">${fertiEscapeAttr(acidNote)}</div>` : `<select class="ferti-col-select" data-col-id="${c.id}" onchange="onFertiColumnMaterialChange('${c.id}', this.value)">
+            ${isWaterAcid ? '' : `<select class="ferti-col-select" data-col-id="${c.id}" onchange="onFertiColumnMaterialChange('${c.id}', this.value)">
               <option value="">${fertProgT('select', 'Selecciona…')}</option>
               ${buildOptions(c.materialId)}
             </select>`}
@@ -2218,7 +2233,9 @@ function renderFertiWeeks() {
   const addTimeLabel = fertiTimeUnit === 'mes'
     ? fertProgT('add_month', 'Agregar mes')
     : fertProgT('add_week', 'Agregar semana');
+  const acidFootnoteHtml = fertiWaterAcidFootnoteHtml(materials);
   container.innerHTML = `
+    ${acidFootnoteHtml}
     <table class="materials-table">
       <thead>
         <tr>

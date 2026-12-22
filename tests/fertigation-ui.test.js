@@ -96,6 +96,10 @@ module.exports = [
       assert.equal(ferti.t('charts_water_title', 'Lámina de riego por etapa'), 'Irrigation depth by stage');
       assert.equal(ferti.t('chart_acid_locked', 'Bloqueado: la dosis de ácido'), 'Locked: acid dose comes from water meq × each stage’s irrigation depth. The chart cannot change it.');
       assert.match(ferti.t('acid_locked_change', 'Este ácido sale del análisis de agua.'), /Water analysis/);
+      assert.match(ferti.t('acid_locked_note', '{acid}. Este ácido sale del análisis de agua.'), /Water analysis/);
+      assert.match(ferti.t('acid_locked_note', '{acid}. Este ácido sale del análisis de agua.'), /\{acid\}/);
+      assert.match(ferti.t('acid_locked_note', '{acid}. Este ácido sale del análisis de agua.'), /cannot be edited/);
+      assert.equal(ferti.materialName('Ácido Sulfúrico 98%'), 'Sulfuric Acid 98%');
       assert.equal(ferti.t('analysis_cycle_lamina', 'Lámina total (análisis)'), 'Total depth (analysis)');
       assert.equal(ferti.t('dist_pct_nudge', 'La barrita ajusta el %'), 'The bar sets the %. You can also type the number.');
       assert.equal(ferti.t('auto_pending_detail', 'Falta {list}'), 'Short: {list}');

@@ -257,6 +257,7 @@
     chart_unlock_fertilizer: 'Locked: click to allow chart adjustments',
     chart_acid_locked: 'Locked: acid dose comes from water meq × each stage’s irrigation depth. The chart cannot change it.',
     acid_locked_change: 'This acid comes from the water analysis. To change it, go to Water analysis and choose the acid. Here the dose is split by each stage’s irrigation depth.',
+    acid_locked_note: '{acid}. This acid comes from the water analysis and cannot be edited in this table. To change it, go to Water analysis and choose the acid. Here the dose is split by each stage’s irrigation depth.',
     base_fertilization_supply: '🌱 Base fertilization supply',
     bring_from_granular_program: 'Bring from granular program',
     bring_from_granular_title: 'Load the total supply from this project’s Granular Nutrition program',
