@@ -4,22 +4,119 @@
  */
 (function (w) {
   var DEPTHS = [
-    { key: 'sm_0_1', label: '0–1 cm', color: '#ea580c' },
-    { key: 'sm_1_3', label: '1–3 cm', color: '#2563eb' },
-    { key: 'sm_3_9', label: '3–9 cm', color: '#7c3aed' },
-    { key: 'sm_9_27', label: '9–27 cm', color: '#166534' }
+    { key: 'sm_0_1', lo: 0, hi: 1, color: '#ea580c' },
+    { key: 'sm_1_3', lo: 1, hi: 3, color: '#2563eb' },
+    { key: 'sm_3_9', lo: 3, hi: 9, color: '#7c3aed' },
+    { key: 'sm_9_27', lo: 9, hi: 27, color: '#166534' }
   ];
   var chart = null;
   var pollTimer = null;
   var state = null;
+  var displayLang = null;
+  var displayUnits = null;
 
-  function t(es, en) {
+  var STATUS_EN = {
+    'Buscando pasadas Sentinel-1 y humedad del modelo…': 'Looking up Sentinel-1 passes and model moisture…',
+    'Humedad en suelo guardada.': 'Soil moisture saved.',
+    'Solicitud recibida. Preparando humedad en suelo…': 'Request received. Preparing soil moisture…',
+    'Error al generar humedad en suelo': 'Could not generate soil moisture',
+    'No se pudo generar humedad en suelo': 'Could not generate soil moisture',
+    'Guarda el polígono del predio antes de generar humedad en suelo.': 'Save the field polygon before generating soil moisture.',
+    'Ya hay una generación de humedad en suelo en curso.': 'A soil moisture generation is already running.',
+    'No se pudieron reservar los créditos Radar.': 'Radar credits could not be reserved.',
+    'Falta el polígono del predio': 'The field polygon is missing',
+    'No hay pasadas Sentinel-1 de la misma órbita en este mes sobre el predio': 'There are no same-orbit Sentinel-1 passes over this field this month',
+    'La pasada Sentinel-1 no cubre el predio': 'The Sentinel-1 pass does not cover the field',
+    'La pasada Sentinel-1 no dejó píxeles útiles sobre el predio': 'The Sentinel-1 pass left no usable pixels over the field',
+    'Open-Meteo no devolvió humedad horaria': 'Open-Meteo did not return hourly moisture',
+    'Open-Meteo no cubrió la ventana del mes': 'Open-Meteo did not cover the month window',
+    'GeoTIFF Sentinel-1 sin georreferencia': 'Sentinel-1 GeoTIFF has no georeference',
+    'Planetary Computer no devolvió firma Sentinel-1': 'Planetary Computer did not return a Sentinel-1 signature',
+    'Trabajo de humedad no encontrado': 'Soil moisture job not found',
+    'Trabajo de otra cuenta': 'This job belongs to another account'
+  };
+
+  function currentLang() {
+    if (displayLang === 'en' || displayLang === 'es') return displayLang;
     var lang = 'es';
     try {
       if (w.NpI18n && typeof w.NpI18n.lang === 'function') lang = w.NpI18n.lang();
+      else if (w.NpPrefs && typeof w.NpPrefs.get === 'function' && w.NpPrefs.get() && w.NpPrefs.get().language) lang = w.NpPrefs.get().language;
       else if (w.np_prefs && w.np_prefs.language) lang = w.np_prefs.language;
     } catch (e) {}
-    return lang === 'en' ? en : es;
+    return lang === 'en' ? 'en' : 'es';
+  }
+
+  function t(es, en) {
+    return currentLang() === 'en' ? en : es;
+  }
+
+  function isUs() {
+    if (displayUnits === 'us_customary' || displayUnits === 'metric') return displayUnits === 'us_customary';
+    try {
+      var p = w.NpPrefs && typeof w.NpPrefs.get === 'function' ? w.NpPrefs.get() : null;
+      if (p && p.unit_system === 'us_customary') return true;
+    } catch (e) {}
+    try {
+      if (w.np_prefs && w.np_prefs.unit_system === 'us_customary') return true;
+    } catch (e2) {}
+    return false;
+  }
+
+  function inchNumber(cm) {
+    var inches = Number(cm) / 2.54;
+    if (w.NpWaterClimateUI && typeof w.NpWaterClimateUI.fromSI === 'function') {
+      try {
+        var converted = Number(w.NpWaterClimateUI.fromSI(Number(cm), 'depth'));
+        if (Number.isFinite(converted)) inches = converted;
+      } catch (e) {}
+    }
+    return (Math.round(inches * 10) / 10).toFixed(1).replace(/\.0$/, '');
+  }
+
+  function depthRange(lo, hi) {
+    if (!isUs()) return lo + '–' + hi + ' cm';
+    return inchNumber(lo) + '–' + inchNumber(hi) + ' in';
+  }
+
+  function depthLabel(d) {
+    return depthRange(d.lo, d.hi);
+  }
+
+  function layerLabel() {
+    return depthRange(15, 30);
+  }
+
+  function compareLabel() {
+    return depthRange(9, 27);
+  }
+
+  function localizeStatus(msg) {
+    if (!msg || currentLang() !== 'en') return msg || '';
+    var text = String(msg);
+    if (STATUS_EN[text]) return STATUS_EN[text];
+    var credits = text.match(/^No tienes créditos Radar suficientes este mes\. Humedad en suelo requiere (\d+) créditos?\.$/);
+    if (credits) {
+      return 'You do not have enough Radar credits this month. Soil moisture needs ' + credits[1] + (credits[1] === '1' ? ' credit.' : ' credits.');
+    }
+    if (text.indexOf('No se pudo firmar Sentinel-1') === 0) return text.replace('No se pudo firmar Sentinel-1', 'Could not sign Sentinel-1');
+    if (text.indexOf('Búsqueda Sentinel-1 HTTP') === 0) return text.replace('Búsqueda Sentinel-1 HTTP', 'Sentinel-1 search HTTP');
+    if (text.indexOf('Open-Meteo humedad HTTP') === 0) return text.replace('Open-Meteo humedad HTTP', 'Open-Meteo moisture HTTP');
+    if (text.indexOf('No se pudo guardar el mapa:') === 0) return text.replace('No se pudo guardar el mapa:', 'Could not save the map:');
+    return text;
+  }
+
+  function withDisplay(opts, fn) {
+    var prevLang = displayLang;
+    var prevUnits = displayUnits;
+    if (opts && (opts.language === 'en' || opts.language === 'es')) displayLang = opts.language;
+    if (opts && (opts.unit_system === 'us_customary' || opts.unit_system === 'metric')) displayUnits = opts.unit_system;
+    try {
+      return fn();
+    } finally {
+      displayLang = prevLang;
+      displayUnits = prevUnits;
+    }
   }
 
   function todayLocalIso() {
@@ -58,7 +155,7 @@
       }).then(function (res) {
         return res.json().catch(function () { return {}; }).then(function (j) {
           if (!res.ok && res.status !== 202) {
-            throw new Error((j && (j.message || j.error)) || ('HTTP ' + res.status));
+            throw new Error(localizeStatus((j && (j.message || j.error)) || ('HTTP ' + res.status)));
           }
           return j;
         });
@@ -88,8 +185,8 @@
     return {
       available: true,
       depth: '15-30cm',
-      depth_label: '15–30 cm',
-      compare_line: '9–27 cm',
+      depth_label: layerLabel(),
+      compare_line: compareLabel(),
       cc_vol_pct: round1(cc),
       pmp_vol_pct: round1(pmp),
       au_vol_pct: round1(Math.max(0, cc - pmp)),
@@ -233,7 +330,7 @@
         labels: labels,
         datasets: DEPTHS.map(function (d) {
           return {
-            label: d.label,
+            label: depthLabel(d),
             data: (series[d.key] || []).map(pct),
             borderColor: d.color,
             backgroundColor: d.color,
@@ -423,11 +520,11 @@
 
   function legendHtml(ref) {
     var html = DEPTHS.map(function (d) {
-      return '<span style="display:inline-flex;align-items:center;gap:5px;margin-right:10px;font-size:12px;font-weight:700;color:#334155;"><span style="width:14px;height:3px;background:' + d.color + ';display:inline-block;"></span>' + d.label + '</span>';
+      return '<span style="display:inline-flex;align-items:center;gap:5px;margin-right:10px;font-size:12px;font-weight:700;color:#334155;"><span style="width:14px;height:3px;background:' + d.color + ';display:inline-block;"></span>' + depthLabel(d) + '</span>';
     }).join('');
     if (ref && ref.available) {
       html += '<span style="display:inline-flex;align-items:center;gap:5px;margin-right:10px;font-size:12px;font-weight:700;color:#166534;"><span style="width:14px;height:8px;background:rgba(74,222,128,0.35);display:inline-block;border:1px dashed #16a34a;"></span>' +
-        t('Agua útil 15–30 cm', 'Available water 15–30 cm') + '</span>' +
+        t('Agua útil ', 'Available water ') + layerLabel() + '</span>' +
         '<span style="display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:700;color:#14532d;"><span style="width:14px;height:8px;background:rgba(21,128,61,0.45);display:inline-block;border:1px dashed #14532d;"></span>' +
         t('Zona objetivo 40–60%', 'Target zone 40–60%') + '</span>';
     }
@@ -437,8 +534,8 @@
   function bandNoteHtml(ref) {
     if (!ref || !ref.available) return '';
     return '<div id="soilMoistureBandNote" style="font-size:12px;color:#166534;margin-top:6px;line-height:1.4;">' +
-      t('La franja tenue va de marchitez (' + ref.pmp_vol_pct.toFixed(1) + '%) a capacidad de campo (' + ref.cc_vol_pct.toFixed(1) + '%): agua útil del estrato 15–30 cm. La franja verde más oscura es la zona objetivo, 40–60% de esa agua útil (' + ref.target_low_pct.toFixed(1) + '–' + ref.target_high_pct.toFixed(1) + '%). Se leen con la línea de 9–27 cm.',
-        'The light band runs from wilting point (' + ref.pmp_vol_pct.toFixed(1) + '%) to field capacity (' + ref.cc_vol_pct.toFixed(1) + '%): available water of the 15–30 cm layer. The darker green band is the target zone, 40–60% of that available water (' + ref.target_low_pct.toFixed(1) + '–' + ref.target_high_pct.toFixed(1) + '%). Read them against the 9–27 cm line.') +
+      t('La franja tenue va de marchitez (' + ref.pmp_vol_pct.toFixed(1) + '%) a capacidad de campo (' + ref.cc_vol_pct.toFixed(1) + '%): agua útil del estrato ' + layerLabel() + '. La franja verde más oscura es la zona objetivo, 40–60% de esa agua útil (' + ref.target_low_pct.toFixed(1) + '–' + ref.target_high_pct.toFixed(1) + '%). Se leen con la línea de ' + compareLabel() + '.',
+        'The light band runs from wilting point (' + ref.pmp_vol_pct.toFixed(1) + '%) to field capacity (' + ref.cc_vol_pct.toFixed(1) + '%): available water of the ' + layerLabel() + ' layer. The darker green band is the target zone, 40–60% of that available water (' + ref.target_low_pct.toFixed(1) + '–' + ref.target_high_pct.toFixed(1) + '%). Read them against the ' + compareLabel() + ' line.') +
       '</div>';
   }
 
@@ -447,7 +544,7 @@
     var cards = DEPTHS.map(function (d) {
       var v = latestPct(view, d.key);
       return '<div style="border:1px solid #e2e8f0;border-radius:10px;padding:8px 10px;background:#fff;min-width:110px;">' +
-        '<div style="font-size:11px;font-weight:700;color:' + d.color + ';">' + d.label + '</div>' +
+        '<div style="font-size:11px;font-weight:700;color:' + d.color + ';">' + depthLabel(d) + '</div>' +
         '<div style="font-size:18px;font-weight:800;color:#0f172a;">' + (v == null ? '—' : v.toFixed(1) + '%') + '</div>' +
         '<div style="font-size:10px;color:#64748b;">' + t('Humedad volumétrica', 'Volumetric moisture') + '</div>' +
         '</div>';
@@ -457,20 +554,20 @@
       var deep = latestPct(view, 'sm_9_27');
       refBlock =
         '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;">' +
-          '<div style="border:1px solid #bbf7d0;border-radius:10px;padding:8px 10px;background:#f0fdf4;min-width:120px;"><div style="font-size:11px;font-weight:700;color:#166534;">' + t('Capacidad de campo', 'Field capacity') + '</div><div style="font-size:18px;font-weight:800;">' + ref.cc_vol_pct.toFixed(1) + '%</div><div style="font-size:10px;color:#64748b;">15–30 cm · ' + ref.cc_kpa + ' kPa</div></div>' +
-          '<div style="border:1px solid #fde68a;border-radius:10px;padding:8px 10px;background:#fffbeb;min-width:120px;"><div style="font-size:11px;font-weight:700;color:#92400e;">' + t('Punto de marchitez', 'Wilting point') + '</div><div style="font-size:18px;font-weight:800;">' + ref.pmp_vol_pct.toFixed(1) + '%</div><div style="font-size:10px;color:#64748b;">15–30 cm · 1500 kPa</div></div>' +
+          '<div style="border:1px solid #bbf7d0;border-radius:10px;padding:8px 10px;background:#f0fdf4;min-width:120px;"><div style="font-size:11px;font-weight:700;color:#166534;">' + t('Capacidad de campo', 'Field capacity') + '</div><div style="font-size:18px;font-weight:800;">' + ref.cc_vol_pct.toFixed(1) + '%</div><div style="font-size:10px;color:#64748b;">' + layerLabel() + ' · ' + ref.cc_kpa + ' kPa</div></div>' +
+          '<div style="border:1px solid #fde68a;border-radius:10px;padding:8px 10px;background:#fffbeb;min-width:120px;"><div style="font-size:11px;font-weight:700;color:#92400e;">' + t('Punto de marchitez', 'Wilting point') + '</div><div style="font-size:18px;font-weight:800;">' + ref.pmp_vol_pct.toFixed(1) + '%</div><div style="font-size:10px;color:#64748b;">' + layerLabel() + ' · 1500 kPa</div></div>' +
           '<div style="border:1px solid #e2e8f0;border-radius:10px;padding:8px 10px;background:#fff;min-width:120px;"><div style="font-size:11px;font-weight:700;color:#0f172a;">' + t('Agua útil', 'Available water') + '</div><div style="font-size:18px;font-weight:800;">' + ref.au_vol_pct.toFixed(1) + '%</div><div style="font-size:10px;color:#64748b;">' + t('Capacidad de campo − marchitez', 'Field capacity − wilting point') + '</div></div>' +
           '<div style="border:1px solid #86efac;border-radius:10px;padding:8px 10px;background:#dcfce7;min-width:140px;"><div style="font-size:11px;font-weight:700;color:#14532d;">' + t('Zona objetivo', 'Target zone') + '</div><div style="font-size:18px;font-weight:800;">' + ref.target_low_pct.toFixed(1) + '–' + ref.target_high_pct.toFixed(1) + '%</div><div style="font-size:10px;color:#64748b;">' + t('40–60% del agua útil', '40–60% of available water') + '</div></div>' +
         '</div>' +
         '<p style="margin:8px 0 0;font-size:12px;color:#334155;">' +
-          t('La línea de 9–27 cm está ahora en ', 'The 9–27 cm line is now at ') + (deep == null ? '—' : deep.toFixed(1) + '%') +
+          t('La línea de ' + compareLabel() + ' está ahora en ', 'The ' + compareLabel() + ' line is now at ') + (deep == null ? '—' : deep.toFixed(1) + '%') +
           (deep == null ? '' : ', ' + moisturePlace(deep, ref)) +
-          t(' respecto al estrato 15–30 cm.', ' relative to the 15–30 cm layer.') +
+          t(' respecto al estrato ' + layerLabel() + '.', ' relative to the ' + layerLabel() + ' layer.') +
         '</p>';
     } else {
       refBlock = '<p style="margin:8px 0 0;font-size:12px;color:#475569;">' +
-        t('Trae de Radar Edáfico la capacidad de campo y el punto de marchitez de este predio, estrato 15–30 cm.',
-          'Bring field capacity and wilting point for this field from Soil Radar, 15–30 cm layer.') +
+        t('Trae de Radar Edáfico la capacidad de campo y el punto de marchitez de este predio, estrato ' + layerLabel() + '.',
+          'Bring field capacity and wilting point for this field from Soil Radar, ' + layerLabel() + ' layer.') +
         '</p>';
     }
     return '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;">' +
@@ -484,12 +581,18 @@
 
   function moistureScaleHtml(tr) {
     var say = typeof tr === 'function' ? tr : t;
-    return '<div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:8px;font-size:11px;color:#475569;">' +
+    return '<div style="margin-top:8px;font-size:11px;color:#475569;">' +
+      '<div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;">' +
       '<span style="font-weight:700;color:#1d4ed8;">' + say('Escala relativa de la pasada', 'Relative scale of the pass') + '</span>' +
-      '<span>' + say('Más seco', 'Drier') + '</span>' +
-      '<span style="width:160px;height:10px;border-radius:999px;border:1px solid rgba(15,23,42,0.12);background:linear-gradient(90deg,#92400e,#c2410c,#f59e0b,#fde68a,#bef264,#22c55e,#0f766e,#1d4ed8);display:inline-block;"></span>' +
-      '<span>' + say('Más húmedo', 'Wetter') + '</span>' +
+      '<span>' + say('Menor humedad relativa', 'Lower relative moisture') + '</span>' +
+      '<span style="width:160px;height:10px;border-radius:999px;border:1px solid rgba(15,23,42,0.12);background:linear-gradient(90deg,#d7eef8,#a9d7ef,#6bb8e0,#3b91c4,#1d6aa3,#123f73);display:inline-block;"></span>' +
+      '<span>' + say('Mayor humedad relativa', 'Higher relative moisture') + '</span>' +
       '<span style="color:#64748b;">' + say('Humedad relativa de la superficie. El color compara zonas del mismo predio en esa pasada.', 'Relative surface moisture. Color compares zones of the same field on that pass.') + '</span>' +
+      '</div>' +
+      '<p style="margin:6px 0 0;font-size:11px;line-height:1.35;color:#64748b;">' +
+      say('Si hay un reservorio descubierto y el agua está quieta, a veces se marca con menor humedad relativa.',
+        'If an open reservoir has still water, it can sometimes show as lower relative moisture.') +
+      '</p>' +
       '</div>';
   }
 
@@ -533,7 +636,7 @@
   function setStatus(msg, isErr) {
     var el = document.getElementById('soilMoistureStatus');
     if (!el) return;
-    el.textContent = msg || '';
+    el.textContent = localizeStatus(msg || '');
     el.style.color = isErr ? '#b91c1c' : '#166534';
   }
 
@@ -593,7 +696,7 @@
     if (local.available) {
       state.field_reference = local;
       render(state);
-      setStatus(t('Capacidad de campo y marchitez tomadas de Radar Edáfico, estrato 15–30 cm.', 'Field capacity and wilting point taken from Soil Radar, 15–30 cm layer.'));
+      setStatus(t('Capacidad de campo y marchitez tomadas de Radar Edáfico, estrato ' + layerLabel() + '.', 'Field capacity and wilting point taken from Soil Radar, ' + layerLabel() + ' layer.'));
       return;
     }
     setStatus(t('Buscando Radar Edáfico de este predio…', 'Looking up Soil Radar for this field…'));
@@ -611,7 +714,7 @@
         state.field_reference = ref;
         if (w.currentProject) w.currentProject.radarEdafico = j.cache;
         render(state);
-        setStatus(t('Capacidad de campo y marchitez tomadas de Radar Edáfico, estrato 15–30 cm.', 'Field capacity and wilting point taken from Soil Radar, 15–30 cm layer.'));
+        setStatus(t('Capacidad de campo y marchitez tomadas de Radar Edáfico, estrato ' + layerLabel() + '.', 'Field capacity and wilting point taken from Soil Radar, ' + layerLabel() + ' layer.'));
         return;
       }
       setStatus(t('Este predio todavía no tiene Radar Edáfico. Genéralo en esa pestaña y vuelve a traerlo.', 'This field has no Soil Radar yet. Generate it in that tab, then bring it again.'), true);
@@ -711,13 +814,17 @@
     refresh();
   };
 
-  w.buildSoilMoistureChartDataUrlForReport = function (view) {
+  w.buildSoilMoistureChartDataUrlForReport = function (view, opts) {
     return new Promise(function (resolve) {
       if (!view || !view.hourly || !view.hourly.time || !view.hourly.time.length) {
         resolve(null);
         return;
       }
       ensureChartJs(function () {
+        var prevLang = displayLang;
+        var prevUnits = displayUnits;
+        if (opts && (opts.language === 'en' || opts.language === 'es')) displayLang = opts.language;
+        if (opts && (opts.unit_system === 'us_customary' || opts.unit_system === 'metric')) displayUnits = opts.unit_system;
         var canvas = document.createElement('canvas');
         canvas.width = 1100;
         canvas.height = 320;
@@ -726,6 +833,8 @@
           var url = null;
           try { url = canvas.toDataURL('image/png'); } catch (e) {}
           try { c.destroy(); } catch (e2) {}
+          displayLang = prevLang;
+          displayUnits = prevUnits;
           resolve(url);
         }, 40);
       });
@@ -740,13 +849,14 @@
     return new w.Chart(canvas.getContext('2d'), chartConfig(view, true));
   };
 
-  w.renderSoilMoistureReportHTML = function (view, chartDataUrl, rt) {
+  w.renderSoilMoistureReportHTML = function (view, chartDataUrl, rt, opts) {
     if (!view || !view.hourly) return '';
-    var tr = typeof rt === 'function' ? rt : function (es) { return es; };
+    return withDisplay(opts, function () {
+    var tr = typeof rt === 'function' ? rt : function (es, en) { return currentLang() === 'en' ? en : es; };
     var ref = withTargetZone(view.field_reference && view.field_reference.available ? view.field_reference : fieldReferenceFromEdafico(localEdaficoCache()));
     var summary = DEPTHS.map(function (d) {
       var v = latestPct(view, d.key);
-      return '<span style="display:inline-block;margin:0 10px 4px 0;font-size:11px;"><strong>' + d.label + '</strong> ' + (v == null ? '—' : v.toFixed(1) + '%') + '</span>';
+      return '<span style="display:inline-block;margin:0 10px 4px 0;font-size:11px;"><strong>' + depthLabel(d) + '</strong> ' + (v == null ? '—' : v.toFixed(1) + '%') + '</span>';
     }).join('');
     var refLine = '';
     if (ref && ref.available) {
@@ -754,8 +864,8 @@
       refLine = '<p class="report-note-inline">' + tr('Resumen. Capacidad de campo ', 'Summary. Field capacity ') + ref.cc_vol_pct.toFixed(1) + '% · ' +
         tr('punto de marchitez ', 'wilting point ') + ref.pmp_vol_pct.toFixed(1) + '% · ' +
         tr('agua útil ', 'available water ') + ref.au_vol_pct.toFixed(1) + '% · ' +
-        tr('zona objetivo ', 'target zone ') + ref.target_low_pct.toFixed(1) + '–' + ref.target_high_pct.toFixed(1) + '% · estrato 15–30 cm. ' +
-        tr('La franja tenue es el agua útil y la verde más oscura es el 40–60% de esa agua útil. Se leen con la línea de 9–27 cm', 'The light band is available water and the darker green band is 40–60% of that available water. Read them against the 9–27 cm line') +
+        tr('zona objetivo ', 'target zone ') + ref.target_low_pct.toFixed(1) + '–' + ref.target_high_pct.toFixed(1) + '% · ' + tr('estrato ', 'layer ') + layerLabel() + '. ' +
+        tr('La franja tenue es el agua útil y la verde más oscura es el 40–60% de esa agua útil. Se leen con la línea de ' + compareLabel(), 'The light band is available water and the darker green band is 40–60% of that available water. Read them against the ' + compareLabel() + ' line') +
         (deep == null ? '.' : ': ' + deep.toFixed(1) + '%.') + '</p>';
     }
     var maps = ((view.passes) || []).slice().sort(function (a, b) {
@@ -779,6 +889,7 @@
       moistureScaleHtml(tr) +
       '<p class="report-note-inline" style="margin-top:6px;">' + tr('Ventana ', 'Window ') + (view.window_start || '') + ' → ' + (view.window_end || '') + '</p>' +
     '</div>';
+    });
   };
 
   w.NpSoilMoistureDepths = DEPTHS;

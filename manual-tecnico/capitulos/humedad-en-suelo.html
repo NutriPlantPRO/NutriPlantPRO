@@ -44,7 +44,8 @@
       <ul>
         <li>Los mapas van debajo de la gráfica, cada uno con su fecha.</li>
         <li>Orden: la pasada más antigua a la izquierda y la más reciente a la derecha.</li>
-        <li>El mapa muestra humedad relativa de la superficie dentro del polígono. Café es más seco y azul más húmedo.</li>
+        <li>El mapa muestra humedad relativa de la superficie dentro del polígono. El azul muy claro es menor humedad relativa y el azul fuerte es mayor.</li>
+        <li>Si hay un reservorio descubierto y el agua está quieta, a veces se marca con menor humedad relativa.</li>
         <li>Esa lectura de superficie no es el mismo número que la humedad volumétrica de la gráfica.</li>
       </ul>
       <h2>Créditos y guardado</h2>
@@ -58,7 +59,41 @@
     </div>
     <div data-mt-lang="en" hidden>
       <h1>Soil moisture</h1>
-      <p><strong>Soil moisture</strong> is a Satellite Radar tab. The window runs from the same day of the previous month through today. The hourly chart is volumetric moisture at 0–1, 1–3, 3–9 and 9–27 cm: a regional reference at the field center. If Soil Radar is already saved, a light band marks available water of the 15–30 cm layer, from wilting point to field capacity, and a darker green band marks the irrigation target, 40–60% of that available water. Both are read against the 9–27 cm line. Between the chart and the maps, the summary shows the latest volumetric moisture and, with <strong>Bring from Soil Radar</strong>, field capacity and wilting point of that layer. Below, each Sentinel-1 pass has a dated map of relative surface moisture, oldest on the left. Radar credits match Crop Radar. Saved downloads can be reopened. The PDF and admin view use the same chart, summary and maps.</p>
+      <h2>Summary</h2>
+      <p>
+        <strong>Soil moisture</strong> is the last <strong>Satellite Radar</strong> tab, after <strong>Soil Radar</strong>.
+        It shows the last month of the field in two different readings: volumetric moisture at several depths,
+        and the Sentinel-1 map of each pass.
+      </p>
+      <h2>Window</h2>
+      <p>It runs from the same day of the previous month through today. If today is the 3rd, it starts on the 3rd of the previous month.</p>
+      <p>Sentinel-1 usually revisits the same field every 6 or 12 days, depending on the region. A month brings few images, usually 2 or 3. Passes from the same orbit are compared.</p>
+      <h2>Moisture at different depths</h2>
+      <ul>
+        <li>Hour-by-hour chart, with sideways scrolling. Older hours stay on the left.</li>
+        <li>Depths: 0–1, 1–3, 3–9 and 9–27 cm. In the English method those depths show as 0–0.4, 0.4–1.2, 1.2–3.5 and 3.5–10.6 in. One color per depth.</li>
+        <li>Unit: volumetric moisture. It is a regional reference, taken at the field center.</li>
+        <li>Marks on the chart are the hours of each Sentinel-1 pass.</li>
+        <li>If the field already has Soil Radar, the light band runs from wilting point to field capacity of the 15–30 cm layer (5.9–11.8 in): that is available water. The darker green band is the irrigation target, 40–60% of that available water. Both are read against the 9–27 cm line (3.5–10.6 in).</li>
+      </ul>
+      <h2>Summary of the latest reading</h2>
+      <p>Between the chart and the maps, the summary shows the latest volumetric moisture at each depth. <strong>Bring from Soil Radar</strong> adds field capacity, wilting point and available water of this field’s 15–30 cm layer (5.9–11.8 in). Those values come from the Soil Radar consult already saved.</p>
+      <h2>Satellite reading of each pass</h2>
+      <ul>
+        <li>The maps sit below the chart, each with its date.</li>
+        <li>Order: oldest pass on the left, newest on the right.</li>
+        <li>The map shows relative surface moisture inside the polygon. Very light blue is lower relative moisture and strong blue is higher.</li>
+        <li>If an open reservoir has still water, it can sometimes show as lower relative moisture.</li>
+        <li>This surface reading is not the same number as the volumetric moisture on the chart.</li>
+      </ul>
+      <h2>Credits and saved downloads</h2>
+      <ul>
+        <li>Same Radar credit pool. Cost matches Crop Radar: 1 up to 30 ha, 2 above 30 ha, 3 above 100 ha. Maximum 250 ha.</li>
+        <li>The project saves the downloads. The selector opens the latest one or an earlier one. Delete removes the selected download.</li>
+        <li>The PDF report and the admin view show the same chart and the same maps.</li>
+      </ul>
+      <h2>ChatGPT</h2>
+      <p>When signed in, <code>show_my_soil_moisture</code> reads the saved download. It does not generate or charge credits.</p>
     </div>
   </main>
   <script src="../assets/manual.js?v=20260802a"></script>

@@ -10608,7 +10608,7 @@ async function fetchRadarImagesDataUrlsForReport() {
 }
 
 /** Humedad en suelo guardada → gráfica + mapas para el PDF. */
-async function fetchSoilMoistureForReport() {
+async function fetchSoilMoistureForReport(reportOptions) {
   try {
     if (!currentProject || !currentProject.id) return null;
     const apiBase = typeof window.getNutriPlantApiBase === 'function' ? window.getNutriPlantApiBase() : '';
@@ -10660,7 +10660,10 @@ async function fetchSoilMoistureForReport() {
       view.field_reference = data.field_reference;
     }
     if (typeof window.buildSoilMoistureChartDataUrlForReport === 'function') {
-      view.chartDataUrl = await window.buildSoilMoistureChartDataUrlForReport(view);
+      view.chartDataUrl = await window.buildSoilMoistureChartDataUrlForReport(view, {
+        language: reportOptions && reportOptions.language === 'en' ? 'en' : 'es',
+        unit_system: reportOptions && reportOptions.unit_system === 'us_customary' ? 'us_customary' : 'metric'
+      });
     }
     return view;
   } catch (e) {
@@ -10917,7 +10920,7 @@ function loadChartImagesForReport(selectedSections, callback, reportOptions) {
     Promise.all([
       fetchRadarImagesDataUrlsForReport(),
       fetchLecturaSatelitalForReport(),
-      fetchSoilMoistureForReport()
+      fetchSoilMoistureForReport(reportOptions)
     ])
       .then(function (pair) {
         const radar = pair[0];
@@ -19332,7 +19335,8 @@ function createLocationSectionHTML(chartImages, rt, lang, reportUnitSystem) {
       ? window.renderSoilMoistureReportHTML(
           chartImages && chartImages.soilMoisture,
           chartImages && chartImages.soilMoisture && chartImages.soilMoisture.chartDataUrl,
-          rtSafe
+          rtSafe,
+          { language: langSafe, unit_system: reportUnitSystem === 'us_customary' ? 'us_customary' : 'metric' }
         )
       : '';
   const edaficoBlock = createLocationEdaficoBlockHTML(

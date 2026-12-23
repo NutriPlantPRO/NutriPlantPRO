@@ -19,7 +19,7 @@ const DEPTHS = [
   { key: 'sm_9_27', label: '9–27 cm', hourly: 'soil_moisture_9_to_27cm', color: '#166534' }
 ];
 
-const MOISTURE_PALETTE = ['92400e', 'c2410c', 'f59e0b', 'fde68a', 'bef264', '22c55e', '0f766e', '1d4ed8'];
+const MOISTURE_PALETTE = ['d7eef8', 'a9d7ef', '6bb8e0', '3b91c4', '1d6aa3', '123f73'];
 
 function round1(n) {
   return Math.round(Number(n) * 10) / 10;
