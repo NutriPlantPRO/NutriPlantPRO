@@ -2282,13 +2282,13 @@ function sectionTemplate(name) {
             <span class="tab-icon" aria-hidden="true">📈</span>
             <span class="tab-text" data-i18n="radar.tab_reading">${rt('radar.tab_reading', 'Lectura Satelital')}</span>
           </button>
-          <button type="button" class="radar-tab-button tab-button" data-radartab="humedad">
-            <span class="tab-icon" aria-hidden="true">💧</span>
-            <span class="tab-text" data-i18n="radar.tab_soil_moisture">${rt('radar.tab_soil_moisture', 'Humedad en suelo')}</span>
-          </button>
           <button type="button" class="radar-tab-button tab-button" data-radartab="edafico">
             <span class="tab-icon" aria-hidden="true">🟫</span>
             <span class="tab-text" data-i18n="radar.tab_edafico">${rt('radar.tab_edafico', 'Radar Edáfico')}</span>
+          </button>
+          <button type="button" class="radar-tab-button tab-button" data-radartab="humedad">
+            <span class="tab-icon" aria-hidden="true">💧</span>
+            <span class="tab-text" data-i18n="radar.tab_soil_moisture">${rt('radar.tab_soil_moisture', 'Humedad en suelo')}</span>
           </button>
         </div>
         <div class="radar-tab-content active" id="radarTabPoligono">
@@ -2432,11 +2432,11 @@ function sectionTemplate(name) {
         <div class="radar-tab-content" id="radarTabLectura" style="display:none;">
           ${typeof window.createLecturaSatelitalHTML === 'function' ? window.createLecturaSatelitalHTML() : '<div class="card"><p data-i18n="radar.loading_reading">' + rt('radar.loading_reading', 'Cargando Lectura Satelital…') + '</p></div>'}
         </div>
-        <div class="radar-tab-content" id="radarTabHumedad" style="display:none;">
-          ${typeof window.createSoilMoistureHTML === 'function' ? window.createSoilMoistureHTML() : '<div class="card"><p>' + rt('radar.loading_soil_moisture', 'Cargando Humedad en suelo…') + '</p></div>'}
-        </div>
         <div class="radar-tab-content" id="radarTabEdafico" style="display:none;">
           ${typeof window.createRadarEdaficoHTML === 'function' ? window.createRadarEdaficoHTML() : '<div class="card"><p>' + rt('radar.loading_edafico', 'Cargando Radar Edáfico…') + '</p></div>'}
+        </div>
+        <div class="radar-tab-content" id="radarTabHumedad" style="display:none;">
+          ${typeof window.createSoilMoistureHTML === 'function' ? window.createSoilMoistureHTML() : '<div class="card"><p>' + rt('radar.loading_soil_moisture', 'Cargando Humedad en suelo…') + '</p></div>'}
         </div>
       </div>
     `;
@@ -19387,8 +19387,8 @@ function createLocationSectionHTML(chartImages, rt, lang, reportUnitSystem) {
         ${fieldMapBlock}
         ${radarBlock}
         ${lecturaBlock}
-        ${soilMoistureBlock}
         ${edaficoBlock}
+        ${soilMoistureBlock}
       </div>
     </div>
 `;

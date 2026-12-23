@@ -211,7 +211,7 @@
     return marks;
   }
 
-  function chartConfig(view, forReport) {
+  function chartConfig(view, forReport, stickyY) {
     var hourly = view.hourly || {};
     var times = hourly.time || [];
     var series = hourly.series || {};
@@ -269,10 +269,16 @@
             ticks: { maxRotation: 0, autoSkip: true, maxTicksLimit: forReport ? 12 : 16, font: { size: 10 } }
           },
           y: {
-            title: { display: true, text: t('Humedad volumétrica (%)', 'Volumetric moisture (%)') },
+            title: { display: !stickyY, text: t('Humedad volumétrica (%)', 'Volumetric moisture (%)') },
             suggestedMin: Math.max(0, Math.floor(yMin - 2)),
             suggestedMax: Math.ceil(yMax + 2),
-            ticks: { callback: function (v) { return v + '%'; } }
+            ticks: {
+              display: !stickyY,
+              callback: function (v) { return v + '%'; }
+            },
+            afterFit: stickyY
+              ? function (axis) { axis.width = 8; }
+              : undefined
           }
         }
       },
@@ -316,6 +322,55 @@
     }
   }
 
+  function paintStickySoilAxis() {
+    var sticky = document.getElementById('soilMoistureYAxis');
+    if (!sticky || !chart || !chart.scales || !chart.scales.y || !chart.chartArea) return;
+    var scale = chart.scales.y;
+    var area = chart.chartArea;
+    var h = chart.canvas.clientHeight || 280;
+    var axisW = 62;
+    var dpr = w.devicePixelRatio || 1;
+    sticky.width = Math.max(1, Math.round(axisW * dpr));
+    sticky.height = Math.max(1, Math.round(h * dpr));
+    sticky.style.width = axisW + 'px';
+    sticky.style.height = h + 'px';
+    var ctx = sticky.getContext('2d');
+    if (!ctx) return;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, axisW, h);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, axisW, h);
+    ctx.strokeStyle = '#e2e8f0';
+    ctx.beginPath();
+    ctx.moveTo(axisW - 0.5, area.top);
+    ctx.lineTo(axisW - 0.5, area.bottom);
+    ctx.stroke();
+    ctx.fillStyle = '#475569';
+    ctx.font = '600 10px system-ui, -apple-system, sans-serif';
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'middle';
+    (scale.ticks || []).forEach(function (tick, ti) {
+      var y = typeof scale.getPixelForTick === 'function' ? scale.getPixelForTick(ti) : scale.getPixelForValue(tick.value);
+      if (!Number.isFinite(y)) return;
+      var label = tick.label != null ? String(tick.label) : String(tick.value) + '%';
+      if (label.indexOf('%') < 0) label += '%';
+      ctx.fillText(label, axisW - 8, y);
+      ctx.beginPath();
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.moveTo(axisW - 6, y);
+      ctx.lineTo(axisW - 1, y);
+      ctx.stroke();
+    });
+    ctx.save();
+    ctx.translate(12, (area.top + area.bottom) / 2);
+    ctx.rotate(-Math.PI / 2);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#334155';
+    ctx.font = '600 10px system-ui, -apple-system, sans-serif';
+    ctx.fillText(t('Humedad volumétrica (%)', 'Volumetric moisture (%)'), 0, 0);
+    ctx.restore();
+  }
+
   function paintChart(view) {
     var canvas = document.getElementById('soilMoistureChart');
     var scroll = document.getElementById('soilMoistureChartScroll');
@@ -329,7 +384,13 @@
       canvas.style.width = width + 'px';
       canvas.style.height = '280px';
       if (scroll) scroll.scrollLeft = scroll.scrollWidth;
-      chart = new w.Chart(canvas.getContext('2d'), chartConfig(view, false));
+      var cfg = chartConfig(view, false, true);
+      cfg.plugins = (cfg.plugins || []).concat([{
+        id: 'soilStickyY',
+        afterDraw: function () { paintStickySoilAxis(); }
+      }]);
+      chart = new w.Chart(canvas.getContext('2d'), cfg);
+      paintStickySoilAxis();
     });
   }
 
@@ -421,22 +482,32 @@
       refBlock;
   }
 
+  function moistureScaleHtml(tr) {
+    var say = typeof tr === 'function' ? tr : t;
+    return '<div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:8px;font-size:11px;color:#475569;">' +
+      '<span style="font-weight:700;color:#1d4ed8;">' + say('Escala relativa de la pasada', 'Relative scale of the pass') + '</span>' +
+      '<span>' + say('Más seco', 'Drier') + '</span>' +
+      '<span style="width:160px;height:10px;border-radius:999px;border:1px solid rgba(15,23,42,0.12);background:linear-gradient(90deg,#92400e,#c2410c,#f59e0b,#fde68a,#bef264,#22c55e,#0f766e,#1d4ed8);display:inline-block;"></span>' +
+      '<span>' + say('Más húmedo', 'Wetter') + '</span>' +
+      '<span style="color:#64748b;">' + say('Humedad relativa de la superficie. El color compara zonas del mismo predio en esa pasada.', 'Relative surface moisture. Color compares zones of the same field on that pass.') + '</span>' +
+      '</div>';
+  }
+
   function mapsHtml(view) {
     var passes = ((view && view.passes) || []).slice().sort(function (a, b) {
       return String(a.datetime || '').localeCompare(String(b.datetime || ''));
     });
     if (!passes.length) return '';
-    return '<div style="display:flex;gap:10px;overflow-x:auto;padding:4px 0 8px;">' + passes.map(function (p) {
+    return '<div style="display:flex;gap:12px;overflow-x:auto;padding:4px 0 8px;">' + passes.map(function (p) {
       var date = p.date || (p.datetime ? String(p.datetime).slice(0, 10) : '');
       var img = p.signed_url
-        ? '<img class="soil-moisture-map" src="' + p.signed_url + '" alt="' + date + '" data-zoom-title="' + t('Pasada ', 'Pass ') + date + '" data-zoom-sub="' + t('Humedad relativa de la superficie', 'Relative surface moisture') + '" style="width:100%;height:180px;object-fit:contain;background:#f8fafc;border-radius:8px;cursor:zoom-in;">'
-        : '<div style="height:180px;display:flex;align-items:center;justify-content:center;color:#64748b;font-size:12px;">' + t('Sin mapa', 'No map') + '</div>';
-      return '<figure style="margin:0;min-width:180px;flex:1 1 180px;border:1px solid #e2e8f0;border-radius:10px;padding:8px;background:#fff;">' +
+        ? '<img class="soil-moisture-map" src="' + p.signed_url + '" alt="' + date + '" data-zoom-title="' + t('Pasada ', 'Pass ') + date + '" data-zoom-sub="' + t('Humedad relativa de la superficie', 'Relative surface moisture') + '" style="width:100%;height:260px;object-fit:contain;background:#f8fafc;border-radius:8px;cursor:zoom-in;">'
+        : '<div style="height:260px;display:flex;align-items:center;justify-content:center;color:#64748b;font-size:12px;">' + t('Sin mapa', 'No map') + '</div>';
+      return '<figure style="margin:0;min-width:240px;flex:1 1 240px;border:1px solid #e2e8f0;border-radius:10px;padding:10px;background:#fff;">' +
         img +
-        '<figcaption style="margin-top:6px;font-size:12px;font-weight:700;color:#0f172a;">' + t('Pasada', 'Pass') + ' ' + date + '</figcaption>' +
+        '<figcaption style="margin-top:8px;font-size:13px;font-weight:700;color:#0f172a;">' + t('Pasada', 'Pass') + ' ' + date + '</figcaption>' +
         '</figure>';
-    }).join('') + '</div>' +
-      '<div style="font-size:11px;color:#64748b;">' + t('Café = más seco · azul = más húmedo. Humedad relativa de la superficie en esa pasada.', 'Brown = drier · blue = wetter. Relative surface moisture on that pass.') + '</div>';
+    }).join('') + '</div>' + moistureScaleHtml();
   }
 
   function historyOptions(payload) {
@@ -618,7 +689,8 @@
           '<p style="margin:0 0 6px;font-size:12px;color:#475569;">' + t('Referencia de la región, en el centro del predio. Humedad volumétrica.', 'Regional reference, at the field center. Volumetric moisture.') + '</p>' +
           '<div id="soilMoistureLegend" style="margin-bottom:6px;">' + legendHtml() + '</div>' +
           '<div style="display:flex;border:1px solid #e2e8f0;border-radius:10px;overflow:hidden;background:#fff;">' +
-            '<div id="soilMoistureChartScroll" style="overflow-x:auto;overflow-y:hidden;width:100%;">' +
+            '<canvas id="soilMoistureYAxis" width="62" height="280" style="flex:0 0 62px;width:62px;height:280px;display:block;background:#fff;border-right:1px solid #e2e8f0;"></canvas>' +
+            '<div id="soilMoistureChartScroll" style="overflow-x:auto;overflow-y:hidden;flex:1 1 auto;min-width:0;">' +
               '<canvas id="soilMoistureChart" height="280"></canvas>' +
             '</div>' +
           '</div>' +
@@ -662,6 +734,7 @@
 
   w.soilMoistureFieldReferenceFromEdafico = fieldReferenceFromEdafico;
   w.soilMoistureSummaryHTML = function (view, ref) { return summaryHtml(view, ref); };
+  w.soilMoistureScaleHTML = moistureScaleHtml;
   w.paintSoilMoistureCanvas = function (canvas, view) {
     if (!canvas || !view || !view.hourly || !w.Chart) return null;
     return new w.Chart(canvas.getContext('2d'), chartConfig(view, true));
@@ -691,8 +764,8 @@
       var src = p.reportDataUrl || p.signed_url || '';
       if (!src) return '';
       var date = p.date || String(p.datetime || '').slice(0, 10);
-      return '<figure style="margin:0;flex:1 1 140px;max-width:220px;">' +
-        '<img src="' + src + '" alt="' + date + '" style="width:100%;height:120px;object-fit:contain;border:1px solid #e2e8f0;border-radius:6px;background:#f8fafc;">' +
+      return '<figure style="margin:0;flex:1 1 180px;max-width:280px;">' +
+        '<img src="' + src + '" alt="' + date + '" style="width:100%;height:170px;object-fit:contain;border:1px solid #e2e8f0;border-radius:6px;background:#f8fafc;">' +
         '<figcaption style="font-size:10px;font-weight:700;margin-top:3px;">' + tr('Pasada ', 'Pass ') + date + '</figcaption></figure>';
     }).join('');
     return '<div class="report-block" style="margin-top:12px;border-color:#99f6e4;background:#f0fdfa;">' +
@@ -703,6 +776,7 @@
       refLine +
       '<p class="report-note-inline" style="margin-top:8px;">' + tr('Lectura satelital de cada pasada. Humedad relativa de la superficie.', 'Satellite reading of each pass. Relative surface moisture.') + '</p>' +
       '<div style="display:flex;flex-wrap:wrap;gap:8px;">' + maps + '</div>' +
+      moistureScaleHtml(tr) +
       '<p class="report-note-inline" style="margin-top:6px;">' + tr('Ventana ', 'Window ') + (view.window_start || '') + ' → ' + (view.window_end || '') + '</p>' +
     '</div>';
   };

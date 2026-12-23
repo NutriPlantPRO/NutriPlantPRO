@@ -65,8 +65,8 @@ Biblioteca HTML **abierta, sin cuenta**: metodología alineada con la app NutriP
 | `diseno-solucion-nutritiva-didactica` | Solución didáctica (gratis) | D |
 | `seguimiento-ionometro` | Seguimiento con ionómetro | D |
 | `vpd-deficit-presion-vapor` | VPD, Radar NDVI/NDMI/NDRE/RGB | E |
-| `humedad-en-suelo` | Humedad en suelo | E |
 | `radar-edafico` | Radar Edáfico (SoilGrids) | E |
+| `humedad-en-suelo` | Humedad en suelo | E |
 | `balance-hidrico-riego-clima` | Balance hídrico y riego rápido (Clima) | E |
 | `ish-rendimiento-hidrico` | Rendimiento hídrico (ISH) | E |
 | `ventanas-aplicacion-foliar` | Ventanas de Aplicación Foliar | E |
@@ -307,7 +307,7 @@ Los % por etapa son decisión del técnico; la app no impone curva universal fij
 
 ### 4.11a Humedad en suelo
 
-**URL:** …/humedad-en-suelo.html · **Dashboard PRO → Radar Satelital → pestaña Humedad en suelo**.
+**URL:** …/humedad-en-suelo.html · **Dashboard PRO → Radar Satelital → pestaña Humedad en suelo** (última pestaña, después de Radar Edáfico).
 
 - Ventana: mismo día del mes anterior hasta hoy.
 - Gráfica horaria: humedad volumétrica Open-Meteo a 0–1, 1–3, 3–9 y 9–27 cm. Referencia de la región, centro del predio.
@@ -321,7 +321,7 @@ Los % por etapa son decisión del técnico; la app no impone curva universal fij
 
 ### 4.11b Radar Edáfico (SoilGrids)
 
-**URL:** …/radar-edafico.html · **Dashboard PRO → Radar Satelital → pestaña Radar Edáfico** (3ª pestaña, junto a Radar del cultivo y Lectura Satelital).
+**URL:** …/radar-edafico.html · **Dashboard PRO → Radar Satelital → pestaña Radar Edáfico** (3ª pestaña, después de Lectura Satelital y antes de Humedad en suelo).
 
 - **Qué es:** caracterización **predictiva** del suelo del **mismo polígono** con **SoilGrids 2.0 – ISRIC** (CC BY 4.0). NutriPlant consulta (WCS), convierte, agrega (mediana de píxeles), guarda e interpreta; SoilGrids solo provee datos. **Sin REST.**
 - **Solo PRO.** Requiere polígono guardado.

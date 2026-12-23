@@ -462,6 +462,17 @@
     canvas.style.display = 'block';
   }
 
+  /** Fijar el tamaño del canvas lo borra. resize a veces no vuelve a pintar; update sí. */
+  function redrawThermalChart(chart) {
+    if (!chart) return;
+    try {
+      if (typeof chart.resize === 'function') chart.resize();
+    } catch (eResize) {}
+    try {
+      if (typeof chart.update === 'function') chart.update('none');
+    } catch (eUpdate) {}
+  }
+
   /**
    * El viewport debe medir el ancho VISIBLE del panel (.content), no el del canvas.
    * Sin esto el flex crece con el canvas y la página se hace “larga” sin scroll interno.
@@ -2130,9 +2141,7 @@
       }
     });
     lockThermalCanvasSize(canvas, widthPx, heightPx);
-    try {
-      chart.resize();
-    } catch (eResize) {}
+    redrawThermalChart(chart);
     if (hourlyScroll) paintStickyYAxis(chart, 'thermal-chart-soil', ['y']);
     chartInstances.push(chart);
   }
@@ -2295,9 +2304,7 @@
       ]
     });
     lockThermalCanvasSize(canvas, widthPx, heightPxFrost);
-    try {
-      chart.resize();
-    } catch (eResizeF) {}
+    redrawThermalChart(chart);
     if (hourlyScroll) paintStickyYAxis(chart, 'thermal-chart-frost', ['y']);
     chartInstances.push(chart);
   }
@@ -2407,9 +2414,7 @@
       ]
     });
     lockThermalCanvasSize(canvas, widthPx, heightPx);
-    try {
-      chart.resize();
-    } catch (eResizeH) {}
+    redrawThermalChart(chart);
     if (hourlyScroll) paintStickyYAxis(chart, 'thermal-chart-heat', ['yRad', 'yTemp']);
     chartInstances.push(chart);
   }

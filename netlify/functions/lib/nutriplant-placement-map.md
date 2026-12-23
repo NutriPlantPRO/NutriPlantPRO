@@ -1481,7 +1481,7 @@ Cierre: «Quedó la tarjeta **[título]**. Cultivo de identidad: [cultivo o sin 
 ## 6. Radar Satelital
 
 **Botón del menú:** Radar Satelital.  
-**Pestañas:** Radar del cultivo · Lectura Satelital · Humedad en suelo · Radar Edáfico.  
+**Pestañas:** Radar del cultivo · Lectura Satelital · Radar Edáfico · Humedad en suelo.  
 **Guardar predio:** `location`. Hace falta un polígono de 3 vértices o más. Cada vértice es latitud y longitud.
 
 ### 6.1 Radar del cultivo
@@ -1532,20 +1532,7 @@ Si el usuario pide ver la imagen, ChatGPT llama `show_my_radar_image` con la cap
 
 Si todavía no hay imagen, se dice que no está generada. No se inventa. Para decirle al usuario dónde hacerlo en la web, usa los nombres de esta tabla.
 
-### 6.2 Humedad en suelo
-
-**Pestaña:** Humedad en suelo, dentro de Radar Satelital.  
-Hace falta el predio guardado.
-
-Botón **Generar humedad en suelo**. Usa créditos Radar: 1 hasta 30 ha, 2 si pasa de 30 ha, 3 si pasa de 100 ha. Máximo 250 ha.
-
-La ventana va del mismo día del mes anterior hasta hoy. Arriba, gráfica hora por hora de humedad volumétrica a 0–1, 1–3, 3–9 y 9–27 cm. Es referencia de la región, en el centro del predio. Si el predio ya tiene Radar Edáfico, una franja tenue va del punto de marchitez a la capacidad de campo del estrato 15–30 cm, y una franja verde más oscura marca la zona objetivo 40–60% de esa agua útil. Se leen con la línea de 9–27 cm. Entre la gráfica y los mapas, el resumen muestra la humedad volumétrica más reciente. El botón **Traer de Radar Edáfico** pone capacidad de campo y punto de marchitez de ese estrato. Abajo, un mapa Sentinel-1 por pasada, con su fecha, de la más antigua a la más reciente. El mapa es humedad relativa de la superficie. Cada mapa se abre en grande al tocarlo.
-
-El selector **Descargas guardadas** abre la más reciente o una anterior. **Borrar** quita la descarga seleccionada.
-
-ChatGPT consulta la descarga guardada con `show_my_soil_moisture`. No genera ni cobra.
-
-### 6.3 Lectura Satelital
+### 6.2 Lectura Satelital
 
 **Pestaña:** Lectura Satelital, dentro de Radar Satelital.  
 Hace falta el predio guardado.
@@ -1579,7 +1566,7 @@ Si una quincena queda incompleta, la imagen puede ampliarse al mes. El clima y e
 
 ChatGPT genera el histórico con `generate_my_lectura_satelital`. Usa la frecuencia, el número de periodos y la fecha final que dijo el usuario. Si falta la frecuencia o el número de periodos, los pregunta. Si falta la fecha, usa hoy. Antes dice frecuencia, periodos, fecha y costo, y espera que el usuario escriba `GENERAR HISTORICO`. Luego llama `refresh_my_lectura_satelital` hasta que ya no haya periodos pendientes. Eso completa la tabla, igual que **Mostrar imágenes**. Después del histórico, ChatGPT pregunta el % de franja regada si el usuario no lo dijo. Con ese porcentaje salen las hectáreas regadas. Luego pregunta el riego de cada periodo, en mm o en m³, y lo guarda con `update_my_lectura_satelital`. La otra columna se convierte sola. Para el Kc, consulta `list_fao_kc`: sin cultivo trae la lista de cultivos; con cultivo trae las etapas y el Kc medio. Guarda ese Kc medio, o el Kc que el usuario escriba a mano. Esos valores quedan en el proyecto y la gráfica de Lectura Satelital los usa. Si el usuario pide ver la tabla, la gráfica o las imágenes de cada periodo, ChatGPT llama `show_my_lectura_satelital`. Esa herramienta muestra en el chat la tabla completa, la gráfica y las imágenes NDVI, NDMI, NDRE y RGB de cada periodo. Si el histórico ya está guardado, también se lee en la carpeta radar, dentro de `lectura_satelital`. Si no está, se dice que no está generado. No se inventa.
 
-### 6.4 Radar Edáfico
+### 6.3 Radar Edáfico
 
 **Pestaña:** Radar Edáfico, dentro de Radar Satelital.  
 Hace falta el predio guardado.  
@@ -1612,6 +1599,19 @@ Después de consultar, la pantalla muestra, para esa profundidad: pH, CIC, carbo
 Si el usuario no dijo la profundidad radicular, la superficie considerada o el agotamiento, se pregunta. No se toma el arranque de la pantalla como dato del usuario.
 
 ChatGPT consulta con `generate_my_radar_edafico`, con la profundidad que dijo el usuario. Luego, si el perfil o el agua siguen incompletos, llama `refresh_my_radar_edafico` hasta que ese estrato esté listo. Para mostrar las tarjetas, el triángulo y la barra hídrica, llama `show_my_radar_edafico` con esa profundidad y esa CC. Las selecciones de zona radicular se guardan con `update_my_radar_edafico`: profundidad radicular, superficie de suelo considerada y agotamiento permisible. Después `show_my_radar_edafico` muestra también esa zona radicular y su barra, con la profundidad, la superficie de suelo considerada y el agotamiento que eligió el usuario. La misma vista muestra el perfil vertical del suelo: por cada profundidad, pH, CIC, carbono orgánico, materia orgánica estimada, C/N, arcilla, limo, arena y densidad aparente. La superficie en hectáreas sale del polígono. Si el suelo ya está guardado, también se lee en `get_my_project`, sección `radar_edafico`, con `depth` y `cc_kpa`. Si no está consultado, se dice. No se inventa.
+
+### 6.4 Humedad en suelo
+
+**Pestaña:** Humedad en suelo, la última de Radar Satelital, después de Radar Edáfico.  
+Hace falta el predio guardado. Capacidad de campo y punto de marchitez salen de Radar Edáfico, estrato 15–30 cm.
+
+Botón **Generar humedad en suelo**. Usa créditos Radar: 1 hasta 30 ha, 2 si pasa de 30 ha, 3 si pasa de 100 ha. Máximo 250 ha.
+
+La ventana va del mismo día del mes anterior hasta hoy. Arriba, gráfica hora por hora de humedad volumétrica a 0–1, 1–3, 3–9 y 9–27 cm. Es referencia de la región, en el centro del predio. Si el predio ya tiene Radar Edáfico, una franja tenue va del punto de marchitez a la capacidad de campo del estrato 15–30 cm, y una franja verde más oscura marca la zona objetivo 40–60% de esa agua útil. Se leen con la línea de 9–27 cm. Entre la gráfica y los mapas, el resumen muestra la humedad volumétrica más reciente. El botón **Traer de Radar Edáfico** pone capacidad de campo y punto de marchitez de ese estrato. Abajo, un mapa Sentinel-1 por pasada, con su fecha, de la más antigua a la más reciente. El mapa es humedad relativa de la superficie. Cada mapa se abre en grande al tocarlo.
+
+El selector **Descargas guardadas** abre la más reciente o una anterior. **Borrar** quita la descarga seleccionada.
+
+ChatGPT consulta la descarga guardada con `show_my_soil_moisture`. No genera ni cobra.
 
 ---
 
