@@ -1332,6 +1332,8 @@ Esa casilla se puede editar. Si el usuario escribe otro número, incluso 0 o má
 
 En granular, editar una casilla suelta el análisis. En fertirriego, editar una casilla deja el análisis traído y solo ese nutriente queda manual. Volver a elegir el análisis reaplica la fórmula en todas las casillas.
 
+Si el proyecto tiene un análisis de suelo guardado, granular y fertirriego lo traen antes del programa. Con un solo análisis, `update_my_granular_requirement` y `update_my_fertirriego_requirement` lo traen aunque ChatGPT no haya pasado `traer_analisis`. Con varios análisis, se elige uno con `traer_analisis`. El reporte de ejemplo `sa_ejemplo` no se trae solo. Sin ese paso no se arma el programa.
+
 Sin análisis de suelo traído, la diferencia de suelo queda en 0. En granular y en fertirriego, **Req. ajustado por suelo** queda igual a la extracción total. El requerimiento real es esa extracción total entre la eficiencia. No se deja esa fila en 0.
 
 Correspondencia, una celda cada una:
@@ -1953,7 +1955,7 @@ Maíz tiene dos cultivos en el catálogo granular. **Maíz** es la extracción c
 
 Sin cultivo y sin Rendimiento Objetivo de este módulo, el requerimiento no se da por cerrado.
 
-ChatGPT arma esta tabla con `update_my_granular_requirement`. El cultivo sale del catálogo granular. El rendimiento es el de este módulo. La extracción por tonelada se puede corregir celda por celda, en `extraccion`. La plataforma calcula la extracción total. `traer_analisis` usa el desplegable de análisis de suelo y la sección 3.5. Después, `ajuste_suelo` corrige lo que falta fertilizar. `eficiencia` corrige el %. Arranque granular: N 75, P₂O₅ 50, K₂O 90, CaO 90, MgO 90, SO₄ 90, Fe 85, Mn 85, B 85, Zn 85, Cu 85, Mo 85, SiO₂ 90. Requerimiento real = ajustado ÷ (eficiencia / 100). La extracción total y el requerimiento real no se teclean. Para ver la tabla: `show_my_granular_requirement`. El programa viene después.
+ChatGPT arma esta tabla con `update_my_granular_requirement`. El cultivo sale del catálogo granular. El rendimiento es el de este módulo. La extracción por tonelada se puede corregir celda por celda, en `extraccion`. La plataforma calcula la extracción total. Si hay un solo análisis de suelo guardado, esa herramienta lo trae. Si hay varios, `traer_analisis` elige uno. No se arma el programa granular mientras el requerimiento no muestre el suelo traído. `traer_analisis` usa el desplegable de análisis de suelo y la sección 3.5. Después, `ajuste_suelo` corrige lo que falta fertilizar. `eficiencia` corrige el %. Arranque granular: N 75, P₂O₅ 50, K₂O 90, CaO 90, MgO 90, SO₄ 90, Fe 85, Mn 85, B 85, Zn 85, Cu 85, Mo 85, SiO₂ 90. Requerimiento real = ajustado ÷ (eficiencia / 100). La extracción total y el requerimiento real no se teclean. Para ver la tabla: `show_my_granular_requirement`. El programa viene después.
 
 ### 9.2 Programa — `granular.program`
 
@@ -2052,7 +2054,7 @@ Si la cuenta baja del 25 % de la extracción total, fertirriego deja ese 25 % de
 
 Sin análisis de suelo, la diferencia queda en 0. **Req. ajustado por suelo** queda igual a la extracción total. El requerimiento real es esa extracción total entre la eficiencia.
 
-ChatGPT arma esta tabla con `update_my_fertirriego_requirement`. El cultivo sale del catálogo de fertirriego. Chile Verde se guarda `chile`. El rendimiento es el de este módulo. La extracción por tonelada se puede corregir celda por celda, en `extraccion`. La plataforma calcula la extracción total. `traer_analisis` usa el desplegable de análisis de suelo y la sección 3.5. Después, `ajuste_suelo` corrige lo que falta fertilizar. `eficiencia` corrige el %. Requerimiento real = ajustado ÷ (eficiencia / 100). La extracción total y el requerimiento real no se teclean. Para ver la tabla: `show_my_fertirriego_requirement`. El cultivo personalizado de este módulo se guarda con `upsert_my_fertirriego_crop`. La curva viene después.
+ChatGPT arma esta tabla con `update_my_fertirriego_requirement`. El cultivo sale del catálogo de fertirriego. Chile Verde se guarda `chile`. El rendimiento es el de este módulo. La extracción por tonelada se puede corregir celda por celda, en `extraccion`. La plataforma calcula la extracción total. Si hay un solo análisis de suelo guardado, esa herramienta lo trae. Si hay varios, `traer_analisis` elige uno. No se arma la curva ni el programa mientras el requerimiento no muestre el suelo traído. `traer_analisis` usa el desplegable de análisis de suelo y la sección 3.5. Después, `ajuste_suelo` corrige lo que falta fertilizar. `eficiencia` corrige el %. Requerimiento real = ajustado ÷ (eficiencia / 100). La extracción total y el requerimiento real no se teclean. Para ver la tabla: `show_my_fertirriego_requirement`. El cultivo personalizado de este módulo se guarda con `upsert_my_fertirriego_crop`. La curva viene después.
 
 Debajo, la plataforma muestra equilibrio iónico. Es orientativo. Fuera de rango puede ser válido. No es candado.
 
@@ -2661,7 +2663,7 @@ Este es el caso donde se puede calcular bien y guardar mal.
 1. Crear o abrir la tarjeta.
 2. Si pide clima o radar: polígono de 3 puntos o más.
 3. Si hay suelo: reporte en Análisis: Suelo, título y fecha, lo leído mostrado y corregido.
-4. Requerimiento de fertirriego: cultivo, Rendimiento Objetivo de este módulo, extracción, traer suelo si hay reporte, eficiencia confirmada. El suelo entra con la sección 3.5. Sin análisis, Req. ajustado queda igual a la extracción total. Guardar con `update_my_fertirriego_requirement` en `fertirriego.requirements`.
+4. Requerimiento de fertirriego: cultivo, Rendimiento Objetivo de este módulo, extracción, traer suelo si hay reporte, eficiencia confirmada. El suelo entra con la sección 3.5. Si hay un solo análisis guardado, la herramienta lo trae. Si hay varios, se pasa `traer_analisis`. No se sigue a la curva ni al programa mientras el requerimiento no muestre el suelo traído. Sin análisis, Req. ajustado queda igual a la extracción total. Guardar con `update_my_fertirriego_requirement` en `fertirriego.requirements`.
 5. Curva: semana o mes, etapas confirmadas, % que sumen 100. Sitio: `calculators.extraccionEtapa`. Se guarda con `update_my_fertirriego_distribution`. Sugerir % usa las etapas confirmadas.
 6. Si hay agua: reporte en Análisis: Agua, con el volumen entendido como ciclo. El ácido del lab queda en dosis por m³. Sección 12.2.
 7. Programa: lámina de cada etapa, traer agua, traer base solo si se pidió, fertilizantes y dosis. La base se trae con `update_my_fertirriego_program`. La propuesta automática también se guarda con esa herramienta, con `propuesta_automatica`. Si el usuario no nombra fertilizante, usa la lógica del botón y el catálogo soluble. Si nombra uno, ese entra primero. Después el programa se edita a mano con la misma herramienta: etapa, semana o mes, fuente, dosis, quitar o cambiar fertilizante. Si el calendario estaba mal, primero se corrige la curva. El ácido usa esa lámina, no el m³ del lab. Sección 10.3. Guardar en `fertirriego.program`, con los nombres de la sección 3.4, sin borrar el requerimiento.

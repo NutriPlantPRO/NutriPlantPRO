@@ -2553,6 +2553,30 @@
     if (content) content.classList.add('active');
   }
 
+  function climateResetPhoneHorizontalView() {
+    if (!document.body || !document.body.classList.contains('np-desk-canvas')) return;
+    var y = window.scrollY || document.documentElement.scrollTop || 0;
+    try {
+      window.scrollTo(0, y);
+    } catch (eScroll) {}
+    document.documentElement.scrollLeft = 0;
+    if (document.body) document.body.scrollLeft = 0;
+    var layout = document.querySelector('.layout');
+    if (layout) layout.scrollLeft = 0;
+    var content = document.querySelector('.content');
+    if (content) content.scrollLeft = 0;
+  }
+
+  function climateKeepPhoneViewAfterTab() {
+    climateResetPhoneHorizontalView();
+    try {
+      requestAnimationFrame(function () {
+        climateResetPhoneHorizontalView();
+      });
+    } catch (eRaf) {}
+    setTimeout(climateResetPhoneHorizontalView, 60);
+  }
+
   function initClimateTabs() {
     var container = document.querySelector('.climate-container');
     if (!container || container.getAttribute('data-np-climate-tabs') === '1') return;
@@ -2603,8 +2627,10 @@
           renderClimateLiveReading(p.climateAnalysis.lastReading);
         }
       }
+      climateKeepPhoneViewAfterTab();
     });
     climateRestoreLastTab();
+    climateKeepPhoneViewAfterTab();
     initIrrigationQuickCalc();
     try {
       var activeThermal = container.querySelector('.tab-button.active[data-tab="climate-thermal"]');
@@ -3369,7 +3395,7 @@
     }
     return (
       '<div class="card" style="padding:24px;">' +
-      '<h3 style="margin:0 0 8px 0;color:#0f766e;">🌤️ Tiempo actual en el predio</h3>' +
+      '<h3 style="margin:0 0 8px 0;color:#0f766e;font-size:18px;font-weight:600;">🌤️ Tiempo actual en el predio</h3>' +
       '<p style="margin:0 0 16px 0;font-size:14px;color:#64748b;">Lectura en el punto ' +
       loc.lat.toFixed(5) +
       ', ' +

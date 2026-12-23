@@ -708,6 +708,8 @@ async function updateMyGranularProgram(user, params) {
   if (!materials.ok) return materials;
 
   const data = loaded.row.data && typeof loaded.row.data === 'object' ? Object.assign({}, loaded.row.data) : {};
+  const soilBlock = require('./public-mcp-soil-bring').programSoilBlock(data, 'granular');
+  if (soilBlock) return { ok: false, error: soilBlock };
   const state = readProgram(data);
   const applications = state.applications;
 

@@ -495,12 +495,16 @@ async function updateMyGranularRequirement(user, params) {
     req.adjustment = {};
   }
 
+  const soilBring = require('./public-mcp-soil-bring');
+
   const adjEdit = readNutrientMap(p.ajuste_suelo, { min: 0 });
   if (!adjEdit.ok) return adjEdit;
   const effEdit = readNutrientMap(p.eficiencia, { min: 1, max: 100 });
   if (!effEdit.ok) return effEdit;
 
   if (crop && num(req.targetYield) != null && num(req.targetYield) > 0) {
+    const autoSoil = soilBring.applyAutoSoilBring(data, req, p, 'granular');
+    if (!autoSoil.ok) return autoSoil;
     const table = calculateTable(req, crop, data);
     const adjustment = Object.assign({}, table.adjustment || {});
     const efficiency = Object.assign({}, table.efficiency || DEFAULT_EFFICIENCY);
@@ -570,13 +574,16 @@ async function showMyGranularRequirement(user, params) {
   if (!customLoaded.ok) return customLoaded;
   const data = loaded.row.data && typeof loaded.row.data === 'object' ? loaded.row.data : {};
   const view = buildView(data, loaded.row.name || loaded.row.title, customLoaded.custom);
+  const pendingSoil = require('./public-mcp-soil-bring').pendingSoilMessage(data, 'granular');
   return {
     ok: true,
     message: view.crop_name
       ? 'Requerimiento granular: ' +
         view.crop_name +
         (view.target_yield_t_ha != null ? ', ' + view.target_yield_t_ha + ' t/ha' : ', sin rendimiento de este módulo') +
+        (view.soil_analysis ? '. Suelo traído de ' + view.soil_analysis : '') +
         (view.real_requirement_kg_ha ? '. Requerimiento real de N: ' + view.real_requirement_kg_ha.N + ' kg/ha' : '') +
+        (pendingSoil ? '. ' + pendingSoil : '') +
         '.'
       : 'Este requerimiento granular todavía no tiene cultivo guardado. El de la tarjeta no cuenta.',
     view: view,

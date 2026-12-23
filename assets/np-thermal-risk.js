@@ -1219,7 +1219,7 @@
       '<label style="display:block;font-weight:600;color:#374151;margin-bottom:6px;">' +
       t('Vista', 'View') +
       '</label>' +
-      '<select id="thermal-range-granularity" onchange="window.syncThermalRangeGranularityUi&&window.syncThermalRangeGranularityUi()" style="width:100%;padding:10px;border:1px solid #d1d5db;border-radius:6px;">' +
+      '<select id="thermal-range-granularity" onchange="window.syncThermalRangeGranularityUi&&window.syncThermalRangeGranularityUi()" style="width:100%;padding:10px;border:1px solid #d1d5db;border-radius:6px;font-size:16px;">' +
       '<option value="hourly"' +
       (gran === 'hourly' ? ' selected' : '') +
       '>' +
@@ -1253,7 +1253,7 @@
       '</label>' +
       '<input type="date" id="thermal-range-start" value="' +
       start +
-      '" style="width:100%;padding:10px;border:1px solid #d1d5db;border-radius:6px;" />' +
+      '" style="width:100%;padding:10px;border:1px solid #d1d5db;border-radius:6px;font-size:16px;" />' +
       '</div>' +
       '<div>' +
       '<label style="display:block;font-weight:600;color:#374151;margin-bottom:6px;">' +
@@ -1261,7 +1261,7 @@
       '</label>' +
       '<input type="date" id="thermal-range-end" value="' +
       end +
-      '" style="width:100%;padding:10px;border:1px solid #d1d5db;border-radius:6px;" />' +
+      '" style="width:100%;padding:10px;border:1px solid #d1d5db;border-radius:6px;font-size:16px;" />' +
       '</div>' +
       '</div>' +
       '<button type="button" id="thermal-btn-fetch" onclick="window.fetchThermalRiskSeries&&window.fetchThermalRiskSeries(event)" ' +

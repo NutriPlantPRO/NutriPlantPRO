@@ -3852,5 +3852,137 @@ module.exports = [
         assert.equal(r.blend_pct.P2O5, 52);
       });
     }
+  },
+  {
+    name: 'Público: si hay un análisis de suelo, el requerimiento lo trae antes del programa',
+    run: async function () {
+      var soil = require('../netlify/functions/lib/public-mcp-soil-bring.js');
+      var one = {
+        soilAnalyses: [
+          { id: 'sa_ejemplo', title: 'Rancho Agrícola Junio 2025', date: '2025-06-01' },
+          { id: 'sa_lote', title: 'Lote Hass', date: '2026-06-01' }
+        ],
+        granular: { requirements: { cropType: 'aguacate', targetYield: 12 } },
+        fertirriego: { requirements: { cropType: 'aguacate', targetYield: 12 } }
+      };
+      var granReq = { cropType: 'aguacate', targetYield: 12 };
+      var brought = soil.applyAutoSoilBring(one, granReq, {}, 'granular');
+      assert.equal(brought.ok, true);
+      assert.equal(granReq.soilAnalysisId, 'sa_lote');
+      var fertReq = { cropType: 'aguacate', targetYield: 12 };
+      var fertBrought = soil.applyAutoSoilBring(one, fertReq, {}, 'fertirriego');
+      assert.equal(fertBrought.ok, true);
+      assert.equal(fertReq.soilAnalysisId, 'sa_lote');
+      assert.deepEqual(fertReq.soilAdjManual, []);
+      var skipped = soil.applyAutoSoilBring(one, { cropType: 'aguacate', targetYield: 12 }, { quitar_analisis: true }, 'granular');
+      assert.equal(skipped.ok, true);
+      assert.equal(skipped.req.soilAnalysisId, undefined);
+      var several = {
+        soilAnalyses: [
+          { id: 'sa_a', title: 'Lote A', date: '2026-01-01' },
+          { id: 'sa_b', title: 'Lote B', date: '2026-02-01' }
+        ]
+      };
+      var choice = soil.applyAutoSoilBring(several, { cropType: 'aguacate', targetYield: 12 }, {}, 'fertirriego');
+      assert.equal(choice.ok, false);
+      assert.match(choice.error, /traer_analisis/);
+      assert.match(choice.error, /Lote A/);
+      assert.match(soil.programSoilBlock(one, 'granular'), /Lote Hass/);
+      assert.match(soil.programSoilBlock(one, 'fertirriego'), /traer_analisis/);
+      one.granular.requirements.soilAnalysisId = 'sa_lote';
+      assert.equal(soil.programSoilBlock(one, 'granular'), '');
+      var onlyExample = { soilAnalyses: [{ id: 'sa_ejemplo', title: 'Rancho Agrícola Junio 2025' }] };
+      var exampleReq = { cropType: 'aguacate', targetYield: 12 };
+      assert.equal(soil.applyAutoSoilBring(onlyExample, exampleReq, {}, 'granular').ok, true);
+      assert.equal(exampleReq.soilAnalysisId, undefined);
+      assert.equal(soil.programSoilBlock(onlyExample, 'fertirriego'), '');
+      var tools = require('../netlify/functions/lib/public-mcp-tools.js');
+      var granTool = tools.toolsList().find(function (t) { return t.name === 'update_my_granular_requirement'; });
+      var fertTool = tools.toolsList().find(function (t) { return t.name === 'update_my_fertirriego_requirement'; });
+      assert.match(granTool.description, /un solo análisis de suelo/);
+      assert.match(fertTool.description, /un solo análisis de suelo/);
+      assert.equal(tools.PUBLIC_INSTRUCTIONS.indexOf('lo traen antes del programa') >= 0, true);
+      var soilMap = await tools.callTool('get_placement_map', { section: 'suelo' }, { id: 'user-test' });
+      assert.match(soilMap.map, /lo traen aunque ChatGPT no haya pasado/);
+      var order = await tools.callTool('get_placement_map', { section: 'orden_fertirriego' }, { id: 'user-test' });
+      assert.match(order.map, /No se sigue a la curva ni al programa/);
+    }
+  },
+  {
+    name: 'Público: cada pantalla del chat saluda al anfitrión MCP Apps',
+    run: function () {
+      var ui = require('../netlify/functions/lib/public-mcp-ui.js');
+      var list = ui.resourcesList();
+      assert.ok(list.length >= 20);
+      list.forEach(function (item) {
+        var widget = ui.resourceRead(item.uri);
+        var html = widget && widget.contents && widget.contents[0] && widget.contents[0].text;
+        assert.ok(html, item.uri);
+        assert.ok(html.indexOf('data-np-mcp-bridge') >= 0, item.uri);
+        assert.ok(html.indexOf('ui/initialize') >= 0, item.uri);
+        assert.ok(html.indexOf('ui/notifications/initialized') >= 0, item.uri);
+        assert.equal(html.split('data-np-mcp-bridge').length, 2, item.uri);
+      });
+    }
+  },
+  {
+    name: 'Público: el saludo MCP Apps entrega el resultado a la pantalla',
+    run: function () {
+      var vm = require('node:vm');
+      var bridge = require('../netlify/functions/lib/mcp-apps-bridge.js');
+      var posted = [];
+      var listeners = [];
+      var windowObj = {
+        openai: null,
+        parent: {
+          postMessage: function (msg) { posted.push(msg); }
+        },
+        innerWidth: 640,
+        innerHeight: 480,
+        addEventListener: function (type, fn) {
+          if (type === 'message') listeners.push(fn);
+        },
+        dispatchEvent: function (event) {
+          listeners.forEach(function (fn) { fn(event); });
+          return true;
+        }
+      };
+      var documentObj = {
+        documentElement: { scrollWidth: 640, scrollHeight: 420 },
+        body: { scrollWidth: 640, scrollHeight: 400 },
+        addEventListener: function () {}
+      };
+      var context = {
+        window: windowObj,
+        document: documentObj,
+        MessageEvent: function (type, init) { this.type = type; this.data = init && init.data; },
+        ResizeObserver: function (fn) { this.observe = function () {}; this.fn = fn; },
+        setTimeout: setTimeout,
+        Promise: Promise
+      };
+      context.window.window = context.window;
+      vm.runInNewContext(bridge.BRIDGE_SCRIPT, context);
+      assert.equal(posted[0].method, 'ui/initialize');
+      assert.equal(posted[0].params.protocolVersion, '2026-01-26');
+      listeners.forEach(function (fn) {
+        fn({ data: { jsonrpc: '2.0', id: posted[0].id, result: { protocolVersion: '2026-01-26' } } });
+      });
+      return new Promise(function (resolve) { setTimeout(resolve, 20); }).then(function () {
+        var initialized = posted.some(function (msg) { return msg.method === 'ui/notifications/initialized'; });
+        assert.equal(initialized, true);
+        listeners.forEach(function (fn) {
+          fn({
+            data: {
+              jsonrpc: '2.0',
+              method: 'ui/notifications/tool-result',
+              params: {
+                structuredContent: { view: { kind: 'fertirriego_requirement', project: 'Aguacate Hass' } }
+              }
+            }
+          });
+        });
+        assert.equal(windowObj.openai.toolOutput.structuredContent.view.project, 'Aguacate Hass');
+      });
+    }
   }
 ];

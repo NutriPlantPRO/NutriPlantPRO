@@ -4249,6 +4249,15 @@ html.embed-login body {
   font-weight: 600;
 }
 
+/* Teléfono: los campos de Clima no deben acercar la página al tocarlos. */
+@media (max-width: 768px), (orientation: landscape) and (max-height: 540px) and (any-pointer: coarse) {
+  .climate-container input,
+  .climate-container select,
+  .climate-container textarea {
+    font-size: 16px !important;
+  }
+}
+
 .fertirriego-content {
   min-height: 500px;
 }

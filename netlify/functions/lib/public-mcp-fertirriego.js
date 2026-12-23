@@ -449,12 +449,16 @@ async function updateMyFertirriegoRequirement(user, params) {
     req.soilAdjManual = [];
   }
 
+  const soilBring = require('./public-mcp-soil-bring');
+
   const adjEdit = readNutrientMap(p.ajuste_suelo, { min: 0 });
   if (!adjEdit.ok) return adjEdit;
   const effEdit = readNutrientMap(p.eficiencia, { min: 1, max: 100 });
   if (!effEdit.ok) return effEdit;
 
   if (crop && num(req.targetYield) != null && num(req.targetYield) > 0) {
+    const autoSoil = soilBring.applyAutoSoilBring(data, req, p, 'fertirriego');
+    if (!autoSoil.ok) return autoSoil;
     const table = calculateTable(req, crop, data);
     const adjustment = Object.assign({}, table.adjustment || {});
     const efficiency = Object.assign({}, table.efficiency || DEFAULT_EFFICIENCY);
@@ -537,11 +541,14 @@ async function showMyFertirriegoRequirement(user, params) {
   if (!customLoaded.ok) return customLoaded;
   const data = loaded.row.data && typeof loaded.row.data === 'object' ? loaded.row.data : {};
   const view = buildView(data, loaded.row.name || loaded.row.title, customLoaded.custom);
+  const pendingSoil = require('./public-mcp-soil-bring').pendingSoilMessage(data, 'fertirriego');
   const soilNote = view.soil_analysis
     ? ', suelo de ' + view.soil_analysis
-    : view.crop_name
-      ? '. Sin análisis de suelo: Req. ajustado queda igual a la extracción total'
-      : '';
+    : pendingSoil
+      ? '. ' + pendingSoil
+      : view.crop_name
+        ? '. Sin análisis de suelo: Req. ajustado queda igual a la extracción total'
+        : '';
   return {
     ok: true,
     message: view.crop_name

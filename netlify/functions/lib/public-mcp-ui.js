@@ -7,6 +7,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const mcpAppsBridge = require('./mcp-apps-bridge.js');
 
 const FIELD_LOCATION_MAP_URI = 'ui://widget/field-location-map.html';
 const RADAR_IMAGE_VIEW_URI = 'ui://widget/radar-image-view.html';
@@ -426,6 +427,13 @@ function resourcesList() {
 }
 
 function resourceRead(uri) {
+  const resource = readWidgetResource(uri);
+  if (!resource || !resource.contents || !resource.contents[0] || !resource.contents[0].text) return resource;
+  resource.contents[0].text = mcpAppsBridge.withBridge(resource.contents[0].text);
+  return resource;
+}
+
+function readWidgetResource(uri) {
   const u = String(uri || '');
   if (u === FIELD_LOCATION_MAP_URI) {
     return {

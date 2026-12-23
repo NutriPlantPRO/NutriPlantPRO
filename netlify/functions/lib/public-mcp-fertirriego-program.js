@@ -745,6 +745,9 @@ async function updateMyFertirriegoProgram(user, params) {
   const customLoaded = await ferti.loadCustom(loaded.supabase, gate.userId);
   if (!customLoaded.ok) return customLoaded;
 
+  const soilBlock = require('./public-mcp-soil-bring').programSoilBlock(loaded.row.data || {}, 'fertirriego');
+  if (soilBlock) return { ok: false, error: soilBlock };
+
   const propose = p.propuesta_automatica === true || p.propuesta === true;
   const bring = p.traer_base === true || p.traer_programa_granular === true;
   const manual = hasManualEdit(p);
