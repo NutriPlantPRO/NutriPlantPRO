@@ -363,7 +363,20 @@
         },
         scales: {
           x: {
-            ticks: { maxRotation: 0, autoSkip: true, maxTicksLimit: forReport ? 12 : 16, font: { size: 10 } }
+            ticks: { maxRotation: 0, autoSkip: false, font: { size: 10 } },
+            afterBuildTicks: function (axis) {
+              var kept = [];
+              (axis.ticks || []).forEach(function (tick) {
+                var at = String(times[tick.value] || '');
+                var hour = at.slice(11, 13);
+                if (forReport) {
+                  if (hour === '12') kept.push(tick);
+                } else if (hour === '00' || hour === '06' || hour === '12' || hour === '18') {
+                  kept.push(tick);
+                }
+              });
+              if (kept.length) axis.ticks = kept;
+            }
           },
           y: {
             title: { display: !stickyY, text: t('Humedad volumétrica (%)', 'Volumetric moisture (%)') },
@@ -797,7 +810,7 @@
               '<canvas id="soilMoistureChart" height="280"></canvas>' +
             '</div>' +
           '</div>' +
-          '<div style="font-size:11px;color:#64748b;margin-top:4px;">' + t('Desplaza la gráfica hacia el lado. La hora antigua queda a la izquierda. Las marcas verdes son pasadas Sentinel-1.', 'Scroll the chart sideways. Older hours are on the left. Green marks are Sentinel-1 passes.') + '</div>' +
+          '<div style="font-size:11px;color:#64748b;margin-top:4px;">' + t('Desplaza la gráfica hacia el lado. La hora antigua queda a la izquierda. Las marcas grises son 00:00, 06:00, 12:00 y 18:00. Las marcas verdes son pasadas Sentinel-1.', 'Scroll the chart sideways. Older hours are on the left. Gray marks are 00:00, 06:00, 12:00 and 18:00. Green marks are Sentinel-1 passes.') + '</div>' +
           '<div id="soilMoistureBandNoteWrap"></div>' +
         '</section>' +
         '<section id="soilMoistureSummary" style="display:none;margin-top:14px;border:1px solid #d1fae5;border-radius:10px;padding:10px;background:#f8fffb;"></section>' +
