@@ -228,9 +228,7 @@
         return pct(series[d.key] && series[d.key][i]) != null;
       });
       if (!has) continue;
-      var at = String(times[i] || '');
-      var hour = at.slice(11, 16);
-      return formatDay(at) + (hour ? ' ' + hour : '');
+      return formatDay(times[i]);
     }
     return '';
   }
@@ -314,6 +312,11 @@
     return s.slice(5, 10).replace('-', '/') + ' ' + s.slice(11, 16);
   }
 
+  function dayLabel(at) {
+    var s = String(at || '');
+    return s.slice(5, 10).replace('-', '/');
+  }
+
   function ensureChartJs(cb) {
     if (w.Chart) {
       cb();
@@ -355,7 +358,7 @@
     var hourly = view.hourly || {};
     var times = hourly.time || [];
     var series = hourly.series || {};
-    var labels = times.map(hourLabel);
+    var labels = times.map(forReport ? dayLabel : hourLabel);
     var marks = passIndexes(view);
     var ref = view && view.field_reference && view.field_reference.available ? view.field_reference : null;
     var yVals = [];
@@ -406,7 +409,9 @@
         },
         scales: {
           x: {
-            ticks: { maxRotation: 0, autoSkip: false, font: { size: 10 } },
+            ticks: forReport
+              ? { maxRotation: 90, minRotation: 90, autoSkip: false, font: { size: 10 } }
+              : { maxRotation: 0, autoSkip: false, font: { size: 10 } },
             afterBuildTicks: function (axis) {
               var kept = [];
               (axis.ticks || []).forEach(function (tick) {
@@ -938,7 +943,7 @@
         if (opts && (opts.unit_system === 'us_customary' || opts.unit_system === 'metric')) displayUnits = opts.unit_system;
         var canvas = document.createElement('canvas');
         canvas.width = 1100;
-        canvas.height = 320;
+        canvas.height = 360;
         var c = new w.Chart(canvas.getContext('2d'), chartConfig(view, true));
         setTimeout(function () {
           var url = null;
@@ -993,7 +998,7 @@
     return '<div class="report-block" style="margin-top:12px;border-color:#99f6e4;background:#f0fdfa;">' +
       '<div class="report-block-title">' + tr('Humedad en suelo', 'Soil moisture') + '</div>' +
       '<p class="report-note-inline">' + tr('Humedad a diferentes profundidades. Referencia de la región, centro del predio. Humedad volumétrica.', 'Moisture at different depths. Regional reference, field center. Volumetric moisture.') + '</p>' +
-      (chartDataUrl ? '<img src="' + chartDataUrl + '" alt="" style="width:100%;max-height:280px;object-fit:contain;background:#fff;border:1px solid #e2e8f0;border-radius:8px;">' : '') +
+      (chartDataUrl ? '<img src="' + chartDataUrl + '" alt="" style="width:100%;max-height:320px;object-fit:contain;background:#fff;border:1px solid #e2e8f0;border-radius:8px;">' : '') +
       '<p class="report-note-inline" style="margin-top:8px;">' + tr('Resumen. ', 'Summary. ') + summaryWhen(view, tr) + ' ' + summary + '</p>' +
       refLine +
       '<p class="report-note-inline" style="margin-top:8px;">' + tr('Lectura satelital de cada pasada. Humedad relativa de la superficie.', 'Satellite reading of each pass. Relative surface moisture.') + '</p>' +
