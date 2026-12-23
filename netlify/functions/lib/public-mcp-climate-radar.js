@@ -6,6 +6,7 @@
  */
 
 const RADAR_BUCKET = 'radar-ndvi';
+const { fieldReferenceFromEdafico } = require('./radar-soil-moisture-core');
 const CLIMATE_MONTH_KEYS = ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12'];
 const CLIMATE_MONTH_LABELS = {
   '01': 'Ene',
@@ -465,6 +466,63 @@ async function readPendingRadarImage(supabase, userId, projectId) {
   }
 }
 
+async function readSoilMoistureForSubscriber(supabase, userId, projectId) {
+  const { data, error } = await supabase
+    .from('radar_requests')
+    .select('id, created_at, image_storage_path, meta')
+    .eq('user_id', userId)
+    .eq('project_id', projectId)
+    .order('created_at', { ascending: false })
+    .limit(40);
+  if (error) return { has_data: false, error: error.message };
+  const done = (data || []).filter(function (row) {
+    return row && row.meta && row.meta.soil_moisture && row.meta.status === 'done' && row.image_storage_path;
+  });
+  if (!done.length) {
+    return {
+      has_data: false,
+      message: 'Sin humedad en suelo guardada. El usuario la genera en Radar Satelital → Humedad en suelo.'
+    };
+  }
+  const latest = done[0];
+  const meta = latest.meta || {};
+  const hourly = meta.hourly || {};
+  const lastIdx = Array.isArray(hourly.time) ? hourly.time.length - 1 : -1;
+  function lastPct(key) {
+    const arr = hourly.series && hourly.series[key];
+    const v = lastIdx >= 0 && arr ? Number(arr[lastIdx]) : NaN;
+    return Number.isFinite(v) ? Math.round(v * 1000) / 10 : null;
+  }
+  return {
+    has_data: true,
+    downloads: done.length,
+    latest_id: latest.id,
+    window_start: meta.window_start || null,
+    window_end: meta.window_end || null,
+    pass_count: meta.pass_count || (Array.isArray(meta.passes) ? meta.passes.length : 0),
+    pass_dates: (meta.passes || []).map(function (p) { return p && p.datetime ? String(p.datetime).slice(0, 10) : null; }).filter(Boolean),
+    latest_volumetric_pct: {
+      '0-1 cm': lastPct('sm_0_1'),
+      '1-3 cm': lastPct('sm_1_3'),
+      '3-9 cm': lastPct('sm_3_9'),
+      '9-27 cm': lastPct('sm_9_27')
+    },
+    field_reference: await readSoilMoistureFieldReference(supabase, userId, projectId),
+    note: 'La gráfica es humedad volumétrica de referencia de la región, en el centro del predio, hora por hora. Los mapas Sentinel-1 son humedad relativa de la superficie en cada pasada. No son la misma medida. Si hay Radar Edáfico guardado, field_reference trae capacidad de campo, punto de marchitez y la zona objetivo 40–60% del agua útil del estrato 15–30 cm. La franja tenue es el agua útil y la verde más oscura es esa zona objetivo. Se leen con la línea de 9–27 cm. request_id de una descarga anterior se consulta en la plataforma.'
+  };
+}
+
+async function readSoilMoistureFieldReference(supabase, userId, projectId) {
+  const { data, error } = await supabase
+    .from('projects')
+    .select('data')
+    .eq('id', projectId)
+    .eq('user_id', userId)
+    .maybeSingle();
+  if (error || !data) return { available: false };
+  return fieldReferenceFromEdafico(data.data && data.data.radarEdafico);
+}
+
 async function buildSubscriberRadar(supabase, userId, projectId, params) {
   if (!supabase || !userId || !projectId) {
     return { has_data: false, message: 'Sin contexto para Radar.' };
@@ -487,7 +545,10 @@ async function buildSubscriberRadar(supabase, userId, projectId, params) {
   if (error) {
     return { has_data: false, error: 'radar_requests: ' + error.message };
   }
-  const rows = data || [];
+  const rows = (data || []).filter(function (row) {
+    return !(row && row.meta && row.meta.soil_moisture);
+  });
+  const soilMoisture = await readSoilMoistureForSubscriber(supabase, userId, projectId);
   const pending = await readPendingRadarImage(supabase, userId, projectId);
   const relief = await readReliefLinks(supabase, userId, projectId);
   if (!rows.length) {
@@ -496,10 +557,11 @@ async function buildSubscriberRadar(supabase, userId, projectId, params) {
       images_count: 0,
       pending_image: pending,
       relief: relief,
+      soil_moisture: soilMoisture,
       message: pending
         ? 'La imagen satelital se está generando. Vuelve a leer en unos minutos.'
         : 'Sin imágenes Radar guardadas en este proyecto.',
-      note: 'El usuario genera NDVI/NDMI/NDRE/RGB en Radar Satelital (créditos). Deep link: sección ubicación/radar del dashboard.'
+      note: 'El usuario genera NDVI/NDMI/NDRE/RGB en Radar Satelital (créditos). Humedad en suelo es otra pestaña: gráfica volumétrica de referencia y mapas Sentinel-1. Deep link: sección ubicación/radar del dashboard.'
     };
   }
 
@@ -565,6 +627,7 @@ async function buildSubscriberRadar(supabase, userId, projectId, params) {
     latest: images[0] || null,
     images,
     history: rows.map(radarHistoryMeta),
+    soil_moisture: soilMoisture,
     chart_images,
     presentation_hint:
       'Didáctico: 1) lista chart_images (fecha/periodo + capas), 2) si piden ver NDVI, NDMI, NDRE, RGB, pendiente o altura, llama show_my_radar_image. No analices píxeles. Clima completo va en detail.climate.',
@@ -700,7 +763,7 @@ function summarizeLecturaSatelital(location, climateAnalysis) {
       kc: kc
     },
     note:
-      'riego_mm es la lámina en la franja regada. riego_m3 es el mismo riego en volumen de esa franja. 1 mm en la franja = 10 m³ × ha de franja. ETc = ET₀ × Kc. El Kc es el mismo de Clima. Valores en mm y m³ internos.'
+      'riego_mm es la lámina en la franja regada. riego_m3 es el mismo riego en volumen de esa franja. 1 mm en la franja = 10 m³ × ha de franja. ETc = ET₀ × Kc. El Kc es el mismo de Clima. Valores en mm y m³ internos. En la gráfica, las barras VPD son el porcentaje de las horas contadas del periodo; cada barra llega a 100%. La tabla sigue en horas.'
   };
 }
 
@@ -941,6 +1004,7 @@ module.exports = {
   summarizeIrrigationQuickCalc,
   summarizeClimateLiveReading,
   buildSubscriberRadar,
+  readSoilMoistureForSubscriber,
   summarizeLecturaSatelital,
   buildSubscriberRadarEdafico,
   buildEdaficoStratum,

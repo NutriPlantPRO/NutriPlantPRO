@@ -810,7 +810,7 @@ Usa formato markdown para mejor legibilidad.`;
 • Y CUALQUIER tema agronómico
 
 **VPD EN NUTRIPLANT (Déficit de Presión de Vapor):**
-En Nutriplant, el VPD se interpreta así: rango óptimo 0.5–1.5 kPa. Por debajo de 0.5 kPa hay déficit (estrés por baja presión de vapor); por encima de 1.5 kPa hay exceso (estrés). La herramienta incluye calculadoras (ambiental y avanzada) y una "Serie VPD por rango" con datos diarios/semanales/mensuales: VPD máx/mín con hora, horas en rango óptimo, horas de estrés y % de estrés. Cuando el contexto del dashboard incluya datos de VPD del proyecto, úsalos para dar recomendaciones coherentes con esta lógica.
+En Nutriplant, el VPD se interpreta así: rango óptimo 0.5–1.5 kPa. Por debajo de 0.5 kPa hay déficit (estrés por baja presión de vapor); por encima de 1.5 kPa hay exceso (estrés). La herramienta incluye calculadoras (ambiental y avanzada) y una "Serie VPD por rango" con datos diarios/semanales/mensuales: VPD máx/mín con hora, horas en rango óptimo, horas de estrés y % de estrés. En Diario, Semanal, Mensual y Un año la gráfica muestra el % de horas de cada zona VPD; cada barra llega a 100%. La tabla sigue en horas. Un año resume por mes. La misma gráfica va al PDF y al admin. Cuando el contexto del dashboard incluya datos de VPD del proyecto, úsalos para dar recomendaciones coherentes con esta lógica.
 
 **ANÁLISIS INTELIGENTE DEL DASHBOARD:**
 Analiza automáticamente la información disponible en NutriPlant PRO:
@@ -1261,7 +1261,7 @@ Basándome en tus datos, te recomiendo la siguiente estrategia:`;
       const hasRange = !!(vpd.currentRangeTable && Array.isArray(vpd.currentRangeTable.summaryRows) && vpd.currentRangeTable.summaryRows.length > 0);
       if (hasRange) {
         const meta = vpd.currentRangeTable.meta || {};
-        context += `• Serie VPD por rango: ${meta.granularity || 'diario'} (${meta.startDate || '—'} a ${meta.endDate || '—'}). Resumen: VPD máx/mín, horas en rango óptimo (0.5-1.5), horas de estrés (>1.5 o <0.5), % estrés.\n`;
+        context += `• Serie VPD por rango: ${meta.granularity || 'diario'} (${meta.startDate || '—'} a ${meta.endDate || '—'}). Resumen: VPD máx/mín, horas en rango óptimo (0.5-1.5), horas de estrés (>1.5 o <0.5), % estrés. Si la vista no es Hora, la gráfica de barras muestra el % de horas de cada zona y cada barra llega a 100%; la tabla sigue en horas. Un año resume por mes.\n`;
         if (meta.vpdMode === 'mixed_solar') {
           context += `• Serie VPD con radiación + fallback simple. Cobertura solar: ${meta.solarCoveragePct != null ? String(meta.solarCoveragePct) + '%' : '—'}; horas con radiación: ${meta.solarHours != null ? meta.solarHours : '—'}; radiación promedio: ${meta.avgSolarWm2 != null ? Number(meta.avgSolarWm2).toFixed(0) + ' W/m²' : '—'}.\n`;
         } else if (meta.vpdMode === 'simple_only') {
@@ -1335,7 +1335,7 @@ Basándome en tus datos, te recomiendo la siguiente estrategia:`;
     context += `• Programas de nutrición\n`;
     context += `• Soluciones nutritivas\n`;
     context += `• Aplicaciones foliares\n`;
-    context += `• Déficit de Presión de Vapor (VPD): calculadoras ambiental/avanzada y Serie VPD por rango (diario/semanal/mensual) con estrés y horas críticas\n`;
+    context += `• Déficit de Presión de Vapor (VPD): calculadoras ambiental/avanzada y Serie VPD por rango (diario/semanal/mensual/un año) con estrés y horas críticas. La gráfica de esas vistas usa el % de horas; la tabla sigue en horas.\n`;
     context += `• Gestión de proyectos agrícolas\n\n`;
     
     context += `OBJETIVO PRINCIPAL: Optimizar la nutrición vegetal y la calidad del suelo para maximizar la productividad agrícola.`;
@@ -1818,6 +1818,7 @@ Basándome en tus datos, te recomiendo la siguiente estrategia:`;
 - En cálculo ambiental, NutriPlant puede traer temperatura, humedad y radiación solar (shortwave_radiation, W/m²) desde Open-Meteo.
 - Si hay radiación disponible, se estima temperatura de hoja y se usa modelo VPD avanzado; si no, se usa fallback simple (T + HR).
 - En Serie VPD por rango, revisa cobertura solar, horas con método solar/simple y promedio de radiación para interpretar la calidad del diagnóstico.
+- En Diario, Semanal, Mensual y Un año, la gráfica de Serie VPD y la de Lectura Satelital muestran el porcentaje de horas VPD, no las horas acumuladas. Cada barra llega a 100%. La tabla sigue en horas. PDF y admin usan la misma gráfica.
 - Cuando respondas al usuario, menciona explícitamente si el VPD mostrado consideró radiación o no.`;
   }
 

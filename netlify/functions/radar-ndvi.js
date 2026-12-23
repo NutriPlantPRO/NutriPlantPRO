@@ -388,8 +388,12 @@ function isLecturaRadarRow(row) {
   return !!(row && row.meta && row.meta.lectura);
 }
 
+function isSoilMoistureRadarRow(row) {
+  return !!(row && row.meta && row.meta.soil_moisture);
+}
+
 function isPilotRadarRow(row) {
-  return !!row && !isLecturaRadarRow(row);
+  return !!row && !isLecturaRadarRow(row) && !isSoilMoistureRadarRow(row);
 }
 
 async function getLatestRadarRow(supabase, userId, projectId) {
@@ -1209,7 +1213,7 @@ exports.handler = async (event) => {
     let filtered = (rawRows || []).filter((row) => {
       if (type === 'lectura') return isLecturaRadarRow(row);
       if (type === 'pilot') return isPilotRadarRow(row);
-      return true;
+      return !isSoilMoistureRadarRow(row);
     });
 
     const totalApprox = filtered.length;

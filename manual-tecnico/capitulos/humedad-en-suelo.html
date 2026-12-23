@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Humedad en suelo — Manual NutriPlant PRO</title>
+  <meta name="description" content="Humedad en suelo: gráfica horaria de humedad volumétrica y mapas Sentinel-1 de cada pasada sobre el predio.">
+  <link rel="canonical" href="https://nutriplantpro.com/manual-tecnico/capitulos/humedad-en-suelo.html">
+  <link rel="icon" type="image/png" href="../../assets/N_Hoja_Azul.png">
+  <link rel="stylesheet" href="../assets/manual.css?v=20260802a">
+</head>
+<body>
+  <header class="mt-header"><div class="mt-header-inner">
+    <a class="mt-brand" href="../index.html"><img src="../../assets/NutriPlant_PRO_blue.png" alt="NutriPlant PRO"><span>Manual técnico</span></a>
+    <div class="mt-header-right">
+      <a href="../autoria.html" class="mt-autoria-btn"><span class="mt-autoria-btn__icon" aria-hidden="true">✍️</span><span class="mt-autoria-btn__text">Autoría</span></a>
+      <nav class="mt-nav" aria-label="Enlaces"><a href="../../login.html">Plataforma</a></nav>
+    </div>
+  </div></header>
+  <main class="mt-wrap">
+    <p class="mt-breadcrumb"><a href="../index.html">Manual técnico</a> · Pilar E · Clima / Radar</p>
+    <div data-mt-lang="es">
+      <h1>Humedad en suelo</h1>
+      <h2>Resumen</h2>
+      <p>
+        <strong>Humedad en suelo</strong> es una pestaña de <strong>Radar Satelital</strong>.
+        Muestra el último mes del predio en dos lecturas distintas: la humedad volumétrica a varias profundidades
+        y el mapa Sentinel-1 de cada pasada.
+      </p>
+      <h2>Ventana</h2>
+      <p>Va del mismo día del mes anterior hasta hoy. Si hoy es 3, empieza el 3 del mes anterior.</p>
+      <p>Sentinel-1 suele volver sobre el mismo predio cada 6 o 12 días, según la región. Un mes trae pocas imágenes, normalmente 2 o 3. Se comparan pasadas de la misma órbita.</p>
+      <h2>Humedad a diferentes profundidades</h2>
+      <ul>
+        <li>Gráfica hora por hora, con desplazamiento lateral. La hora antigua queda a la izquierda.</li>
+        <li>Profundidades: 0–1, 1–3, 3–9 y 9–27 cm. Un color por profundidad.</li>
+        <li>Unidad: humedad volumétrica. Es referencia de la región, tomada en el centro del predio.</li>
+        <li>Las marcas en la gráfica son las horas de cada pasada Sentinel-1.</li>
+        <li>Si el predio ya tiene Radar Edáfico, la franja tenue va del punto de marchitez a la capacidad de campo del estrato 15–30 cm: es el agua útil. La franja verde más oscura es la zona objetivo de riego, 40–60% de esa agua útil. Las dos se leen con la línea de 9–27 cm.</li>
+      </ul>
+      <h2>Resumen</h2>
+      <p>Entre la gráfica y los mapas, el resumen muestra la humedad volumétrica más reciente de cada profundidad. El botón <strong>Traer de Radar Edáfico</strong> pone la capacidad de campo, el punto de marchitez y el agua útil del estrato 15–30 cm de este predio. Esos valores salen de la consulta de Radar Edáfico ya guardada.</p>
+      <h2>Lectura satelital de cada pasada</h2>
+      <ul>
+        <li>Los mapas van debajo de la gráfica, cada uno con su fecha.</li>
+        <li>Orden: la pasada más antigua a la izquierda y la más reciente a la derecha.</li>
+        <li>El mapa muestra humedad relativa de la superficie dentro del polígono. Café es más seco y azul más húmedo.</li>
+        <li>Esa lectura de superficie no es el mismo número que la humedad volumétrica de la gráfica.</li>
+      </ul>
+      <h2>Créditos y guardado</h2>
+      <ul>
+        <li>Misma bolsa de créditos Radar. Costo igual al radar del cultivo: 1 hasta 30 ha, 2 si pasa de 30 ha, 3 si pasa de 100 ha. Máximo 250 ha.</li>
+        <li>El proyecto guarda las descargas. El selector abre la más reciente o una anterior. Borrar quita la descarga seleccionada.</li>
+        <li>El reporte PDF y la vista de admin muestran la misma gráfica y los mismos mapas.</li>
+      </ul>
+      <h2>ChatGPT</h2>
+      <p>Con sesión, <code>show_my_soil_moisture</code> consulta la descarga guardada. No genera ni cobra créditos.</p>
+    </div>
+    <div data-mt-lang="en" hidden>
+      <h1>Soil moisture</h1>
+      <p><strong>Soil moisture</strong> is a Satellite Radar tab. The window runs from the same day of the previous month through today. The hourly chart is volumetric moisture at 0–1, 1–3, 3–9 and 9–27 cm: a regional reference at the field center. If Soil Radar is already saved, a light band marks available water of the 15–30 cm layer, from wilting point to field capacity, and a darker green band marks the irrigation target, 40–60% of that available water. Both are read against the 9–27 cm line. Between the chart and the maps, the summary shows the latest volumetric moisture and, with <strong>Bring from Soil Radar</strong>, field capacity and wilting point of that layer. Below, each Sentinel-1 pass has a dated map of relative surface moisture, oldest on the left. Radar credits match Crop Radar. Saved downloads can be reopened. The PDF and admin view use the same chart, summary and maps.</p>
+    </div>
+  </main>
+  <script src="../assets/manual.js?v=20260802a"></script>
+</body>
+</html>

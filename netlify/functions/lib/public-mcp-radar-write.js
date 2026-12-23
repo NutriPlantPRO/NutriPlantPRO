@@ -717,6 +717,22 @@ function normalizeRadarLayer(raw) {
   return '';
 }
 
+async function showMySoilMoisture(user, params) {
+  const gate = write.requireUser(user);
+  if (!gate.ok) return gate;
+  const loaded = await write.loadOwnProject(gate.userId, params && params.project_id);
+  if (!loaded.ok) return loaded;
+  const soil = await require('./public-mcp-climate-radar').readSoilMoistureForSubscriber(
+    loaded.supabase,
+    gate.userId,
+    loaded.row.id
+  );
+  if (!soil || !soil.has_data) {
+    return { ok: false, error: (soil && soil.message) || 'Todavía no hay humedad en suelo generada en este proyecto.' };
+  }
+  return { ok: true, project_id: loaded.row.id, soil_moisture: soil };
+}
+
 async function showMyLecturaSatelital(user, params) {
   const gate = write.requireUser(user);
   if (!gate.ok) return gate;
@@ -1186,6 +1202,7 @@ module.exports = {
   listFaoKc,
   normalizeRadarLayer,
   showMyRadarImage,
+  showMySoilMoisture,
   showMyLecturaSatelital,
   generateMyRadarEdafico,
   refreshMyRadarEdafico,

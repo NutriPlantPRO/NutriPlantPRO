@@ -33,7 +33,7 @@
     <div class="meta" id="meta"></div>
     <div class="empty" id="empty" hidden></div>
     <div class="scroll"><table id="tabla" hidden></table></div>
-    <div class="help">Líneas: NDVI, NDMI, NDRE, ET₀, ETc, lluvia, riego y lluvia+riego. Barras: horas VPD &lt;0.5, 0.5–1.5 y &gt;1.5.</div>
+    <div class="help">Líneas: NDVI, NDMI, NDRE, ET₀, ETc, lluvia, riego y lluvia+riego. Barras: % de las horas VPD contadas del periodo. Cada barra llega a 100%. La tabla sigue en horas.</div>
     <canvas id="chart" height="180"></canvas>
     <div id="galeria"></div>
   </div>
@@ -87,10 +87,15 @@
 
     if (typeof Chart === 'undefined') return;
     var labels = view.rows.map(function (r) { return r.label || r.id; });
+    function vpdPct(r, key) {
+      var tot = (Number(r.vpd_hours_low) || 0) + (Number(r.vpd_hours_opt) || 0) + (Number(r.vpd_hours_high) || 0);
+      if (!(tot > 0)) return null;
+      return ((Number(r[key]) || 0) / tot) * 100;
+    }
     var datasets = [
-      { type:'bar', label:'Horas VPD <0.5', data: view.rows.map(function (r) { return r.vpd_hours_low; }), backgroundColor:'rgba(29,78,216,0.35)', yAxisID:'yHours', stack:'vpd', order:3 },
-      { type:'bar', label:'Horas VPD 0.5–1.5', data: view.rows.map(function (r) { return r.vpd_hours_opt; }), backgroundColor:'rgba(22,163,74,0.35)', yAxisID:'yHours', stack:'vpd', order:3 },
-      { type:'bar', label:'Horas VPD >1.5', data: view.rows.map(function (r) { return r.vpd_hours_high; }), backgroundColor:'rgba(127,29,29,0.4)', yAxisID:'yHours', stack:'vpd', order:3 },
+      { type:'bar', label:'% VPD <0.5', data: view.rows.map(function (r) { return vpdPct(r, 'vpd_hours_low'); }), backgroundColor:'rgba(29,78,216,0.35)', yAxisID:'yHours', stack:'vpd', order:3 },
+      { type:'bar', label:'% VPD 0.5–1.5', data: view.rows.map(function (r) { return vpdPct(r, 'vpd_hours_opt'); }), backgroundColor:'rgba(22,163,74,0.35)', yAxisID:'yHours', stack:'vpd', order:3 },
+      { type:'bar', label:'% VPD >1.5', data: view.rows.map(function (r) { return vpdPct(r, 'vpd_hours_high'); }), backgroundColor:'rgba(127,29,29,0.4)', yAxisID:'yHours', stack:'vpd', order:3 },
       { type:'line', label:'NDVI', data: view.rows.map(function (r) { return r.ndvi_mean; }), borderColor:'#16a34a', yAxisID:'yIdx', tension:0.3, order:1 },
       { type:'line', label:'NDMI', data: view.rows.map(function (r) { return r.ndmi_mean; }), borderColor:'#0369a1', yAxisID:'yIdx', tension:0.3, order:1 },
       { type:'line', label:'NDRE', data: view.rows.map(function (r) { return r.ndre_mean; }), borderColor:'#0f766e', yAxisID:'yIdx', tension:0.3, order:1 },
@@ -124,7 +129,7 @@
           x: { ticks: { color: '#94a3b8' }, grid: { color: '#1f2937' } },
           yIdx: { position: 'left', ticks: { color: '#94a3b8' }, grid: { color: '#1f2937' }, title: { display: true, text: 'NDVI / NDMI / NDRE', color: '#94a3b8' } },
           yMm: { position: 'right', ticks: { color: '#94a3b8' }, grid: { drawOnChartArea: false }, title: { display: true, text: 'mm', color: '#94a3b8' } },
-          yHours: { position: 'right', ticks: { color: '#94a3b8' }, grid: { drawOnChartArea: false }, title: { display: true, text: 'Horas VPD', color: '#94a3b8' } }
+          yHours: { position: 'right', min: 0, max: 100, ticks: { color: '#94a3b8' }, grid: { drawOnChartArea: false }, title: { display: true, text: '% horas VPD', color: '#94a3b8' } }
         }
       }
     });

@@ -825,6 +825,22 @@
     if (days < 1) days = 1;
     return days * 24;
   }
+  /** Horas VPD contadas. El % de la gráfica se calcula sobre este total, no sobre la duración del mes. */
+  function vpdHoursCounted(row) {
+    if (!row) return 0;
+    return (Number(row.vpd_hours_low) || 0) + (Number(row.vpd_hours_opt) || 0) + (Number(row.vpd_hours_high) || 0);
+  }
+  function vpdHoursSharePct(hours, row) {
+    var h = Number(hours);
+    var tot = vpdHoursCounted(row);
+    if (!Number.isFinite(h) || !(tot > 0)) return null;
+    return (h / tot) * 100;
+  }
+  function vpdHoursCellTitle(base, hours, row) {
+    var pct = vpdHoursSharePct(hours, row);
+    if (pct == null || hours == null || !Number.isFinite(Number(hours))) return base;
+    return base + ' · ' + Math.round(Number(hours)) + ' h · ' + (Math.round(pct * 10) / 10) + '%';
+  }
   function hourVpdValue(temp, hum, rad) {
     var r;
     if (Number.isFinite(rad) && typeof calculateVPDAdvanced === 'function' && typeof calculateLeafTempFromRadiation === 'function') {
@@ -1027,7 +1043,7 @@
             '<canvas id="lecturaChart"></canvas>' +
           '</div>' +
           '<div style="font-size:10.5px;color:#64748b;margin-top:6px;line-height:1.4;" data-i18n="radar.chart_help" id="lecturaChartHelp">' +
-            t('radar.chart_help', 'Izquierda: NDVI / NDMI / NDRE. Derecha: {unit} (ET₀, ETc si hay Kc, lluvia, riego, lluvia+riego). Barras tenues: horas VPD del periodo (<0.5 azul, 0.5–1.5 verde, >1.5 tinto). Total ≈ horas del periodo (15 d = 360 h).', { unit: lecturaDepthUnit() }) +
+            t('radar.chart_help', 'Izquierda: NDVI / NDMI / NDRE. Derecha: {unit} (ET₀, ETc si hay Kc, lluvia, riego, lluvia+riego). Barras tenues: % de las horas VPD del periodo (<0.5 azul, 0.5–1.5 verde, >1.5 tinto). Cada barra llega a 100%, así un mes corto se compara con uno largo.', { unit: lecturaDepthUnit() }) +
           '</div>' +
         '</div>' +
         '<div id="lecturaGallery" style="margin-top:14px;"></div>' +
@@ -1344,6 +1360,12 @@
       setLecturaFieldCell(tr, 'vpd_low', fmtNum(r.vpd_hours_low, 0), false);
       setLecturaFieldCell(tr, 'vpd_opt', fmtNum(r.vpd_hours_opt, 0), false);
       setLecturaFieldCell(tr, 'vpd_high', fmtNum(r.vpd_hours_high, 0), false);
+      var lowCell = tr.querySelector('[data-field="vpd_low"]');
+      var optCell = tr.querySelector('[data-field="vpd_opt"]');
+      var highCell = tr.querySelector('[data-field="vpd_high"]');
+      if (lowCell) lowCell.title = vpdHoursCellTitle(lecturaT('radar.vpd_hours_low_title', 'Horas VPD bajo'), r.vpd_hours_low, r);
+      if (optCell) optCell.title = vpdHoursCellTitle(lecturaT('radar.vpd_hours_opt_title', 'Horas VPD óptimo'), r.vpd_hours_opt, r);
+      if (highCell) highCell.title = vpdHoursCellTitle(lecturaT('radar.vpd_hours_high_title', 'Horas VPD alto'), r.vpd_hours_high, r);
       setLecturaFieldCell(tr, 'et0', fmtDepth(r.et0_sum), false);
       setLecturaFieldCell(tr, 'etc', fmtDepth(etcMmForRow(r, getClimateKcForLectura())), false);
       setLecturaFieldCell(tr, 'rain', fmtDepth(r.rain_sum), false);
@@ -1590,9 +1612,9 @@
         '<td data-field="vpd">' + fmtNum(r.vpd_mean, 2) + '</td>' +
         '<td data-field="vpd_max" title="' + esc(lecturaT('radar.col_vpd_max_title', 'VPD máximo horario del periodo.')) + '">' + fmtNum(r.vpd_max, 2) + '</td>' +
         '<td data-field="vpd_min" title="' + esc(lecturaT('radar.col_vpd_min_title', 'VPD mínimo horario del periodo.')) + '">' + fmtNum(r.vpd_min, 2) + '</td>' +
-        '<td data-field="vpd_low" title="' + esc(lecturaT('radar.vpd_hours_low_title', 'Horas VPD bajo')) + '">' + fmtNum(r.vpd_hours_low, 0) + '</td>' +
-        '<td data-field="vpd_opt" title="' + esc(lecturaT('radar.vpd_hours_opt_title', 'Horas VPD óptimo')) + '">' + fmtNum(r.vpd_hours_opt, 0) + '</td>' +
-        '<td data-field="vpd_high" title="' + esc(lecturaT('radar.vpd_hours_high_title', 'Horas VPD alto')) + '">' + fmtNum(r.vpd_hours_high, 0) + '</td>' +
+        '<td data-field="vpd_low" title="' + esc(vpdHoursCellTitle(lecturaT('radar.vpd_hours_low_title', 'Horas VPD bajo'), r.vpd_hours_low, r)) + '">' + fmtNum(r.vpd_hours_low, 0) + '</td>' +
+        '<td data-field="vpd_opt" title="' + esc(vpdHoursCellTitle(lecturaT('radar.vpd_hours_opt_title', 'Horas VPD óptimo'), r.vpd_hours_opt, r)) + '">' + fmtNum(r.vpd_hours_opt, 0) + '</td>' +
+        '<td data-field="vpd_high" title="' + esc(vpdHoursCellTitle(lecturaT('radar.vpd_hours_high_title', 'Horas VPD alto'), r.vpd_hours_high, r)) + '">' + fmtNum(r.vpd_hours_high, 0) + '</td>' +
         '<td data-field="et0">' + fmtDepth(r.et0_sum) + '</td>' +
         '<td data-field="etc" title="' + esc(lecturaT('radar.etc_acum_title', 'ETc = ET₀ × Kc (mismo Kc que en Clima).')) + '">' + fmtDepth(etcMmForRow(r, kcTable)) + '</td>' +
         '<td data-field="rain">' + fmtDepth(r.rain_sum) + '</td>' +
@@ -1922,16 +1944,7 @@
     if (row.vpd_min != null && Number.isFinite(Number(row.vpd_min))) {
       html += rowHtml(null, lecturaT('radar.tooltip_vpd_min', 'VPD mínimo') + ': ' + Number(row.vpd_min).toFixed(2) + ' kPa', false);
     }
-    var den =
-      row.vpd_hours_expected != null && Number(row.vpd_hours_expected) > 0
-        ? Number(row.vpd_hours_expected)
-        : periodHoursExpected(row.date_start, row.date_end);
-    if (!(den > 0)) {
-      den =
-        (Number(row.vpd_hours_low) || 0) +
-        (Number(row.vpd_hours_opt) || 0) +
-        (Number(row.vpd_hours_high) || 0);
-    }
+    var den = vpdHoursCounted(row);
     function hourLine(labelKey, fallback, hours, color) {
       if (hours == null || !Number.isFinite(Number(hours))) return '';
       var h = Number(hours);
@@ -2073,32 +2086,25 @@
       prefsFp !== lecturaChartPrefsFp ||
       waterFp !== lecturaChartWaterFp ||
       !lecturaChartIsAlive();
-    var hoursMax = 24;
-    rows.forEach(function (r) {
-      var exp = r.vpd_hours_expected != null
-        ? Number(r.vpd_hours_expected)
-        : periodHoursExpected(r.date_start, r.date_end);
-      var sumH = (Number(r.vpd_hours_low) || 0) + (Number(r.vpd_hours_opt) || 0) + (Number(r.vpd_hours_high) || 0);
-      hoursMax = Math.max(hoursMax, exp || 0, sumH);
-    });
+    var hoursMax = 100;
     var helpEl = document.getElementById('lecturaChartHelp');
     if (helpEl) {
       helpEl.textContent = lecturaT(
         'radar.chart_help',
-        'Izquierda: NDVI / NDMI / NDRE. Derecha: {unit} (ET₀, ETc si hay Kc en Clima, lluvia, riego, lluvia+riego). Barras tenues: horas VPD del periodo (<0.5 azul, 0.5–1.5 verde, >1.5 tinto). Total ≈ horas del periodo (15 d = 360 h).',
+        'Izquierda: NDVI / NDMI / NDRE. Derecha: {unit} (ET₀, ETc si hay Kc en Clima, lluvia, riego, lluvia+riego). Barras tenues: % de las horas VPD del periodo (<0.5 azul, 0.5–1.5 verde, >1.5 tinto). Cada barra llega a 100%, así un mes corto se compara con uno largo.',
         { unit: depthU }
       );
     }
-    var vpdLowLabel = lecturaT('radar.vpd_hours_low_label', 'Horas VPD <0.5');
-    var vpdOptLabel = lecturaT('radar.vpd_hours_opt_label', 'Horas VPD 0.5–1.5');
-    var vpdHighLabel = lecturaT('radar.vpd_hours_high_label', 'Horas VPD >1.5');
+    var vpdLowLabel = lecturaT('radar.vpd_hours_low_pct', '% VPD <0.5');
+    var vpdOptLabel = lecturaT('radar.vpd_hours_opt_pct', '% VPD 0.5–1.5');
+    var vpdHighLabel = lecturaT('radar.vpd_hours_high_pct', '% VPD >1.5');
     var ds = [
       {
         type: 'bar',
         seriesKey: 'vpdLow',
         label: vpdLowLabel,
         yAxisID: 'yHours',
-        data: rows.map(function (r) { return r.vpd_hours_low; }),
+        data: rows.map(function (r) { return vpdHoursSharePct(r.vpd_hours_low, r); }),
         backgroundColor: 'rgba(29, 78, 216, 0.26)',
         borderColor: 'rgba(29, 78, 216, 0.42)',
         borderWidth: 1,
@@ -2113,7 +2119,7 @@
         seriesKey: 'vpdOpt',
         label: vpdOptLabel,
         yAxisID: 'yHours',
-        data: rows.map(function (r) { return r.vpd_hours_opt; }),
+        data: rows.map(function (r) { return vpdHoursSharePct(r.vpd_hours_opt, r); }),
         backgroundColor: 'rgba(22, 163, 74, 0.18)',
         borderColor: 'rgba(22, 163, 74, 0.35)',
         borderWidth: 1,
@@ -2128,7 +2134,7 @@
         seriesKey: 'vpdHigh',
         label: vpdHighLabel,
         yAxisID: 'yHours',
-        data: rows.map(function (r) { return r.vpd_hours_high; }),
+        data: rows.map(function (r) { return vpdHoursSharePct(r.vpd_hours_high, r); }),
         backgroundColor: 'rgba(127, 29, 29, 0.26)',
         borderColor: 'rgba(127, 29, 29, 0.44)',
         borderWidth: 1,
@@ -3367,11 +3373,12 @@
     if (!container) return false;
     var target = 'poligono';
     if (tab === 'lectura') target = 'lectura';
+    else if (tab === 'humedad') target = 'humedad';
     else if (tab === 'edafico') target = 'edafico';
     var btn = container.querySelector('.radar-tab-button[data-radartab="' + target + '"]');
     if (!btn) return false;
     var contentId =
-      target === 'lectura' ? 'radarTabLectura' : target === 'edafico' ? 'radarTabEdafico' : 'radarTabPoligono';
+      target === 'lectura' ? 'radarTabLectura' : target === 'humedad' ? 'radarTabHumedad' : target === 'edafico' ? 'radarTabEdafico' : 'radarTabPoligono';
     container.querySelectorAll('.radar-tab-button').forEach(function (b) {
       var active = b === btn;
       b.classList.toggle('active', active);
@@ -3434,6 +3441,8 @@
         if (lecturaStateHasRows(st)) renderAll(st);
         if (!silent) autoShowLecturaImages();
       }
+    } else if (target === 'humedad') {
+      if (typeof window.initSoilMoistureTab === 'function') window.initSoilMoistureTab();
     } else if (target === 'edafico') {
       if (typeof window.initRadarEdafico === 'function') window.initRadarEdafico();
       else if (typeof window.refreshRadarEdaficoStatus === 'function') window.refreshRadarEdaficoStatus();
@@ -3594,21 +3603,14 @@
     var iHa = areaHa && franjaPct > 0 ? areaHa * (franjaPct / 100) : null;
 
     var labels = sorted.map(function (r) { return r.label || ''; });
-    var hoursMax = 24;
-    sorted.forEach(function (r) {
-      var exp = r.vpd_hours_expected != null
-        ? Number(r.vpd_hours_expected)
-        : periodHoursExpected(r.date_start, r.date_end);
-      var sumH = (Number(r.vpd_hours_low) || 0) + (Number(r.vpd_hours_opt) || 0) + (Number(r.vpd_hours_high) || 0);
-      hoursMax = Math.max(hoursMax, exp || 0, sumH);
-    });
+    var hoursMax = 100;
 
     var reportDatasets = [
             {
               type: 'bar',
-              label: 'Horas VPD <0.5',
+              label: lecturaT('radar.vpd_hours_low_pct', '% VPD <0.5'),
               yAxisID: 'yHours',
-              data: sorted.map(function (r) { return r.vpd_hours_low; }),
+              data: sorted.map(function (r) { return vpdHoursSharePct(r.vpd_hours_low, r); }),
               backgroundColor: 'rgba(29, 78, 216, 0.26)',
               borderColor: 'rgba(29, 78, 216, 0.42)',
               borderWidth: 1,
@@ -3617,9 +3619,9 @@
             },
             {
               type: 'bar',
-              label: 'Horas VPD 0.5–1.5',
+              label: lecturaT('radar.vpd_hours_opt_pct', '% VPD 0.5–1.5'),
               yAxisID: 'yHours',
-              data: sorted.map(function (r) { return r.vpd_hours_opt; }),
+              data: sorted.map(function (r) { return vpdHoursSharePct(r.vpd_hours_opt, r); }),
               backgroundColor: 'rgba(22, 163, 74, 0.18)',
               borderColor: 'rgba(22, 163, 74, 0.35)',
               borderWidth: 1,
@@ -3628,9 +3630,9 @@
             },
             {
               type: 'bar',
-              label: 'Horas VPD >1.5',
+              label: lecturaT('radar.vpd_hours_high_pct', '% VPD >1.5'),
               yAxisID: 'yHours',
-              data: sorted.map(function (r) { return r.vpd_hours_high; }),
+              data: sorted.map(function (r) { return vpdHoursSharePct(r.vpd_hours_high, r); }),
               backgroundColor: 'rgba(127, 29, 29, 0.26)',
               borderColor: 'rgba(127, 29, 29, 0.44)',
               borderWidth: 1,

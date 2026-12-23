@@ -211,10 +211,15 @@
   }
 
   var STICKY_Y_AXIS_W = 56;
+  var STICKY_HEAT_AXIS_W = 118;
+  var HEAT_TEMP_COLOR = '#c2410c';
+  var HEAT_RAD_COLOR = '#ca8a04';
 
-  function chartViewportHtml(canvasId, widthPx, heightPx, scrollHint, enableScroll, legendItems) {
+  function chartViewportHtml(canvasId, widthPx, heightPx, scrollHint, enableScroll, legendItems, stickyAxisW) {
     var h = heightPx || HOURLY_CHART_HEIGHT;
     var innerH = h - 12;
+    var axisW = stickyAxisW || STICKY_Y_AXIS_W;
+    var axisClass = axisW > STICKY_Y_AXIS_W ? ' is-dual' : '';
     var hint = scrollHint
       ? '<p style="margin:0 0 6px 0;font-size:11px;color:#9a3412;">↔️ ' +
         scrollHint +
@@ -247,16 +252,20 @@
       ? '<div class="np-thermal-chart-shell" style="display:flex;align-items:stretch;width:100%;max-width:100%;min-width:0;height:' +
         innerH +
         'px;box-sizing:border-box;">' +
-        '<canvas class="np-thermal-yaxis-sticky" data-yaxis-for="' +
+        '<canvas class="np-thermal-yaxis-sticky' +
+        axisClass +
+        '" data-yaxis-for="' +
         canvasId +
+        '" data-axis-w="' +
+        axisW +
         '" width="' +
-        STICKY_Y_AXIS_W +
+        axisW +
         '" height="' +
         innerH +
         '" style="flex:0 0 ' +
-        STICKY_Y_AXIS_W +
+        axisW +
         'px;width:' +
-        STICKY_Y_AXIS_W +
+        axisW +
         'px;height:' +
         innerH +
         'px;display:block;background:#fff;border-right:1px solid #fed7aa;"></canvas>' +
@@ -296,6 +305,55 @@
     return String(val);
   }
 
+  function stickyAxisWidth(sticky) {
+    var raw = sticky && sticky.getAttribute('data-axis-w');
+    var n = raw ? Number(raw) : STICKY_Y_AXIS_W;
+    return Number.isFinite(n) && n > 0 ? n : STICKY_Y_AXIS_W;
+  }
+
+  function stickyTickY(scale, tick, ti, area, h) {
+    var y =
+      typeof scale.getPixelForTick === 'function'
+        ? scale.getPixelForTick(ti)
+        : scale.getPixelForValue(tick && tick.value != null ? tick.value : tick);
+    if (!Number.isFinite(y) || y < area.top - 8 || y > area.bottom + 8) return null;
+    // El número se dibuja centrado en la marca; si la marca queda al borde, el texto se corta.
+    if (y < 8) y = 8;
+    if (y > h - 8) y = h - 8;
+    return y;
+  }
+
+  function paintStickyScaleColumn(ctx, scale, area, h, col) {
+    if (!scale || !col) return;
+    var title =
+      (scale.options && scale.options.title && scale.options.title.text) || col.fallbackTitle || '';
+    ctx.font = '10px system-ui, -apple-system, sans-serif';
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'middle';
+    (scale.ticks || []).forEach(function (tick, ti) {
+      var y = stickyTickY(scale, tick, ti, area, h);
+      if (y == null) return;
+      ctx.fillStyle = col.color;
+      ctx.fillText(formatStickyTickLabel(scale, tick), col.labelRight, y);
+      ctx.strokeStyle = col.color;
+      ctx.beginPath();
+      ctx.moveTo(col.tickLeft, y);
+      ctx.lineTo(col.tickRight, y);
+      ctx.stroke();
+    });
+    if (title) {
+      ctx.save();
+      ctx.translate(col.titleX, (area.top + area.bottom) / 2);
+      ctx.rotate(-Math.PI / 2);
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = '600 10px system-ui, -apple-system, sans-serif';
+      ctx.fillStyle = col.titleColor || col.color;
+      ctx.fillText(String(title), 0, 0);
+      ctx.restore();
+    }
+  }
+
   function paintStickyYAxis(chart, canvasId, scaleIds) {
     if (!chart || !canvasId) return;
     var sticky = document.querySelector(
@@ -306,58 +364,69 @@
     var main = chart.canvas;
     if (!area || !main) return;
     var h = main.clientHeight || main.height || HOURLY_CHART_HEIGHT;
+    var axisW = stickyAxisWidth(sticky);
     var dpr = w.devicePixelRatio || 1;
-    sticky.width = Math.max(1, Math.round(STICKY_Y_AXIS_W * dpr));
+    sticky.width = Math.max(1, Math.round(axisW * dpr));
     sticky.height = Math.max(1, Math.round(h * dpr));
-    sticky.style.width = STICKY_Y_AXIS_W + 'px';
+    sticky.style.width = axisW + 'px';
     sticky.style.height = h + 'px';
-    sticky.style.flex = '0 0 ' + STICKY_Y_AXIS_W + 'px';
+    sticky.style.flex = '0 0 ' + axisW + 'px';
     var ctx = sticky.getContext('2d');
     if (!ctx) return;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.clearRect(0, 0, STICKY_Y_AXIS_W, h);
+    ctx.clearRect(0, 0, axisW, h);
     ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, 0, STICKY_Y_AXIS_W, h);
+    ctx.fillRect(0, 0, axisW, h);
 
     var ids = scaleIds && scaleIds.length ? scaleIds : ['y'];
+    if (ids.length > 1) {
+      var radScale = chart.scales && chart.scales[ids[0]];
+      var tempScale = chart.scales && chart.scales[ids[1]];
+      if (!radScale || !tempScale) return;
+      ctx.strokeStyle = 'rgba(254, 215, 170, 0.9)';
+      ctx.beginPath();
+      ctx.moveTo(62.5, area.top);
+      ctx.lineTo(62.5, area.bottom);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(axisW - 0.5, area.top);
+      ctx.lineTo(axisW - 0.5, area.bottom);
+      ctx.stroke();
+      paintStickyScaleColumn(ctx, radScale, area, h, {
+        color: HEAT_RAD_COLOR,
+        fallbackTitle: 'W/m²',
+        titleX: 11,
+        labelRight: 52,
+        tickLeft: 54,
+        tickRight: 62
+      });
+      paintStickyScaleColumn(ctx, tempScale, area, h, {
+        color: HEAT_TEMP_COLOR,
+        fallbackTitle: tempSymbol(),
+        titleX: 74,
+        labelRight: axisW - 8,
+        tickLeft: axisW - 6,
+        tickRight: axisW
+      });
+      return;
+    }
+
     var scale = chart.scales && chart.scales[ids[0]];
     if (!scale) return;
-    var title =
-      (scale.options && scale.options.title && scale.options.title.text) || tempSymbol();
     ctx.strokeStyle = 'rgba(254, 215, 170, 0.9)';
     ctx.beginPath();
-    ctx.moveTo(STICKY_Y_AXIS_W - 0.5, area.top);
-    ctx.lineTo(STICKY_Y_AXIS_W - 0.5, area.bottom);
+    ctx.moveTo(axisW - 0.5, area.top);
+    ctx.lineTo(axisW - 0.5, area.bottom);
     ctx.stroke();
-    ctx.fillStyle = '#7c2d12';
-    ctx.font = '10px system-ui, -apple-system, sans-serif';
-    ctx.textAlign = 'right';
-    ctx.textBaseline = 'middle';
-    (scale.ticks || []).forEach(function (tick, ti) {
-      var y =
-        typeof scale.getPixelForTick === 'function'
-          ? scale.getPixelForTick(ti)
-          : scale.getPixelForValue(tick && tick.value != null ? tick.value : tick);
-      if (!Number.isFinite(y) || y < area.top - 4 || y > area.bottom + 4) return;
-      ctx.fillStyle = '#7c2d12';
-      ctx.fillText(formatStickyTickLabel(scale, tick), STICKY_Y_AXIS_W - 8, y);
-      ctx.strokeStyle = 'rgba(154, 52, 18, 0.35)';
-      ctx.beginPath();
-      ctx.moveTo(STICKY_Y_AXIS_W - 6, y);
-      ctx.lineTo(STICKY_Y_AXIS_W, y);
-      ctx.stroke();
+    paintStickyScaleColumn(ctx, scale, area, h, {
+      color: '#7c2d12',
+      titleColor: '#9a3412',
+      fallbackTitle: tempSymbol(),
+      titleX: 12,
+      labelRight: axisW - 8,
+      tickLeft: axisW - 6,
+      tickRight: axisW
     });
-    if (title) {
-      ctx.save();
-      ctx.translate(12, (area.top + area.bottom) / 2);
-      ctx.rotate(-Math.PI / 2);
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.font = '600 10px system-ui, -apple-system, sans-serif';
-      ctx.fillStyle = '#9a3412';
-      ctx.fillText(String(title), 0, 0);
-      ctx.restore();
-    }
   }
 
   function stickyYAxisPlugin(canvasId, scaleIds, enabled) {
@@ -1901,7 +1970,8 @@
         HOURLY_CHART_HEIGHT,
         scrollHint,
         hourlyScroll,
-        heatLegendItems
+        heatLegendItems,
+        STICKY_HEAT_AXIS_W
       ) +
       '<p style="margin:8px 0 0;font-size:13px;color:#7c2d12;">' +
       t('Pico de radiación (no se suman watts):', 'Peak radiation (watts are not summed):') +
@@ -2142,7 +2212,8 @@
     var dataMax = yVals.length ? Math.max.apply(null, yVals) : frostLine + 10;
     // Siempre incluir el umbral con aire debajo, para que la “línea de helada” no quede pegada al borde.
     var yMin = Math.min(dataMin, frostLine) - frostPad;
-    var yMax = Math.max(dataMax, frostLine + frostPad) + frostPad;
+    // Aire extra arriba: la escala sigue el máximo real, y el número de arriba no queda pegado al borde.
+    var yMax = Math.max(dataMax, frostLine + frostPad) + frostPad + (isUs() ? 2 : 1);
     var heightPxFrost = 268;
     lockThermalCanvasSize(canvas, widthPx, heightPxFrost);
     var chart = new w.Chart(canvas.getContext('2d'), {
@@ -2193,6 +2264,7 @@
         maintainAspectRatio: false,
         animation: false,
         interaction: { mode: 'index', intersect: false },
+        layout: { padding: { top: 12, bottom: 2, left: 0, right: 6 } },
         plugins: {
           legend: { display: false }
         },
@@ -2256,8 +2328,8 @@
             data: rows.map(function (r) {
               return fromSiTemp(r.airTemp);
             }),
-            borderColor: '#c2410c',
-            backgroundColor: '#c2410c',
+            borderColor: HEAT_TEMP_COLOR,
+            backgroundColor: HEAT_TEMP_COLOR,
             yAxisID: 'yTemp',
             borderWidth: 2,
             pointRadius: rows.length > 48 ? 0 : 2,
@@ -2302,8 +2374,10 @@
           yTemp: {
             type: 'linear',
             position: 'left',
-            title: { display: !hourlyScroll, text: tempSymbol() },
-            ticks: { display: !hourlyScroll },
+            weight: 1,
+            title: { display: !hourlyScroll, text: tempSymbol(), color: HEAT_TEMP_COLOR },
+            ticks: { display: !hourlyScroll, color: HEAT_TEMP_COLOR },
+            border: { color: HEAT_TEMP_COLOR },
             afterFit: hourlyScroll
               ? function (axis) {
                   axis.width = 10;
@@ -2312,23 +2386,31 @@
           },
           yRad: {
             type: 'linear',
-            position: 'right',
-            title: { display: true, text: 'W/m²' },
+            position: 'left',
+            weight: 2,
+            title: { display: !hourlyScroll, text: 'W/m²', color: HEAT_RAD_COLOR },
+            ticks: { display: !hourlyScroll, color: HEAT_RAD_COLOR },
+            border: { color: HEAT_RAD_COLOR },
             grid: { drawOnChartArea: false },
-            beginAtZero: true
+            beginAtZero: true,
+            afterFit: hourlyScroll
+              ? function (axis) {
+                  axis.width = 0;
+                }
+              : undefined
           }
         }
       },
       plugins: [
         dayBoundaryPlugin(heatLabels, hourlyScroll),
-        stickyYAxisPlugin('thermal-chart-heat', ['yTemp'], hourlyScroll)
+        stickyYAxisPlugin('thermal-chart-heat', ['yRad', 'yTemp'], hourlyScroll)
       ]
     });
     lockThermalCanvasSize(canvas, widthPx, heightPx);
     try {
       chart.resize();
     } catch (eResizeH) {}
-    if (hourlyScroll) paintStickyYAxis(chart, 'thermal-chart-heat', ['yTemp']);
+    if (hourlyScroll) paintStickyYAxis(chart, 'thermal-chart-heat', ['yRad', 'yTemp']);
     chartInstances.push(chart);
   }
 
@@ -2617,15 +2699,258 @@
   /** No-op: se dejaron de ocultar profundidades; se muestran las 4 siempre. */
   function bindThermalDepthToggles() {}
 
+  function thermalGranularityLabel(granularity, lang) {
+    var g = String(granularity || '');
+    if (lang === 'en') {
+      if (g === 'hourly') return 'Hourly';
+      if (g === 'weekly') return 'Weekly';
+      if (g === 'monthly') return 'Monthly';
+      if (g === 'yearly') return 'Yearly';
+      return 'Daily';
+    }
+    if (g === 'hourly') return 'Hora';
+    if (g === 'weekly') return 'Semanal';
+    if (g === 'monthly') return 'Mensual';
+    if (g === 'yearly') return 'Anual';
+    return 'Diario';
+  }
+
+  function rowsFromThermalSeries(series) {
+    if (!series || !Array.isArray(series.at) || !series.at.length) return [];
+    return series.at.map(function (at, i) {
+      return {
+        at: at,
+        date: String(at || '').slice(0, 10),
+        airTemp: series.airTemp ? series.airTemp[i] : null,
+        dewPoint: series.dewPoint ? series.dewPoint[i] : null,
+        windSpeed: series.windSpeed ? series.windSpeed[i] : null,
+        cloudCover: series.cloudCover ? series.cloudCover[i] : null,
+        shortwaveRadiationWm2: series.shortwaveRadiationWm2 ? series.shortwaveRadiationWm2[i] : null,
+        soil0: series.soil0 ? series.soil0[i] : null,
+        soil6: series.soil6 ? series.soil6[i] : null,
+        soil18: series.soil18 ? series.soil18[i] : null,
+        soil54: series.soil54 ? series.soil54[i] : null
+      };
+    });
+  }
+
+  function thermalRowsOf(result) {
+    if (!result || typeof result !== 'object') return [];
+    if (Array.isArray(result.hourlyRows) && result.hourlyRows.length) return result.hourlyRows;
+    return rowsFromThermalSeries(result.hourlySeries);
+  }
+
+  function thermalAirAndSoilExtremes(rows) {
+    var maxAir = null;
+    var maxAirAt = null;
+    var soil = DEPTHS.map(function (depth) {
+      return { depth: depth.label, min: null, minAt: null, max: null, maxAt: null };
+    });
+    (rows || []).forEach(function (row) {
+      var air = numOrNull(row && row.airTemp);
+      if (air != null && (maxAir == null || air > maxAir)) {
+        maxAir = air;
+        maxAirAt = row.at || null;
+      }
+      DEPTHS.forEach(function (depth, idx) {
+        var value = numOrNull(row && row[depth.key]);
+        if (value == null) return;
+        var slot = soil[idx];
+        if (slot.min == null || value < slot.min) {
+          slot.min = value;
+          slot.minAt = row.at || null;
+        }
+        if (slot.max == null || value > slot.max) {
+          slot.max = value;
+          slot.maxAt = row.at || null;
+        }
+      });
+    });
+    return { maxAir: maxAir, maxAirAt: maxAirAt, soil: soil };
+  }
+
+  function thermalWhen(at) {
+    if (!at) return '';
+    return String(at).replace('T', ' ').slice(0, 16);
+  }
+
+  /**
+   * Bloque estático para el reporte PDF y el panel admin.
+   * Usa el resumen guardado. Si hay serie horaria, completa mínima, máxima y suelo.
+   */
+  function getClimateThermalReportHtml(escapeHtml, opts) {
+    opts = opts || {};
+    var lang = opts.language === 'en' ? 'en' : 'es';
+    var rt = function (es, en) {
+      return lang === 'en' ? en : es;
+    };
+    var esc = typeof escapeHtml === 'function' ? escapeHtml : function (s) {
+      return String(s == null ? '' : s);
+    };
+    var ca = opts.climateAnalysis;
+    if (!ca) {
+      var project = getProject();
+      ca = project && project.climateAnalysis ? project.climateAnalysis : null;
+    }
+    var thermal = ca && ca.thermalRisk && typeof ca.thermalRisk === 'object' ? ca.thermalRisk : null;
+    var result = thermal && thermal.lastResult && typeof thermal.lastResult === 'object' ? thermal.lastResult : null;
+    if (!result && !opts.climateAnalysis) {
+      result = loadThermalSeriesLocal();
+    }
+    if (!result) return '';
+    var rows = thermalRowsOf(result);
+    if (!rows.length && (!opts.climateAnalysis || opts.allowLocalSeries)) {
+      var local = loadThermalSeriesLocal();
+      if (local) {
+        rows = thermalRowsOf(local);
+        if ((!result.stats || !result.periodRows) && local.stats) {
+          result = Object.assign({}, result, {
+            stats: result.stats || local.stats,
+            periodRows: result.periodRows || local.periodRows,
+            meta: result.meta || local.meta
+          });
+        }
+      }
+    }
+    var stats = rows.length ? analyzeRows(rows) : result.stats;
+    if (!stats || typeof stats !== 'object') return '';
+    var extras = rows.length ? thermalAirAndSoilExtremes(rows) : { maxAir: stats.maxAir, maxAirAt: stats.maxAirAt, soil: [] };
+    var meta = result.meta || thermal.rangeState || {};
+    var granularity = meta.granularity || (thermal.rangeState && thermal.rangeState.granularity) || '';
+    var periodRows = rows.length
+      ? aggregateByPeriod(rows, granularity || 'daily')
+      : Array.isArray(result.periodRows)
+        ? result.periodRows
+        : [];
+
+    var build = function () {
+      var cell = 'padding:5px 6px;border:1px solid #e2e8f0;text-align:center;';
+      var headCell = 'padding:6px;border:1px solid #e2e8f0;background:#f8fafc;';
+      var html =
+        '<div class="report-block"><div class="report-block-title">🌡️ ' +
+        rt('Riesgo térmico', 'Thermal risk') +
+        '</div>' +
+        '<p style="margin:0 0 8px;font-size:13px;">' +
+        '<strong>' + rt('Vista', 'View') + ':</strong> ' +
+        esc(thermalGranularityLabel(granularity, lang)) +
+        ' · ' +
+        esc(meta.startDate || '—') +
+        ' → ' +
+        esc(meta.endDate || '—') +
+        '</p>' +
+        '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;font-size:13px;margin:0 0 10px;">' +
+        '<div><strong>' + rt('Mínima del aire', 'Air minimum') + ':</strong> ' + fmtTemp(stats.minAir) +
+        (stats.minAirAt ? ' · ' + esc(thermalWhen(stats.minAirAt)) : '') +
+        '</div>' +
+        '<div><strong>' + rt('Máxima del aire', 'Air maximum') + ':</strong> ' + fmtTemp(extras.maxAir) +
+        (extras.maxAirAt ? ' · ' + esc(thermalWhen(extras.maxAirAt)) : '') +
+        '</div>' +
+        '<div><strong>' + rt('Helada', 'Frost') + ':</strong> ' + (stats.frostHours || 0) + ' h ≤ ' + fmtTemp(FROST_THRESHOLD, 0) + '</div>' +
+        '<div><strong>' + rt('Suelo bajo', 'Soil low') + ':</strong> ' + (stats.soilHoursBelow || 0) + ' h &lt; ' + fmtTemp(SOIL_REF_LO, 0) + '</div>' +
+        '<div><strong>' + rt('Suelo alto', 'Soil high') + ':</strong> ' + (stats.soilHoursAbove || 0) + ' h &gt; ' + fmtTemp(SOIL_REF_HI, 0) + '</div>' +
+        '<div><strong>' + rt('Pico de radiación', 'Peak radiation') + ':</strong> ' +
+        (stats.peakRad != null ? Math.round(stats.peakRad) + ' W/m²' : '—') +
+        (stats.peakRadAt ? ' · ' + esc(thermalWhen(stats.peakRadAt)) : '') +
+        '</div></div>' +
+        '<p style="margin:0 0 10px;font-size:12px;color:#64748b;">' +
+        rt(
+          'El calor se lee por el pico de radiación. Los watts no se suman.',
+          'Heat is read from the radiation peak. Watts are not summed.'
+        ) +
+        '</p>';
+
+      if (extras.soil && extras.soil.some(function (slot) { return slot.min != null || slot.max != null; })) {
+        html +=
+          '<div class="report-table-wrap"><table class="report-admin-table" style="font-size:11px;width:100%;border-collapse:collapse;"><thead><tr>' +
+          '<th style="' + headCell + '">' + rt('Suelo', 'Soil') + '</th>' +
+          '<th style="' + headCell + '">' + rt('Mínima', 'Minimum') + '</th>' +
+          '<th style="' + headCell + '">' + rt('Máxima', 'Maximum') + '</th>' +
+          '</tr></thead><tbody>' +
+          extras.soil.map(function (slot) {
+            return (
+              '<tr><td style="' + cell + '">' + esc(slot.depth) + '</td>' +
+              '<td style="' + cell + '">' + fmtTemp(slot.min) + '</td>' +
+              '<td style="' + cell + '">' + fmtTemp(slot.max) + '</td></tr>'
+            );
+          }).join('') +
+          '</tbody></table></div>';
+      }
+
+      if (periodRows.length && granularity !== 'hourly') {
+        html +=
+          '<p style="margin:12px 0 6px;font-size:13px;font-weight:600;">' + rt('Resumen por periodo', 'Period summary') + '</p>' +
+          '<div class="report-table-wrap"><table class="report-admin-table" style="font-size:11px;width:100%;border-collapse:collapse;"><thead><tr>' +
+          '<th style="' + headCell + '">' + rt('Periodo', 'Period') + '</th>' +
+          '<th style="' + headCell + '">' + rt('T mín aire', 'Min air T') + '</th>' +
+          '<th style="' + headCell + '">' + rt('H helada', 'Frost h') + '</th>' +
+          '<th style="' + headCell + '">' + rt('Suelo bajo', 'Soil low') + '</th>' +
+          '<th style="' + headCell + '">' + rt('Suelo alto', 'Soil high') + '</th>' +
+          '<th style="' + headCell + '">' + rt('Pico rad.', 'Peak rad.') + '</th>' +
+          '</tr></thead><tbody>' +
+          periodRows.map(function (row) {
+            return (
+              '<tr><td style="' + cell + '">' + esc(row.period || '—') + '</td>' +
+              '<td style="' + cell + '">' + fmtTempNum(row.minAir) + '</td>' +
+              '<td style="' + cell + '">' + (row.frostHours != null ? row.frostHours : '—') + '</td>' +
+              '<td style="' + cell + '">' + (row.soilHoursBelow != null ? row.soilHoursBelow : '—') + '</td>' +
+              '<td style="' + cell + '">' + (row.soilHoursAbove != null ? row.soilHoursAbove : '—') + '</td>' +
+              '<td style="' + cell + '">' + (row.peakRad != null ? Math.round(row.peakRad) : '—') + '</td></tr>'
+            );
+          }).join('') +
+          '</tbody></table></div>';
+      }
+
+      var nights = Array.isArray(stats.nightFrostDetails) ? stats.nightFrostDetails.slice(0, 24) : [];
+      if (nights.length) {
+        html +=
+          '<p style="margin:12px 0 6px;font-size:13px;font-weight:600;">' + rt('Helada nocturna', 'Night frost') + '</p>' +
+          '<div class="report-table-wrap"><table class="report-admin-table" style="font-size:11px;width:100%;border-collapse:collapse;"><thead><tr>' +
+          '<th style="' + headCell + '">' + rt('Hora', 'Hour') + '</th>' +
+          '<th style="' + headCell + '">' + rt('Aire', 'Air') + '</th>' +
+          '<th style="' + headCell + '">' + rt('Rocío', 'Dew point') + '</th>' +
+          '<th style="' + headCell + '">' + rt('Viento', 'Wind') + '</th>' +
+          '<th style="' + headCell + '">0 cm</th>' +
+          '</tr></thead><tbody>' +
+          nights.map(function (row) {
+            return (
+              '<tr><td style="' + cell + '">' + esc(thermalWhen(row.at)) + '</td>' +
+              '<td style="' + cell + '">' + fmtTemp(row.airTemp) + '</td>' +
+              '<td style="' + cell + '">' + fmtTemp(row.dewPoint) + '</td>' +
+              '<td style="' + cell + '">' + fmtWind(row.windSpeed) + '</td>' +
+              '<td style="' + cell + '">' + fmtTemp(row.soil0) + '</td></tr>'
+            );
+          }).join('') +
+          '</tbody></table></div>';
+      }
+      html += '</div>';
+      return html;
+    };
+
+    if (
+      (opts.unit_system || opts.language) &&
+      w.NpWaterClimateUI &&
+      typeof w.NpWaterClimateUI.withUnitSystem === 'function' &&
+      typeof w.NpWaterClimateUI.withLanguage === 'function'
+    ) {
+      var unit = opts.unit_system === 'us_customary' ? 'us_customary' : 'metric';
+      return w.NpWaterClimateUI.withLanguage(lang, function () {
+        return w.NpWaterClimateUI.withUnitSystem(unit, build);
+      });
+    }
+    return build();
+  }
+
   w.NpThermalRisk = {
     createClimateThermalRiskTabHTML: createClimateThermalRiskTabHTML,
     fetchThermalRiskSeries: fetchThermalRiskSeries,
     syncThermalRangeGranularityUi: syncThermalRangeGranularityUi,
     restoreThermalRiskIfNeeded: restoreThermalRiskIfNeeded,
     bindThermalDepthToggles: bindThermalDepthToggles,
+    getClimateThermalReportHtml: getClimateThermalReportHtml,
     SOIL_REF_LO: SOIL_REF_LO,
     SOIL_REF_HI: SOIL_REF_HI
   };
+  w.getClimateThermalReportHtml = getClimateThermalReportHtml;
   w.createClimateThermalRiskTabHTML = createClimateThermalRiskTabHTML;
   w.fetchThermalRiskSeries = fetchThermalRiskSeries;
   w.syncThermalRangeGranularityUi = syncThermalRangeGranularityUi;

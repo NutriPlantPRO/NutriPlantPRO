@@ -24,7 +24,9 @@ var suites = [
   require('./irrigation-uniformity-core.test.js'),
   require('./rentabilidad-core.test.js'),
   require('./public-mcp.test.js'),
-  require('./admin-mcp.test.js')
+  require('./admin-mcp.test.js'),
+  require('./thermal-report.test.js'),
+  require('./soil-moisture.test.js')
 ];
 
 (async function () {

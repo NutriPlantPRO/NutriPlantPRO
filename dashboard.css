@@ -1270,6 +1270,10 @@ body.np-dashboard.np-ios-touch .sidebar-overlay.show {
   max-width: 56px !important;
   flex: 0 0 56px;
 }
+.np-thermal-chart-viewport canvas.np-thermal-yaxis-sticky.is-dual {
+  max-width: 118px !important;
+  flex: 0 0 118px;
+}
 
 /* Leyenda fija fuera del scroll interno (VPD / riesgo térmico) */
 .np-chart-ext-legend {

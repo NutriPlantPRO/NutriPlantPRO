@@ -438,6 +438,10 @@ function buildView(table, projectName) {
     start_date: meta.startDate || null,
     end_date: meta.endDate || null,
     limits_note: limitsNote(meta.granularity),
+    chart_note:
+      meta.granularity === 'hourly'
+        ? 'La gráfica es la curva de VPD hora a hora, con la banda óptima de 0.5 a 1.5 kPa.'
+        : 'La gráfica de barras muestra el porcentaje de horas de cada zona VPD sobre las horas contadas de esa barra. Cada barra llega a 100%, así un periodo corto se compara con uno largo. La tabla sigue en horas. Un año resume por mes. PDF y admin usan la misma gráfica.',
     optimal_min: 0.5,
     optimal_max: 1.5,
     chart_kind:

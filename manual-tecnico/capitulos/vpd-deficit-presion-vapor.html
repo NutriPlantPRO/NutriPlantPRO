@@ -237,12 +237,12 @@
         <tr><td>ET₀ (mm)</td><td>Open-Meteo diario <code>et0_fao_evapotranspiration</code> → <strong>suma</strong></td></tr>
         <tr><td>Lluvia (mm)</td><td>Open-Meteo diario <code>precipitation_sum</code> → <strong>suma</strong></td></tr>
         <tr><td>Riego (m³ / mm)</td><td>Input manual; conversión m³↔mm con % de franja regada</td></tr>
-        <tr><td>Horas VPD</td><td>Horas del periodo con VPD &lt;0.5 / 0.5–1.5 / &gt;1.5 kPa (Open-Meteo). En la gráfica, al pasar el cursor, cada rango muestra <strong>horas y % del total de horas del periodo</strong> (p. ej. 15 d ≈ 360 h).</td></tr>
+        <tr><td>Horas VPD</td><td>Horas del periodo con VPD &lt;0.5 / 0.5–1.5 / &gt;1.5 kPa (Open-Meteo). La tabla muestra horas. En la gráfica, las barras son el <strong>% de las horas contadas</strong> del periodo. Cada barra llega a 100%, así un periodo corto se compara con uno largo. El cursor muestra horas y %.</td></tr>
       </tbody>
     </table>
     <p>
-      Debajo: <strong>gráfica</strong> (líneas NDVI/NDMI/NDRE/ET₀/lluvia/riego + barras de horas VPD) y
-      <strong>miniaturas NDVI | NDMI | NDRE | RGB</strong> por periodo (clic para ver grande). También en PDF y panel admin.
+      Debajo: <strong>gráfica</strong> (líneas NDVI/NDMI/NDRE/ET₀/lluvia/riego + barras del % de horas VPD) y
+      <strong>miniaturas NDVI | NDMI | NDRE | RGB</strong> por periodo (clic para ver grande). También en PDF y panel admin, con la misma gráfica de porcentaje.
       Si hay <strong>Kc</strong> guardado en Clima (balance hídrico), la gráfica añade
       <strong>ETc = ET₀ × Kc</strong> por periodo (eje mm; Kc constante), para cruzar demanda del cultivo con índices, lluvia y riego.
     </p>
@@ -269,7 +269,10 @@
     <h2>En el proyecto</h2>
     <p>
       <strong>VPD:</strong> calculadoras simple y avanzada, historial de cálculos y series por día/semana/mes
-      (máximos por fecha). <strong>Lluvia y ET₀:</strong> tablas mensuales y
+      (máximos por fecha). En <strong>Serie VPD por rango</strong>, Diario, Semanal, Mensual y Un año dibujan
+      la gráfica de barras con el <strong>% de horas</strong> de cada zona VPD sobre las horas contadas de esa barra.
+      Cada barra llega a 100%. La tabla sigue en horas. Un año resume por mes, de hoy menos 1 año hasta hoy.
+      Vista Hora es la curva de VPD hora a hora. PDF y panel admin muestran la misma gráfica. <strong>Lluvia y ET₀:</strong> tablas mensuales y
       <a href="balance-hidrico-riego-clima.html">calculadora de balance hídrico</a> (déficit y riego rápido).
       <strong>Radar Satelital:</strong> (1) Radar del cultivo / capas NDVI-NDMI-NDRE-RGB + relieve DEM (Pendiente/Altura, Generar relieve, 0 créditos), «Ver en mapa» e historial Pilot
       (máx. 250 ha); (2) Lectura Satelital con tabla, gráfica y galería por periodos;
@@ -456,12 +459,12 @@
         <tr><td>ET₀ (mm)</td><td>Daily Open-Meteo <code>et0_fao_evapotranspiration</code> → <strong>sum</strong></td></tr>
         <tr><td>Rain (mm)</td><td>Daily Open-Meteo <code>precipitation_sum</code> → <strong>sum</strong></td></tr>
         <tr><td>Irrigation (m³ / mm)</td><td>Manual input; m³↔mm conversion with % irrigated strip</td></tr>
-        <tr><td>VPD hours</td><td>Hours in the period with VPD &lt;0.5 / 0.5–1.5 / &gt;1.5 kPa (Open-Meteo). On the chart, hovering each range shows <strong>hours and % of total period hours</strong> (e.g. 15 d ≈ 360 h).</td></tr>
+        <tr><td>VPD hours</td><td>Hours in the period with VPD &lt;0.5 / 0.5–1.5 / &gt;1.5 kPa (Open-Meteo). The table shows hours. On the chart, the bars are the <strong>% of counted hours</strong> in the period. Each bar reaches 100%, so a short period can be compared with a long one. Hovering shows hours and %.</td></tr>
       </tbody>
     </table>
     <p>
-      Below: <strong>chart</strong> (NDVI/NDMI/NDRE/ET₀/rain/irrigation lines + VPD-hour bars) and
-      <strong>NDVI | NDMI | NDRE | RGB thumbnails</strong> per period (click to enlarge). Also in PDF and admin panel.
+      Below: <strong>chart</strong> (NDVI/NDMI/NDRE/ET₀/rain/irrigation lines + bars of the % of VPD hours) and
+      <strong>NDVI | NDMI | NDRE | RGB thumbnails</strong> per period (click to enlarge). Also in PDF and admin panel, with the same percentage chart.
       If a <strong>Kc</strong> is saved in Climate (water balance), the chart adds
       <strong>ETc = ET₀ × Kc</strong> per period (mm axis; constant Kc), to cross crop demand with indices, rain and irrigation.
     </p>
@@ -488,7 +491,10 @@
     <h2>In the project</h2>
     <p>
       <strong>VPD:</strong> simple and advanced calculators, calculation history and series by day/week/month
-      (maxima by date). <strong>Rain and ET₀:</strong> monthly tables and
+      (maxima by date). In <strong>VPD Series by range</strong>, Daily, Weekly, Monthly and One year draw
+      the bar chart with the <strong>% of hours</strong> in each VPD zone over the counted hours of that bar.
+      Each bar reaches 100%. The table stays in hours. One year summarizes by month, from today minus 1 year through today.
+      Hour view is the hour-by-hour VPD curve. PDF and admin show the same chart. <strong>Rain and ET₀:</strong> monthly tables and
       <a href="balance-hidrico-riego-clima.html">water balance calculator</a> (deficit and quick irrigation).
       <strong>Satellite Radar:</strong> (1) Crop Radar / NDVI-NDMI-NDRE-RGB layers + DEM relief (Slope/Elevation, Generate relief, 0 credits), “View on map” and Pilot history
       (max. 250 ha); (2) Satellite Reading with table, chart and gallery by periods;

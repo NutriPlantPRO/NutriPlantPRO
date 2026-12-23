@@ -2889,7 +2889,7 @@ window.np_captureRadarSessionState = function np_captureRadarSessionState() {
   try {
     const btn = document.querySelector('.radar-satelital-container .radar-tab-button.active');
     const t = btn && btn.getAttribute('data-radartab');
-    if (t === 'lectura' || t === 'poligono') internalTab = t;
+    if (t === 'lectura' || t === 'poligono' || t === 'humedad' || t === 'edafico') internalTab = t;
   } catch (e) {}
   window.__nutriplantRadarInternalTab = internalTab;
 

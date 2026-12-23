@@ -37,6 +37,14 @@
   timeout = 60
   external_node_modules = ["geotiff", "sharp", "proj4"]
 
+[functions."radar-soil-moisture"]
+  timeout = 26
+  external_node_modules = ["geotiff", "sharp", "proj4"]
+
+[functions."radar-soil-moisture-background"]
+  timeout = 900
+  external_node_modules = ["geotiff", "sharp", "proj4"]
+
 [functions."radar-edafico"]
   timeout = 26
   external_node_modules = ["geotiff"]
@@ -233,6 +241,12 @@
 [[redirects]]
   from = "/api/radar-ndvi"
   to = "/.netlify/functions/radar-ndvi"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/api/radar-soil-moisture"
+  to = "/.netlify/functions/radar-soil-moisture"
   status = 200
   force = true
 

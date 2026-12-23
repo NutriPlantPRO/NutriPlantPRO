@@ -94,6 +94,21 @@
     return chartT('Periodo', 'Period');
   }
 
+  function hoursSharePct(hours, total) {
+    var h = Number(hours) || 0;
+    var t = Number(total) || 0;
+    if (!(t > 0)) return 0;
+    return (h / t) * 100;
+  }
+
+  function hoursForChartLabel(row, dsLabel) {
+    var lab = String(dsLabel || '');
+    if (!row) return 0;
+    if (lab.indexOf('bajo') >= 0 || lab.indexOf('Low') >= 0 || lab.indexOf('<0.5') >= 0) return row.low;
+    if (lab.indexOf('alto') >= 0 || lab.indexOf('High') >= 0 || lab.indexOf('>1.5') >= 0) return row.high;
+    return row.optimal;
+  }
+
   function computeHoursAxisMax(items) {
     var maxTotal = 0;
     (items || []).forEach(function (i) {
@@ -139,7 +154,7 @@
               String(row.maxAt || '—')
             );
           }
-          var h = ctx.raw;
+          var h = hoursForChartLabel(row, dsLabel);
           var pct = row.total > 0 ? Math.round((h / row.total) * 100) : 0;
           return (
             dsLabel +
@@ -212,8 +227,8 @@
     var unit = periodUnitLabel(cfg.granularity);
     return (
       chartT(
-        'Gráfica: <strong>una barra por {unit}</strong> con horas en cada zona VPD (eje izquierdo) y líneas de VPD máx/mín (eje derecho). Cubre <strong>todo el periodo</strong> de la tabla de arriba, no solo 30 días.',
-        'Chart: <strong>one bar per {unit}</strong> with hours in each VPD zone (left axis) and max/min VPD lines (right axis). Covers the <strong>full period</strong> from the table above, not just 30 days.'
+        'Gráfica: <strong>una barra por {unit}</strong> con el % de horas en cada zona VPD (eje izquierdo) y líneas de VPD máx/mín (eje derecho). Cada barra llega a 100%, así un periodo corto se compara con uno largo. Cubre <strong>todo el periodo</strong> de la tabla de arriba, no solo 30 días.',
+        'Chart: <strong>one bar per {unit}</strong> with the % of hours in each VPD zone (left axis) and max/min VPD lines (right axis). Each bar reaches 100%, so a short period can be compared with a long one. Covers the <strong>full period</strong> from the table above, not just 30 days.'
       ).replace(/\{unit\}/g, unit) +
       ' ' +
       chartT(
@@ -369,8 +384,8 @@
 
   function criticalTableCaptionHtml(prep) {
     var chartBit = chartT(
-      'Gráfica: barras delgadas = 24 h/día por zona VPD (eje izquierdo) · <strong style="color:#15803d;">banda verde</strong> = rango óptimo VPD 0.5–1.5 kPa (solo eje derecho, no las horas) · línea <strong>azul</strong> = VPD mín · línea <strong>tinta</strong> = VPD máx.',
-      'Chart: thin bars = 24 h/day by VPD zone (left axis) · <strong style="color:#15803d;">green band</strong> = optimal VPD range 0.5–1.5 kPa (right axis only, not the hours) · <strong>blue</strong> line = min VPD · <strong>ink</strong> line = max VPD.'
+      'Gráfica: barras delgadas = % de las horas del día por zona VPD (eje izquierdo) · <strong style="color:#15803d;">banda verde</strong> = rango óptimo VPD 0.5–1.5 kPa (solo eje derecho, no las horas) · línea <strong>azul</strong> = VPD mín · línea <strong>tinta</strong> = VPD máx.',
+      'Chart: thin bars = % of the day’s hours by VPD zone (left axis) · <strong style="color:#15803d;">green band</strong> = optimal VPD range 0.5–1.5 kPa (right axis only, not the hours) · <strong>blue</strong> line = min VPD · <strong>ink</strong> line = max VPD.'
     );
     if (prep && prep.includesOptimal) {
       return (
@@ -695,10 +710,10 @@
     var bars = [
       {
         type: 'bar',
-        label: chartT('Horas VPD bajo', 'Low VPD hours'),
+        label: chartT('% VPD bajo', 'Low VPD %'),
         yAxisID: 'y',
         data: items.map(function (i) {
-          return i.low;
+          return hoursSharePct(i.low, i.total);
         }),
         backgroundColor: 'rgba(29, 78, 216, 0.26)',
         borderColor: 'rgba(29, 78, 216, 0.42)',
@@ -708,10 +723,10 @@
       },
       {
         type: 'bar',
-        label: chartT('Horas VPD óptimo', 'Optimal VPD hours'),
+        label: chartT('% VPD óptimo', 'Optimal VPD %'),
         yAxisID: 'y',
         data: items.map(function (i) {
-          return i.optimal;
+          return hoursSharePct(i.optimal, i.total);
         }),
         backgroundColor: 'rgba(22, 163, 74, 0.18)',
         borderColor: 'rgba(22, 163, 74, 0.35)',
@@ -721,10 +736,10 @@
       },
       {
         type: 'bar',
-        label: chartT('Horas VPD alto', 'High VPD hours'),
+        label: chartT('% VPD alto', 'High VPD %'),
         yAxisID: 'y',
         data: items.map(function (i) {
-          return i.high;
+          return hoursSharePct(i.high, i.total);
         }),
         backgroundColor: 'rgba(127, 29, 29, 0.26)',
         borderColor: 'rgba(127, 29, 29, 0.44)',
@@ -814,7 +829,7 @@
               String(row.maxAt || '—')
             );
           }
-          var h = ctx.raw;
+          var h = hoursForChartLabel(row, dsLabel);
           var pct = row.total > 0 ? Math.round((h / row.total) * 100) : 0;
           return dsLabel + ': ' + h + ' h (' + pct + '% ' + chartT('del día', 'of the day') + ')';
         },
@@ -1586,7 +1601,7 @@
         ? ' (' + prep.windowStart + ' ' + chartT('a', 'to') + ' ' + prep.windowEnd + ')'
         : '') +
       ' · ' +
-      chartT('barras 24 h + VPD máx/mín', '24 h bars + max/min VPD');
+      chartT('barras % + VPD máx/mín', '% bars + max/min VPD');
     applyCriticalChartLayout(null, canvas, layout, !!opts.fluid);
     var useResponsive = opts.responsive !== false && !opts.layout;
     var animOn = opts.animation !== false;
@@ -1656,9 +1671,9 @@
             stacked: true,
             position: 'left',
             min: 0,
-            max: 24,
-            title: { display: true, text: chartT('Horas / día', 'Hours / day'), font: { size: 10 }, color: ink },
-            ticks: { stepSize: 4, precision: 0, font: { size: 9 }, color: ink },
+            max: 100,
+            title: { display: true, text: chartT('% de horas / día', '% of hours / day'), font: { size: 10 }, color: ink },
+            ticks: { stepSize: 20, precision: 0, font: { size: 9 }, color: ink },
             grid: { color: gridTone }
           },
           yVpd: {
@@ -1694,7 +1709,7 @@
     var gran = opts.granularity || 'monthly';
     var layout = opts.layout || computeCriticalChartLayout(items.length);
     var vpdAxisMax = computeVpdAxisMax(items);
-    var hoursAxisMax = computeHoursAxisMax(items);
+    var hoursAxisMax = 100;
     var span =
       opts.startDate && opts.endDate
         ? ' (' + opts.startDate + ' ' + chartT('a', 'to') + ' ' + opts.endDate + ')'
@@ -1708,16 +1723,13 @@
         periodViewLabel(gran) +
         span +
         ' · ' +
-        chartT('barras por periodo + VPD máx/mín', 'bars by period + max/min VPD'));
+        chartT('barras % + VPD máx/mín', '% bars + max/min VPD'));
     applyCriticalChartLayout(null, canvas, layout, !!opts.fluid);
     var useResponsive = opts.responsive !== false && !opts.layout;
     var animOn = opts.animation !== false;
     var ink = opts.pdfExport ? '#334155' : '#7c2d12';
     var gridTone = opts.pdfExport ? 'rgba(148, 163, 184, 0.35)' : 'rgba(254, 215, 170, 0.45)';
-    var yTicks =
-      hoursAxisMax <= 24
-        ? { stepSize: 4, precision: 0, font: { size: 9 }, color: ink }
-        : { maxTicksLimit: 8, precision: 0, font: { size: 9 }, color: ink };
+    var yTicks = { stepSize: 20, precision: 0, font: { size: 9 }, color: ink };
     return new w.Chart(canvas.getContext('2d'), {
       type: 'bar',
       data: {
@@ -1790,7 +1802,7 @@
             max: hoursAxisMax,
             title: {
               display: true,
-              text: chartT('Horas / periodo', 'Hours / period'),
+              text: chartT('% de horas / periodo', '% of hours / period'),
               font: { size: 10 },
               color: ink
             },

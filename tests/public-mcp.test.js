@@ -1988,7 +1988,7 @@ module.exports = [
       var withUi = listed.filter(function (t) { return t._meta && t._meta.ui && t._meta.ui.resourceUri; });
       assert.equal(withUi.length, 0);
       var showTools = listed.filter(function (t) { return t.name.indexOf('show_') === 0; });
-      assert.equal(showTools.length, 27);
+      assert.equal(showTools.length, 28);
       var resourcesKept = tools.resourcesList();
       assert.ok(resourcesKept.some(function (item) { return item.uri === shown._uiResourceUri; }));
       var calc = listed.find(function (t) { return t.name === 'calculate_my_environmental_vpd'; });
@@ -2136,6 +2136,7 @@ module.exports = [
       assert.ok(view && view.contents[0].text.indexOf('id="chart"') >= 0);
       assert.ok(view.contents[0].text.indexOf('Horas óptimas') >= 0);
       assert.ok(view.contents[0].text.indexOf('% estrés') >= 0);
+      assert.ok(view.contents[0].text.indexOf('% de horas') >= 0);
     }
   },
   {

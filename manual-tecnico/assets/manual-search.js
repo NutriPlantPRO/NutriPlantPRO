@@ -164,7 +164,14 @@
       icon: '💧',
       pillar: 'E · Agua y clima',
       title: 'VPD, NDVI y NDMI',
-      keywords: 'VPD déficit presión vapor invernadero clima estrés hídrico NDVI NDMI NDRE RGB clorofila vista natural suelo desnudo planta viva satélite índice vegetación humedad Radar Satelital Pilot Lectura Satelital histórico quincenal mensual 14 21 30 45 días 1 pasada única SCL Copernicus DEM pendiente altura relieve Generar relieve slope elevation colorimetría relativa predio créditos máximo 250 ha divide polígono horas VPD porcentaje PDF admin'
+      keywords: 'VPD déficit presión vapor invernadero clima estrés hídrico NDVI NDMI NDRE RGB clorofila vista natural suelo desnudo planta viva satélite índice vegetación humedad Radar Satelital Pilot Lectura Satelital histórico quincenal mensual 14 21 30 45 días 1 pasada única SCL Copernicus DEM pendiente altura relieve Generar relieve slope elevation colorimetría relativa predio créditos máximo 250 ha divide polígono horas VPD porcentaje barras 100% PDF admin serie VPD diario semanal mensual un ano'
+    },
+    {
+      href: 'capitulos/humedad-en-suelo.html',
+      icon: '💧',
+      pillar: 'E · Agua y clima',
+      title: 'Humedad en suelo',
+      keywords: 'Humedad en suelo Sentinel-1 Open-Meteo humedad volumétrica 0-1 1-3 3-9 9-27 cm referencia región gráfica horaria resumen capacidad de campo punto de marchitez 15-30 cm sombra Radar Edáfico pasada mapa relativo superficie créditos Radar 6 12 días descargas guardadas PDF admin'
     },
     {
       href: 'capitulos/radar-edafico.html',

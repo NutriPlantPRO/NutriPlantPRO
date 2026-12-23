@@ -65,6 +65,7 @@ Biblioteca HTML **abierta, sin cuenta**: metodología alineada con la app NutriP
 | `diseno-solucion-nutritiva-didactica` | Solución didáctica (gratis) | D |
 | `seguimiento-ionometro` | Seguimiento con ionómetro | D |
 | `vpd-deficit-presion-vapor` | VPD, Radar NDVI/NDMI/NDRE/RGB | E |
+| `humedad-en-suelo` | Humedad en suelo | E |
 | `radar-edafico` | Radar Edáfico (SoilGrids) | E |
 | `balance-hidrico-riego-clima` | Balance hídrico y riego rápido (Clima) | E |
 | `ish-rendimiento-hidrico` | Rendimiento hídrico (ISH) | E |
@@ -302,9 +303,23 @@ Los % por etapa son decisión del técnico; la app no impone curva universal fij
 
 **Pilot (pestaña Polígono / NDVI y NDMI):** ventanas **14 → 21 → 30 → 45 d**; **1 pasada** (la más clara + SCL; sin mezclar fechas). Solo corta si ~**100%** útiles; si no, guarda lo mejor (≥~15% cobertura útil). Si &lt;~15% no guarda imagen vacía. Muestra fecha satelital y % útil. Capas: NDVI → NDMI → NDRE → RGB (+ selector **Pendiente/Altura** si ya generaste relieve). Créditos internos: base **20/mes** (+ bonus). Costo por generación: ≤30 ha = **1** · >30 ha = **2** · >100 ha = **3** (las cuatro capas Sentinel juntas; **DEM no consume**). Ver historial / «Ver en mapa» no gasta.
 
-**Lectura Satelital (pestaña 2):** histórico del **mismo predio** con **2–6 periodos** (fecha final elegida), **quincenal (15 d)** o **mensual**. Por periodo: NDVI/NDMI/NDRE promedio, miniaturas NDVI|NDMI|NDRE|RGB, VPD promedio + horas VPD por banda (Open-Meteo), ET₀ y lluvia acumulados, riego m³↔mm. En la gráfica, el tooltip de horas VPD muestra **horas y %** de cada rango (&lt;0.5 / 0.5–1.5 / &gt;1.5) respecto al total de horas del periodo (p. ej. 15 d ≈ 360 h). Si hay **Kc** en Clima (`irrigationQuickCalc.kc`), la gráfica añade **ETc = ET₀ × Kc** por periodo (eje mm; Kc constante). **1 pasada**/periodo (la más clara; sin mediana); quincena incompleta puede ampliar al mes (`lookback_expanded`, *). Costo **fijo por consulta**: **3 créditos** ≤30 ha, **4** si >30 ha. Persistencia `location.lecturaSatelital`. PDF/admin: tabla, gráfica, miniaturas.
+**Lectura Satelital (pestaña 2):** histórico del **mismo predio** con **2–6 periodos** (fecha final elegida), **quincenal (15 d)** o **mensual**. Por periodo: NDVI/NDMI/NDRE promedio, miniaturas NDVI|NDMI|NDRE|RGB, VPD promedio + horas VPD por banda (Open-Meteo), ET₀ y lluvia acumulados, riego m³↔mm. En la gráfica, las barras VPD son el **% de las horas contadas** del periodo (bajo + óptimo + alto). Cada barra llega a **100%**, así un periodo corto se compara con uno largo. La tabla sigue en horas; el cursor muestra horas y %. PDF y admin usan la misma gráfica. En Serie VPD, Diario, Semanal, Mensual y Un año usan la misma lógica de porcentaje; Un año resume por mes. Vista Hora es la curva hora a hora. Si hay **Kc** en Clima (`irrigationQuickCalc.kc`), la gráfica añade **ETc = ET₀ × Kc** por periodo (eje mm; Kc constante). **1 pasada**/periodo (la más clara; sin mediana); quincena incompleta puede ampliar al mes (`lookback_expanded`, *). Costo **fijo por consulta**: **3 créditos** ≤30 ha, **4** si >30 ha. Persistencia `location.lecturaSatelital`. PDF/admin: tabla, gráfica, miniaturas.
 
-### 4.11a Radar Edáfico (SoilGrids)
+### 4.11a Humedad en suelo
+
+**URL:** …/humedad-en-suelo.html · **Dashboard PRO → Radar Satelital → pestaña Humedad en suelo**.
+
+- Ventana: mismo día del mes anterior hasta hoy.
+- Gráfica horaria: humedad volumétrica Open-Meteo a 0–1, 1–3, 3–9 y 9–27 cm. Referencia de la región, centro del predio.
+- Si hay Radar Edáfico guardado, una franja tenue va de marchitez a capacidad de campo del estrato 15–30 cm (agua útil) y una franja verde más oscura marca la zona objetivo 40–60% de esa agua útil. Se leen con la línea de 9–27 cm.
+- Resumen entre la gráfica y los mapas: humedad volumétrica más reciente. El botón Traer de Radar Edáfico pone capacidad de campo y punto de marchitez de 15–30 cm.
+- Mapas Sentinel-1 de cada pasada de la misma órbita. Humedad relativa de superficie. Fecha en cada mapa. Orden: antigua a la izquierda, reciente a la derecha.
+- Créditos Radar: 1 ≤30 ha, 2 >30 ha, 3 >100 ha. Misma bolsa que el radar del cultivo.
+- El proyecto guarda las descargas. Selector para abrir o borrar.
+- PDF y admin muestran la misma gráfica y los mismos mapas.
+- ChatGPT: `show_my_soil_moisture` y `get_my_project` section radar (`soil_moisture`). Solo consulta.
+
+### 4.11b Radar Edáfico (SoilGrids)
 
 **URL:** …/radar-edafico.html · **Dashboard PRO → Radar Satelital → pestaña Radar Edáfico** (3ª pestaña, junto a Radar del cultivo y Lectura Satelital).
 
@@ -326,7 +341,7 @@ Los % por etapa son decisión del técnico; la app no impone curva universal fij
 - **Limitaciones críticas:** N total ≠ disponible; MO estimada ≠ lab; CIC a pH 7; sin P/K/Ca/Mg; bdod ≠ compactación; hídrica = **potencial**, no humedad actual ni riego; no formular fertilización/enmiendas solo con esto; **no sobrescribe** labs del expediente.
 - **APIs lectura:** público `get_my_project` `section=edafico|radar_edafico`; Socio `radar_edafico_project` / bloque en `radar_project`. Catálogo: `radar_edafico`. Cap. `radar-edafico`.
 
-### 4.11b Balance hídrico y cálculo rápido de riego (Clima)
+### 4.11c Balance hídrico y cálculo rápido de riego (Clima)
 
 **URL:** …/balance-hidrico-riego-clima.html · **Dashboard PRO → Clima → Lluvia y ET₀** → calculadora de balance hídrico.
 

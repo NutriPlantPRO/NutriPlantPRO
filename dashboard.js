@@ -2250,7 +2250,7 @@ function sectionTemplate(name) {
             <li>${dashboardT('dashboard.reports_info_fertigation', 'Fertirriego')}</li>
             <li>${dashboardT('dashboard.reports_info_hydro', 'Solución Nutritiva')}</li>
             <li>${dashboardT('dashboard.reports_info_hydro_cycle', 'Programa del ciclo (etapas meq/%/ppm)')}</li>
-            <li>${dashboardT('dashboard.reports_info_climate', 'Clima (VPD, lluvia, ET₀, tiempo actual)')}</li>
+            <li>${dashboardT('dashboard.reports_info_climate', 'Clima (VPD, lluvia, ET₀, riesgo térmico, tiempo actual)')}</li>
             <li>${dashboardT('dashboard.reports_info_note', 'La lista guarda metadatos (secciones, fecha, idioma); el PDF se genera al pulsar Descargar. Con cuenta en la nube se sincroniza el historial entre dispositivos.')}</li>
           </ul>
         </div>
@@ -2281,6 +2281,10 @@ function sectionTemplate(name) {
           <button type="button" class="radar-tab-button tab-button" data-radartab="lectura">
             <span class="tab-icon" aria-hidden="true">📈</span>
             <span class="tab-text" data-i18n="radar.tab_reading">${rt('radar.tab_reading', 'Lectura Satelital')}</span>
+          </button>
+          <button type="button" class="radar-tab-button tab-button" data-radartab="humedad">
+            <span class="tab-icon" aria-hidden="true">💧</span>
+            <span class="tab-text" data-i18n="radar.tab_soil_moisture">${rt('radar.tab_soil_moisture', 'Humedad en suelo')}</span>
           </button>
           <button type="button" class="radar-tab-button tab-button" data-radartab="edafico">
             <span class="tab-icon" aria-hidden="true">🟫</span>
@@ -2427,6 +2431,9 @@ function sectionTemplate(name) {
         </div>
         <div class="radar-tab-content" id="radarTabLectura" style="display:none;">
           ${typeof window.createLecturaSatelitalHTML === 'function' ? window.createLecturaSatelitalHTML() : '<div class="card"><p data-i18n="radar.loading_reading">' + rt('radar.loading_reading', 'Cargando Lectura Satelital…') + '</p></div>'}
+        </div>
+        <div class="radar-tab-content" id="radarTabHumedad" style="display:none;">
+          ${typeof window.createSoilMoistureHTML === 'function' ? window.createSoilMoistureHTML() : '<div class="card"><p>' + rt('radar.loading_soil_moisture', 'Cargando Humedad en suelo…') + '</p></div>'}
         </div>
         <div class="radar-tab-content" id="radarTabEdafico" style="display:none;">
           ${typeof window.createRadarEdaficoHTML === 'function' ? window.createRadarEdaficoHTML() : '<div class="card"><p>' + rt('radar.loading_edafico', 'Cargando Radar Edáfico…') + '</p></div>'}
@@ -10600,6 +10607,68 @@ async function fetchRadarImagesDataUrlsForReport() {
   }
 }
 
+/** Humedad en suelo guardada → gráfica + mapas para el PDF. */
+async function fetchSoilMoistureForReport() {
+  try {
+    if (!currentProject || !currentProject.id) return null;
+    const apiBase = typeof window.getNutriPlantApiBase === 'function' ? window.getNutriPlantApiBase() : '';
+    const url = String(apiBase || '').replace(/\/$/, '') + '/api/radar-soil-moisture';
+    const token = await getRadarAccessTokenForReport();
+    let data = null;
+    if (token) {
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+        body: JSON.stringify({ action: 'status', project_id: String(currentProject.id) })
+      });
+      data = await res.json().catch(function () { return null; });
+      if (!res.ok) data = null;
+    }
+    if ((!data || !data.view) && window._nutriplantAdminReadOnlyReport) {
+      const auth = window._nutriplantAdminReportAuth || {};
+      const headers = { 'Content-Type': 'application/json' };
+      if (auth.radarAdminSecret) headers['X-Radar-Admin-Secret'] = auth.radarAdminSecret;
+      const resAdm = await fetch(url, {
+        method: 'POST',
+        headers: headers,
+        body: JSON.stringify({
+          action: 'admin_status',
+          project_id: String(currentProject.id),
+          admin_key: auth.adminKey || undefined
+        })
+      });
+      data = await resAdm.json().catch(function () { return null; });
+    }
+    const view = data && data.view;
+    if (!view || !view.hourly) return null;
+    const passes = Array.isArray(view.passes) ? view.passes : [];
+    for (let i = 0; i < passes.length; i++) {
+      if (passes[i] && passes[i].signed_url) {
+        passes[i].reportDataUrl = await reportImageUrlToDataUrl(passes[i].signed_url);
+      }
+    }
+    if ((!view.field_reference || !view.field_reference.available) && typeof window.soilMoistureFieldReferenceFromEdafico === 'function') {
+      var edaficoCache =
+        (currentProject && currentProject.radarEdafico) ||
+        (currentProject && currentProject.data && currentProject.data.radarEdafico) ||
+        (data && data.field_reference) ||
+        null;
+      view.field_reference = data && data.field_reference && data.field_reference.available
+        ? data.field_reference
+        : window.soilMoistureFieldReferenceFromEdafico(edaficoCache);
+    } else if (data && data.field_reference) {
+      view.field_reference = data.field_reference;
+    }
+    if (typeof window.buildSoilMoistureChartDataUrlForReport === 'function') {
+      view.chartDataUrl = await window.buildSoilMoistureChartDataUrlForReport(view);
+    }
+    return view;
+  } catch (e) {
+    console.warn('fetchSoilMoistureForReport:', e);
+    return null;
+  }
+}
+
 /** Lectura Satelital persistida → filas + imágenes data URL para el PDF. */
 async function fetchLecturaSatelitalForReport() {
   const out = { rows: [], frequency: null, periods: null, endDate: null, franja_pct: null, error: null };
@@ -10847,11 +10916,13 @@ function loadChartImagesForReport(selectedSections, callback, reportOptions) {
     }
     Promise.all([
       fetchRadarImagesDataUrlsForReport(),
-      fetchLecturaSatelitalForReport()
+      fetchLecturaSatelitalForReport(),
+      fetchSoilMoistureForReport()
     ])
       .then(function (pair) {
         const radar = pair[0];
         const lectura = pair[1];
+        const soilMoisture = pair[2];
         if (
           radar &&
           typeof radar === 'object' &&
@@ -10904,6 +10975,9 @@ function loadChartImagesForReport(selectedSections, callback, reportOptions) {
             }
           } catch (eEdafico) {
             /* ignore */
+          }
+          if (soilMoisture && soilMoisture.hourly) {
+            out.soilMoisture = soilMoisture;
           }
           finish(out);
         }
@@ -17366,6 +17440,32 @@ function createReportHTML(selectedSections, chartImages, reportLanguage, reportU
         .report-table-wrap.report-pdf-compact-table .report-ferti-stage-cell {
           text-align: left;
         }
+        .report-table-wrap.report-nutrient-matrix {
+          margin-top: 6px;
+          margin-bottom: 8px;
+        }
+        .report-table-wrap.report-nutrient-matrix .report-app-table th:first-child,
+        .report-table-wrap.report-nutrient-matrix .report-app-table td:first-child {
+          width: 24%;
+          text-align: left;
+          font-weight: 700;
+          color: #0f172a;
+        }
+        .report-table-wrap.report-nutrient-matrix .report-app-table th,
+        .report-table-wrap.report-nutrient-matrix .report-app-table td {
+          text-align: right;
+        }
+        .report-table-wrap.report-nutrient-matrix .report-app-table thead th {
+          text-align: center;
+        }
+        .report-table-wrap.report-nutrient-matrix .report-app-table thead th:first-child {
+          text-align: left;
+        }
+        .report-table-wrap.report-nutrient-matrix .report-nutrient-neg {
+          color: #991b1b;
+          font-weight: 700;
+          background: #fff7f7;
+        }
         /* Micros: en pantalla = mismo ancho/alineación que Macros; en PDF se ceñe al contenido */
         .report-ferti-micros-block {
           overflow: hidden;
@@ -18342,6 +18442,8 @@ function translateReportHTMLStrings(html, reportLanguage) {
     ['Parámetro', 'Parameter'],
     ['🌤️ Clima — VPD', '🌤️ Climate — VPD'],
     ['🌧️ Clima — Lluvia, ET₀ y tiempo actual', '🌧️ Climate — Rain, ET₀ and current weather'],
+    ['🌧️ Clima — Lluvia, ET₀, riesgo térmico y tiempo actual', '🌧️ Climate — Rain, ET₀, thermal risk and current weather'],
+    ['Riesgo térmico', 'Thermal risk'],
     ['🌡️ Déficit de Presión de Vapor', '🌡️ Vapor Pressure Deficit'],
     ['🌡️ Déficit de Presión de Vapor (VPD)', '🌡️ Vapor Pressure Deficit (VPD)'],
     ['🗺️ Ubicación del Proyecto', '🗺️ Project Location'],
@@ -19030,6 +19132,12 @@ function createLocationLecturaBlockHTML(lectura, rt, lang) {
       '<div style="font-size:12px;font-weight:700;color:#14532d;margin-bottom:6px;">' +
       rtSafe('Gráfica por periodo', 'Chart by period') +
       '</div>' +
+      '<div style="font-size:11px;color:#64748b;margin-bottom:6px;line-height:1.4;">' +
+      rtSafe(
+        'Barras: % de las horas VPD contadas del periodo (&lt;0.5, 0.5–1.5 y &gt;1.5). Cada barra llega a 100%, así un periodo corto se compara con uno largo. La tabla sigue en horas.',
+        'Bars: % of counted VPD hours in the period (&lt;0.5, 0.5–1.5 and &gt;1.5). Each bar reaches 100%, so a short period can be compared with a long one. The table stays in hours.'
+      ) +
+      '</div>' +
       '<img src="' +
       lectura.chartDataUrl +
       '" alt="' +
@@ -19219,6 +19327,14 @@ function createLocationSectionHTML(chartImages, rt, lang, reportUnitSystem) {
     rtSafe,
     langSafe
   );
+  const soilMoistureBlock =
+    typeof window.renderSoilMoistureReportHTML === 'function'
+      ? window.renderSoilMoistureReportHTML(
+          chartImages && chartImages.soilMoisture,
+          chartImages && chartImages.soilMoisture && chartImages.soilMoisture.chartDataUrl,
+          rtSafe
+        )
+      : '';
   const edaficoBlock = createLocationEdaficoBlockHTML(
     (chartImages && chartImages.radarEdafico) ||
       (typeof currentProject !== 'undefined' && currentProject && currentProject.radarEdafico) ||
@@ -19271,6 +19387,7 @@ function createLocationSectionHTML(chartImages, rt, lang, reportUnitSystem) {
         ${fieldMapBlock}
         ${radarBlock}
         ${lecturaBlock}
+        ${soilMoistureBlock}
         ${edaficoBlock}
       </div>
     </div>
@@ -19773,6 +19890,26 @@ function createGranularSectionHTML(reportLanguage) {
     return pills || '<span class="report-note-inline">Sin datos disponibles.</span>';
   }
 
+  function renderNutrientMatrix(rows, isElementalMode) {
+    const head = NUTRIENTS.map(function(nutrient) {
+      return '<th>' + nutrientLabel(nutrient, isElementalMode) + '</th>';
+    }).join('');
+    const body = (rows || []).map(function(row) {
+      const cells = NUTRIENTS.map(function(nutrient) {
+        const source = row && row.values;
+        if (!source || source[nutrient] === undefined || source[nutrient] === null || source[nutrient] === '') {
+          return '<td>—</td>';
+        }
+        const oxideValue = toNumber(source[nutrient]);
+        const displayValue = row.skipConvert ? oxideValue : toDisplayValue(nutrient, oxideValue, isElementalMode);
+        const neg = row.negative && displayValue < 0;
+        return '<td' + (neg ? ' class="report-nutrient-neg"' : '') + '>' + displayValue.toFixed(decimalFor(nutrient)) + (row.suffix || '') + '</td>';
+      }).join('');
+      return '<tr><th>' + reportEscapeHtml(row.title || '') + '</th>' + cells + '</tr>';
+    }).join('');
+    return '<div class="report-table-wrap report-pdf-compact-table report-nutrient-matrix"><table class="report-app-table"><thead><tr><th>' + rt('Concepto', 'Item') + '</th>' + head + '</tr></thead><tbody>' + body + '</tbody></table></div>';
+  }
+
   const extractionOverrides = (req.extractionOverrides && crop && req.extractionOverrides[crop]) || {};
   const extraction = {};
   NUTRIENTS.forEach(nutrient => {
@@ -19968,27 +20105,23 @@ function createGranularSectionHTML(reportLanguage) {
           <div class="report-kv-item"><div class="data-label">${rt('Cultivo', 'Crop')}</div><div class="data-value">${reportEscapeHtml(crop)}</div></div>
           <div class="report-kv-item"><div class="data-label">${rt('Rendimiento objetivo', 'Target yield')}</div><div class="data-value">${yieldTarget > 0 ? yieldValue(yieldTarget).toFixed(2) + ' ' + yieldUnit : rt('N/D', 'N/A')}</div></div>
         </div>
-        <div class="report-subtitle">${rt('Extracción por tonelada', 'Removal per unit yield')} (${extractionUnit}):</div>
-        <div class="report-nutrient-wrap">${renderNutrientPills(convertNutrientMap(extraction, extractionValue), reqModeIsElemental, false)}</div>
-        <div class="report-subtitle">${rt('Extracción total', 'Total removal')} (${doseUnit}):</div>
-        <div class="report-nutrient-wrap">${renderNutrientPills(convertNutrientMap(totalExtraction, doseValue), reqModeIsElemental, false)}</div>
-        <div class="report-subtitle">${rt('Req. ajustado por suelo', 'Soil-adjusted req.')} (${doseUnit}):</div>
-        <div class="report-nutrient-wrap">${renderNutrientPills(convertNutrientMap(adjustment, doseValue), reqModeIsElemental, false)}</div>
-        <div class="report-subtitle">${rt('Eficiencia', 'Efficiency')} (%):</div>
-        <div class="report-nutrient-wrap">${renderNutrientPills(efficiency, false, false)}</div>
-        <div class="report-subtitle">${rt('Requerimiento real', 'Actual requirement')} (${doseUnit}):</div>
-        <div class="report-nutrient-wrap">${renderNutrientPills(convertNutrientMap(realRequirement, doseValue), reqModeIsElemental, false)}</div>
+        ${renderNutrientMatrix([
+          { title: rt('Extracción por tonelada', 'Removal per unit yield') + ' (' + extractionUnit + ')', values: convertNutrientMap(extraction, extractionValue) },
+          { title: rt('Extracción total', 'Total removal') + ' (' + doseUnit + ')', values: convertNutrientMap(totalExtraction, doseValue) },
+          { title: rt('Req. ajustado por suelo', 'Soil-adjusted req.') + ' (' + doseUnit + ')', values: convertNutrientMap(adjustment, doseValue) },
+          { title: rt('Eficiencia', 'Efficiency') + ' (%)', values: efficiency, skipConvert: true },
+          { title: rt('Requerimiento real', 'Actual requirement') + ' (' + doseUnit + ')', values: convertNutrientMap(realRequirement, doseValue) }
+        ], reqModeIsElemental)}
       </div>
       <div class="report-block">
         <div class="report-block-title">${rt('🌱 Programa Granular', '🌱 Granular Program')} <span class="report-mode-badge">${programModeIsElemental ? rt('Modo Elemental', 'Elemental Mode') : rt('Modo Óxido', 'Oxide Mode')}</span></div>
         ${reportProgramCostBanner(priceLabels.totalCost + ' (' + priceLabels.costAreaUnit + ')', granularReportAreaCost(granularProgramCostUsdPerHa))}
-        <div class="report-subtitle">${rt('Aporte del programa granular', 'Granular program supply')} (${doseUnit}):</div>
-        <div class="report-nutrient-wrap">${renderNutrientPills(convertNutrientMap(totalProgram, doseValue), programModeIsElemental, false)}</div>
-        <div class="report-subtitle">${rt('Requerimiento real', 'Actual requirement')} (${doseUnit}):</div>
-        <div class="report-nutrient-wrap">${renderNutrientPills(convertNutrientMap(realRequirement, doseValue), programModeIsElemental, false)}</div>
-        <div class="report-subtitle">${rt('Diferencia (Aporte - Requerimiento)', 'Difference (Supply − Requirement)')} (${doseUnit}):</div>
+        ${renderNutrientMatrix([
+          { title: rt('Aporte del programa granular', 'Granular program supply') + ' (' + doseUnit + ')', values: convertNutrientMap(totalProgram, doseValue) },
+          { title: rt('Requerimiento real', 'Actual requirement') + ' (' + doseUnit + ')', values: convertNutrientMap(realRequirement, doseValue) },
+          { title: rt('Diferencia (Aporte - Requerimiento)', 'Difference (Supply − Requirement)') + ' (' + doseUnit + ')', values: convertNutrientMap(diffProgram, doseValue), negative: true }
+        ], programModeIsElemental)}
         <p class="report-note" style="margin:4px 0 8px;">${rt('Sugerencia: si el cultivo también lleva fertirriego, cubre el faltante (naranja) en ese programa.', 'Tip: if the crop also uses fertigation, cover the deficit (orange) in that program.')}</p>
-        <div class="report-nutrient-wrap">${renderNutrientPills(convertNutrientMap(diffProgram, doseValue), programModeIsElemental, true)}</div>
       </div>
       <div class="report-block">
         <div class="report-block-title">${rt('Aplicaciones configuradas', 'Configured applications')} (${applications.length})</div>
@@ -20001,8 +20134,9 @@ function createGranularSectionHTML(reportLanguage) {
                 <span>${reportEscapeHtml(reportGranularAppTitle(app, idx))}</span>
                 <span class="report-card-meta">${rt('Dosis', 'Dose')}: ${doseValue(app.doseKgHa).toFixed(2)} ${doseUnit}</span>
               </div>
-              <div class="report-subtitle">${rt('Aporte de esta aplicación', 'Supply from this application')} (${doseUnit}):</div>
-              <div class="report-nutrient-wrap">${renderNutrientPills(convertNutrientMap(appContribution, doseValue), programModeIsElemental, false)}</div>
+              ${renderNutrientMatrix([
+                { title: rt('Aporte de esta aplicación', 'Supply from this application') + ' (' + doseUnit + ')', values: convertNutrientMap(appContribution, doseValue) }
+              ], programModeIsElemental)}
               ${renderMaterialsTable(app)}
             </div>
           `;
@@ -20124,6 +20258,22 @@ function createFertigationSectionHTML(chartImages, reportLanguage, reportUnitSys
       return `<span class="report-nutrient-pill${extra}"><strong>${label(n, elemental, opts)}:</strong> ${text}</span>`;
     }).join('');
     return pills || '<span class="report-note-inline">Sin datos disponibles.</span>';
+  }
+  function nutrientMatrix(rows, elemental) {
+    const head = nutrients.map(function(n) {
+      return '<th>' + label(n, elemental) + '</th>';
+    }).join('');
+    const body = (rows || []).map(function(row) {
+      const cells = nutrients.map(function(n) {
+        const v = display(n, row.values ? row.values[n] : null, row.elemental != null ? row.elemental : elemental);
+        const shown = v === null ? null : (row.kind ? fromSI(v, row.kind) : v);
+        const neg = shown !== null && row.negative && shown < 0;
+        const text = shown === null ? '—' : shown.toFixed(d(n)) + (row.suffix || '');
+        return '<td' + (neg ? ' class="report-nutrient-neg"' : '') + '>' + text + '</td>';
+      }).join('');
+      return '<tr><th>' + reportEscapeHtml(row.title || '') + '</th>' + cells + '</tr>';
+    }).join('');
+    return '<div class="report-table-wrap report-pdf-compact-table report-nutrient-matrix"><table class="report-app-table"><thead><tr><th>' + rt('Concepto', 'Item') + '</th>' + head + '</tr></thead><tbody>' + body + '</tbody></table></div>';
   }
 
   const extractionOverrides = (req.extractionOverrides && crop && req.extractionOverrides[crop]) || {};
@@ -20486,16 +20636,13 @@ function createFertigationSectionHTML(chartImages, reportLanguage, reportUnitSys
           <div class="report-kv-item"><div class="data-label">${rt('Cultivo', 'Crop')}</div><div class="data-value">${reportEscapeHtml(crop)}</div></div>
           <div class="report-kv-item"><div class="data-label">${rt('Rendimiento Objetivo', 'Target Yield')}</div><div class="data-value">${targetYield > 0 ? q(targetYield, 'yield_mass_area', yieldUnit) : rt('N/D', 'N/A')}</div></div>
         </div>
-        <div class="report-subtitle">${rt('Extracción por unidad de rendimiento', 'Removal per unit yield')}:</div>
-        <div class="report-nutrient-wrap">${nutrientGrid(extraction, reqModeIsElemental, false, null, 'extraction_mass_yield')}</div>
-        <div class="report-subtitle">${rt('Extracción Total', 'Total Removal')}:</div>
-        <div class="report-nutrient-wrap">${nutrientGrid(totalExtraction, reqModeIsElemental, false, null, 'dose_mass_area')}</div>
-        <div class="report-subtitle">${rt('Ajuste por Niveles en Suelo', 'Soil-Level Adjustment')}:</div>
-        <div class="report-nutrient-wrap">${nutrientGrid(adjustment, reqModeIsElemental, false, null, 'dose_mass_area')}</div>
-        <div class="report-subtitle">Eficiencia (%):</div>
-        <div class="report-nutrient-wrap">${nutrientGrid(efficiency, false, false, { unit: '%' })}</div>
-        <div class="report-subtitle">${rt('Requerimiento Real', 'Actual Requirement')}:</div>
-        <div class="report-nutrient-wrap">${nutrientGrid(required, reqModeIsElemental, false, null, 'dose_mass_area')}</div>
+        ${nutrientMatrix([
+          { title: rt('Extracción por unidad de rendimiento', 'Removal per unit yield') + ' (' + extractionUnit + ')', values: extraction, kind: 'extraction_mass_yield' },
+          { title: rt('Extracción Total', 'Total Removal') + ' (' + doseUnit + ')', values: totalExtraction, kind: 'dose_mass_area' },
+          { title: rt('Ajuste por Niveles en Suelo', 'Soil-Level Adjustment') + ' (' + doseUnit + ')', values: adjustment, kind: 'dose_mass_area' },
+          { title: rt('Eficiencia', 'Efficiency') + ' (%)', values: efficiency, elemental: false, suffix: '%' },
+          { title: rt('Requerimiento Real', 'Actual Requirement') + ' (' + doseUnit + ')', values: required, kind: 'dose_mass_area' }
+        ], reqModeIsElemental)}
       </div>
       <div class="report-block" style="border-color:#99f6e4;background:#f0fdfa;">
         <div class="report-block-title">💧 ${rt('Programa de Fertirriego', 'Fertigation Program')} <span class="report-mode-badge">${programModeIsElemental ? rt('Modo Elemental', 'Elemental Mode') : rt('Modo Óxido', 'Oxide Mode')}</span></div>
@@ -20505,10 +20652,10 @@ function createFertigationSectionHTML(chartImages, reportLanguage, reportUnitSys
           <div><strong>${reportFertiIsMes ? rt('Meses', 'Months') : rt('Semanas', 'Weeks')}:</strong> ${weeks.length}</div>
           <div><strong>${rt('Dosis total', 'Total rate')}:</strong> ${q(totalDose, 'dose_mass_area', doseUnit)}</div>
         </div>
-        <div class="report-subtitle">${rt('Aporte del programa de fertirriego', 'Fertigation program supply')} (${doseUnit}):</div>
-        <div class="report-nutrient-wrap">${nutrientGrid(totalProgram, programModeIsElemental, false, null, 'dose_mass_area')}</div>
-        <div class="report-subtitle">${rt('Aporte por agua', 'Water nutrient supply')} (${doseUnit}):</div>
-        <div class="report-nutrient-wrap">${nutrientGrid(waterContribution, programModeIsElemental, false, { waterNAsNo3: true }, 'dose_mass_area')}</div>
+        ${nutrientMatrix([
+          { title: rt('Aporte del programa de fertirriego', 'Fertigation program supply') + ' (' + doseUnit + ')', values: totalProgram, kind: 'dose_mass_area' },
+          { title: rt('Aporte por agua', 'Water nutrient supply') + ' (' + doseUnit + ') · N = N-NO₃⁻', values: waterContribution, kind: 'dose_mass_area' }
+        ], programModeIsElemental)}
         ${(function () {
           if (typeof window.NpHydroAcidLegend === 'undefined' || typeof window.NpHydroAcidLegend.buildHtml !== 'function') return '';
           const agua = (currentProject && (currentProject.aguaAnalyses || currentProject.agua_analyses)) || [];
@@ -20545,14 +20692,12 @@ function createFertigationSectionHTML(chartImages, reportLanguage, reportUnitSys
             extraHtml: extra
           }) || '';
         })()}
-        <div class="report-subtitle">${rt('Aporte de fertilización de base', 'Base fertilization supply')} (${doseUnit}):</div>
-        <div class="report-nutrient-wrap">${nutrientGrid(baseContribution, programModeIsElemental, false, null, 'dose_mass_area')}</div>
-        <div class="report-subtitle">${rt('Aporte total (programa + agua + fertilización de base)', 'Total supply (program + water + base fertilization)')} (${doseUnit}):</div>
-        <div class="report-nutrient-wrap">${nutrientGrid(totalWithWater, programModeIsElemental, false, null, 'dose_mass_area')}</div>
-        <div class="report-subtitle">${rt('Requerimiento Real', 'Actual Requirement')} (${doseUnit}):</div>
-        <div class="report-nutrient-wrap">${nutrientGrid(required, programModeIsElemental, false, null, 'dose_mass_area')}</div>
-        <div class="report-subtitle">${rt('Diferencia (Aporte total - Requerimiento)', 'Difference (total supply − requirement)')} (${doseUnit}):</div>
-        <div class="report-nutrient-wrap">${nutrientGrid(diff, programModeIsElemental, true, null, 'dose_mass_area')}</div>
+        ${nutrientMatrix([
+          { title: rt('Aporte de fertilización de base', 'Base fertilization supply') + ' (' + doseUnit + ')', values: baseContribution, kind: 'dose_mass_area' },
+          { title: rt('Aporte total (programa + agua + fertilización de base)', 'Total supply (program + water + base fertilization)') + ' (' + doseUnit + ')', values: totalWithWater, kind: 'dose_mass_area' },
+          { title: rt('Requerimiento Real', 'Actual Requirement') + ' (' + doseUnit + ')', values: required, kind: 'dose_mass_area' },
+          { title: rt('Diferencia (Aporte total - Requerimiento)', 'Difference (total supply − requirement)') + ' (' + doseUnit + ')', values: diff, kind: 'dose_mass_area', negative: true }
+        ], programModeIsElemental)}
       </div>
       <div class="report-block">
         <div class="report-block-title">${rt('Programa', 'Program')} ${reportFertiIsMes ? rt('Mensual', 'Monthly') : rt('Semanal', 'Weekly')} — ${rt('Fertilizantes', 'Fertilizers')} <span style="font-weight:600;color:#64748b;">(${doseUnit})</span></div>
@@ -21519,6 +21664,21 @@ function createVPDReportSectionHTML(chartImages, reportLanguage, reportUnitSyste
         currentRangeTable.meta && currentRangeTable.meta.startDate
       )
     : { rows: [], totalAll: 0, windowStart: null, windowEnd: null, rangeTruncated: false };
+  const vpdReportChartKind = chartImages && chartImages.vpdCriticalKind;
+  const vpdReportChartCaption = vpdReportChartKind === 'hourly_curve'
+    ? rt(
+        'Gráfica (PDF): misma curva VPD hora a hora que en Clima, ajustada al ancho de página (en pantalla puedes recorrerla de lado si hay varios días). Banda verde = óptimo 0.5–1.5 kPa · puntos grandes = máx/mín. Tabla: horas del tramo.',
+        'Chart (PDF): same hour-by-hour VPD curve as in Climate, fitted to page width (on screen you can scroll sideways for multi-day ranges). Green band = optimal 0.5–1.5 kPa · large dots = max/min. Table: hours in the span.'
+      )
+    : vpdReportChartKind === 'period_bars'
+      ? rt(
+          'Gráfica: una barra por periodo con el % de horas en cada zona VPD (eje izquierdo). Cada barra llega a 100%, así un periodo corto se compara con uno largo. Banda verde = rango óptimo VPD 0.5–1.5 kPa (eje derecho) · línea azul VPD mín · línea tinta VPD máx. La tabla sigue en horas. Verde = VPD óptimo (0.5–1.5), azul = bajo, tinta = alto.',
+          'Chart: one bar per period with the % of hours in each VPD zone (left axis). Each bar reaches 100%, so a short period can be compared with a long one. Green band = optimal VPD range 0.5–1.5 kPa (right axis) · blue min VPD · ink max VPD. The table stays in hours. Green = optimal VPD (0.5–1.5), blue = low, ink = high.'
+        )
+      : rt(
+          'Gráfica: barras del % de horas del día (eje izquierdo). Cada barra llega a 100%. Banda verde = rango óptimo VPD 0.5–1.5 kPa (solo eje derecho) · línea azul VPD mín · línea tinta VPD máx. Tabla: todas las horas del tramo. Verde = VPD óptimo (0.5–1.5), azul = bajo, tinta = alto.',
+          'Chart: bars of the % of hours in the day (left axis). Each bar reaches 100%. Green band = optimal VPD range 0.5–1.5 kPa (right axis only) · blue min VPD · ink max VPD. Table: every hour in the span. Green = optimal VPD (0.5–1.5), blue = low, ink = high.'
+        );
   const savedRangesRows = savedRangeTables.map(function(tbl, idx) {
     var meta = tbl && tbl.meta ? tbl.meta : {};
     var rows = Array.isArray(tbl && tbl.summaryRows) ? tbl.summaryRows : [];
@@ -21634,15 +21794,7 @@ function createVPDReportSectionHTML(chartImages, reportLanguage, reportUnitSyste
       </div>
       <div class="report-block" style="border-color:#fcd34d;background:#fffbeb;">
         <div class="report-block-title">⏱️ ${criticalPrep.includesOptimal ? rt('Todas las horas', 'All hours') + ' (' + criticalPrep.rows.length + ') · ' + rt('críticas', 'critical') + ' ' + (criticalPrep.criticalCount != null ? criticalPrep.criticalCount : criticalPrep.rows.length) : rt('Horas críticas', 'Critical hours') + ' (' + (criticalPrep.criticalCount != null ? criticalPrep.criticalCount : criticalPrep.rows.length) + ')'} · ${getVpdCriticalDisplayLabel()}${criticalPrep.windowStart && criticalPrep.windowEnd ? ' · ' + reportEscapeHtml(reportFormatDate(criticalPrep.windowStart, reportLang)) + ' ' + rt('a', 'to') + ' ' + reportEscapeHtml(reportFormatDate(criticalPrep.windowEnd, reportLang)) : ''}</div>
-        ${criticalPrep.windowStart ? `<div class="report-note" style="margin-bottom:8px;font-size:11px;">${buildVpdCriticalHoursScopeNoteHtml(criticalPrep)} ${(chartImages && chartImages.vpdCriticalKind === 'hourly_curve')
-          ? rt(
-              'Gráfica (PDF): misma curva VPD hora a hora que en Clima, ajustada al ancho de página (en pantalla puedes recorrerla de lado si hay varios días). Banda verde = óptimo 0.5–1.5 kPa · puntos grandes = máx/mín. Tabla: horas del tramo.',
-              'Chart (PDF): same hour-by-hour VPD curve as in Climate, fitted to page width (on screen you can scroll sideways for multi-day ranges). Green band = optimal 0.5–1.5 kPa · large dots = max/min. Table: hours in the span.'
-            )
-          : rt(
-              'Gráfica: barras delgadas 24 h/día (eje izquierdo) · banda verde = rango óptimo VPD 0.5–1.5 kPa (solo eje derecho) · línea azul VPD mín · línea tinta VPD máx. Tabla: todas las horas del tramo. Verde = VPD óptimo (0.5–1.5), azul = bajo, tinta = alto.',
-              'Chart: thin 24 h/day bars (left axis) · green band = optimal VPD range 0.5–1.5 kPa (right axis only) · blue min VPD · ink max VPD. Table: every hour in the span. Green = optimal VPD (0.5–1.5), blue = low, ink = high.'
-            )}</div>` : ''}
+        ${criticalPrep.windowStart ? `<div class="report-note" style="margin-bottom:8px;font-size:11px;">${buildVpdCriticalHoursScopeNoteHtml(criticalPrep)} ${vpdReportChartCaption}</div>` : ''}
         ${
           chartImages && chartImages.vpdCritical
             ? `<div style="margin-bottom:10px;"><img src="${chartImages.vpdCritical}" alt="${rt('Gráfica VPD', 'VPD chart')}" style="display:block;width:100%;max-width:${window.NpVpdRangeCharts ? window.NpVpdRangeCharts.CRITICAL_CHART_PAGE_WIDTH : 680}px;margin:0 auto;max-height:320px;object-fit:contain;border:1px solid #fcd34d;border-radius:8px;background:#fff;" /></div>`
@@ -21889,7 +22041,16 @@ function createClimateReportSectionHTML(chartImages, reportLanguage, reportUnitS
   if (window.NpSoilWaterBridge && typeof window.NpSoilWaterBridge.buildReportHtml === 'function') {
     soilWaterBlock = window.NpSoilWaterBridge.buildReportHtml(reportEscapeHtml);
   }
-  if (!rainTable && !et0Table && !combinedChartBlock && !liveBlock && !irrBlock && !ishBlock && !soilWaterBlock && !kcUsedBlock) return '';
+  var thermalBlock = '';
+  if (typeof window.getClimateThermalReportHtml === 'function') {
+    thermalBlock = window.getClimateThermalReportHtml(reportEscapeHtml, {
+      language: reportLanguage,
+      unit_system: reportUnitSystem,
+      climateAnalysis: ca,
+      allowLocalSeries: true
+    });
+  }
+  if (!rainTable && !et0Table && !combinedChartBlock && !liveBlock && !irrBlock && !ishBlock && !soilWaterBlock && !kcUsedBlock && !thermalBlock) return '';
   var satNote =
     '<p style="margin:0 0 12px 0;padding:8px 10px;font-size:12px;color:#475569;background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;">' +
     '<strong>' + rt('Nota:', 'Note:') + '</strong> ' +
@@ -21900,7 +22061,7 @@ function createClimateReportSectionHTML(chartImages, reportLanguage, reportUnitS
     '</p>';
   return (
     '<div class="section">' +
-    '<h2 class="section-title" style="margin-top:24px;">🌧️ ' + rt('Clima — Lluvia, ET₀ y tiempo actual', 'Climate — Rain, ET₀ and current weather') + '</h2>' +
+    '<h2 class="section-title" style="margin-top:24px;">🌧️ ' + rt('Clima — Lluvia, ET₀, riesgo térmico y tiempo actual', 'Climate — Rain, ET₀, thermal risk and current weather') + '</h2>' +
     satNote +
     (kcUsedBlock || '') +
     (rainTable ? '<div class="report-block"><div class="report-block-title">' + rt('Precipitación', 'Precipitation') + ' (' + depthUnit + '/' + rt('mes', 'month') + ')</div>' + rainTable + '</div>' : '') +
@@ -21909,6 +22070,7 @@ function createClimateReportSectionHTML(chartImages, reportLanguage, reportUnitS
     (liveBlock ? '<div class="report-block"><div class="report-block-title">' + rt('Última lectura', 'Latest reading') + '</div>' + liveBlock + '</div>' : '') +
     (irrBlock || '') +
     (ishBlock || '') +
+    (thermalBlock || '') +
     (soilWaterBlock || '') +
     '</div>'
   );

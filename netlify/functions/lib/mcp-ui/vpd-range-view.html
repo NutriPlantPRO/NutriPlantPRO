@@ -118,10 +118,15 @@
     document.getElementById('chartinner').style.width = '100%';
     var rows = kind === 'period_bars' ? (view.summary_rows || []) : (view.daily_rows || []);
     var labels = rows.map(function (r) { return kind === 'period_bars' ? r.period : String(r.date || r.period || '').slice(5); });
+    function share(r, key) {
+      var tot = (Number(r.hoursLow) || 0) + (Number(r.hoursOptimal) || 0) + (Number(r.hoursHigh) || 0);
+      if (!(tot > 0)) return 0;
+      return ((Number(r[key]) || 0) / tot) * 100;
+    }
     var datasets = [
-      { type: 'bar', label: 'Horas VPD bajo', data: rows.map(function (r) { return r.hoursLow; }), backgroundColor: 'rgba(29,78,216,0.45)', stack: 'h', yAxisID: 'y' },
-      { type: 'bar', label: 'Horas VPD óptimo', data: rows.map(function (r) { return r.hoursOptimal; }), backgroundColor: 'rgba(22,163,74,0.40)', stack: 'h', yAxisID: 'y' },
-      { type: 'bar', label: 'Horas VPD alto', data: rows.map(function (r) { return r.hoursHigh; }), backgroundColor: 'rgba(127,29,29,0.50)', stack: 'h', yAxisID: 'y' }
+      { type: 'bar', label: '% VPD bajo', data: rows.map(function (r) { return share(r, 'hoursLow'); }), backgroundColor: 'rgba(29,78,216,0.45)', stack: 'h', yAxisID: 'y' },
+      { type: 'bar', label: '% VPD óptimo', data: rows.map(function (r) { return share(r, 'hoursOptimal'); }), backgroundColor: 'rgba(22,163,74,0.40)', stack: 'h', yAxisID: 'y' },
+      { type: 'bar', label: '% VPD alto', data: rows.map(function (r) { return share(r, 'hoursHigh'); }), backgroundColor: 'rgba(127,29,29,0.50)', stack: 'h', yAxisID: 'y' }
     ];
     if (kind === 'period_bars' || kind === 'daily_hours') {
       datasets.push({ type: 'line', label: 'VPD máx', data: rows.map(function (r) { return r.maxVpd; }), borderColor: '#f87171', yAxisID: 'yVpd', tension: 0.2 });
@@ -138,12 +143,12 @@
           title: {
             display: true,
             color: '#e5e7eb',
-            text: kind === 'period_bars' ? 'Una barra por periodo, con el mismo resumen de la tabla' : 'Horas de los primeros 30 días desde el inicio'
+            text: kind === 'period_bars' ? 'Una barra por periodo: % de horas de cada zona. Cada barra llega a 100%.' : '% de horas de los primeros 30 días. Cada barra llega a 100%.'
           }
         },
         scales: {
           x: { stacked: true, ticks: { color: '#94a3b8', maxRotation: 45 }, grid: { color: '#1f2937' } },
-          y: { stacked: true, min: 0, max: hoursMax(rows, ['hoursLow', 'hoursOptimal', 'hoursHigh']), ticks: { color: '#94a3b8' }, title: { display: true, text: 'Horas', color: '#94a3b8' } },
+          y: { stacked: true, min: 0, max: 100, ticks: { color: '#94a3b8', stepSize: 20 }, title: { display: true, text: '% de horas', color: '#94a3b8' } },
           yVpd: { position: 'right', ticks: { color: '#94a3b8' }, grid: { drawOnChartArea: false }, title: { display: true, text: 'VPD kPa', color: '#94a3b8' } }
         }
       }
@@ -163,7 +168,7 @@
       (view.start_date || '') + ' a ' + (view.end_date || ''),
       (view.summary_rows.length || 0) + ' periodos'
     ].filter(Boolean).join(' · ');
-    document.getElementById('help').textContent = (view.limits_note || '') + ' Rango óptimo 0.5–1.5 kPa.';
+    document.getElementById('help').textContent = [(view.limits_note || ''), (view.chart_note || ''), 'Rango óptimo 0.5–1.5 kPa.'].filter(Boolean).join(' ');
     var heads = ['Periodo', 'VPD máx', 'Hora máx', 'VPD mín', 'Hora mín', 'Horas > 1.5', 'Horas < 0.5', 'Horas óptimas', '% estrés', 'UV máx'];
     var html = '<thead><tr>' + heads.map(function (h) { return '<th>' + h + '</th>'; }).join('') + '</tr></thead><tbody>';
     view.summary_rows.forEach(function (r) {

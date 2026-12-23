@@ -338,7 +338,7 @@ async function getActivePilotJob(supabase, userId, projectId) {
     return null;
   }
   // No mezclar cola de Lectura Satelital con estado del Pilot (pestaña 1).
-  return (data || []).find((row) => isActiveJobRow(row) && !(row.meta && row.meta.lectura)) || null;
+  return (data || []).find((row) => isActiveJobRow(row) && !(row.meta && (row.meta.lectura || row.meta.soil_moisture))) || null;
 }
 
 async function getPendingPilotJobForStatus(supabase, userId, projectId) {
@@ -365,7 +365,7 @@ async function getLatestFailedPilotJob(supabase, userId, projectId) {
     return null;
   }
   const failed = (data || []).find(
-    (row) => jobStatus(row.meta) === 'error' && !(row.meta && row.meta.lectura)
+    (row) => jobStatus(row.meta) === 'error' && !(row.meta && (row.meta.lectura || row.meta.soil_moisture))
   );
   if (!failed) return null;
   return {

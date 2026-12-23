@@ -43,7 +43,7 @@ const PUBLIC_INSTRUCTIONS = [
   'MAPA DE COLOCACIÓN: antes de leer o guardar un proyecto de nutrición, llama get_placement_map sin section. Lee esa respuesta completa, sin recortarla. Trae la ruta y dice qué section pedir. Vuelve a llamar get_placement_map con esa section y lee la parte completa. Pide solo las partes de lo que vas a consultar o guardar. Esa hoja manda en carpeta, casilla, llave y orden. Sin sesión, para “cómo usar NutriPlant”, usa lookup_chapter como-usar-nutriplant-pro. No inventes el mapa.',
   'DOS MODOS (decláralos sin que el usuario insista): (1) Sin cuenta = Manual técnico + herramientas free + Community PRO en SOLO LECTURA. No pidas login para VPD, meq, capítulos ni free tools. (2) Con sesión NutriPlant = lees Y puedes crear/editar SU data: proyectos de nutrición, FieldKYA Farm e ionómetro de cuenta. Farm ≠ projects de nutrición. Si pide “mis proyectos / mi lote Farm / guarda / crea / edita” y no hay sesión, dispara Conectar cuenta.',
   'PANTALLAS: las pantallas NutriPlant siguen guardadas y ahora no se abren en el chat, ni en el teléfono ni en la computadora. Las herramientas show_ siguen leyendo el mismo resultado. Cuando el resultado ya está listo, llama una sola vez la herramienta show_ de ese módulo y escribe la tabla en el chat. No digas que se abrió una pantalla. No abras una pantalla en cada paso intermedio.',
-  'MAPA UBICACIÓN: el predio se marca con las coordenadas que escribe el usuario y se guarda con set_my_project_location. Polígono ≥3 + project_id. Clima PRO usa el centro del polígono; no sustituyas con punto suelto. Punto suelto = consulta free. Si piden ver NDVI, NDMI, NDRE, RGB, pendiente o altura, llama show_my_radar_image y describe esa capa con los datos que devuelve. La imagen se ve en la plataforma.',
+  'MAPA UBICACIÓN: el predio se marca con las coordenadas que escribe el usuario y se guarda con set_my_project_location. Polígono ≥3 + project_id. Clima PRO usa el centro del polígono; no sustituyas con punto suelto. Punto suelto = consulta free. Si piden ver NDVI, NDMI, NDRE, RGB, pendiente o altura, llama show_my_radar_image y describe esa capa con los datos que devuelve. La imagen se ve en la plataforma. Si piden humedad en suelo, llama show_my_soil_moisture. La gráfica es humedad volumétrica de referencia de la región; los mapas Sentinel-1 son humedad relativa de superficie. Si hay Radar Edáfico, field_reference trae capacidad de campo, marchitez y la zona objetivo 40-60% del agua útil del estrato 15–30 cm.',
   'ESCRITURA (solo suscriptor vigente + JWT write): create_my_project → tarjeta primero; update_my_project_card; set_my_project_location (polígono≥3; centro→clima PRO); generate_my_radar_image exige «GENERAR RADAR»; generate_my_radar_relief; generate_my_lectura_satelital exige «GENERAR HISTORICO»; refresh_my_lectura_satelital; update_my_lectura_satelital; list_fao_kc; generate_my_radar_edafico; refresh_my_radar_edafico; update_my_radar_edafico; calculate_my_environmental_vpd; fetch_my_environmental_climate; download_my_vpd_range; calculate_my_advanced_vpd; fetch_my_rain_et0; set_my_rain_chart_kc; update_my_water_balance; fetch_my_ish_climate; update_my_ish; download_my_thermal_risk; fetch_my_live_weather; update_my_base_balance; update_my_granular_requirement; upsert_my_granular_crop; delete_my_granular_crop exige «BORRAR CULTIVO»; list_my_granular_fertilizers; upsert_my_granular_fertilizer; suggest_my_granular_blend; update_my_granular_program; update_my_fertirriego_requirement; upsert_my_fertirriego_crop; update_my_fertirriego_distribution; update_my_fertirriego_program; list_my_fertirriego_fertilizers; upsert_my_fertirriego_fertilizer; update_my_hydro_cycle_program; upsert_my_hydro_cycle_catalog; update_my_hydro_cycle_catalog; update_my_hydro_solution; update_my_hydro_fertilizer_calc; upsert_my_project_section (máx ~256 KB; expected_updated_at si leíste antes); upsert_my_lab_analysis (title+date); delete_my_project exige «BORRAR PROYECTO». Usa idempotency_key en creates para no duplicar. Guardar por unidad cerrada + «Quedó guardado…». Granular≠ferti≠hidro; no «copiar» programas (solo traer base granular). El cultivo de la tarjeta es identidad y no elige el cultivo del Requerimiento. t tarjeta ≠ t objetivo. Antes de gastar créditos Radar, dile al usuario el costo y espera la frase.',
   'Farm escritura: list_my_farm_categories / list_my_farm_cycles; create_farm_unit; create_farm_activity / update_farm_activity; create_farm_supply|harvest|sale; soft_delete_farm_activity con «BORRAR ACTIVIDAD».',
   'Ionómetro cuenta: list_my_ionometro_tables; create_ionometro_table; add_ionometro_reading (ppm strings; no inventar); update_ionometro_table_meta. Vive en perfil, no en el proyecto.',
@@ -909,9 +909,23 @@ const TOOLS = [
     }
   },
   {
+    name: 'show_my_soil_moisture',
+    description:
+      'Devuelve la humedad en suelo ya generada del proyecto: ventana del último mes, fechas de las pasadas Sentinel-1 y la humedad volumétrica más reciente a 0-1, 1-3, 3-9 y 9-27 cm. La gráfica es referencia de la región en el centro del predio. Los mapas son humedad relativa de la superficie. Si el predio tiene Radar Edáfico guardado, field_reference trae capacidad de campo, punto de marchitez y la zona objetivo 40-60% del agua útil del estrato 15-30 cm. La franja tenue es el agua útil y la verde más oscura es esa zona objetivo. Se leen con la línea de 9-27 cm. No abre la gráfica ni los mapas en el chat. No genera ni cobra créditos.',
+    auth: true,
+    annotations: { readOnlyHint: true, openWorldHint: false, destructiveHint: false },
+    inputSchema: {
+      type: 'object',
+      properties: {
+        project_id: { type: 'string', description: 'Id del proyecto guardado.' }
+      },
+      required: ['project_id']
+    }
+  },
+  {
     name: 'show_my_lectura_satelital',
     description:
-      'Devuelve la Lectura Satelital ya generada: tabla por periodo y enlaces de las imágenes NDVI, NDMI, NDRE y RGB. La tabla trae VPD promedio, máximo y mínimo, horas VPD, ET0, ETc, lluvia, riego y lluvia+riego. No abre la tabla, la gráfica ni las imágenes en el chat. No genera ni cobra créditos.',
+      'Devuelve la Lectura Satelital ya generada: tabla por periodo y enlaces de las imágenes NDVI, NDMI, NDRE y RGB. La tabla trae VPD promedio, máximo y mínimo, horas VPD, ET0, ETc, lluvia, riego y lluvia+riego. En la gráfica, las barras VPD son el porcentaje de las horas contadas del periodo; cada barra llega a 100%. La tabla sigue en horas. No abre la tabla, la gráfica ni las imágenes en el chat. No genera ni cobra créditos.',
     auth: true,
     annotations: { readOnlyHint: true, openWorldHint: false, destructiveHint: false },
     uiResourceUri: mcpUi.LECTURA_VIEW_URI,
@@ -1183,7 +1197,7 @@ const TOOLS = [
   {
     name: 'download_my_vpd_range',
     description:
-      'Botón Descargar serie de Serie VPD por Rango. vista: Hora, Diario, Semanal, Mensual o Un año. fecha_inicio y fecha_fin. Usa el centro del polígono. Guarda el cuadro actual y muestra la tabla por periodo: VPD máx, hora máx, VPD mín, hora mín, horas arriba de 1.5, horas abajo de 0.5, horas óptimas, % de estrés y UV máx, más el detalle de horas y la gráfica. El pronóstico confiable llega unos 7 días hacia adelante. Vista Hora: histórico reciente unos 15 días atrás. Un año, si no dan fechas, usa hoy menos 1 año hasta hoy. Si la fecha fin pasa de 7 días, avisa antes y descarga solo si el usuario lo pide igual.',
+      'Botón Descargar serie de Serie VPD por Rango. vista: Hora, Diario, Semanal, Mensual o Un año. fecha_inicio y fecha_fin. Usa el centro del polígono. Guarda el cuadro actual y muestra la tabla por periodo: VPD máx, hora máx, VPD mín, hora mín, horas arriba de 1.5, horas abajo de 0.5, horas óptimas, % de estrés y UV máx, más el detalle de horas y la gráfica. En Diario, Semanal, Mensual y Un año la gráfica de barras muestra el porcentaje de horas de cada zona; cada barra llega a 100%. La tabla sigue en horas. Un año resume por mes. El pronóstico confiable llega unos 7 días hacia adelante. Vista Hora: histórico reciente unos 15 días atrás. Un año, si no dan fechas, usa hoy menos 1 año hasta hoy. Si la fecha fin pasa de 7 días, avisa antes y descarga solo si el usuario lo pide igual.',
     auth: true,
     write: true,
     annotations: { readOnlyHint: false, openWorldHint: true, destructiveHint: false },
@@ -1203,7 +1217,7 @@ const TOOLS = [
   {
     name: 'show_my_vpd_range',
     description:
-      'Devuelve la serie de VPD ya descargada: tabla por periodo y detalle de horas. Hora: valores hora a hora. Diario: horas de los primeros 30 días. Semanal, Mensual y Un año: un valor por periodo. No abre la tabla ni la gráfica en el chat. No descarga de nuevo.',
+      'Devuelve la serie de VPD ya descargada: tabla por periodo y detalle de horas. Hora: valores hora a hora y curva de VPD. Diario: % de horas de los primeros 30 días. Semanal, Mensual y Un año: una barra de porcentaje por periodo. Cada barra de porcentaje llega a 100%. La tabla sigue en horas. Un año resume por mes. No abre la tabla ni la gráfica en el chat. No descarga de nuevo.',
     auth: true,
     uiResourceUri: mcpUi.VPD_RANGE_VIEW_URI,
     annotations: { readOnlyHint: true, openWorldHint: false, destructiveHint: false },
@@ -2373,7 +2387,7 @@ const TOOLS = [
   {
     name: 'get_my_project',
     description:
-      'Expediente del suscriptor (solo lectura; requiere sesión). fertirriego: stages_count = total real; si has_more_stages=true DEBES volver a llamar con stages_from=next_stages_from (no digas solo «hay más»). stages_from/stages_limit paginan etapas. stage_index = etapa activa. Labs/enmiendas/clima/radar/extracción: completo; latest_only=false para más labs. Radar incluye detail.location.polygon con las coordenadas guardadas, lectura_satelital, enlaces de imagen y relief. Prohibido inventar etapas no leídas.',
+      'Expediente del suscriptor (solo lectura; requiere sesión). fertirriego: stages_count = total real; si has_more_stages=true DEBES volver a llamar con stages_from=next_stages_from (no digas solo «hay más»). stages_from/stages_limit paginan etapas. stage_index = etapa activa. Labs/enmiendas/clima/radar/extracción: completo; latest_only=false para más labs. Radar incluye detail.location.polygon con las coordenadas guardadas, lectura_satelital, soil_moisture, enlaces de imagen y relief. Humedad en suelo: gráfica volumétrica de referencia de la región, resumen con la humedad más reciente y mapas Sentinel-1 de cada pasada. Si hay Radar Edáfico, la franja tenue de agua útil y la franja verde más oscura 40-60% de 15-30 cm se leen con la línea de 9-27 cm. Consulta la descarga con show_my_soil_moisture. Prohibido inventar etapas no leídas.',
     auth: true,
     annotations: { readOnlyHint: true, openWorldHint: false, destructiveHint: false },
     inputSchema: {
@@ -2678,6 +2692,8 @@ async function callTool(name, args, user) {
       return frutaView.showMyFrutaAnalysis(user, params);
     case 'show_my_radar_image':
       return radarWrite.showMyRadarImage(user, params);
+    case 'show_my_soil_moisture':
+      return radarWrite.showMySoilMoisture(user, params);
     case 'show_my_lectura_satelital':
       return radarWrite.showMyLecturaSatelital(user, params);
     case 'generate_my_radar_image':

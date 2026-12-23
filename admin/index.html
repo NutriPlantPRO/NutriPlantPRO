@@ -1712,9 +1712,11 @@
         }
     </style>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <script src="../assets/np-lectura-satelital.js?v=20261218dupNoGhostImg"></script>
+    <script src="../assets/np-lectura-satelital.js?v=20261223vpdPct"></script>
+    <script src="../assets/np-soil-moisture.js?v=20261223soilGreen"></script>
     <script src="../assets/np-edafico-viz.js?v=20261222silt"></script>
-    <script src="../assets/np-vpd-range-charts.js?v=20261218vpdPeriodChart"></script>
+    <script src="../assets/np-vpd-range-charts.js?v=20261223vpdPct"></script>
+    <script src="../assets/np-thermal-risk.js?v=20261223heatAxis"></script>
     <script src="../config-no-traducir-terminos.js"></script>
 </head>
 <body class="admin-body">
@@ -10231,6 +10233,25 @@
             return v.toFixed(decimals);
         }
 
+        function adminNutrientMatrixHtml(nutrientKeys, rows, isElementalMode) {
+            const head = (nutrientKeys || []).map(function(n) {
+                return '<th style="padding:5px 4px;border:1px solid #e2e8f0;text-align:center;white-space:nowrap;">' + getAdminNutrientLabel(n, isElementalMode) + '</th>';
+            }).join('');
+            const body = (rows || []).map(function(row) {
+                const cells = (nutrientKeys || []).map(function(n) {
+                    const raw = row && row.values ? row.values[n] : null;
+                    const text = row && typeof row.format === 'function' ? row.format(n, raw) : formatAdminValue(n, raw);
+                    const num = raw === null || raw === undefined || raw === '' ? NaN : (typeof raw === 'number' ? raw : parseFloat(raw));
+                    const neg = row && row.negative && Number.isFinite(num) && num < 0;
+                    return '<td style="padding:5px 4px;border:1px solid #e2e8f0;text-align:right;' + (neg ? 'color:#b91c1c;font-weight:700;background:#fef2f2;' : '') + '">' + text + '</td>';
+                }).join('');
+                return '<tr><th style="padding:5px 6px;border:1px solid #e2e8f0;text-align:left;font-weight:600;background:#f8fafc;">' + escapeHtml(row.title || '') + '</th>' + cells + '</tr>';
+            }).join('');
+            return '<div style="overflow-x:auto;margin-top:8px;"><table style="width:100%;border-collapse:collapse;font-size:11px;background:#fff;">' +
+                '<thead><tr style="background:#f1f5f9;"><th style="padding:5px 6px;border:1px solid #e2e8f0;text-align:left;">Concepto</th>' + head + '</tr></thead>' +
+                '<tbody>' + body + '</tbody></table></div>';
+        }
+
         // Hidroponía (admin): etiquetas y constantes para meq/ppm/%
         const HYDRO_MEQ_NUTRIENTS = ['N_NH4','N_NO3','P','S','K','Ca','Mg'];
         const HYDRO_ANIONS = ['N_NO3','P','S'];
@@ -10885,6 +10906,16 @@
             }
             out += adminBuildIrrigationQuickCalcHtml(ca);
             out += adminBuildIshHtml(ca);
+            if (typeof window.getClimateThermalReportHtml === 'function') {
+                var thermalHtml = window.getClimateThermalReportHtml(escapeHtml, {
+                    language: 'es',
+                    unit_system: 'metric',
+                    climateAnalysis: ca
+                });
+                if (thermalHtml) {
+                    out += '<div style="margin-top:16px;padding-top:16px;border-top:1px solid #e5e7eb;">' + thermalHtml + '</div>';
+                }
+            }
             return out;
         }
 
@@ -15306,77 +15337,22 @@
                             ${granularRequirements.targetYield ? `<div><strong>Rendimiento Objetivo:</strong> ${granularRequirements.targetYield} ton/ha</div>` : ''}
                 `;
                 
-                // Mostrar Extracción por tonelada
-                html += `
-                    <div style="margin-top: 8px;">
-                        <strong style="color: #1e293b; font-size: 14px;">Extracción por Tonelada (kg/ton):</strong>
-                        <div style="background: #f8fafc; padding: 10px; border-radius: 4px; margin-top: 6px; font-size: 13px; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 120px), 1fr)); gap: 8px;">
-                            ${nutrients.filter(n => extractionPerTon[n] !== undefined && extractionPerTon[n] !== null).map(n => {
-                                const label = getAdminNutrientLabel(n, isElementalMode);
-                                const value = typeof extractionPerTon[n] === 'number' ? extractionPerTon[n].toFixed(2) : extractionPerTon[n];
-                                return `<div><strong>${label}:</strong> ${value}</div>`;
-                            }).join('')}
-                        </div>
-                    </div>
-                `;
-                
-                // Mostrar Extracción total
-                html += `
-                    <div style="margin-top: 8px;">
-                        <strong style="color: #1e293b; font-size: 14px;">Extracción Total (kg/ha):</strong>
-                        <div style="background: #f8fafc; padding: 10px; border-radius: 4px; margin-top: 6px; font-size: 13px; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 120px), 1fr)); gap: 8px;">
-                            ${nutrients.filter(n => totalExtraction[n] && parseFloat(totalExtraction[n]) !== 0).map(n => {
-                                const label = getAdminNutrientLabel(n, isElementalMode);
-                                return `<div><strong>${label}:</strong> ${totalExtraction[n]}</div>`;
-                            }).join('')}
-                        </div>
-                    </div>
-                `;
-                
-                // Mostrar Ajustes (con defaults = lo que ve el usuario; mismo orden canónico)
-                html += `
-                        <div style="margin-top: 8px;">
-                            <strong style="color: #1e293b; font-size: 14px;">Ajuste por Niveles en Suelo (kg/ha):</strong>
-                            <div style="background: #f8fafc; padding: 10px; border-radius: 4px; margin-top: 6px; font-size: 13px; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 120px), 1fr)); gap: 8px;">
-                                ${nutrients.map(n => {
-                                    let adjValue = typeof adjustment[n] === 'number' ? adjustment[n] : parseFloat(adjustment[n]) || 0;
-                                    if (isElementalMode) {
-                                        adjValue = convertAdminOxideToElemental(n, adjValue);
-                                    }
-                                    const label = getAdminNutrientLabel(n, isElementalMode);
-                                    return `<div><strong>${label}:</strong> ${adjValue.toFixed(2)}</div>`;
-                                }).join('')}
-                            </div>
-                    </div>
-                `;
-            
-                // Mostrar Eficiencias (con defaults = lo que ve el usuario)
-                html += `
-                        <div style="margin-top: 8px;">
-                            <strong style="color: #1e293b; font-size: 14px;">Eficiencia (%):</strong>
-                            <div style="background: #f8fafc; padding: 10px; border-radius: 4px; margin-top: 6px; font-size: 13px; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 120px), 1fr)); gap: 8px;">
-                                ${nutrients.map(n => {
-                                    const value = efficiency[n] != null ? efficiency[n] : '—';
-                                    const label = getAdminNutrientLabel(n, isElementalMode);
-                                    const numeric = parseFloat(value);
-                                    return `<div><strong>${label}:</strong> ${!isNaN(numeric) ? numeric.toFixed(1) + '%' : '—'}</div>`;
-                                }).join('')}
-                            </div>
-                    </div>
-                `;
-            
-                // Mostrar Requerimiento Real (todos los nutrientes, con defaults)
-                html += `
-                    <div style="margin-top: 8px;">
-                        <strong style="color: #1e293b; font-size: 14px;">Requerimiento Real (kg/ha):</strong>
-                        <div style="background: #f8fafc; padding: 10px; border-radius: 4px; margin-top: 6px; font-size: 13px; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 120px), 1fr)); gap: 8px;">
-                            ${nutrients.map(n => {
-                                const label = getAdminNutrientLabel(n, isElementalMode);
-                                return `<div><strong>${label}:</strong> ${realRequirement[n] != null ? realRequirement[n] : '—'}</div>`;
-                            }).join('')}
-                        </div>
-                    </div>
-                `;
+                const granularAdjDisplay = {};
+                nutrients.forEach(n => {
+                    let adjValue = typeof adjustment[n] === 'number' ? adjustment[n] : parseFloat(adjustment[n]) || 0;
+                    if (isElementalMode) adjValue = convertAdminOxideToElemental(n, adjValue);
+                    granularAdjDisplay[n] = adjValue;
+                });
+                html += adminNutrientMatrixHtml(nutrients, [
+                    { title: 'Extracción por Tonelada (kg/ton)', values: extractionPerTon },
+                    { title: 'Extracción Total (kg/ha)', values: totalExtraction },
+                    { title: 'Ajuste por Niveles en Suelo (kg/ha)', values: granularAdjDisplay },
+                    { title: 'Eficiencia (%)', values: efficiency, format: function(n, value) {
+                        const numeric = parseFloat(value);
+                        return !isNaN(numeric) ? numeric.toFixed(1) + '%' : '—';
+                    } },
+                    { title: 'Requerimiento Real (kg/ha)', values: realRequirement }
+                ], isElementalMode);
                 
                 html += `</div></div>`;
             }
@@ -15440,36 +15416,12 @@
                         <div style="margin:0 0 12px;padding:9px 11px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:7px;color:#166534;font-weight:700;">💲 Costo total: ${adminProgramCostLabel(granularProgramCostUsdPerHa, false)}</div>
                 `;
                 
-                html += `
-                    <div style="margin-bottom: 14px;">
-                        <strong style="color: #1e293b; font-size: 14px;">💡 Aporte del programa granular (kg/ha):</strong>
-                        <div style="background: #f8fafc; padding: 10px; border-radius: 4px; margin-top: 6px; font-size: 13px; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 120px), 1fr)); gap: 8px;">
-                            ${nutrients.map(n => {
-                                const label = getAdminNutrientLabel(n, programIsElemental);
-                                return `<div><strong>${label}:</strong> ${formatAdminValue(n, programSummary.aportado[n])}</div>`;
-                            }).join('')}
-                        </div>
-                    </div>
-                    <div style="margin-bottom: 14px;">
-                        <strong style="color: #1e293b; font-size: 14px;">Requerimiento Real (kg/ha):</strong>
-                        <div style="background: #f8fafc; padding: 10px; border-radius: 4px; margin-top: 6px; font-size: 13px; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 120px), 1fr)); gap: 8px;">
-                            ${nutrients.map(n => {
-                                const label = getAdminNutrientLabel(n, programIsElemental);
-                                return `<div><strong>${label}:</strong> ${formatAdminValue(n, programSummary.requerido[n])}</div>`;
-                            }).join('')}
-                        </div>
-                    </div>
-                    <div style="margin-bottom: 8px;">
-                        <strong style="color: #1e293b; font-size: 14px;">Diferencia (Aporte - Requerimiento) (kg/ha):</strong>
-                        <p style="margin:6px 0 0;font-size:12px;color:#64748b;line-height:1.4;">Sugerencia: si el cultivo también lleva fertirriego, cubre el faltante (naranja) en ese programa.</p>
-                        <div style="background: #f8fafc; padding: 10px; border-radius: 4px; margin-top: 6px; font-size: 13px; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 120px), 1fr)); gap: 8px;">
-                            ${nutrients.map(n => {
-                                const label = getAdminNutrientLabel(n, programIsElemental);
-                                return `<div><strong>${label}:</strong> ${formatAdminValue(n, programSummary.diferencia[n])}</div>`;
-                            }).join('')}
-                        </div>
-                    </div>
-                `;
+                html += adminNutrientMatrixHtml(nutrients, [
+                    { title: 'Aporte del programa granular (kg/ha)', values: programSummary.aportado },
+                    { title: 'Requerimiento Real (kg/ha)', values: programSummary.requerido },
+                    { title: 'Diferencia (Aporte - Requerimiento) (kg/ha)', values: programSummary.diferencia, negative: true }
+                ], programIsElemental);
+                html += `<p style="margin:6px 0 8px;font-size:12px;color:#64748b;line-height:1.4;">Sugerencia: si el cultivo también lleva fertirriego, cubre el faltante en ese programa.</p>`;
 
                 function getAdminGranularAppContribution(app) {
                     const out = { N: 0, P2O5: 0, K2O: 0, CaO: 0, MgO: 0, S: 0, SO4: 0, Fe: 0, Mn: 0, B: 0, Zn: 0, Cu: 0, Mo: 0, SiO2: 0 };
@@ -15497,15 +15449,18 @@
                                 <div style="font-weight: 600; color: #1e293b; margin-bottom: 8px; font-size: 14px;">${escapeHtml(app.title || `Aplicación ${app.number || idx + 1}`)}</div>
                                 ${app.doseKgHa ? `<div style="color: #64748b; font-size: 13px; margin-bottom: 10px;"><strong>Dosis:</strong> ${parseFloat(app.doseKgHa).toFixed(2)} kg/ha</div>` : ''}
                                 <div style="margin-bottom: 10px;">
-                                    <strong style="color: #1e293b; font-size: 13px;">Aporte de esta aplicación (kg/ha):</strong>
-                                    <div style="background: #eef6ff; padding: 10px; border-radius: 4px; margin-top: 6px; font-size: 13px; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 120px), 1fr)); gap: 8px;">
-                                        ${nutrients.map(n => {
-                                            const label = getAdminNutrientLabel(n, programIsElemental);
-                                            let value = appContribution[n] || 0;
-                                            if (programIsElemental) value = convertAdminOxideToElemental(n, value);
-                                            return `<div><strong>${label}:</strong> ${formatAdminValue(n, value)}</div>`;
-                                        }).join('')}
-                                    </div>
+                                    ${adminNutrientMatrixHtml(nutrients, [{
+                                        title: 'Aporte de esta aplicación (kg/ha)',
+                                        values: (function() {
+                                            const shown = {};
+                                            nutrients.forEach(n => {
+                                                let value = appContribution[n] || 0;
+                                                if (programIsElemental) value = convertAdminOxideToElemental(n, value);
+                                                shown[n] = value;
+                                            });
+                                            return shown;
+                                        })()
+                                    }], programIsElemental)}
                                 </div>
                         `;
                         
@@ -15797,70 +15752,15 @@
                     totalExtractionDisplay[n] = isElementalMode ? convertAdminOxideToElemental(n, totalOx) : totalOx;
                 });
 
-                // Mostrar Extracción por tonelada
-                html += `
-                    <div style="margin-top: 8px;">
-                        <strong style="color: #1e293b; font-size: 14px;">Extracción por Tonelada (kg/ton):</strong>
-                        <div style="background: #f8fafc; padding: 10px; border-radius: 4px; margin-top: 6px; font-size: 13px; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 120px), 1fr)); gap: 8px;">
-                            ${nutrients.map(n => {
-                                const label = getAdminNutrientLabel(n, isElementalMode);
-                                return `<div><strong>${label}:</strong> ${formatAdminValue(n, extractionPerTonDisplay[n])}</div>`;
-                            }).join('')}
-                        </div>
-                    </div>
-                `;
-
-                // Mostrar Extracción total
-                html += `
-                    <div style="margin-top: 8px;">
-                        <strong style="color: #1e293b; font-size: 14px;">Extracción Total (kg/ha):</strong>
-                        <div style="background: #f8fafc; padding: 10px; border-radius: 4px; margin-top: 6px; font-size: 13px; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 120px), 1fr)); gap: 8px;">
-                            ${nutrients.map(n => {
-                                const label = getAdminNutrientLabel(n, isElementalMode);
-                                return `<div><strong>${label}:</strong> ${formatAdminValue(n, totalExtractionDisplay[n])}</div>`;
-                            }).join('')}
-                        </div>
-                    </div>
-                `;
-
-                // Mostrar Ajustes (completo)
-                html += `
-                    <div style="margin-top: 8px;">
-                        <strong style="color: #1e293b; font-size: 14px;">Ajuste por Niveles en Suelo (kg/ha):</strong>
-                        <div style="background: #f8fafc; padding: 10px; border-radius: 4px; margin-top: 6px; font-size: 13px; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 120px), 1fr)); gap: 8px;">
-                            ${nutrients.map(n => {
-                                const label = getAdminNutrientLabel(n, isElementalMode);
-                                return `<div><strong>${label}:</strong> ${formatAdminValue(n, adjustmentDisplay[n])}</div>`;
-                            }).join('')}
-                        </div>
-                    </div>
-                `;
-
-                // Mostrar Eficiencias (completo)
-                html += `
-                    <div style="margin-top: 8px;">
-                        <strong style="color: #1e293b; font-size: 14px;">Eficiencia (%):</strong>
-                        <div style="background: #f8fafc; padding: 10px; border-radius: 4px; margin-top: 6px; font-size: 13px; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 120px), 1fr)); gap: 8px;">
-                            ${nutrients.map(n => {
-                                const label = getAdminNutrientLabel(n, isElementalMode);
-                                return `<div><strong>${label}:</strong> ${efficiencyDisplay[n] !== null ? efficiencyDisplay[n].toFixed(1) + '%' : '—'}</div>`;
-                            }).join('')}
-                        </div>
-                    </div>
-                `;
-
-                // Mostrar Requerimiento Real
-                html += `
-                    <div style="margin-top: 8px;">
-                        <strong style="color: #1e293b; font-size: 14px;">Requerimiento Real (kg/ha):</strong>
-                        <div style="background: #f8fafc; padding: 10px; border-radius: 4px; margin-top: 6px; font-size: 13px; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 120px), 1fr)); gap: 8px;">
-                            ${nutrients.map(n => {
-                                const label = getAdminNutrientLabel(n, isElementalMode);
-                                return `<div><strong>${label}:</strong> ${formatAdminValue(n, realRequirementDisplay[n])}</div>`;
-                            }).join('')}
-                        </div>
-                    </div>
-                `;
+                html += adminNutrientMatrixHtml(nutrients, [
+                    { title: 'Extracción por Tonelada (kg/ton)', values: extractionPerTonDisplay },
+                    { title: 'Extracción Total (kg/ha)', values: totalExtractionDisplay },
+                    { title: 'Ajuste por Niveles en Suelo (kg/ha)', values: adjustmentDisplay },
+                    { title: 'Eficiencia (%)', values: efficiencyDisplay, format: function(n, value) {
+                        return value !== null && value !== undefined ? Number(value).toFixed(1) + '%' : '—';
+                    } },
+                    { title: 'Requerimiento Real (kg/ha)', values: realRequirementDisplay }
+                ], isElementalMode);
                 const realOxideForIonic = {};
                 nutrients.forEach(n => {
                     const adjOx = parseFloat(adjustment[n]) || 0;
@@ -16118,24 +16018,10 @@
                                 <div><strong>Dosis Total Kg/Ha:</strong> ${formatAdminValue('N', totalDose)}</div>
                                 <div><strong>💲 Costo total:</strong> ${adminProgramCostLabel(fertiProgramCostUsdPerHa, false)}</div>
                             </div>
-                            <div style="margin-bottom: 10px;">
-                                <strong style="color:#1e293b;font-size:13px;">💡 Aporte del programa de fertirriego (Kg/Ha):</strong>
-                                <div style="background:#fff;padding:8px;border-radius:6px;margin-top:6px;font-size:12px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,120px),1fr));gap:6px;">
-                                    ${summaryNutrients.map(n => {
-                                        const label = getAdminNutrientLabel(n, programIsElemental);
-                                        return `<div><strong>${label}:</strong> ${formatAdminValue(n, summary.aportado[n])}</div>`;
-                                    }).join('')}
-                                </div>
-                            </div>
-                            <div style="margin-bottom: 10px;">
-                                <strong style="color:#0369a1;font-size:13px;">💧 Aporte por agua (Kg/Ha):</strong>
-                                <div style="background:#fff;padding:8px;border-radius:6px;margin-top:6px;font-size:12px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,120px),1fr));gap:6px;">
-                                    ${summaryNutrients.map(n => {
-                                        const label = n === 'N' ? 'N-NO₃⁻' : getAdminNutrientLabel(n, programIsElemental);
-                                        return `<div><strong>${label}:</strong> <span style="color:#0369a1;font-weight:600;">${formatAdminValue(n, summary.aportadoAgua[n])}</span></div>`;
-                                    }).join('')}
-                                </div>
-                            </div>
+                            ${adminNutrientMatrixHtml(summaryNutrients, [
+                                { title: 'Aporte del programa de fertirriego (Kg/Ha)', values: summary.aportado },
+                                { title: 'Aporte por agua (Kg/Ha) · N = N-NO₃⁻', values: summary.aportadoAgua }
+                            ], programIsElemental)}
                             ${(function () {
                                 if (!window.NpHydroAcidLegend || typeof window.NpHydroAcidLegend.buildHtml !== 'function') return '';
                                 const analysisId = fertirriegoProgram.waterAnalysisId || '';
@@ -16161,42 +16047,12 @@
                                     extraHtml: extra
                                 }) || '';
                             })()}
-                            <div style="margin-bottom: 10px;">
-                                <strong style="color:#047857;font-size:13px;">🌱 Aporte de fertilización de base (Kg/Ha):</strong>
-                                <div style="background:#fff;padding:8px;border-radius:6px;margin-top:6px;font-size:12px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,120px),1fr));gap:6px;">
-                                    ${summaryNutrients.map(n => {
-                                        const label = getAdminNutrientLabel(n, programIsElemental);
-                                        return `<div><strong>${label}:</strong> <span style="color:#047857;font-weight:600;">${formatAdminValue(n, summary.aportadoBase[n])}</span></div>`;
-                                    }).join('')}
-                                </div>
-                            </div>
-                            <div style="margin-bottom: 10px;">
-                                <strong style="color:#0369a1;font-size:13px;">📦 Aporte total (programa + agua + fertilización de base) (Kg/Ha):</strong>
-                                <div style="background:#fff;padding:8px;border-radius:6px;margin-top:6px;font-size:12px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,120px),1fr));gap:6px;">
-                                    ${summaryNutrients.map(n => {
-                                        const label = getAdminNutrientLabel(n, programIsElemental);
-                                        return `<div><strong>${label}:</strong> ${formatAdminValue(n, summary.totalWithWater[n])}</div>`;
-                                    }).join('')}
-                                </div>
-                            </div>
-                            <div style="margin-bottom: 10px;">
-                                <strong style="color:#1e293b;font-size:13px;">🎯 Requerimiento Real (Kg/Ha):</strong>
-                                <div style="background:#fff;padding:8px;border-radius:6px;margin-top:6px;font-size:12px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,120px),1fr));gap:6px;">
-                                    ${summaryNutrients.map(n => {
-                                        const label = getAdminNutrientLabel(n, programIsElemental);
-                                        return `<div><strong>${label}:</strong> ${formatAdminValue(n, summary.requerido[n])}</div>`;
-                                    }).join('')}
-                                </div>
-                            </div>
-                            <div>
-                                <strong style="color:#1e293b;font-size:13px;">➖ Diferencia (Aporte total - Requerimiento) (Kg/Ha):</strong>
-                                <div style="background:#fff;padding:8px;border-radius:6px;margin-top:6px;font-size:12px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,120px),1fr));gap:6px;">
-                                    ${summaryNutrients.map(n => {
-                                        const label = getAdminNutrientLabel(n, programIsElemental);
-                                        return `<div><strong>${label}:</strong> ${formatAdminValue(n, summary.diferencia[n])}</div>`;
-                                    }).join('')}
-                                </div>
-                            </div>
+                            ${adminNutrientMatrixHtml(summaryNutrients, [
+                                { title: 'Aporte de fertilización de base (Kg/Ha)', values: summary.aportadoBase },
+                                { title: 'Aporte total (programa + agua + fertilización de base) (Kg/Ha)', values: summary.totalWithWater },
+                                { title: 'Requerimiento Real (Kg/Ha)', values: summary.requerido },
+                                { title: 'Diferencia (Aporte total - Requerimiento) (Kg/Ha)', values: summary.diferencia, negative: true }
+                            ], programIsElemental)}
                         </div>
                         <div style="display:grid; gap:6px; margin-bottom: 10px; font-size: 13px; color:#475569;">
                             <div><strong>${fertirriegoProgram.timeUnit === 'mes' ? 'Meses' : 'Semanas'}:</strong> ${Array.isArray(fertirriegoProgram.weeks) ? fertirriegoProgram.weeks.length : 0}</div>
@@ -16970,6 +16826,7 @@
                                     '<div style="font-size:13px;color:#92400e;background:#fffbeb;border:1px dashed #fdba74;border-radius:6px;padding:8px;margin-bottom:10px;">' +
                                     '<strong>Rango Óptimo:</strong> 0.5 - 1.5 kPa · <strong>Vista:</strong> ' + escapeHtml(meta.granularity === 'hourly' ? 'Horario' : (meta.granularity === 'weekly' ? 'Semanal' : (meta.granularity === 'monthly' ? 'Mensual' : (meta.granularity === 'yearly' ? 'Un año (mensual)' : 'Diario')))) +
                                     ' · <strong>Periodo:</strong> ' + escapeHtml(String(meta.startDate || '—')) + ' a ' + escapeHtml(String(meta.endDate || '—')) +
+                                    (meta.granularity === 'hourly' ? '' : ' · La gráfica muestra el % de horas de cada zona; cada barra llega a 100%. La tabla sigue en horas.') +
                                     '</div>' + shell + '</div>';
                             })()}
                             ${(function() {
@@ -19101,7 +18958,9 @@
                     '<div style="font-weight:700;color:#44403c;margin-bottom:8px;font-size:14px;">⛰ Relieve del predio</div>' +
                     demOnlyHtml +
                     '</div>' +
+                    '<div id="adminSoilMoistureMount" style="margin-top:16px;"></div>' +
                     '<button type="button" onclick="closeRadarAdminModal()" style="margin-top:16px;padding:8px 16px;border-radius:6px;border:none;background:#10b981;color:#fff;font-weight:600;cursor:pointer;">Cerrar</button></div>';
+                loadAdminSoilMoisturePanel(String(projectId || ''));
                 return;
             }
 
@@ -19194,7 +19053,9 @@
                 buildAdminDemCardsHtml(res.j.dem) +
                 '</div>' +
                 owner +
-                '<p style="font-size:11px;color:#94a3b8;margin-top:14px;margin-bottom:0;">' + esc(String(sourceLabel)) + '. Valores relativos al polígono (RGB = color natural).</p></div></div>';
+                '<p style="font-size:11px;color:#94a3b8;margin-top:14px;margin-bottom:0;">' + esc(String(sourceLabel)) + '. Valores relativos al polígono (RGB = color natural).</p>' +
+                '<div id="adminSoilMoistureMount" style="margin-top:16px;"></div></div></div>';
+                loadAdminSoilMoisturePanel(String(projectId || ''));
         }
 
         var __radarSentinelMap = null;
@@ -19541,6 +19402,76 @@
                 });
         }
         window.loadAdminProjectDemPanel = loadAdminProjectDemPanel;
+
+        function loadAdminSoilMoisturePanel(projectId, requestId) {
+            var mount = document.getElementById('adminSoilMoistureMount');
+            if (!mount || !projectId) return;
+            mount.innerHTML = '<p style="font-size:12px;color:#64748b;">Cargando humedad en suelo…</p>';
+            var adminKey = getAdminPanelAccessKey();
+            var secret = getRadarAdminPanelSecret();
+            var headers = { 'Content-Type': 'application/json' };
+            if (secret) headers['X-Radar-Admin-Secret'] = secret;
+            var base = (typeof window.getNutriPlantApiBase === 'function' ? window.getNutriPlantApiBase() : '') || window.location.origin;
+            fetch(String(base).replace(/\/$/, '') + '/api/radar-soil-moisture', {
+                method: 'POST',
+                headers: headers,
+                body: JSON.stringify({ action: 'admin_status', project_id: projectId, request_id: requestId || undefined, admin_key: adminKey || undefined })
+            }).then(function (r) { return r.json(); }).then(function (j) {
+                var view = j && j.view;
+                if (!view || !view.hourly) {
+                    mount.innerHTML = '<p style="font-size:12px;color:#94a3b8;">Sin humedad en suelo guardada en este proyecto.</p>';
+                    return;
+                }
+                var fieldRef = j.field_reference && j.field_reference.available ? j.field_reference : null;
+                view.field_reference = fieldRef;
+                var hist = Array.isArray(j.history) ? j.history : [];
+                var options = hist.map(function (h, idx) {
+                    var label = (h.window_start || '') + ' → ' + (h.window_end || '') + (idx === 0 ? ' · más reciente' : '');
+                    return '<option value="' + esc(String(h.id)) + '"' + (String(h.id) === String(view.id) ? ' selected' : '') + '>' + esc(label) + '</option>';
+                }).join('');
+                mount.innerHTML =
+                    '<div style="border:1px solid #99f6e4;background:#f0fdfa;border-radius:10px;padding:12px;">' +
+                    '<div style="font-weight:800;color:#115e59;margin-bottom:6px;">Humedad en suelo</div>' +
+                    (hist.length ? '<label style="font-size:12px;font-weight:700;">Descarga <select id="adminSoilMoistureSelect" style="margin-left:6px;">' + options + '</select></label>' : '') +
+                    '<p style="font-size:12px;color:#475569;margin:8px 0;">Humedad a diferentes profundidades. Referencia de la región, centro del predio. Humedad volumétrica.</p>' +
+                    '<canvas id="adminSoilMoistureChart" width="860" height="260" style="width:100%;height:260px;background:#fff;border:1px solid #e2e8f0;border-radius:8px;"></canvas>' +
+                    (fieldRef ? '<p style="font-size:12px;color:#166534;margin:6px 0;">La franja tenue es el agua útil, de marchitez a capacidad de campo del estrato 15–30 cm. La franja verde más oscura es la zona objetivo, 40–60% de esa agua útil. Se leen con la línea de 9–27 cm.</p>' : '') +
+                    '<div id="adminSoilMoistureSummary" style="margin:10px 0;border:1px solid #d1fae5;border-radius:10px;padding:10px;background:#f8fffb;"></div>' +
+                    '<p style="font-size:12px;color:#475569;margin:10px 0 6px;">Lectura satelital de cada pasada. Humedad relativa de la superficie.</p>' +
+                    '<div id="adminSoilMoistureMaps" style="display:flex;flex-wrap:wrap;gap:8px;"></div></div>';
+                var maps = document.getElementById('adminSoilMoistureMaps');
+                (view.passes || []).slice().sort(function (a, b) { return String(a.datetime || '').localeCompare(String(b.datetime || '')); }).forEach(function (p) {
+                    if (!maps || !p.signed_url) return;
+                    var fig = document.createElement('figure');
+                    fig.style.cssText = 'margin:0;width:160px;';
+                    fig.innerHTML = '<img src="' + String(p.signed_url).replace(/"/g, '&quot;') + '" alt="" data-full-src="' + String(p.signed_url).replace(/"/g, '&quot;') + '" data-zoom-title="Pasada ' + esc(p.date || '') + '" data-zoom-sub="Humedad relativa de la superficie" onclick="openAdminRadarLightboxFromEl(this)" style="width:100%;height:120px;object-fit:contain;border:1px solid #e2e8f0;border-radius:6px;background:#fff;cursor:zoom-in;"><figcaption style="font-size:11px;font-weight:700;">Pasada ' + esc(p.date || '') + '</figcaption>';
+                    maps.appendChild(fig);
+                });
+                var summaryMount = document.getElementById('adminSoilMoistureSummary');
+                if (summaryMount && typeof window.soilMoistureSummaryHTML === 'function') {
+                    summaryMount.innerHTML = window.soilMoistureSummaryHTML(view, fieldRef);
+                    var bringAdmin = document.getElementById('soilMoistureBringEdafico');
+                    if (bringAdmin) bringAdmin.hidden = true;
+                }
+                if (window.Chart && view.hourly.time) {
+                    var canvas = document.getElementById('adminSoilMoistureChart');
+                    if (canvas && typeof window.paintSoilMoistureCanvas === 'function') {
+                        window.paintSoilMoistureCanvas(canvas, view);
+                    }
+                }
+                var sel = document.getElementById('adminSoilMoistureSelect');
+                if (sel) sel.addEventListener('change', function () {
+                    fetch(String(base).replace(/\/$/, '') + '/api/radar-soil-moisture', {
+                        method: 'POST',
+                        headers: headers,
+                        body: JSON.stringify({ action: 'admin_status', project_id: projectId, request_id: sel.value, admin_key: adminKey || undefined })
+                    }).then(function () { loadAdminSoilMoisturePanel(projectId, sel.value); });
+                });
+            }).catch(function () {
+                mount.innerHTML = '<p style="font-size:12px;color:#b91c1c;">No se pudo cargar humedad en suelo.</p>';
+            });
+        }
+        window.loadAdminSoilMoisturePanel = loadAdminSoilMoisturePanel;
 
         function fetchRadarAdminData(projectId, requestId) {
             var adminKey = getAdminPanelAccessKey();
@@ -19921,6 +19852,7 @@
                     chartHtml =
                         '<div style="margin-top:12px;">' +
                         '<div style="font-weight:700;color:#14532d;font-size:14px;margin-bottom:6px;">Gráfica por periodo</div>' +
+                        '<div style="font-size:12px;color:#64748b;margin-bottom:6px;line-height:1.4;">Barras: % de las horas VPD contadas del periodo (&lt;0.5, 0.5–1.5 y &gt;1.5). Cada barra llega a 100%, así un periodo corto se compara con uno largo. La tabla sigue en horas.</div>' +
                         '<img src="' + chartUrl.replace(/"/g, '&quot;') + '" alt="Gráfica Lectura Satelital" style="width:100%;max-height:300px;object-fit:contain;border:1px solid #e2e8f0;border-radius:10px;background:#fff;" />' +
                         '</div>';
                 }

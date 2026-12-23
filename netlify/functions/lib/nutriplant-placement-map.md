@@ -1481,7 +1481,7 @@ Cierre: «Quedó la tarjeta **[título]**. Cultivo de identidad: [cultivo o sin 
 ## 6. Radar Satelital
 
 **Botón del menú:** Radar Satelital.  
-**Pestañas:** Radar del cultivo · Lectura Satelital · Radar Edáfico.  
+**Pestañas:** Radar del cultivo · Lectura Satelital · Humedad en suelo · Radar Edáfico.  
 **Guardar predio:** `location`. Hace falta un polígono de 3 vértices o más. Cada vértice es latitud y longitud.
 
 ### 6.1 Radar del cultivo
@@ -1532,7 +1532,20 @@ Si el usuario pide ver la imagen, ChatGPT llama `show_my_radar_image` con la cap
 
 Si todavía no hay imagen, se dice que no está generada. No se inventa. Para decirle al usuario dónde hacerlo en la web, usa los nombres de esta tabla.
 
-### 6.2 Lectura Satelital
+### 6.2 Humedad en suelo
+
+**Pestaña:** Humedad en suelo, dentro de Radar Satelital.  
+Hace falta el predio guardado.
+
+Botón **Generar humedad en suelo**. Usa créditos Radar: 1 hasta 30 ha, 2 si pasa de 30 ha, 3 si pasa de 100 ha. Máximo 250 ha.
+
+La ventana va del mismo día del mes anterior hasta hoy. Arriba, gráfica hora por hora de humedad volumétrica a 0–1, 1–3, 3–9 y 9–27 cm. Es referencia de la región, en el centro del predio. Si el predio ya tiene Radar Edáfico, una franja tenue va del punto de marchitez a la capacidad de campo del estrato 15–30 cm, y una franja verde más oscura marca la zona objetivo 40–60% de esa agua útil. Se leen con la línea de 9–27 cm. Entre la gráfica y los mapas, el resumen muestra la humedad volumétrica más reciente. El botón **Traer de Radar Edáfico** pone capacidad de campo y punto de marchitez de ese estrato. Abajo, un mapa Sentinel-1 por pasada, con su fecha, de la más antigua a la más reciente. El mapa es humedad relativa de la superficie. Cada mapa se abre en grande al tocarlo.
+
+El selector **Descargas guardadas** abre la más reciente o una anterior. **Borrar** quita la descarga seleccionada.
+
+ChatGPT consulta la descarga guardada con `show_my_soil_moisture`. No genera ni cobra.
+
+### 6.3 Lectura Satelital
 
 **Pestaña:** Lectura Satelital, dentro de Radar Satelital.  
 Hace falta el predio guardado.
@@ -1548,7 +1561,7 @@ Si la fecha final viene vacía, la pantalla usa hoy.
 
 Después de generar, la tabla trae, por periodo: ID, días, fechas, NDVI, NDMI, NDRE, VPD promedio, VPD máximo, VPD mínimo, horas VPD menor a 0.5, horas VPD de 0.5 a 1.5, horas VPD mayor a 1.5, ET₀, ETc, lluvia, lluvia + riego, riego en mm, riego en m³ y estado.
 
-La gráfica va por periodo. En líneas: NDVI, NDMI, NDRE, ET₀, ETc, lluvia, riego y lluvia + riego. El ETc usa el Kc. En barras: horas VPD menor a 0.5, de 0.5 a 1.5 y mayor a 1.5. VPD promedio, máximo y mínimo están en la tabla. Ahí aparecen:
+La gráfica va por periodo. En líneas: NDVI, NDMI, NDRE, ET₀, ETc, lluvia, riego y lluvia + riego. El ETc usa el Kc. En barras: el % de las horas VPD contadas del periodo, menor a 0.5, de 0.5 a 1.5 y mayor a 1.5. Cada barra llega a 100%, así un periodo corto se compara con uno largo. La tabla sigue en horas. VPD promedio, máximo y mínimo están en la tabla. La misma gráfica va al PDF y al admin. Ahí aparecen:
 
 | Casilla | Qué es |
 |---------|--------|
@@ -1566,7 +1579,7 @@ Si una quincena queda incompleta, la imagen puede ampliarse al mes. El clima y e
 
 ChatGPT genera el histórico con `generate_my_lectura_satelital`. Usa la frecuencia, el número de periodos y la fecha final que dijo el usuario. Si falta la frecuencia o el número de periodos, los pregunta. Si falta la fecha, usa hoy. Antes dice frecuencia, periodos, fecha y costo, y espera que el usuario escriba `GENERAR HISTORICO`. Luego llama `refresh_my_lectura_satelital` hasta que ya no haya periodos pendientes. Eso completa la tabla, igual que **Mostrar imágenes**. Después del histórico, ChatGPT pregunta el % de franja regada si el usuario no lo dijo. Con ese porcentaje salen las hectáreas regadas. Luego pregunta el riego de cada periodo, en mm o en m³, y lo guarda con `update_my_lectura_satelital`. La otra columna se convierte sola. Para el Kc, consulta `list_fao_kc`: sin cultivo trae la lista de cultivos; con cultivo trae las etapas y el Kc medio. Guarda ese Kc medio, o el Kc que el usuario escriba a mano. Esos valores quedan en el proyecto y la gráfica de Lectura Satelital los usa. Si el usuario pide ver la tabla, la gráfica o las imágenes de cada periodo, ChatGPT llama `show_my_lectura_satelital`. Esa herramienta muestra en el chat la tabla completa, la gráfica y las imágenes NDVI, NDMI, NDRE y RGB de cada periodo. Si el histórico ya está guardado, también se lee en la carpeta radar, dentro de `lectura_satelital`. Si no está, se dice que no está generado. No se inventa.
 
-### 6.3 Radar Edáfico
+### 6.4 Radar Edáfico
 
 **Pestaña:** Radar Edáfico, dentro de Radar Satelital.  
 Hace falta el predio guardado.  
@@ -1646,8 +1659,8 @@ La tabla por periodo muestra: Periodo, VPD máx, Hora máx, VPD mín, Hora mín,
 
 La gráfica sigue la vista:
 - Hora: curva de VPD hora a hora, con la banda verde de 0.5 a 1.5 kPa.
-- Diario: la serie por periodo es tabla. La gráfica muestra las horas de esos 30 días, en barras de horas bajo, óptimo y alto, con VPD máx y mín.
-- Semanal, Mensual y Un año: una barra por periodo, con el mismo resumen de la tabla.
+- Diario: la serie por periodo es tabla. La gráfica muestra el % de horas de esos 30 días, en barras de bajo, óptimo y alto, con VPD máx y mín. Cada barra llega a 100%. La tabla sigue en horas.
+- Semanal, Mensual y Un año: una barra por periodo con el % de horas de cada zona. Cada barra llega a 100%, así un periodo corto se compara con uno largo. La tabla sigue en horas. Un año resume por mes. PDF y admin usan la misma gráfica.
 
 ChatGPT descarga con `download_my_vpd_range`, con la vista y las fechas que dijo el usuario. Eso guarda `vpdAnalysis.currentRangeTable` y `rangeState`. Si el usuario pide ver la serie o la gráfica, llama `show_my_vpd_range`. Guardar cuadro en proyecto es otro botón: no se guarda en `rangeTables` solo por descargar. La serie por rango no sustituye al estimador ambiental simple.
 
