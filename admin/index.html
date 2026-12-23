@@ -1713,7 +1713,7 @@
     </style>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="../assets/np-lectura-satelital.js?v=20261223vpdPct"></script>
-    <script src="../assets/np-soil-moisture.js?v=20261223soilHours"></script>
+    <script src="../assets/np-soil-moisture.js?v=20261223soilNote"></script>
     <script src="../assets/np-edafico-viz.js?v=20261222silt"></script>
     <script src="../assets/np-vpd-range-charts.js?v=20261223vpdPct"></script>
     <script src="../assets/np-thermal-risk.js?v=20261223frostRedraw"></script>
@@ -19440,6 +19440,7 @@
                     '<p style="font-size:12px;color:#475569;margin:10px 0 6px;">Lectura satelital de cada pasada. Humedad relativa de la superficie.</p>' +
                     '<div id="adminSoilMoistureMaps" style="display:flex;flex-wrap:wrap;gap:10px;"></div>' +
                     (typeof window.soilMoistureScaleHTML === 'function' ? window.soilMoistureScaleHTML(function (es) { return es; }) : '') +
+                    (typeof window.soilMoistureEstimateHTML === 'function' ? window.soilMoistureEstimateHTML(function (es) { return es; }) : '') +
                     '</div>';
                 var maps = document.getElementById('adminSoilMoistureMaps');
                 (view.passes || []).slice().sort(function (a, b) { return String(a.datetime || '').localeCompare(String(b.datetime || '')); }).forEach(function (p) {

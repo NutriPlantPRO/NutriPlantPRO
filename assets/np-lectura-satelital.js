@@ -3401,6 +3401,9 @@
     var silent = opts && opts.silent;
     if (target === 'lectura') {
       updateCostHint();
+      if (typeof window.refreshRadarNdviStatus === 'function') {
+        window.refreshRadarNdviStatus().then(function () { updateCostHint(); }).catch(function () {});
+      }
       var st = loadState();
       // Si tabla/galería ya están montadas (cambio de pestaña interna), no reconstruir:
       // evita el parpadeo de las miniaturas NDVI/NDMI al volver.

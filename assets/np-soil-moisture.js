@@ -212,6 +212,49 @@
     return null;
   }
 
+  function formatDay(iso) {
+    var day = String(iso || '').slice(0, 10);
+    var parts = day.split('-');
+    if (parts.length !== 3) return day;
+    return parts[2] + '/' + parts[1] + '/' + parts[0];
+  }
+
+  function latestStamp(view) {
+    var times = view && view.hourly && view.hourly.time;
+    var series = view && view.hourly && view.hourly.series;
+    if (!times || !times.length || !series) return '';
+    for (var i = times.length - 1; i >= 0; i--) {
+      var has = DEPTHS.some(function (d) {
+        return pct(series[d.key] && series[d.key][i]) != null;
+      });
+      if (!has) continue;
+      var at = String(times[i] || '');
+      var hour = at.slice(11, 16);
+      return formatDay(at) + (hour ? ' ' + hour : '');
+    }
+    return '';
+  }
+
+  function generatedDay(view) {
+    if (view && view.created_at) {
+      var d = new Date(view.created_at);
+      if (!isNaN(d.getTime())) {
+        return String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0') + '/' + d.getFullYear();
+      }
+    }
+    return view && view.window_end ? formatDay(view.window_end) : '';
+  }
+
+  function summaryWhen(view, say) {
+    var stamp = latestStamp(view);
+    var generated = generatedDay(view);
+    var text = say('Humedad volumétrica más reciente de la gráfica', 'Latest volumetric moisture from the chart');
+    if (stamp) text += say(', del ', ', from ') + stamp;
+    text += '.';
+    if (generated) text += ' ' + say('Generada el ', 'Generated on ') + generated + '.';
+    return text;
+  }
+
   function moisturePlace(value, ref) {
     if (value == null || !ref || !ref.available) return '';
     if (value < ref.pmp_vol_pct) return t('bajo el punto de marchitez', 'below the wilting point');
@@ -587,9 +630,19 @@
         '<h3 style="margin:0;font-size:14px;color:#0f172a;">' + t('Resumen', 'Summary') + '</h3>' +
         '<button type="button" id="soilMoistureBringEdafico" class="btn btn-secondary" style="font-size:12px;">' + t('Traer de Radar Edáfico', 'Bring from Soil Radar') + '</button>' +
       '</div>' +
-      '<p style="margin:6px 0 8px;font-size:12px;color:#475569;">' + t('Humedad volumétrica más reciente de la gráfica.', 'Latest volumetric moisture from the chart.') + '</p>' +
+      '<p style="margin:6px 0 8px;font-size:12px;color:#475569;">' + summaryWhen(view, t) + '</p>' +
       '<div style="display:flex;flex-wrap:wrap;gap:8px;">' + cards + '</div>' +
       refBlock;
+  }
+
+  function estimateNoteHtml(tr) {
+    var say = typeof tr === 'function' ? tr : t;
+    return '<div style="margin:10px 0;padding:10px 12px;border:1px solid #bfdbfe;border-radius:10px;background:#f8fbff;">' +
+      '<div style="font-size:12px;font-weight:800;color:#1e3a8a;margin-bottom:4px;">' + say('Estimado satelital', 'Satellite estimate') + '</div>' +
+      '<p style="margin:0;font-size:12px;line-height:1.45;color:#334155;">' +
+      say('Estimado satelital de la humedad del suelo a escala de zona. Puede diferir de la medición en un punto y no sustituye la revisión en campo.',
+        'Satellite estimate of soil moisture at zone scale. It can differ from a point measurement and does not replace a field check.') +
+      '</p></div>';
   }
 
   function moistureScaleHtml(tr) {
@@ -653,12 +706,56 @@
     el.style.color = isErr ? '#b91c1c' : '#166534';
   }
 
+  function radarCreditBalance(c) {
+    if (!c) return null;
+    var used = Number(c.used);
+    var base = Number(c.base);
+    var bonus = Number(c.bonus);
+    var bonusN = Number.isFinite(bonus) ? Math.max(0, Math.floor(bonus)) : 0;
+    var available;
+    if (Number.isFinite(base) || Number.isFinite(bonus)) {
+      available = Math.max(0, (Number.isFinite(base) ? base : 20) - (Number.isFinite(used) ? used : 0)) + bonusN;
+    } else if (c.available != null && Number.isFinite(Number(c.available))) {
+      available = Math.max(0, Math.floor(Number(c.available)));
+    } else {
+      return null;
+    }
+    return { available: available, bonus: bonusN, used: Number.isFinite(used) ? used : 0, base: Number.isFinite(base) ? base : 20 };
+  }
+
+  function radarCreditLabel(c) {
+    var bal = radarCreditBalance(c);
+    if (!bal) return '—';
+    if (bal.bonus > 0) {
+      return t(bal.available + ' disponibles (bonus ' + bal.bonus + ')', bal.available + ' available (bonus ' + bal.bonus + ')');
+    }
+    return t(bal.available + ' disponibles', bal.available + ' available');
+  }
+
+  function syncSharedRadarCredits(c) {
+    var bal = radarCreditBalance(c);
+    if (!bal) return;
+    var st = w.__nutriplantRadarNdviStatus;
+    if (st && st.credits) {
+      st.credits.used = bal.used;
+      st.credits.base = bal.base;
+      st.credits.bonus = bal.bonus;
+      st.credits.available = bal.available;
+      if (c && c.limit != null) st.credits.limit = c.limit;
+    }
+    if (typeof w.np_setRadarCreditsBadge === 'function') {
+      w.np_setRadarCreditsBadge({ value: radarCreditLabel(c) });
+    }
+    if (typeof w.updateLecturaCreditsHint === 'function') w.updateLecturaCreditsHint();
+  }
+
   function render(payload) {
     state = payload || {};
     historyOptions(state);
     var credits = document.getElementById('soilMoistureCredits');
     if (credits && state.credits) {
-      credits.textContent = (state.credits.available != null ? state.credits.available : '—') + ' / ' + (state.credits.limit != null ? state.credits.limit : '—');
+      credits.textContent = radarCreditLabel(state.credits);
+      syncSharedRadarCredits(state.credits);
     }
     var view = state.view;
     var ref = activeReference(state);
@@ -793,6 +890,7 @@
           t('Sentinel-1 suele volver sobre el mismo predio cada 6 o 12 días, según la región. Por eso un mes trae pocas imágenes. Entre pasadas, la gráfica muestra la humedad del modelo hora por hora.',
             'Sentinel-1 usually revisits the same field every 6 or 12 days, depending on the region. A month therefore brings few images. Between passes, the chart shows model moisture hour by hour.') +
         '</p>' +
+        estimateNoteHtml() +
         '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0 10px;">' +
           '<button type="button" id="soilMoistureGenerate" class="btn btn-primary" style="font-size:13px;">' + t('Generar humedad en suelo', 'Generate soil moisture') + '</button>' +
           '<label style="font-size:12px;font-weight:700;color:#14532d;">' + t('Descargas guardadas', 'Saved downloads') +
@@ -857,6 +955,7 @@
   w.soilMoistureFieldReferenceFromEdafico = fieldReferenceFromEdafico;
   w.soilMoistureSummaryHTML = function (view, ref) { return summaryHtml(view, ref); };
   w.soilMoistureScaleHTML = moistureScaleHtml;
+  w.soilMoistureEstimateHTML = estimateNoteHtml;
   w.paintSoilMoistureCanvas = function (canvas, view) {
     if (!canvas || !view || !view.hourly || !w.Chart) return null;
     return new w.Chart(canvas.getContext('2d'), chartConfig(view, true));
@@ -895,11 +994,12 @@
       '<div class="report-block-title">' + tr('Humedad en suelo', 'Soil moisture') + '</div>' +
       '<p class="report-note-inline">' + tr('Humedad a diferentes profundidades. Referencia de la región, centro del predio. Humedad volumétrica.', 'Moisture at different depths. Regional reference, field center. Volumetric moisture.') + '</p>' +
       (chartDataUrl ? '<img src="' + chartDataUrl + '" alt="" style="width:100%;max-height:280px;object-fit:contain;background:#fff;border:1px solid #e2e8f0;border-radius:8px;">' : '') +
-      '<p class="report-note-inline" style="margin-top:8px;">' + tr('Resumen. Humedad volumétrica más reciente: ', 'Summary. Latest volumetric moisture: ') + summary + '</p>' +
+      '<p class="report-note-inline" style="margin-top:8px;">' + tr('Resumen. ', 'Summary. ') + summaryWhen(view, tr) + ' ' + summary + '</p>' +
       refLine +
       '<p class="report-note-inline" style="margin-top:8px;">' + tr('Lectura satelital de cada pasada. Humedad relativa de la superficie.', 'Satellite reading of each pass. Relative surface moisture.') + '</p>' +
       '<div style="display:flex;flex-wrap:wrap;gap:8px;">' + maps + '</div>' +
       moistureScaleHtml(tr) +
+      estimateNoteHtml(tr) +
       '<p class="report-note-inline" style="margin-top:6px;">' + tr('Ventana ', 'Window ') + (view.window_start || '') + ' → ' + (view.window_end || '') + '</p>' +
     '</div>';
     });
