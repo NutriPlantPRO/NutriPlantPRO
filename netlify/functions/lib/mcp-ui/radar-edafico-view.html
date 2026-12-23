@@ -46,6 +46,7 @@
     <div class="panel" id="barraRaiz"></div>
     <h2>Perfil vertical del suelo</h2>
     <div class="scroll"><table id="perfil"></table></div>
+    <div class="help" id="perfilNota" hidden>* Arena, limo y arcilla pueden no sumar 100. El triángulo las ajusta para clasificar.</div>
   </div>
   <script>
 /*EDAFICO_VIZ*/
@@ -133,6 +134,7 @@
           return '<tr><td>' + row.depth + '</td><td>' + fmt(row.ph) + '</td><td>' + fmt(row.cec) + '</td><td>' + fmt(row.soc) + '</td><td>' + fmt(row.om) + '</td><td>' + fmt(row.cn, 1) + '</td><td>' + fmt(row.clay) + '</td><td>' + fmt(row.silt) + '</td><td>' + fmt(row.sand) + '</td><td>' + fmt(row.bdod) + '</td></tr>';
         }).join('') + '</tbody>'
       : '';
+    document.getElementById('perfilNota').hidden = !profile.length;
   }
   function refresh() {
     var api = openai();

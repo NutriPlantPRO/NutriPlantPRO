@@ -2105,7 +2105,12 @@
       '</thead><tbody>' +
       tableBody +
       '</tbody></table></div></div>' +
-      '<div style="font-size:10px;color:#78716c;margin-top:6px;line-height:1.4;">Columna izquierda = espesor real (0–200 cm). Tabla = Q50; *AU = CC−PMP (NutriPlant). Sin gráfica de barras.</div></div>';
+      '<div style="font-size:10px;color:#78716c;margin-top:6px;line-height:1.4;">Columna izquierda = espesor real (0–200 cm). Tabla = Q50; *AU = CC−PMP (NutriPlant). Sin gráfica de barras.</div>' +
+      '<div style="font-size:10px;color:#78716c;margin-top:4px;line-height:1.4;">' +
+      (reportEn
+        ? '* Sand, silt, and clay may not add up to 100. The triangle adjusts them to classify texture.'
+        : '* Arena, limo y arcilla pueden no sumar 100. El triángulo las ajusta para clasificar.') +
+      '</div></div>';
 
     var waterBlock = '';
     if (hyd) {

@@ -332,7 +332,7 @@ Los % por etapa son decisión del técnico; la app no impone curva universal fij
 - **Derivados NutriPlant (distinguir de SoilGrids):**
   - **MO estimada (%)** = SOC × **1.724** (Van Bemmelen). Rango orientativo; puede variar en frutales/con el tiempo; ≠ MO de laboratorio.
   - **C/N** = SOC / N total.
-  - Triángulo USDA 12 clases (misma geometría que agua-en-suelo gratuita); fracciones normalizadas a 100 % solo para el triángulo.
+  - Triángulo USDA 12 clases (misma geometría que agua-en-suelo gratuita); fracciones normalizadas a 100 % solo para el triángulo. Al final del perfil: * Arena, limo y arcilla pueden no sumar 100. El triángulo las ajusta para clasificar.
   - Hídrica: CC ref. 10 o 33 kPa; PMP 1500 kPa; AU = CC−PMP; láminas mm y m³/ha / m³ humedecido. Sin doble corrección cfvo.
   - Zona radicular: suma por espesor real de estratos (no promedio); agotamiento % AU editable; 40–60 % AU solo ilustrativo.
   - Perfil vertical con selector de variable; interpretación orientativa (pH, CIC, MO, C/N, textura, retención, cambios con profundidad).

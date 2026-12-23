@@ -845,6 +845,12 @@
       '</tbody></table></div></div>' +
       '<div style="font-size:11px;color:#78716c;margin-top:8px;line-height:1.45;">' +
       'Columna izquierda = espesor real (0–200 cm). Tabla = Q50 por profundidad (MO y C/N derivados NutriPlant).' +
+      '</div>' +
+      '<div style="font-size:11px;color:#78716c;margin-top:4px;line-height:1.45;">' +
+      t(
+        'radar.edafico_profile_texture_note',
+        '* Arena, limo y arcilla pueden no sumar 100. El triángulo las ajusta para clasificar.'
+      ) +
       '</div></div>';
   }
 
