@@ -9,6 +9,13 @@ const fs = require('fs');
 const path = require('path');
 const mcpAppsBridge = require('./mcp-apps-bridge.js');
 
+/**
+ * Las pantallas del chat se quedan guardadas.
+ * false: ChatGPT no las abre. El dato sigue saliendo en la herramienta show_.
+ * true: se vuelven a mostrar, sin rehacerlas.
+ */
+const CHAT_SCREENS_VISIBLE = false;
+
 const FIELD_LOCATION_MAP_URI = 'ui://widget/field-location-map.html';
 const RADAR_IMAGE_VIEW_URI = 'ui://widget/radar-image-view.html';
 const LECTURA_VIEW_URI = 'ui://widget/lectura-satelital-view.html';
@@ -996,6 +1003,7 @@ module.exports = {
   FOLIAR_ANALYSIS_VIEW_URI,
   FRUTA_ANALYSIS_VIEW_URI,
   FIELD_LOCATION_MAP_MIME,
+  CHAT_SCREENS_VISIBLE,
   resourcesList,
   resourceRead,
   showFieldLocationMap

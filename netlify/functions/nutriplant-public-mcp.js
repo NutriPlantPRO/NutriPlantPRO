@@ -239,7 +239,8 @@ async function handleMcpMessage(msg, event, origin) {
       const payload = textResult(out);
       if (failed) payload.isError = true;
       const canShow = String(name || '').indexOf('show_') === 0;
-      if (uiUri && canShow && !failed) {
+      const screensVisible = require('./lib/public-mcp-ui').CHAT_SCREENS_VISIBLE;
+      if (uiUri && canShow && !failed && screensVisible) {
         payload._meta = Object.assign({}, payload._meta || {}, {
           ui: { resourceUri: uiUri },
           'openai/outputTemplate': uiUri

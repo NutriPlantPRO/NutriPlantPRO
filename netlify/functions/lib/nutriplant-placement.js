@@ -229,6 +229,7 @@ function lookupTable() {
 function buildIndex(parts) {
   return [
     'Mapa de colocación, entregado por partes.',
+    'Las pantallas del chat están omitidas. Siguen guardadas. show_ lee el mismo resultado y ChatGPT escribe la tabla. No digas que se abrió una pantalla. El predio se marca con coordenadas escritas.',
     'Lee esta respuesta completa. No la recortes.',
     'Esta primera llamada trae la ruta y dice qué parte pedir después.',
     'Vuelve a llamar la misma herramienta con section igual al nombre de la parte.',

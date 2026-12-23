@@ -1937,8 +1937,8 @@ module.exports = [
       assert.match(body.result.instructions, /DOS MODOS|Sin cuenta/i);
       assert.match(body.result.instructions, /create_my_project|ESCRITURA/i);
       assert.match(body.result.instructions, /suscriptor vigente|idempotency_key/i);
-      assert.match(body.result.instructions, /show_field_location_map/i);
-      assert.match(body.result.instructions, /solo show_field_location_map y las herramientas show_/i);
+      assert.match(body.result.instructions, /show_field_location_map|set_my_project_location/i);
+      assert.match(body.result.instructions, /pantallas NutriPlant siguen guardadas y ahora no se abren/i);
       assert.ok(body.result.capabilities.prompts);
       assert.ok(body.result.capabilities.resources);
     }
@@ -1950,7 +1950,7 @@ module.exports = [
       var mapTool = list.find(function (t) { return t.name === 'show_field_location_map'; });
       assert.ok(mapTool);
       assert.equal(mapTool.securitySchemes[0].type, 'noauth');
-      assert.ok(mapTool._meta.ui && mapTool._meta.ui.resourceUri);
+      assert.equal(!!(mapTool._meta && mapTool._meta.ui), false);
       var shown = await tools.callTool('show_field_location_map', {
         mode: 'polygon',
         project_id: 'proj-demo'
@@ -1976,15 +1976,15 @@ module.exports = [
         })
       );
       var body = JSON.parse(res.body);
-      assert.ok(body.result._meta);
-      assert.equal(body.result._meta.ui.resourceUri, shown._uiResourceUri);
-      assert.equal(body.result._meta['openai/outputTemplate'], shown._uiResourceUri);
+      assert.equal(!!(body.result._meta && body.result._meta.ui), false);
+      assert.equal(!!(body.result._meta && body.result._meta['openai/outputTemplate']), false);
       var listed = tools.toolsList();
       var withUi = listed.filter(function (t) { return t._meta && t._meta.ui && t._meta.ui.resourceUri; });
-      assert.equal(withUi.length, 27);
-      withUi.forEach(function (t) {
-        assert.equal(t.name.indexOf('show_'), 0);
-      });
+      assert.equal(withUi.length, 0);
+      var showTools = listed.filter(function (t) { return t.name.indexOf('show_') === 0; });
+      assert.equal(showTools.length, 27);
+      var resourcesKept = tools.resourcesList();
+      assert.ok(resourcesKept.some(function (item) { return item.uri === shown._uiResourceUri; }));
       var calc = listed.find(function (t) { return t.name === 'calculate_my_environmental_vpd'; });
       assert.equal(!!(calc._meta && calc._meta.ui), false);
       var saveProgram = listed.find(function (t) { return t.name === 'update_my_fertirriego_program'; });
