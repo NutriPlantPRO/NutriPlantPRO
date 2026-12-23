@@ -938,21 +938,21 @@ function showFieldLocationMap(params) {
 
   const messageEs =
     mode === 'point'
-      ? 'Mapa en modo punto (consulta). Para Clima PRO / radar del proyecto usa modo polígono ≥3 vértices y set_my_project_location.'
+      ? 'Datos del mapa en modo punto. El mapa no se abre en el chat. Para Clima PRO / radar del proyecto usa modo polígono ≥3 vértices y set_my_project_location.'
       : projectId
-        ? 'Mapa en modo polígono para el proyecto ' +
+        ? 'Datos del mapa en modo polígono para el proyecto ' +
           projectId +
-          '. Al confirmar, el widget puede guardar con set_my_project_location.'
-        : 'Mapa en modo polígono. Pasa project_id para guardar en NutriPlant al confirmar; si no, la selección vuelve al chat.';
+          '. El mapa no se abre en el chat. El predio se guarda con las coordenadas que escribe el usuario y set_my_project_location.'
+        : 'Datos del mapa en modo polígono. El mapa no se abre en el chat. Pasa project_id y las coordenadas escritas para guardar con set_my_project_location.';
 
   const messageEn =
     mode === 'point'
-      ? 'Map in point mode (lookup). For project PRO climate/radar use polygon mode (≥3 vertices) and set_my_project_location.'
+      ? 'Map data in point mode. The map does not open in the chat. For project PRO climate/radar use polygon mode (≥3 vertices) and set_my_project_location.'
       : projectId
-        ? 'Map in polygon mode for project ' +
+        ? 'Map data in polygon mode for project ' +
           projectId +
-          '. On confirm, the widget can save via set_my_project_location.'
-        : 'Map in polygon mode. Pass project_id to save into NutriPlant on confirm; otherwise the selection returns to chat.';
+          '. The map does not open in the chat. Save the field with the coordinates the user writes and set_my_project_location.'
+        : 'Map data in polygon mode. The map does not open in the chat. Pass project_id and the written coordinates to save with set_my_project_location.';
 
   return {
     ok: true,
@@ -962,14 +962,14 @@ function showFieldLocationMap(params) {
     how_to:
       lang === 'en'
         ? [
-            'Search place, Use my location, or enter lat/lng.',
-            'Point = free lookup (VPD etc.). Polygon ≥3 = project location for PRO climate/radar.',
-            'Confirm sends selection to chat and, with project_id + polygon, can call set_my_project_location.'
+            'The map stays saved and does not open in the chat.',
+            'Ask the user to write lat/lng.',
+            'Point = free lookup (VPD etc.). Polygon ≥3 = project location for PRO climate/radar, saved with set_my_project_location.'
           ]
         : [
-            'Busca lugar, Ubicar donde estoy, o ingresa lat/lng.',
-            'Punto = consulta free (VPD etc.). Polígono ≥3 = ubicación del proyecto para Clima/Radar PRO.',
-            'Usar selección manda al chat y, con project_id + polígono, puede llamar set_my_project_location.'
+            'El mapa sigue guardado y no se abre en el chat.',
+            'Pide al usuario que escriba lat/lng.',
+            'Punto = consulta free (VPD etc.). Polígono ≥3 = ubicación del proyecto para Clima/Radar PRO, se guarda con set_my_project_location.'
           ],
     _uiResourceUri: FIELD_LOCATION_MAP_URI
   };

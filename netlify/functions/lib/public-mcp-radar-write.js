@@ -763,7 +763,7 @@ async function showMyLecturaSatelital(user, params) {
   }
   return {
     ok: true,
-    message: 'Tabla, gráfica e imágenes por periodo de Lectura Satelital listas para mostrar en el chat.',
+    message: 'Lectura Satelital devuelta: tabla por periodo y enlaces de las imágenes. La pantalla no se abre en el chat.',
     lectura: lectura,
     view: lectura,
     _uiResourceUri: require('./public-mcp-ui').LECTURA_VIEW_URI
@@ -830,7 +830,7 @@ async function showMyRadarImage(user, params) {
   };
   return {
     ok: true,
-    message: 'Imagen ' + label + ' lista para mostrar en el chat.',
+    message: 'Imagen ' + label + ' devuelta con su enlace. No se abre en el chat.',
     view: view,
     image_url: imageUrl,
     _uiResourceUri: require('./public-mcp-ui').RADAR_IMAGE_VIEW_URI

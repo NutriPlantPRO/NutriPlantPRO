@@ -700,7 +700,7 @@ const TOOLS = [
   {
     name: 'show_field_location_map',
     description:
-      'Abre el mapa interactivo NutriPlant en ChatGPT (buscar lugar, GPS, coords, punto o polígono). Usa mode=point para consulta free; mode=polygon (≥3) con project_id para luego guardar con set_my_project_location. No sustituye Clima PRO con un punto suelto.',
+      'Devuelve los datos del mapa de ubicación: mode=point para consulta free, o mode=polygon (≥3) con project_id para guardar después con set_my_project_location. No abre el mapa en el chat. El predio se marca con las coordenadas que escribe el usuario. No sustituye Clima PRO con un punto suelto.',
     auth: false,
     annotations: { readOnlyHint: true, openWorldHint: false, destructiveHint: false },
     uiResourceUri: mcpUi.FIELD_LOCATION_MAP_URI,
@@ -733,7 +733,7 @@ const TOOLS = [
   {
     name: 'set_my_project_location',
     description:
-      'Guarda solo el polígono del predio (≥3 vértices), como Guardar Predio. Calcula centro, superficie y perímetro. No genera la imagen satelital ni el relieve. Las coordenadas guardadas se leen en get_my_project, detail.location.polygon. Las imágenes se leen después con get_my_project section radar. project_id exacto. Si el usuario dibuja, abrir antes show_field_location_map. Si escribe coordenadas en el chat, usar esos puntos.',
+      'Guarda solo el polígono del predio (≥3 vértices), como Guardar Predio. Calcula centro, superficie y perímetro. No genera la imagen satelital ni el relieve. Las coordenadas guardadas se leen en get_my_project, detail.location.polygon. Las imágenes se leen después con get_my_project section radar. project_id exacto. Usa las coordenadas que escribe el usuario. show_field_location_map no abre el mapa en el chat.',
     auth: true,
     write: true,
     annotations: { readOnlyHint: false, openWorldHint: false, destructiveHint: false },
@@ -888,7 +888,7 @@ const TOOLS = [
   {
     name: 'show_my_radar_image',
     description:
-      'Muestra en el chat una imagen Radar ya generada. layer: ndvi, ndmi, ndre, rgb, pendiente o altura. Usa la más reciente, o request_id de una imagen guardada. No genera ni cobra créditos. Si el usuario pide ver la imagen, llama esta herramienta.',
+      'Devuelve los datos de una imagen Radar ya generada: capa, periodo, leyenda y enlace. layer: ndvi, ndmi, ndre, rgb, pendiente o altura. Usa la más reciente, o request_id de una imagen guardada. No abre la imagen en el chat. No genera ni cobra créditos.',
     auth: true,
     annotations: { readOnlyHint: true, openWorldHint: false, destructiveHint: false },
     uiResourceUri: mcpUi.RADAR_IMAGE_VIEW_URI,
@@ -911,7 +911,7 @@ const TOOLS = [
   {
     name: 'show_my_lectura_satelital',
     description:
-      'Muestra en el chat la tabla completa, la gráfica y las imágenes por periodo de Lectura Satelital: NDVI, NDMI, NDRE y RGB. La tabla trae VPD promedio, máximo y mínimo, horas VPD, ET0, ETc, lluvia, riego y lluvia+riego. La gráfica usa líneas para esas series y barras para las horas VPD. No genera ni cobra créditos.',
+      'Devuelve la Lectura Satelital ya generada: tabla por periodo y enlaces de las imágenes NDVI, NDMI, NDRE y RGB. La tabla trae VPD promedio, máximo y mínimo, horas VPD, ET0, ETc, lluvia, riego y lluvia+riego. No abre la tabla, la gráfica ni las imágenes en el chat. No genera ni cobra créditos.',
     auth: true,
     annotations: { readOnlyHint: true, openWorldHint: false, destructiveHint: false },
     uiResourceUri: mcpUi.LECTURA_VIEW_URI,
@@ -1075,7 +1075,7 @@ const TOOLS = [
   {
     name: 'show_my_radar_edafico',
     description:
-      'Muestra en el chat el Radar Edáfico ya consultado: pH, CIC y demás tarjetas, el triángulo de textura, la barra hídrica del estrato, la barra de zona radicular según la profundidad, la superficie de suelo considerada y el agotamiento elegidos, y el perfil vertical con pH, CIC, carbono, MO, C/N, arcilla, limo, arena y densidad. depth por defecto 0-5 cm. cc_kpa por defecto 33. No consulta SoilGrids ni cobra créditos.',
+      'Devuelve el Radar Edáfico ya consultado: pH, CIC y demás tarjetas, textura, agua del estrato, zona radicular según la profundidad, la superficie de suelo considerada y el agotamiento elegidos, y el perfil vertical con pH, CIC, carbono, MO, C/N, arcilla, limo, arena y densidad. depth por defecto 0-5 cm. cc_kpa por defecto 33. No abre esa pantalla en el chat. No consulta SoilGrids ni cobra créditos.',
     auth: true,
     annotations: { readOnlyHint: true, openWorldHint: false, destructiveHint: false },
     uiResourceUri: mcpUi.EDAFICO_VIEW_URI,
@@ -1130,7 +1130,7 @@ const TOOLS = [
   {
     name: 'show_my_environmental_vpd',
     description:
-      'Muestra en el chat el estimador ambiental simple ya guardado: temperatura, humedad, VPD, déficit de humedad, y si vino del clima también temperatura de hoja, radiación solar e índice UV, con la barra de referencia. No calcula de nuevo ni pide clima.',
+      'Devuelve el estimador ambiental simple ya guardado: temperatura, humedad, VPD, déficit de humedad, y si vino del clima también temperatura de hoja, radiación solar e índice UV. No abre esa pantalla en el chat. No calcula de nuevo ni pide clima.',
     auth: true,
     uiResourceUri: mcpUi.VPD_VIEW_URI,
     annotations: { readOnlyHint: true, openWorldHint: false, destructiveHint: false },
@@ -1168,7 +1168,7 @@ const TOOLS = [
   {
     name: 'show_my_advanced_vpd',
     description:
-      'Muestra en el chat el estimador avanzado ya calculado: temperatura del aire, humedad, modo de hoja o radiación, temperatura de hoja, VPD, déficit de humedad y la barra de referencia. No calcula de nuevo.',
+      'Devuelve el estimador avanzado ya calculado: temperatura del aire, humedad, modo de hoja o radiación, temperatura de hoja, VPD y déficit de humedad. No abre esa pantalla en el chat. No calcula de nuevo.',
     auth: true,
     uiResourceUri: mcpUi.VPD_VIEW_URI,
     annotations: { readOnlyHint: true, openWorldHint: false, destructiveHint: false },
@@ -1203,7 +1203,7 @@ const TOOLS = [
   {
     name: 'show_my_vpd_range',
     description:
-      'Muestra en el chat la serie de VPD ya descargada: tabla por periodo, detalle de horas y gráfica. Hora: curva hora a hora con la banda 0.5–1.5. Diario: horas de los primeros 30 días. Semanal, Mensual y Un año: una barra por periodo. No descarga de nuevo.',
+      'Devuelve la serie de VPD ya descargada: tabla por periodo y detalle de horas. Hora: valores hora a hora. Diario: horas de los primeros 30 días. Semanal, Mensual y Un año: un valor por periodo. No abre la tabla ni la gráfica en el chat. No descarga de nuevo.',
     auth: true,
     uiResourceUri: mcpUi.VPD_RANGE_VIEW_URI,
     annotations: { readOnlyHint: true, openWorldHint: false, destructiveHint: false },
@@ -1235,7 +1235,7 @@ const TOOLS = [
   {
     name: 'show_my_rain_et0',
     description:
-      'Muestra en el chat la lluvia y la ET₀ ya guardadas. vista tabla: precipitación acumulada y ET₀ por mes, hasta 4 años, con acumulado anual y la diferencia del año en curso. vista grafica: lluvia continua, ET₀ discontinua, y si ya hay Kc, ETc punteada del año en curso. No descarga de nuevo y no inventa el Kc.',
+      'Devuelve la lluvia y la ET₀ ya guardadas. vista tabla: precipitación acumulada y ET₀ por mes, hasta 4 años, con acumulado anual y la diferencia del año en curso. vista grafica: las mismas series de lluvia, ET₀ y, si ya hay Kc, ETc del año en curso. No abre la tabla ni la gráfica en el chat. No descarga de nuevo y no inventa el Kc.',
     auth: true,
     uiResourceUri: mcpUi.RAIN_ET0_VIEW_URI,
     annotations: { readOnlyHint: true, openWorldHint: false, destructiveHint: false },

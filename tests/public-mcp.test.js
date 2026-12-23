@@ -1951,6 +1951,12 @@ module.exports = [
       assert.ok(mapTool);
       assert.equal(mapTool.securitySchemes[0].type, 'noauth');
       assert.equal(!!(mapTool._meta && mapTool._meta.ui), false);
+      assert.match(mapTool.description, /No abre el mapa en el chat/);
+      assert.doesNotMatch(mapTool.description, /Abre el mapa interactivo/);
+      var radarTool = list.find(function (t) { return t.name === 'show_my_radar_image'; });
+      var lecturaTool = list.find(function (t) { return t.name === 'show_my_lectura_satelital'; });
+      assert.match(radarTool.description, /No abre la imagen en el chat/);
+      assert.match(lecturaTool.description, /No abre la tabla, la gráfica ni las imágenes en el chat/);
       var shown = await tools.callTool('show_field_location_map', {
         mode: 'polygon',
         project_id: 'proj-demo'
