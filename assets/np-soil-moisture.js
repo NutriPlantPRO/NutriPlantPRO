@@ -552,17 +552,65 @@
     });
   }
 
-  function openSoilMoistureLightbox(url, title, subtitle) {
+  function soilMapCrop(view) {
+    var bounds = view && view.bounds;
+    var polygon = view && view.polygon;
+    if (!bounds || !Array.isArray(polygon) || polygon.length < 3) return null;
+    var west = Number(bounds.west);
+    var east = Number(bounds.east);
+    var south = Number(bounds.south);
+    var north = Number(bounds.north);
+    var spanX = east - west;
+    var spanY = north - south;
+    if (!(spanX > 0 && spanY > 0)) return null;
+    var minLat = 90;
+    var maxLat = -90;
+    var minLng = 180;
+    var maxLng = -180;
+    polygon.forEach(function (pt) {
+      if (!pt) return;
+      minLat = Math.min(minLat, Number(pt[0]));
+      maxLat = Math.max(maxLat, Number(pt[0]));
+      minLng = Math.min(minLng, Number(pt[1]));
+      maxLng = Math.max(maxLng, Number(pt[1]));
+    });
+    if (!(maxLat > minLat && maxLng > minLng)) return null;
+    var marginX = Math.max((maxLng - minLng) * 0.08, spanX * 0.015);
+    var marginY = Math.max((maxLat - minLat) * 0.08, spanY * 0.015);
+    var left = Math.max(0, (minLng - marginX - west) / spanX);
+    var right = Math.min(1, (maxLng + marginX - west) / spanX);
+    var top = Math.max(0, (north - (maxLat + marginY)) / spanY);
+    var bottom = Math.min(1, (north - (minLat - marginY)) / spanY);
+    var width = right - left;
+    var height = bottom - top;
+    if (!(width > 0.05 && height > 0.05)) return null;
+    return {
+      left: left,
+      top: top,
+      width: width,
+      height: height,
+      aspect: (width * spanX) / (height * spanY)
+    };
+  }
+
+  function soilMapCropImgStyle(crop) {
+    if (!crop) return '';
+    return 'position:absolute;max-width:none;max-height:none;width:' + (100 / crop.width) + '%;height:' + (100 / crop.height) + '%;left:' + (-crop.left / crop.width * 100) + '%;top:' + (-crop.top / crop.height * 100) + '%;object-fit:fill;';
+  }
+
+  function openSoilMoistureLightbox(url, title, subtitle, crop) {
     var overlay = document.getElementById('soilMoistureLightbox');
     if (!overlay) {
       overlay = document.createElement('div');
       overlay.id = 'soilMoistureLightbox';
-      overlay.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(15,23,42,0.9);display:flex;align-items:center;justify-content:center;padding:8px;';
+      overlay.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(15,23,42,0.96);display:flex;align-items:center;justify-content:center;padding:8px;';
       overlay.innerHTML =
         '<button type="button" id="soilMoistureLightboxClose" style="position:absolute;top:10px;right:10px;z-index:2;background:#2563eb;color:#fff;border:none;border-radius:999px;padding:9px 16px;font-size:14px;font-weight:800;cursor:pointer;">✕ ' + t('Cerrar', 'Close') + '</button>' +
         '<figure style="margin:0;max-width:min(99vw,1900px);max-height:96vh;width:100%;display:flex;flex-direction:column;gap:6px;align-items:center;">' +
           '<figcaption id="soilMoistureLightboxTitle" style="color:#fff;font-size:15px;font-weight:800;text-align:center;"></figcaption>' +
-          '<img id="soilMoistureLightboxImg" alt="" style="max-width:100%;max-height:90vh;object-fit:contain;border-radius:12px;background:#f1f5f9;">' +
+          '<div id="soilMoistureLightboxFrame" style="position:relative;overflow:hidden;border-radius:12px;background:transparent;">' +
+            '<img id="soilMoistureLightboxImg" alt="">' +
+          '</div>' +
           '<div id="soilMoistureLightboxSub" style="color:#cbd5e1;font-size:12px;text-align:center;"></div>' +
         '</figure>';
       document.body.appendChild(overlay);
@@ -573,7 +621,22 @@
         if (ev.key === 'Escape' && overlay.style.display !== 'none') closeLb();
       });
     }
-    overlay.querySelector('#soilMoistureLightboxImg').src = url;
+    var frame = overlay.querySelector('#soilMoistureLightboxFrame');
+    var img = overlay.querySelector('#soilMoistureLightboxImg');
+    img.src = url;
+    if (crop && crop.aspect) {
+      frame.style.height = 'min(86vh, 980px)';
+      frame.style.width = 'auto';
+      frame.style.maxWidth = '96vw';
+      frame.style.aspectRatio = String(crop.aspect);
+      img.style.cssText = soilMapCropImgStyle(crop) + 'background:transparent;';
+    } else {
+      frame.style.height = 'auto';
+      frame.style.width = 'auto';
+      frame.style.maxWidth = '100%';
+      frame.style.aspectRatio = 'auto';
+      img.style.cssText = 'display:block;max-width:100%;max-height:90vh;object-fit:contain;background:#f1f5f9;';
+    }
     overlay.querySelector('#soilMoistureLightboxTitle').textContent = title || '';
     overlay.querySelector('#soilMoistureLightboxSub').textContent = subtitle || '';
     overlay.style.display = 'flex';
@@ -672,10 +735,13 @@
       return String(a.datetime || '').localeCompare(String(b.datetime || ''));
     });
     if (!passes.length) return '';
+    var crop = soilMapCrop(view);
     return '<div style="display:flex;gap:12px;overflow-x:auto;padding:4px 0 8px;">' + passes.map(function (p) {
       var date = p.date || (p.datetime ? String(p.datetime).slice(0, 10) : '');
       var img = p.signed_url
-        ? '<img class="soil-moisture-map" src="' + p.signed_url + '" alt="' + date + '" data-zoom-title="' + t('Pasada ', 'Pass ') + date + '" data-zoom-sub="' + t('Humedad relativa de la superficie', 'Relative surface moisture') + '" style="width:100%;height:260px;object-fit:contain;background:#f8fafc;border-radius:8px;cursor:zoom-in;">'
+        ? (crop
+          ? '<div class="soil-moisture-map-frame" data-zoom-src="' + p.signed_url + '" data-zoom-title="' + t('Pasada ', 'Pass ') + date + '" data-zoom-sub="' + t('Humedad relativa de la superficie', 'Relative surface moisture') + '" style="height:320px;display:flex;align-items:center;justify-content:center;cursor:zoom-in;"><div style="position:relative;height:100%;max-width:100%;aspect-ratio:' + crop.aspect + ';overflow:hidden;border-radius:8px;background:#f8fafc;"><img class="soil-moisture-map" src="' + p.signed_url + '" alt="' + date + '" style="' + soilMapCropImgStyle(crop) + '"></div></div>'
+          : '<img class="soil-moisture-map" src="' + p.signed_url + '" alt="' + date + '" data-zoom-title="' + t('Pasada ', 'Pass ') + date + '" data-zoom-sub="' + t('Humedad relativa de la superficie', 'Relative surface moisture') + '" style="width:100%;height:260px;object-fit:contain;background:#f8fafc;border-radius:8px;cursor:zoom-in;">')
         : '<div style="height:260px;display:flex;align-items:center;justify-content:center;color:#64748b;font-size:12px;">' + t('Sin mapa', 'No map') + '</div>';
       return '<figure style="margin:0;min-width:240px;flex:1 1 240px;border:1px solid #e2e8f0;border-radius:10px;padding:10px;background:#fff;">' +
         img +
@@ -791,9 +857,14 @@
     }
     if (mapsWrap) {
       mapsWrap.innerHTML = view ? mapsHtml(view) : '';
-      mapsWrap.querySelectorAll('img.soil-moisture-map').forEach(function (img) {
-        img.addEventListener('click', function () {
-          openSoilMoistureLightbox(img.src, img.getAttribute('data-zoom-title') || '', img.getAttribute('data-zoom-sub') || '');
+      var crop = soilMapCrop(view);
+      var mapTargets = mapsWrap.querySelectorAll('.soil-moisture-map-frame');
+      if (!mapTargets.length) mapTargets = mapsWrap.querySelectorAll('img.soil-moisture-map');
+      mapTargets.forEach(function (el) {
+        el.addEventListener('click', function () {
+          var img = el.tagName === 'IMG' ? el : el.querySelector('img');
+          var src = el.getAttribute('data-zoom-src') || (img && img.src) || '';
+          openSoilMoistureLightbox(src, el.getAttribute('data-zoom-title') || '', el.getAttribute('data-zoom-sub') || '', crop);
         });
       });
     }
@@ -1125,14 +1196,18 @@
         tr('La franja tenue es el agua útil y la verde más oscura es el 40–60% de esa agua útil. Se leen con la línea de ' + compareLabel(), 'The light band is available water and the darker green band is 40–60% of that available water. Read them against the ' + compareLabel() + ' line') +
         (deep == null ? '.' : ': ' + deep.toFixed(1) + '%.') + '</p>';
     }
+    var reportCrop = soilMapCrop(view);
     var maps = ((view.passes) || []).slice().sort(function (a, b) {
       return String(a.datetime || '').localeCompare(String(b.datetime || ''));
     }).map(function (p) {
       var src = p.reportDataUrl || p.signed_url || '';
       if (!src) return '';
       var date = p.date || String(p.datetime || '').slice(0, 10);
+      var mapImg = reportCrop
+        ? '<div style="position:relative;height:220px;max-width:100%;aspect-ratio:' + reportCrop.aspect + ';margin:0 auto;overflow:hidden;border:1px solid #e2e8f0;border-radius:6px;background:#f8fafc;"><img src="' + src + '" alt="' + date + '" style="' + soilMapCropImgStyle(reportCrop) + '"></div>'
+        : '<img src="' + src + '" alt="' + date + '" style="width:100%;height:170px;object-fit:contain;border:1px solid #e2e8f0;border-radius:6px;background:#f8fafc;">';
       return '<figure style="margin:0;flex:1 1 180px;max-width:280px;">' +
-        '<img src="' + src + '" alt="' + date + '" style="width:100%;height:170px;object-fit:contain;border:1px solid #e2e8f0;border-radius:6px;background:#f8fafc;">' +
+        mapImg +
         '<figcaption style="font-size:10px;font-weight:700;margin-top:3px;">' + tr('Pasada ', 'Pass ') + date + '</figcaption></figure>';
     }).join('');
     return '<div class="report-block" style="margin-top:12px;border-color:#99f6e4;background:#f0fdfa;">' +
