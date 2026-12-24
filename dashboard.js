@@ -2379,6 +2379,10 @@ function sectionTemplate(name) {
                 </optgroup>
               </select>
             </label>
+            <label class="radar-view-bar__layer" id="radarSoilPassWrap" hidden>
+              <span data-i18n="radar.soil_pass">${rt('radar.soil_pass', 'Pasada')}</span>
+              <select id="radarSoilPassSelect" class="radar-layer--sat" data-i18n-title="radar.soil_pass_title" title="${rt('radar.soil_pass_title', 'Pasadas de humedad en suelo guardadas de este predio')}"></select>
+            </label>
             <button type="button" id="radarBtnView" class="radar-view-btn">${rt('radar.btn_view', '👁 Ver imagen {label}', { label: 'NDVI' })}</button>
             <button type="button" id="radarBtnHide" class="radar-hide-btn" data-i18n="radar.btn_hide">${rt('radar.btn_hide', '🙈 Ocultar capa')}</button>
           </div>
@@ -2412,6 +2416,7 @@ function sectionTemplate(name) {
         </div>
         <div class="radar-map-footer" aria-label="${rt('radar.map_footer_label', 'Detalle de la imagen')}">
           <div id="radarStatusHint" class="radar-hint-info radar-map-footer__status">${rt('radar.status_hint_default', 'Sincroniza el predio a la nube, luego genera la imagen satelital.')}</div>
+          <div id="radarCropSummary" class="radar-crop-summary" hidden></div>
           <div id="radarSceneMeta" class="radar-map-footer__meta" style="display:none;"></div>
           <details class="radar-map-footer__help">
             <summary>${rt('radar.help_summary', 'Cómo se arma la imagen y el relieve')}</summary>

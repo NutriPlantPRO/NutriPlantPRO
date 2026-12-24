@@ -11803,6 +11803,38 @@ html.embed-login body {
   color: #334155;
 }
 
+.radar-crop-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 8px;
+}
+.radar-crop-summary[hidden] { display: none; }
+.radar-crop-summary__block {
+  border: 1px solid #dbe3ee;
+  border-radius: 10px;
+  background: #fff;
+  padding: 8px 10px;
+}
+.radar-crop-summary__title {
+  font-size: 11px;
+  font-weight: 800;
+  color: #14532d;
+  margin-bottom: 4px;
+}
+.radar-crop-summary__when {
+  font-size: 10px;
+  color: #64748b;
+  margin-bottom: 6px;
+}
+.radar-crop-summary__vals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  font-size: 12px;
+  color: #0f172a;
+}
+.radar-crop-summary__vals strong { font-weight: 800; }
+
 .radar-map-footer__meta {
   width: 100%;
   font-size: 11px;
@@ -11967,6 +11999,36 @@ html.embed-login body {
 #radarIndexSelect.radar-layer--dem {
   border-left-color: #b45309;
   box-shadow: inset 0 0 0 1px rgba(180, 83, 9, 0.14);
+}
+.radar-view-bar:has(#radarSoilPassWrap:not([hidden])) {
+  flex-wrap: wrap;
+}
+.radar-view-bar:has(#radarSoilPassWrap:not([hidden])) .radar-view-bar__scale {
+  flex: 1 1 100%;
+  margin-left: 0;
+  justify-content: flex-start;
+}
+#radarSoilPassWrap {
+  flex: 0 0 auto;
+}
+#radarSoilPassSelect {
+  border: 1px solid #64748b;
+  border-left: 4px solid #1d4ed8;
+  border-radius: 8px;
+  padding: 6px 10px;
+  background: #fff;
+  color: #0f172a;
+  font-size: 12px;
+  font-weight: 700;
+  min-width: 210px;
+  max-width: 260px;
+  cursor: pointer;
+}
+.radar-view-bar__scale.radar-scale-soil #radarScaleLow,
+.radar-view-bar__scale.radar-scale-soil #radarScaleHigh,
+#radarNdviScale.radar-scale-soil #radarScaleLow,
+#radarNdviScale.radar-scale-soil #radarScaleHigh {
+  color: #1d4ed8;
 }
 
 .radar-view-btn {

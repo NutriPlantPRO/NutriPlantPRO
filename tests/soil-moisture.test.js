@@ -52,6 +52,50 @@ module.exports = [
     }
   },
   {
+    name: 'humedad: el mapa usa el mismo marco con margen que la imagen',
+    run: function () {
+      var polygon = [[20.1, -103.4], [20.1, -103.3], [20.2, -103.3], [20.2, -103.4]];
+      var bounds = core.soilMapBounds(polygon);
+      assert.ok(Math.abs(bounds.west - -103.402) < 1e-9);
+      assert.ok(Math.abs(bounds.south - 20.098) < 1e-9);
+      assert.ok(Math.abs(bounds.east - -103.298) < 1e-9);
+      assert.ok(Math.abs(bounds.north - 20.202) < 1e-9);
+      assert.equal(core.soilMapBounds([[20.1, -103.4]]), null);
+      var sorted = core.sortMapPassesNewestFirst([
+        { datetime: '2026-12-10T12:00:00Z', created_at: '2026-12-11T00:00:00Z' },
+        { datetime: '2026-12-20T12:00:00Z', created_at: '2026-12-21T00:00:00Z' },
+        { datetime: '2026-12-20T12:00:00Z', created_at: '2026-12-22T00:00:00Z' }
+      ]);
+      assert.equal(sorted[0].created_at, '2026-12-22T00:00:00Z');
+      assert.equal(sorted[2].datetime, '2026-12-10T12:00:00Z');
+    }
+  },
+  {
+    name: 'humedad: el resumen de cada descarga toma la última lectura',
+    run: function () {
+      var summary = core.downloadSummaryFromRow({
+        id: 'dl-1',
+        created_at: '2026-12-23T18:00:00Z',
+        meta: {
+          window_start: '2026-11-23',
+          window_end: '2026-12-23',
+          hourly: {
+            time: ['2026-12-22T22:00', '2026-12-23T08:00', '2026-12-23T23:00'],
+            series: {
+              sm_0_1: [0.18, 0.191, null],
+              sm_1_3: [0.2, 0.214, 0.22],
+              sm_3_9: [0.21, 0.23, 0.231],
+              sm_9_27: [0.22, 0.24, 0.246]
+            }
+          }
+        }
+      });
+      assert.equal(summary.latest_day, '2026-12-23');
+      assert.equal(summary.moisture.sm_0_1, 19.1);
+      assert.equal(summary.moisture.sm_9_27, 24.6);
+    }
+  },
+  {
     name: 'humedad: créditos iguales al radar del cultivo',
     run: function () {
       assert.equal(credits.getRadarCreditCostForArea(12), 1);

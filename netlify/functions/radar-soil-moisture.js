@@ -124,6 +124,11 @@ async function statusPayload(supabase, userId, projectId, requestId, todayIso) {
       credits_charged: r.meta && r.meta.credits_charged
     };
   });
+  const mapPasses = [];
+  for (let i = 0; i < done.length; i++) {
+    const rowsPasses = await core.mapPassesForRow(supabase, done[i]);
+    for (let j = 0; j < rowsPasses.length; j++) mapPasses.push(rowsPasses[j]);
+  }
   return {
     ok: true,
     window: core.soilMoistureWindow(todayIso),
@@ -136,6 +141,8 @@ async function statusPayload(supabase, userId, projectId, requestId, todayIso) {
         : null,
     history: history,
     history_count: history.length,
+    map_passes: core.sortMapPassesNewestFirst(mapPasses),
+    download_summaries: done.map(core.downloadSummaryFromRow).filter(Boolean),
     view: await core.publicView(supabase, viewRow),
     field_reference: core.fieldReferenceFromEdafico(await projectEdaficoCache(supabase, projectId)),
     credits: await creditsPayload(supabase, userId)

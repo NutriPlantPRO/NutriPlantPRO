@@ -78,6 +78,12 @@ function soilMoistureWindow(todayIso) {
   return { start: py + '-' + pad2(pm) + '-' + pad2(startDay), end: end };
 }
 
+function soilMapBounds(polygon) {
+  if (!Array.isArray(polygon) || polygon.length < 3) return null;
+  const b = bboxFromPolygon(polygon);
+  return { west: b[0], south: b[1], east: b[2], north: b[3] };
+}
+
 function bboxFromPolygon(polygon) {
   let minLat = 90;
   let maxLat = -90;
@@ -419,8 +425,89 @@ async function publicView(supabase, row) {
     center: meta.center || null,
     hourly: meta.hourly || null,
     passes: passes,
+    polygon: Array.isArray(meta.polygon) ? meta.polygon : null,
+    bounds: soilMapBounds(meta.polygon),
     source: 'Sentinel-1 RTC + Open-Meteo'
   };
+}
+
+async function mapPassesForRow(supabase, row) {
+  if (!row) return [];
+  const meta = row.meta || {};
+  const bounds = soilMapBounds(meta.polygon);
+  if (!bounds) return [];
+  const raw = Array.isArray(meta.passes) ? meta.passes : [];
+  const out = [];
+  for (let i = 0; i < raw.length; i++) {
+    const p = raw[i] || {};
+    if (!p.storage_path) continue;
+    const signed = await signPath(supabase, p.storage_path);
+    if (!signed) continue;
+    out.push({
+      key: String(row.id) + '|' + String(p.datetime || i),
+      request_id: row.id,
+      created_at: row.created_at || null,
+      window_start: meta.window_start || null,
+      window_end: meta.window_end || null,
+      datetime: p.datetime || null,
+      date: p.datetime ? String(p.datetime).slice(0, 10) : null,
+      signed_url: signed,
+      polygon: meta.polygon,
+      bounds: bounds
+    });
+  }
+  return out;
+}
+
+function latestMoisturePct(hourly, key) {
+  const series = hourly && hourly.series && hourly.series[key];
+  if (!Array.isArray(series)) return null;
+  for (let i = series.length - 1; i >= 0; i--) {
+    if (series[i] == null || series[i] === '') continue;
+    const v = Number(series[i]);
+    if (Number.isFinite(v)) return Math.round(v * 1000) / 10;
+  }
+  return null;
+}
+
+function latestMoistureDay(hourly) {
+  const time = hourly && Array.isArray(hourly.time) ? hourly.time : [];
+  const series = hourly && hourly.series ? hourly.series : {};
+  for (let i = time.length - 1; i >= 0; i--) {
+    const has = DEPTHS.some(function (d) {
+      const raw = series[d.key] && series[d.key][i];
+      return raw != null && raw !== '' && Number.isFinite(Number(raw));
+    });
+    if (has) return String(time[i] || '').slice(0, 10);
+  }
+  return null;
+}
+
+function downloadSummaryFromRow(row) {
+  if (!row) return null;
+  const meta = row.meta || {};
+  const hourly = meta.hourly || null;
+  return {
+    id: row.id,
+    created_at: row.created_at || null,
+    window_start: meta.window_start || null,
+    window_end: meta.window_end || null,
+    latest_day: latestMoistureDay(hourly),
+    moisture: {
+      sm_0_1: latestMoisturePct(hourly, 'sm_0_1'),
+      sm_1_3: latestMoisturePct(hourly, 'sm_1_3'),
+      sm_3_9: latestMoisturePct(hourly, 'sm_3_9'),
+      sm_9_27: latestMoisturePct(hourly, 'sm_9_27')
+    }
+  };
+}
+
+function sortMapPassesNewestFirst(passes) {
+  return (passes || []).slice().sort(function (a, b) {
+    const byDate = String(b.datetime || '').localeCompare(String(a.datetime || ''));
+    if (byDate) return byDate;
+    return String(b.created_at || '').localeCompare(String(a.created_at || ''));
+  });
 }
 
 async function processSoilMoistureJob(supabase, requestId, userId) {
@@ -513,6 +600,10 @@ module.exports = {
   monthKey,
   soilMoistureWindow,
   bboxFromPolygon,
+  soilMapBounds,
+  mapPassesForRow,
+  sortMapPassesNewestFirst,
+  downloadSummaryFromRow,
   polygonCenter,
   chooseOrbitPasses,
   searchSentinel1Passes,

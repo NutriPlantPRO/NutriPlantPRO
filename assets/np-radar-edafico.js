@@ -1317,6 +1317,7 @@
     if (depth) {
       depth.addEventListener('change', function () {
         renderAll(window.__nutriplantRadarEdaficoCache || null);
+        if (typeof window.np_renderRadarCropSummary === 'function') window.np_renderRadarCropSummary();
       });
     }
     if (!window.__edaficoPrefsBound) {

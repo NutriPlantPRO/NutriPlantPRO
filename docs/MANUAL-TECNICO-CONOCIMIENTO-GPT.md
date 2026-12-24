@@ -301,6 +301,8 @@ Los % por etapa son decisión del técnico; la app no impone curva universal fij
 
 **Tope de área:** máximo **250 ha**. Si el polígono es mayor: mensaje «Radar máximo 250 ha; divide el polígono» (no gasta crédito). Ranchos grandes → lotes separados.
 
+**Resumen bajo el mapa:** bloques de lo ya generado en el proyecto. Imagen seleccionada: promedio NDVI, NDMI y NDRE. Humedad en suelo: última lectura de la descarga a la vista. Suelo: textura de la profundidad elegida en Radar Edáfico. Relieve: mínimo y máximo de pendiente y altura. Si una consulta no está generada, ese bloque no sale.
+
 **Pilot (pestaña Polígono / NDVI y NDMI):** ventanas **14 → 21 → 30 → 45 d**; **1 pasada** (la más clara + SCL; sin mezclar fechas). Solo corta si ~**100%** útiles; si no, guarda lo mejor (≥~15% cobertura útil). Si &lt;~15% no guarda imagen vacía. Muestra fecha satelital y % útil. Capas: NDVI → NDMI → NDRE → RGB (+ selector **Pendiente/Altura** si ya generaste relieve). Créditos internos: base **20/mes** (+ bonus). Costo por generación: ≤30 ha = **1** · >30 ha = **2** · >100 ha = **3** (las cuatro capas Sentinel juntas; **DEM no consume**). Ver historial / «Ver en mapa» no gasta.
 
 **Lectura Satelital (pestaña 2):** histórico del **mismo predio** con **2–6 periodos** (fecha final elegida), **quincenal (15 d)** o **mensual**. Por periodo: NDVI/NDMI/NDRE promedio, miniaturas NDVI|NDMI|NDRE|RGB, VPD promedio + horas VPD por banda (Open-Meteo), ET₀ y lluvia acumulados, riego m³↔mm. En la gráfica, las barras VPD son el **% de las horas contadas** del periodo (bajo + óptimo + alto). Cada barra llega a **100%**, así un periodo corto se compara con uno largo. La tabla sigue en horas; el cursor muestra horas y %. PDF y admin usan la misma gráfica. En Serie VPD, Diario, Semanal, Mensual y Un año usan la misma lógica de porcentaje; Un año resume por mes. Vista Hora es la curva hora a hora. Si hay **Kc** en Clima (`irrigationQuickCalc.kc`), la gráfica añade **ETc = ET₀ × Kc** por periodo (eje mm; Kc constante). **1 pasada**/periodo (la más clara; sin mediana); quincena incompleta puede ampliar al mes (`lookback_expanded`, *). Costo **fijo por consulta**: **3 créditos** ≤30 ha, **4** si >30 ha. Persistencia `location.lecturaSatelital`. PDF/admin: tabla, gráfica, miniaturas.
@@ -316,6 +318,7 @@ Los % por etapa son decisión del técnico; la app no impone curva universal fij
 - Mapas Sentinel-1 de cada pasada de la misma órbita. Humedad relativa de superficie. Fecha en cada mapa. Orden: antigua a la izquierda, reciente a la derecha.
 - Créditos Radar: 1 ≤30 ha, 2 >30 ha, 3 >100 ha. Misma bolsa que el radar del cultivo.
 - El proyecto guarda las descargas. Selector para abrir o borrar.
+- Cuando ya hay una descarga, Radar del cultivo muestra Humedad en suelo en Capa. El mapa pinta la pasada más reciente y el selector Pasada deja elegir otra pasada u otra descarga. La escala va de menor humedad relativa a mayor humedad relativa.
 - PDF y admin muestran la misma gráfica y los mismos mapas.
 - ChatGPT: `show_my_soil_moisture` y `get_my_project` section radar (`soil_moisture`). Solo consulta.
 

@@ -799,6 +799,15 @@
     }
     if (view && view.hourly) paintChart(view);
     else destroyChart();
+    if (payload && Array.isArray(payload.download_summaries)) {
+      w.__npSoilMoistureDownloadSummaries = payload.download_summaries;
+    }
+    if (payload && Array.isArray(payload.map_passes)) {
+      applyMapPasses(payload.map_passes, projectId());
+    } else if (payload && payload.view) {
+      applyMapPasses(passesFromView(payload.view), projectId());
+    }
+    if (typeof w.np_renderRadarCropSummary === 'function') w.np_renderRadarCropSummary();
   }
 
   function schedulePoll() {
@@ -925,6 +934,167 @@
     );
   };
 
+  var mapPasses = [];
+  var mapProjectId = '';
+  var mapLayerPromise = null;
+  var mapPassBound = false;
+
+  function passesFromView(view) {
+    if (!view || !view.bounds || !Array.isArray(view.passes)) return [];
+    return view.passes.filter(function (p) { return p && p.signed_url; }).map(function (p, idx) {
+      return {
+        key: String(view.id || '') + '|' + String(p.datetime || idx),
+        request_id: view.id,
+        created_at: view.created_at || null,
+        window_start: view.window_start || null,
+        window_end: view.window_end || null,
+        datetime: p.datetime || null,
+        date: p.date || (p.datetime ? String(p.datetime).slice(0, 10) : ''),
+        signed_url: p.signed_url,
+        polygon: view.polygon || null,
+        bounds: view.bounds
+      };
+    }).sort(function (a, b) {
+      return String(b.datetime || '').localeCompare(String(a.datetime || ''));
+    });
+  }
+
+  function syncSoilOption(has) {
+    var sel = document.getElementById('radarIndexSelect');
+    if (!sel) return;
+    var opt = sel.querySelector('option[value="soil"]');
+    if (!has) {
+      if (opt) opt.remove();
+      return;
+    }
+    if (opt) {
+      opt.textContent = t('🔵 Humedad en suelo', '🔵 Soil moisture');
+      return;
+    }
+    opt = document.createElement('option');
+    opt.value = 'soil';
+    opt.setAttribute('data-i18n', 'radar.option_soil');
+    opt.textContent = t('🔵 Humedad en suelo', '🔵 Soil moisture');
+    var sat = sel.querySelector('optgroup');
+    if (sat) sat.appendChild(opt);
+    else sel.appendChild(opt);
+  }
+
+  function applyMapPasses(passes, pid) {
+    mapPasses = Array.isArray(passes) ? passes.slice() : [];
+    mapProjectId = pid ? String(pid) : '';
+    var layer = document.getElementById('radarIndexSelect');
+    var passSel = document.getElementById('radarSoilPassSelect');
+    var has = mapPasses.length > 0;
+    syncSoilOption(has);
+    var multi = {};
+    mapPasses.forEach(function (p) { if (p && p.request_id) multi[p.request_id] = true; });
+    var multiCount = Object.keys(multi).length > 1;
+    var keep = passSel && passSel.value;
+    if (passSel) {
+      passSel.innerHTML = mapPasses.map(function (p, idx) {
+        var label = p.date || '';
+        var sameDate = mapPasses.filter(function (other) { return other && other.date === p.date; }).length > 1;
+        if (multiCount && sameDate && p.window_end) label += ' · ' + p.window_end;
+        if (idx === 0) label += t(' · más reciente', ' · latest');
+        return '<option value="' + String(p.key).replace(/"/g, '') + '">' + label + '</option>';
+      }).join('');
+      var still = mapPasses.some(function (p) { return String(p.key) === String(keep); });
+      if (still) passSel.value = keep;
+      else if (mapPasses[0]) passSel.value = mapPasses[0].key;
+    }
+    var soilSelected = layer && String(layer.value || '') === 'soil';
+    if (!has && soilSelected && layer) {
+      layer.value = 'ndvi';
+      if (typeof w.np_syncSoilMoisturePassPicker === 'function') w.np_syncSoilMoisturePassPicker(false);
+      if (w.__nutriplantRadarOverlaySource === 'soil' && typeof w.hideRadarNdviOverlay === 'function') {
+        w.hideRadarNdviOverlay();
+      }
+    } else if (typeof w.np_syncSoilMoisturePassPicker === 'function') {
+      w.np_syncSoilMoisturePassPicker(soilSelected);
+    }
+    bindMapPassSelect();
+  }
+
+  function bindMapPassSelect() {
+    var passSel = document.getElementById('radarSoilPassSelect');
+    if (!passSel || mapPassBound) return;
+    mapPassBound = true;
+    passSel.addEventListener('change', function () {
+      if (typeof w.showRadarSoilMoistureOnMap === 'function') {
+        w.showRadarSoilMoistureOnMap({ skipFit: true }).catch(function (err) {
+          console.warn('Humedad en suelo: cambio de pasada', err);
+        });
+      }
+      if (typeof w.np_renderRadarCropSummary === 'function') w.np_renderRadarCropSummary();
+    });
+  }
+
+  function refreshMapLayer() {
+    var pid = projectId();
+    if (!pid) {
+      w.__npSoilMoistureDownloadSummaries = [];
+      applyMapPasses([], '');
+      if (typeof w.np_renderRadarCropSummary === 'function') w.np_renderRadarCropSummary();
+      return Promise.resolve();
+    }
+    if (!document.getElementById('radarIndexSelect')) return Promise.resolve();
+    mapLayerPromise = post({ action: 'status', project_id: pid, today: todayLocalIso() })
+      .then(function (j) {
+        if (String(projectId()) !== String(pid)) return false;
+        var passes = j && Array.isArray(j.map_passes) ? j.map_passes : passesFromView(j && j.view);
+        if (j && Array.isArray(j.download_summaries)) w.__npSoilMoistureDownloadSummaries = j.download_summaries;
+        applyMapPasses(passes, pid);
+        if (typeof w.np_renderRadarCropSummary === 'function') w.np_renderRadarCropSummary();
+        return true;
+      })
+      .catch(function () {
+        return false;
+      });
+    return mapLayerPromise;
+  }
+
+  w.np_refreshSoilMoistureMapLayer = refreshMapLayer;
+  w.np_ensureSoilMoistureMapLayer = function () {
+    if (mapPasses.length && String(mapProjectId) === String(projectId())) return Promise.resolve();
+    return refreshMapLayer();
+  };
+  w.np_getSelectedSoilMoisturePass = function () {
+    var passSel = document.getElementById('radarSoilPassSelect');
+    var key = passSel && passSel.value;
+    var found = mapPasses.filter(function (p) { return String(p.key) === String(key); })[0];
+    return found || mapPasses[0] || null;
+  };
+  w.np_selectSoilMoisturePass = function (key) {
+    var passSel = document.getElementById('radarSoilPassSelect');
+    if (!passSel || !key) return;
+    var ok = mapPasses.some(function (p) { return String(p.key) === String(key); });
+    if (ok) passSel.value = key;
+  };
+  w.np_syncSoilMoisturePassPicker = function (show) {
+    var wrap = document.getElementById('radarSoilPassWrap');
+    if (wrap) wrap.hidden = !(show && mapPasses.length);
+    bindMapPassSelect();
+  };
+
+  var watchedProjectId = '';
+  function bootMapLayer() {
+    var pid = projectId();
+    if (document.getElementById('radarIndexSelect') && pid && pid !== watchedProjectId) {
+      w.__npSoilMoistureDownloadSummaries = [];
+      applyMapPasses([], pid);
+      refreshMapLayer().then(function (ok) {
+        if (ok && String(projectId()) === String(pid)) watchedProjectId = pid;
+      });
+    }
+    setTimeout(bootMapLayer, 1200);
+  }
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', function () { bootMapLayer(); });
+  } else {
+    bootMapLayer();
+  }
+
   w.initSoilMoistureTab = function () {
     bind();
     refresh();
@@ -958,6 +1128,11 @@
   };
 
   w.soilMoistureFieldReferenceFromEdafico = fieldReferenceFromEdafico;
+  w.soilMoistureFormatDepth = depthRange;
+  w.soilMoistureLayerLabel = layerLabel;
+  w.soilMoistureDepthLabels = function () {
+    return DEPTHS.map(function (d) { return { key: d.key, label: depthLabel(d) }; });
+  };
   w.soilMoistureSummaryHTML = function (view, ref) { return summaryHtml(view, ref); };
   w.soilMoistureScaleHTML = moistureScaleHtml;
   w.soilMoistureEstimateHTML = estimateNoteHtml;

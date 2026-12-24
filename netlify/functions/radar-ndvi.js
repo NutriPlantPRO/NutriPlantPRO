@@ -465,6 +465,9 @@ function historyItemFromRow(row) {
       to: meta.date_end || null
     },
     scene_dates: sceneDates.length ? sceneDates : null,
+    ndvi_mean: meta.ndvi_mean != null ? meta.ndvi_mean : null,
+    ndmi_mean: meta.ndmi_mean != null ? meta.ndmi_mean : null,
+    ndre_mean: meta.ndre_mean != null ? meta.ndre_mean : null,
     has_ndmi: !!ndmiPath,
     has_location_snapshot: !!(loc && Array.isArray(loc.polygon) && loc.polygon.length >= 3),
     location_center: loc && loc.center ? loc.center : null,
