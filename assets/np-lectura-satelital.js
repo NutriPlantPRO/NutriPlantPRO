@@ -2502,7 +2502,7 @@
       overlay = document.createElement('div');
       overlay.id = 'lecturaLightbox';
       overlay.style.cssText =
-        'position:fixed;inset:0;z-index:99999;background:rgba(15,23,42,0.9);display:flex;align-items:center;justify-content:center;padding:8px;';
+        'position:fixed;inset:0;z-index:99999;background:rgba(15,23,42,0.96);display:flex;align-items:center;justify-content:center;padding:8px;';
       overlay.innerHTML =
         '<button type="button" id="lecturaLightboxClose" ' +
           'style="position:absolute;top:10px;right:10px;z-index:2;display:inline-flex;align-items:center;gap:6px;' +
@@ -2511,7 +2511,7 @@
         '</button>' +
         '<figure id="lecturaLightboxFigure" style="margin:0;max-width:min(99vw,1900px);max-height:96vh;width:100%;display:flex;flex-direction:column;gap:6px;align-items:center;">' +
           '<figcaption id="lecturaLightboxTitle" style="color:#fff;font-size:15px;font-weight:800;text-align:center;"></figcaption>' +
-          '<img id="lecturaLightboxImg" alt="" style="max-width:100%;width:auto;max-height:90vh;height:auto;object-fit:contain;border-radius:12px;background:#f1f5f9;box-shadow:0 10px 40px rgba(0,0,0,0.5);">' +
+          '<img id="lecturaLightboxImg" alt="" style="max-width:100%;width:auto;max-height:90vh;height:auto;object-fit:contain;background:transparent;">' +
           '<div id="lecturaLightboxSub" style="color:#cbd5e1;font-size:12px;text-align:center;"></div>' +
         '</figure>';
       document.body.appendChild(overlay);
@@ -2537,6 +2537,9 @@
       img.style.width = 'auto';
       img.style.height = 'auto';
       img.style.objectFit = 'contain';
+      img.style.background = 'transparent';
+      img.style.borderRadius = '0';
+      img.style.boxShadow = 'none';
       img.src = url;
       img.alt = title || '';
     }
@@ -2673,7 +2676,7 @@
           (incomplete ? ' <span style="color:#b45309;">*</span>' : '') +
         '</figcaption>' +
         (url
-          ? '<img src="' + esc(url) + '" alt="' + label + ' ' + esc(r.label) + '" data-lectura-zoom="1" data-zoom-title="' + esc(label + ' · ' + (r.label || '')) + '" data-zoom-sub="' + esc(tip) + '" style="width:100%;height:142px;object-fit:contain;border-radius:7px;display:block;background:#f1f5f9;cursor:zoom-in;' +
+          ? '<img src="' + esc(url) + '" alt="' + label + ' ' + esc(r.label) + '" data-lectura-zoom="1" data-zoom-title="' + esc(label + ' · ' + (r.label || '')) + '" data-zoom-sub="' + esc(tip) + '" style="width:100%;height:142px;object-fit:contain;border-radius:7px;display:block;background:transparent;cursor:zoom-in;' +
             (incomplete ? 'outline:2px solid #f59e0b;' : '') +
             '" title="' + esc(incomplete ? why : lecturaT('radar.tap_to_enlarge', 'Toca para ver en grande')) + '">'
           : '<div style="height:142px;display:flex;align-items:center;justify-content:center;text-align:center;color:#92400e;background:#fffbeb;border:1px dashed #f59e0b;border-radius:7px;font-size:10.5px;line-height:1.35;padding:8px;" title="' +
