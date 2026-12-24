@@ -2911,7 +2911,7 @@ window.np_captureRadarSessionState = function np_captureRadarSessionState() {
     overlaySource: window.__nutriplantRadarOverlaySource || null,
     internalTab,
     requestId: np_getSelectedRadarRequestId() || null,
-    soilPassKey: (document.getElementById('radarSoilPassSelect') && document.getElementById('radarSoilPassSelect').value) || null,
+    soilPassKey: (typeof window.np_getSelectedSoilMoisturePass === 'function' && window.np_getSelectedSoilMoisturePass() && window.np_getSelectedSoilMoisturePass().key) || null,
     mapCenter,
     mapZoom,
     at: Date.now()
@@ -3527,16 +3527,92 @@ function np_storeRadarDemState(demPayload) {
   if (typeof window.np_renderRadarCropSummary === 'function') window.np_renderRadarCropSummary();
 }
 
+let radarCropRequestIdMemory = '';
+
+function np_setRadarSnapshotPickerLabel(soil) {
+  const label = document.querySelector('.radar-ndvi-panel .radar-snapshot-picker__label');
+  if (!label) return;
+  if (soil) {
+    label.setAttribute('data-i18n', 'radar.saved_moisture');
+    label.textContent = np_radarT('radar.saved_moisture', 'Humedad guardada');
+  } else {
+    label.setAttribute('data-i18n', 'radar.saved_images');
+    label.textContent = np_radarT('radar.saved_images', 'Imágenes guardadas');
+  }
+}
+
+function np_formatSoilMoistureDay(iso) {
+  const raw = String(iso || '').slice(0, 10);
+  const m = raw.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return raw || '—';
+  try {
+    return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])).toLocaleDateString(np_radarLocale(), {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric'
+    });
+  } catch (e) {
+    return raw;
+  }
+}
+
+function np_rememberCropRadarRequestId() {
+  const sel = document.getElementById('radarSnapshotSelect');
+  if (!sel || !sel.value) return;
+  if (String(sel.value).indexOf('|') >= 0) return;
+  radarCropRequestIdMemory = String(sel.value);
+}
+
+function np_fillSoilMoistureSnapshotSelect() {
+  const sel = document.getElementById('radarSnapshotSelect');
+  const del = document.getElementById('radarBtnDeleteSnapshot');
+  if (!sel) return;
+  np_rememberCropRadarRequestId();
+  np_setRadarSnapshotPickerLabel(true);
+  const passes = typeof window.np_getSoilMoistureMapPasses === 'function' ? window.np_getSoilMoistureMapPasses() : [];
+  const selected = typeof window.np_getSelectedSoilMoisturePass === 'function' ? window.np_getSelectedSoilMoisturePass() : null;
+  sel.innerHTML = '';
+  if (!passes.length) {
+    const opt = document.createElement('option');
+    opt.value = '';
+    opt.textContent = np_radarT('radar.soil_missing_hint', 'Genera humedad en suelo para ver esta capa en el mapa.');
+    sel.appendChild(opt);
+    sel.disabled = true;
+    if (del) del.setAttribute('hidden', '');
+    return;
+  }
+  const multi = {};
+  passes.forEach((p) => {
+    if (p && p.request_id) multi[p.request_id] = true;
+  });
+  const multiCount = Object.keys(multi).length > 1;
+  passes.forEach((p, idx) => {
+    const opt = document.createElement('option');
+    opt.value = String(p.key || '');
+    let label = np_formatSoilMoistureDay(p.date);
+    const sameDate = passes.filter((other) => other && other.date === p.date).length > 1;
+    if (multiCount && sameDate && p.window_end) label += ' · ' + np_formatSoilMoistureDay(p.window_end);
+    if (idx === 0) label = np_radarT('radar.most_recent', 'Más reciente · ') + label;
+    opt.textContent = label;
+    sel.appendChild(opt);
+  });
+  sel.disabled = false;
+  sel.title = np_radarT('radar.saved_moisture_title', 'Imágenes de humedad en suelo guardadas de este predio');
+  if (selected && selected.key) sel.value = String(selected.key);
+  if (del) del.setAttribute('hidden', '');
+  const picker = document.querySelector('.radar-ndvi-panel .radar-snapshot-picker');
+  if (picker) picker.classList.remove('is-loading');
+}
+
 function np_updateRadarSnapshotSelectForIndex(indexOverride) {
   const idx = indexOverride != null ? np_normalizeRadarIndex(indexOverride) : np_getSelectedRadarIndex();
   const sel = document.getElementById('radarSnapshotSelect');
   if (!sel) return;
   if (idx === 'soil') {
-    sel.disabled = true;
-    const soilLabel = np_radarT('radar.soil_snapshot_fixed', 'Pasada de humedad en suelo');
-    sel.title = soilLabel;
+    np_fillSoilMoistureSnapshotSelect();
     return;
   }
+  np_setRadarSnapshotPickerLabel(false);
   if (idx === 'slope' || idx === 'elev') {
     sel.disabled = true;
     const dem = window.__nutriplantRadarDem;
@@ -3548,10 +3624,15 @@ function np_updateRadarSnapshotSelectForIndex(indexOverride) {
     return;
   }
   const st = window.__nutriplantRadarNdviStatus;
-  const hasHistory = !!(st && Array.isArray(st.history) && st.history.length);
-  sel.disabled = !hasHistory;
-  sel.title = np_radarT('radar.snapshot_title', 'Imágenes Radar guardadas de este proyecto');
+  const history = st && Array.isArray(st.history) ? st.history : [];
+  const preferred = radarCropRequestIdMemory || np_getPreferredRadarRequestId();
+  if (history.length) np_populateRadarSnapshotSelect(history, preferred);
+  else {
+    sel.disabled = !history.length;
+    sel.title = np_radarT('radar.snapshot_title', 'Imágenes Radar guardadas de este proyecto');
+  }
 }
+window.np_updateRadarSnapshotSelectForIndex = np_updateRadarSnapshotSelectForIndex;
 
 function np_formatRadarDateTime(iso) {
   if (!iso) return '—';
@@ -3678,9 +3759,14 @@ function np_formatRadarDisplayedCaption(snap, overlayCtx) {
 }
 
 function np_getSelectedRadarRequestId() {
+  if (np_getSelectedRadarIndex() === 'soil') {
+    return String(radarCropRequestIdMemory || '').trim();
+  }
   const sel = document.getElementById('radarSnapshotSelect');
   if (!sel || sel.disabled) return '';
-  return String(sel.value || '').trim();
+  const value = String(sel.value || '').trim();
+  if (value.indexOf('|') >= 0) return String(radarCropRequestIdMemory || '').trim();
+  return value;
 }
 
 function np_getPreferredRadarRequestId() {
@@ -4999,9 +5085,9 @@ function np_selectedSoilMoistureSummary() {
     : [];
   if (!list.length) return null;
   let id = '';
-  const passSel = document.getElementById('radarSoilPassSelect');
-  if (passSel && passSel.value) id = String(passSel.value).split('|')[0];
-  if (!id && typeof window.np_getSelectedSoilMoisturePass === 'function') {
+  const layer = document.getElementById('radarIndexSelect');
+  const soilOn = !!(layer && String(layer.value || '') === 'soil');
+  if (soilOn && typeof window.np_getSelectedSoilMoisturePass === 'function') {
     const pass = window.np_getSelectedSoilMoisturePass();
     if (pass && pass.request_id) id = String(pass.request_id);
   }
@@ -5043,6 +5129,43 @@ function np_summaryVal(label, value) {
   return '<span>' + np_summaryEsc(label) + ' <strong>' + np_summaryEsc(value) + '</strong></span>';
 }
 
+function np_summaryClampPct(value, max) {
+  const n = Number(value);
+  const top = Number(max);
+  if (!Number.isFinite(n) || !Number.isFinite(top) || top <= 0) return 0;
+  return Math.max(0, Math.min(100, (n / top) * 100));
+}
+
+function np_summaryTone(value) {
+  const n = Number(value);
+  if (!Number.isFinite(n) || n < 0.3) return 'low';
+  if (n < 0.5) return 'mid';
+  return 'high';
+}
+
+function np_summaryMeter(label, valueText, pct, tone) {
+  const width = Math.max(0, Math.min(100, Number(pct) || 0));
+  return (
+    '<div class="radar-crop-summary__meter radar-crop-summary__meter--' + np_summaryEsc(tone || 'plain') + '">' +
+      '<div class="radar-crop-summary__meter-top"><span>' + np_summaryEsc(label) + '</span><strong>' + np_summaryEsc(valueText) + '</strong></div>' +
+      '<div class="radar-crop-summary__track" aria-hidden="true"><i style="width:' + width.toFixed(1) + '%"></i></div>' +
+    '</div>'
+  );
+}
+
+function np_summaryRange(label, minText, maxText, gradient) {
+  return (
+    '<div class="radar-crop-summary__meter radar-crop-summary__meter--range">' +
+      '<div class="radar-crop-summary__meter-top"><span>' + np_summaryEsc(label) + '</span></div>' +
+      '<div class="radar-crop-summary__range">' +
+        '<strong>' + np_summaryEsc(minText) + '</strong>' +
+        '<div class="radar-crop-summary__track radar-crop-summary__track--full" style="background:' + gradient + '" aria-hidden="true"></div>' +
+        '<strong>' + np_summaryEsc(maxText) + '</strong>' +
+      '</div>' +
+    '</div>'
+  );
+}
+
 window.np_renderRadarCropSummary = function np_renderRadarCropSummary() {
   const root = document.getElementById('radarCropSummary');
   if (!root) return;
@@ -5051,13 +5174,16 @@ window.np_renderRadarCropSummary = function np_renderRadarCropSummary() {
   if (image) {
     const vals = [];
     if (image.ndvi_mean != null && Number.isFinite(Number(image.ndvi_mean))) {
-      vals.push(np_summaryVal('NDVI ' + np_radarT('radar.summary_mean', 'promedio'), Number(image.ndvi_mean).toFixed(3)));
+      const n = Number(image.ndvi_mean);
+      vals.push(np_summaryMeter('NDVI ' + np_radarT('radar.summary_mean', 'promedio'), n.toFixed(3), np_summaryClampPct(n, 1), np_summaryTone(n)));
     }
     if (image.ndmi_mean != null && Number.isFinite(Number(image.ndmi_mean))) {
-      vals.push(np_summaryVal('NDMI ' + np_radarT('radar.summary_mean', 'promedio'), Number(image.ndmi_mean).toFixed(3)));
+      const n = Number(image.ndmi_mean);
+      vals.push(np_summaryMeter('NDMI ' + np_radarT('radar.summary_mean', 'promedio'), n.toFixed(3), np_summaryClampPct(n, 1), np_summaryTone(n)));
     }
     if (image.ndre_mean != null && Number.isFinite(Number(image.ndre_mean))) {
-      vals.push(np_summaryVal('NDRE ' + np_radarT('radar.summary_mean', 'promedio'), Number(image.ndre_mean).toFixed(3)));
+      const n = Number(image.ndre_mean);
+      vals.push(np_summaryMeter('NDRE ' + np_radarT('radar.summary_mean', 'promedio'), n.toFixed(3), np_summaryClampPct(n, 1), np_summaryTone(n)));
     }
     if (vals.length) {
       const dates = Array.isArray(image.scene_dates) ? image.scene_dates.filter(Boolean) : [];
@@ -5074,7 +5200,7 @@ window.np_renderRadarCropSummary = function np_renderRadarCropSummary() {
       const v = moisture.moisture[key];
       if (v == null || !Number.isFinite(Number(v))) return;
       const label = labels[idx] && labels[idx].label ? labels[idx].label : key;
-      vals.push(np_summaryVal(label, Number(v).toFixed(1) + '%'));
+      vals.push(np_summaryMeter(label, Number(v).toFixed(1) + '%', np_summaryClampPct(v, 100), 'water'));
     });
     const cache = np_edaficoCacheForSummary();
     const ref = typeof window.soilMoistureFieldReferenceFromEdafico === 'function'
@@ -5082,16 +5208,31 @@ window.np_renderRadarCropSummary = function np_renderRadarCropSummary() {
       : null;
     if (ref && ref.available) {
       const layer = typeof window.soilMoistureLayerLabel === 'function' ? window.soilMoistureLayerLabel() : '15–30 cm';
-      vals.push(np_summaryVal(np_radarT('radar.summary_cc', 'Capacidad de campo') + ' ' + layer, Number(ref.cc_vol_pct).toFixed(1) + '%'));
-      vals.push(np_summaryVal(np_radarT('radar.summary_pmp', 'Marchitez') + ' ' + layer, Number(ref.pmp_vol_pct).toFixed(1) + '%'));
-      vals.push(np_summaryVal(np_radarT('radar.summary_target', 'Zona objetivo'), Number(ref.target_low_pct).toFixed(1) + '–' + Number(ref.target_high_pct).toFixed(1) + '%'));
+      const cc = Number(ref.cc_vol_pct);
+      const pmp = Number(ref.pmp_vol_pct);
+      const low = Number(ref.target_low_pct);
+      const high = Number(ref.target_high_pct);
+      const reading = Number(moisture.moisture.sm_9_27);
+      const scaleMax = Math.max(cc, pmp, low, high, Number.isFinite(reading) ? reading : 0, 40) * 1.15;
+      vals.push(np_summaryMeter(np_radarT('radar.summary_cc', 'Capacidad de campo') + ' ' + layer, cc.toFixed(1) + '%', np_summaryClampPct(cc, 100), 'water'));
+      vals.push(np_summaryMeter(np_radarT('radar.summary_pmp', 'Marchitez') + ' ' + layer, pmp.toFixed(1) + '%', np_summaryClampPct(pmp, 100), 'dry'));
+      vals.push(
+        '<div class="radar-crop-summary__band">' +
+          '<div class="radar-crop-summary__meter-top"><span>' + np_summaryEsc(np_radarT('radar.summary_target', 'Zona objetivo')) + '</span><strong>' + np_summaryEsc(low.toFixed(1) + '–' + high.toFixed(1) + '%') + '</strong></div>' +
+          '<div class="radar-crop-summary__band-track" aria-hidden="true">' +
+            '<i class="radar-crop-summary__band-aw" style="left:' + np_summaryClampPct(pmp, scaleMax).toFixed(1) + '%;width:' + Math.max(0, np_summaryClampPct(cc, scaleMax) - np_summaryClampPct(pmp, scaleMax)).toFixed(1) + '%"></i>' +
+            '<i class="radar-crop-summary__band-target" style="left:' + np_summaryClampPct(low, scaleMax).toFixed(1) + '%;width:' + Math.max(0, np_summaryClampPct(high, scaleMax) - np_summaryClampPct(low, scaleMax)).toFixed(1) + '%"></i>' +
+            (Number.isFinite(reading) ? '<b style="left:' + np_summaryClampPct(reading, scaleMax).toFixed(1) + '%"></b>' : '') +
+          '</div>' +
+        '</div>'
+      );
     }
     if (vals.length) {
       let when = moisture.latest_day ? np_summaryDay(moisture.latest_day) : '';
       const layer = document.getElementById('radarIndexSelect');
       if (layer && String(layer.value || '') === 'soil' && typeof window.np_getSelectedSoilMoisturePass === 'function') {
         const pass = window.np_getSelectedSoilMoisturePass();
-        if (pass && pass.date) when = (when ? when + ' · ' : '') + np_radarT('radar.summary_pass', 'Pasada') + ' ' + np_summaryDay(pass.date);
+        if (pass && pass.date) when = (when ? when + ' · ' : '') + np_summaryDay(pass.date);
       }
       blocks.push(np_summaryBlock(np_radarT('radar.summary_soil_moisture', 'Humedad en suelo'), when, vals.join('')));
     }
@@ -5109,10 +5250,21 @@ window.np_renderRadarCropSummary = function np_renderRadarCropSummary() {
     const clay = tex && tex.clay != null ? Number(tex.clay) : props.clay && Number(props.clay.q50);
     if (Number.isFinite(sand) && Number.isFinite(silt) && Number.isFinite(clay)) {
       const vals = [];
-      if (tex && tex.class_usda) vals.push('<span><strong>' + np_summaryEsc(tex.class_usda) + '</strong></span>');
-      vals.push(np_summaryVal(np_radarT('radar.summary_sand', 'Arena'), sand.toFixed(1) + '%'));
-      vals.push(np_summaryVal(np_radarT('radar.summary_silt', 'Limo'), silt.toFixed(1) + '%'));
-      vals.push(np_summaryVal(np_radarT('radar.summary_clay', 'Arcilla'), clay.toFixed(1) + '%'));
+      if (tex && tex.class_usda) vals.push('<div class="radar-crop-summary__class">' + np_summaryEsc(tex.class_usda) + '</div>');
+      const texSum = sand + silt + clay;
+      const sandW = texSum > 0 ? (sand / texSum) * 100 : 0;
+      const siltW = texSum > 0 ? (silt / texSum) * 100 : 0;
+      const clayW = texSum > 0 ? (clay / texSum) * 100 : 0;
+      vals.push(
+        '<div class="radar-crop-summary__stack" aria-hidden="true">' +
+          '<i class="is-sand" style="width:' + sandW.toFixed(1) + '%"></i>' +
+          '<i class="is-silt" style="width:' + siltW.toFixed(1) + '%"></i>' +
+          '<i class="is-clay" style="width:' + clayW.toFixed(1) + '%"></i>' +
+        '</div>'
+      );
+      vals.push(np_summaryMeter(np_radarT('radar.summary_sand', 'Arena'), sand.toFixed(1) + '%', sandW, 'sand'));
+      vals.push(np_summaryMeter(np_radarT('radar.summary_silt', 'Limo'), silt.toFixed(1) + '%', siltW, 'silt'));
+      vals.push(np_summaryMeter(np_radarT('radar.summary_clay', 'Arcilla'), clay.toFixed(1) + '%', clayW, 'clay'));
       blocks.push(np_summaryBlock(np_radarT('radar.summary_soil', 'Suelo'), np_soilDepthLabel(depth), vals.join('')));
     }
   }
@@ -5122,15 +5274,19 @@ window.np_renderRadarCropSummary = function np_renderRadarCropSummary() {
   if (demMeta) {
     const vals = [];
     if (demMeta.slope_min != null && demMeta.slope_max != null) {
-      vals.push(np_summaryVal(
+      vals.push(np_summaryRange(
         np_radarT('radar.summary_slope', 'Pendiente'),
-        np_radarT('radar.summary_min', 'mín.') + ' ' + demMeta.slope_min + '% · ' + np_radarT('radar.summary_max', 'máx.') + ' ' + demMeta.slope_max + '%'
+        np_radarT('radar.summary_min', 'mín.') + ' ' + demMeta.slope_min + '%',
+        np_radarT('radar.summary_max', 'máx.') + ' ' + demMeta.slope_max + '%',
+        'linear-gradient(90deg,#f8f5f0,#d4c4a8,#8b5e3c,#2d1b0e)'
       ));
     }
     if (demMeta.elev_min != null && demMeta.elev_max != null) {
-      vals.push(np_summaryVal(
+      vals.push(np_summaryRange(
         np_radarT('radar.summary_elev', 'Altura'),
-        np_radarT('radar.summary_min', 'mín.') + ' ' + np_formatElevM(Number(demMeta.elev_min)) + ' · ' + np_radarT('radar.summary_max', 'máx.') + ' ' + np_formatElevM(Number(demMeta.elev_max))
+        np_radarT('radar.summary_min', 'mín.') + ' ' + np_formatElevM(Number(demMeta.elev_min)),
+        np_radarT('radar.summary_max', 'máx.') + ' ' + np_formatElevM(Number(demMeta.elev_max)),
+        'linear-gradient(90deg,#1e3a8a,#38bdf8,#fef3c7,#ea580c)'
       ));
     }
     if (vals.length) blocks.push(np_summaryBlock(np_radarT('radar.summary_relief', 'Relieve'), '', vals.join('')));
@@ -5155,6 +5311,19 @@ window.initRadarNdviUi = function initRadarNdviUi() {
   np_setSelectedRadarIndex(radarActiveIndex);
   np_syncRadarLayerSelectAccent();
   document.getElementById('radarSnapshotSelect')?.addEventListener('change', () => {
+    const sel = document.getElementById('radarSnapshotSelect');
+    if (np_getSelectedRadarIndex() === 'soil') {
+      if (sel && typeof window.np_selectSoilMoisturePass === 'function') window.np_selectSoilMoisturePass(sel.value);
+      if (typeof window.np_renderRadarCropSummary === 'function') window.np_renderRadarCropSummary();
+      const busySoil = document.getElementById('radarBtnGenerate')?.classList.contains('radar-loading');
+      if (busySoil) return;
+      if (radarGroundOverlay && nutriPlantMap && np_getPolygonBoundsFromMap()) {
+        window.showRadarSoilMoistureOnMap({ skipFit: true }).catch((err) => {
+          console.warn('Radar: cambio de humedad guardada', err);
+        });
+      }
+      return;
+    }
     np_persistRadarSnapshotSelection(np_getSelectedRadarRequestId());
     np_updateRadarStatusHintFromSelection();
     if (typeof window.np_renderRadarCropSummary === 'function') window.np_renderRadarCropSummary();
@@ -5175,9 +5344,6 @@ window.initRadarNdviUi = function initRadarNdviUi() {
     const idx = np_getSelectedRadarIndex();
     np_updateRadarScaleUi(idx);
     window.__nutriplantRadarPilotLayer = idx;
-    if (typeof window.np_syncSoilMoisturePassPicker === 'function') {
-      window.np_syncSoilMoisturePassPicker(idx === 'soil');
-    }
     if (typeof window.np_renderRadarCropSummary === 'function') window.np_renderRadarCropSummary();
 
     if (idx === 'soil') {
@@ -5652,7 +5818,6 @@ window.showRadarSoilMoistureOnMap = async function showRadarSoilMoistureOnMap(op
     new google.maps.LatLng(Number(pass.bounds.north), Number(pass.bounds.east))
   );
   np_setSelectedRadarIndex('soil');
-  if (typeof window.np_syncSoilMoisturePassPicker === 'function') window.np_syncSoilMoisturePassPicker(true);
   np_updateRadarScaleUi('soil');
   if (hint) hint.textContent = cfg.loadingText;
   try {
@@ -5679,7 +5844,7 @@ window.showRadarSoilMoistureOnMap = async function showRadarSoilMoistureOnMap(op
   }
   if (hint) {
     const date = pass.date || '';
-    hint.textContent = cfg.shownText + (date ? ' ' + np_radarT('radar.soil_pass', 'Pasada') + ' ' + date + '.' : '');
+    hint.textContent = cfg.shownText + (date ? ' ' + np_formatSoilMoistureDay(date) + '.' : '');
   }
 };
 

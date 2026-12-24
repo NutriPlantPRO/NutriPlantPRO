@@ -2379,10 +2379,6 @@ function sectionTemplate(name) {
                 </optgroup>
               </select>
             </label>
-            <label class="radar-view-bar__layer" id="radarSoilPassWrap" hidden>
-              <span data-i18n="radar.soil_pass">${rt('radar.soil_pass', 'Pasada')}</span>
-              <select id="radarSoilPassSelect" class="radar-layer--sat" data-i18n-title="radar.soil_pass_title" title="${rt('radar.soil_pass_title', 'Pasadas de humedad en suelo guardadas de este predio')}"></select>
-            </label>
             <button type="button" id="radarBtnView" class="radar-view-btn">${rt('radar.btn_view', '👁 Ver imagen {label}', { label: 'NDVI' })}</button>
             <button type="button" id="radarBtnHide" class="radar-hide-btn" data-i18n="radar.btn_hide">${rt('radar.btn_hide', '🙈 Ocultar capa')}</button>
           </div>

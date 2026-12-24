@@ -937,7 +937,7 @@
   var mapPasses = [];
   var mapProjectId = '';
   var mapLayerPromise = null;
-  var mapPassBound = false;
+  var selectedPassKey = '';
 
   function passesFromView(view) {
     if (!view || !view.bounds || !Array.isArray(view.passes)) return [];
@@ -984,50 +984,20 @@
     mapPasses = Array.isArray(passes) ? passes.slice() : [];
     mapProjectId = pid ? String(pid) : '';
     var layer = document.getElementById('radarIndexSelect');
-    var passSel = document.getElementById('radarSoilPassSelect');
     var has = mapPasses.length > 0;
     syncSoilOption(has);
-    var multi = {};
-    mapPasses.forEach(function (p) { if (p && p.request_id) multi[p.request_id] = true; });
-    var multiCount = Object.keys(multi).length > 1;
-    var keep = passSel && passSel.value;
-    if (passSel) {
-      passSel.innerHTML = mapPasses.map(function (p, idx) {
-        var label = p.date || '';
-        var sameDate = mapPasses.filter(function (other) { return other && other.date === p.date; }).length > 1;
-        if (multiCount && sameDate && p.window_end) label += ' · ' + p.window_end;
-        if (idx === 0) label += t(' · más reciente', ' · latest');
-        return '<option value="' + String(p.key).replace(/"/g, '') + '">' + label + '</option>';
-      }).join('');
-      var still = mapPasses.some(function (p) { return String(p.key) === String(keep); });
-      if (still) passSel.value = keep;
-      else if (mapPasses[0]) passSel.value = mapPasses[0].key;
-    }
+    var still = mapPasses.some(function (p) { return String(p.key) === String(selectedPassKey); });
+    if (!still) selectedPassKey = mapPasses[0] ? String(mapPasses[0].key) : '';
     var soilSelected = layer && String(layer.value || '') === 'soil';
     if (!has && soilSelected && layer) {
       layer.value = 'ndvi';
-      if (typeof w.np_syncSoilMoisturePassPicker === 'function') w.np_syncSoilMoisturePassPicker(false);
       if (w.__nutriplantRadarOverlaySource === 'soil' && typeof w.hideRadarNdviOverlay === 'function') {
         w.hideRadarNdviOverlay();
       }
-    } else if (typeof w.np_syncSoilMoisturePassPicker === 'function') {
-      w.np_syncSoilMoisturePassPicker(soilSelected);
     }
-    bindMapPassSelect();
-  }
-
-  function bindMapPassSelect() {
-    var passSel = document.getElementById('radarSoilPassSelect');
-    if (!passSel || mapPassBound) return;
-    mapPassBound = true;
-    passSel.addEventListener('change', function () {
-      if (typeof w.showRadarSoilMoistureOnMap === 'function') {
-        w.showRadarSoilMoistureOnMap({ skipFit: true }).catch(function (err) {
-          console.warn('Humedad en suelo: cambio de pasada', err);
-        });
-      }
-      if (typeof w.np_renderRadarCropSummary === 'function') w.np_renderRadarCropSummary();
-    });
+    if (typeof w.np_updateRadarSnapshotSelectForIndex === 'function') {
+      w.np_updateRadarSnapshotSelectForIndex();
+    }
   }
 
   function refreshMapLayer() {
@@ -1059,22 +1029,17 @@
     if (mapPasses.length && String(mapProjectId) === String(projectId())) return Promise.resolve();
     return refreshMapLayer();
   };
+  w.np_getSoilMoistureMapPasses = function () {
+    return mapPasses.slice();
+  };
   w.np_getSelectedSoilMoisturePass = function () {
-    var passSel = document.getElementById('radarSoilPassSelect');
-    var key = passSel && passSel.value;
-    var found = mapPasses.filter(function (p) { return String(p.key) === String(key); })[0];
+    var found = mapPasses.filter(function (p) { return String(p.key) === String(selectedPassKey); })[0];
     return found || mapPasses[0] || null;
   };
   w.np_selectSoilMoisturePass = function (key) {
-    var passSel = document.getElementById('radarSoilPassSelect');
-    if (!passSel || !key) return;
+    if (!key) return;
     var ok = mapPasses.some(function (p) { return String(p.key) === String(key); });
-    if (ok) passSel.value = key;
-  };
-  w.np_syncSoilMoisturePassPicker = function (show) {
-    var wrap = document.getElementById('radarSoilPassWrap');
-    if (wrap) wrap.hidden = !(show && mapPasses.length);
-    bindMapPassSelect();
+    if (ok) selectedPassKey = String(key);
   };
 
   var watchedProjectId = '';

@@ -318,7 +318,7 @@ Los % por etapa son decisión del técnico; la app no impone curva universal fij
 - Mapas Sentinel-1 de cada pasada de la misma órbita. Humedad relativa de superficie. Fecha en cada mapa. Orden: antigua a la izquierda, reciente a la derecha.
 - Créditos Radar: 1 ≤30 ha, 2 >30 ha, 3 >100 ha. Misma bolsa que el radar del cultivo.
 - El proyecto guarda las descargas. Selector para abrir o borrar.
-- Cuando ya hay una descarga, Radar del cultivo muestra Humedad en suelo en Capa. El mapa pinta la pasada más reciente y el selector Pasada deja elegir otra pasada u otra descarga. La escala va de menor humedad relativa a mayor humedad relativa.
+- Cuando ya hay una descarga, Radar del cultivo muestra Humedad en suelo en Capa. Al elegir esa capa, el selector de arriba pasa a Humedad guardada y lista las fechas de humedad, la más reciente primero. La escala va de menor humedad relativa a mayor humedad relativa.
 - PDF y admin muestran la misma gráfica y los mismos mapas.
 - ChatGPT: `show_my_soil_moisture` y `get_my_project` section radar (`soil_moisture`). Solo consulta.
 
